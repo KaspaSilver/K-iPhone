@@ -89,6 +89,8 @@ struct ImportWalletView: View {
     /// The wallet type and address the passphrase step found or the user picked there.
     @State private var importChoice = ImportAccountChoice()
     @State private var error: String?
+    /// Scan a SeedQR from KasSigner (owner, 2026-12-15).
+    @State private var showSeedQRScanner = false
 
     init(alias: String = "Imported Account", wordCount: Int = 24) {
         self.alias = alias
@@ -160,6 +162,16 @@ struct ImportWalletView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                // KasSigner's SeedQR (Standard, Compact or Plain Text), the same way
+                Button {
+                    showSeedQRScanner = true
+                } label: {
+                    Label("Scan", systemImage: "qrcode.viewfinder")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityLabel(Text("Scan SeedQR"))
                 Text("\(filledCount)/\(seedWordCount)")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(allWordsValid ? .green : .secondary)
@@ -200,6 +212,18 @@ struct ImportWalletView: View {
         }
         // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
         .panelNotice("Error", $error)
+        .fullScreenCover(isPresented: $showSeedQRScanner) {
+            SeedQRScannerView { scanned in fill(with: scanned) }
+        }
+    }
+
+    /// The slots from a scanned SeedQR: the word count follows the code's.
+    private func fill(with scanned: [String]) {
+        seedWordCount = scanned.count
+        var filled = Array(repeating: "", count: 24)
+        for (index, word) in scanned.enumerated() { filled[index] = word }
+        words = filled
+        error = nil
     }
 
     /// Validates the phrase (incl. BIP39 checksum) up front so a mistake surfaces here rather than

@@ -9,12 +9,16 @@
 // The vault's rules are a chain made beforehand, each naming the one after it, so a key a spend has shown (or that a
 // quantum computer works out from it) can't send anything anywhere but into a hold the recovery key can cancel.
 //
+// `escape` (owner, 2026-12-15) is for a lost Recovery Phrase: the owner's key takes everything to `trusted`, the Trusted
+// Address picked when the vault was made, at once, and nowhere else. Someone with the account's words can press it too,
+// and only ever sends the Kaspa to the owner's own Trusted Address.
+//
 // `holdHead` and `holdTail` are the hold's script around who it's for. Its other values are already in them: the
-// recovery key's hash, `safe`, and the wait.
+// recovery key's hash, `safe`, the wait, this rule's owner and `trusted`.
 
 pragma silverscript ^0.1.0;
 
-contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[] holdHead, byte[] holdTail) {
+contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[] holdHead, byte[] holdTail, byte[] trusted) {
     // the most a spend may leave to the miners, in sompi: without it whoever has a key could burn it all
     int constant MAX_FEE = 10000000;
     int constant MAX_COINS = 8;
@@ -49,6 +53,21 @@ contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, b
         // everything, to the Safe Address only
         require(tx.outputs.length == 1);
         require(tx.outputs[0].scriptPubKey == byte[](safe));
+
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(tx.outputs[0].value >= total - MAX_FEE);
+    }
+
+    entry escape(sig ownerSig) {
+        require(checkSig(ownerSig, owner));
+
+        // everything, to the Trusted Address only
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](trusted));
 
         int total = 0;
         require(tx.inputs.length <= MAX_COINS);

@@ -409,6 +409,19 @@ class NotificationService: UNNotificationServiceExtension {
         // account, which K noted before it went out (`OwnChangeLedger`), says so (owner, 2026-12-10); anything else
         // shows as the push service sent it.
         if (userInfo["type"] as? String) == "address_activity" {
+            // a closed Timed Vault's coins coming back: K says it once, with the total (`QuietReceives`, owner 2026-12-15)
+            if let txId = (userInfo["tx_id"] as? String)?.lowercased(),
+               let quiet = UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_quiet_receives_v1") as? [String: Double],
+               quiet[txId] != nil {
+                content.title = ""
+                content.subtitle = ""
+                content.body = ""
+                content.sound = nil
+                content.badge = nil
+                content.interruptionLevel = .passive
+                contentHandler(content)
+                return
+            }
             describeOwnChange(content, userInfo: userInfo)
             contentHandler(content)
             return

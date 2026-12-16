@@ -21,20 +21,8 @@ struct AccountKpubView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "eye.fill")
-                            .font(.scaled(size: 15, weight: .bold))
-                            .foregroundColor(.black)
-                            .frame(width: 34, height: 34)
-                            .background(Circle().fill(Color.accentColor))
-                            .accessibilityHidden(true)
-                        Text("Extended Public Key")
-                            .font(.title3.weight(.bold))
-                    }
-                    .padding(.top, 8)
-
+            // one screen, no scrolling (owner, 2026-12-15): the title in the bar, the QR taking what's left
+            VStack(spacing: 12) {
                     if !loaded {
                         ProgressView().frame(height: 272)
                     } else if branches.isEmpty {
@@ -46,15 +34,30 @@ struct AccountKpubView: View {
                     } else {
                         content
                     }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .qrScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Close") { dismiss() }
+                }
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "eye.fill")
+                            .font(.scaled(size: 11, weight: .bold))
+                            .foregroundColor(.black)
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.accentColor))
+                            .accessibilityHidden(true)
+                        Text("Extended Public Key")
+                            .font(.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
             }
             .task { await load() }
@@ -72,7 +75,7 @@ struct AccountKpubView: View {
                 .foregroundColor(.secondary)
         }
 
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             Text(blurb(branch))
                 .font(.footnote)
                 .foregroundColor(.secondary)
@@ -93,23 +96,26 @@ struct AccountKpubView: View {
                 ProgressView()
             }
         }
-        .frame(width: 240, height: 240)
-        .padding(16)
+        // as big as the screen leaves, up to 240 (never under 120): the one part that gives way
+        .aspectRatio(1, contentMode: .fit)
+        .frame(minWidth: 120, maxWidth: 240, minHeight: 120, maxHeight: 240)
+        .padding(14)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
         .contentShape(Rectangle())
         .onTapGesture { copy() }
+        .layoutPriority(-1)
 
         Button(action: copy) {
             Label("Copy kpub", systemImage: "doc.on.doc")
                 .font(.body.weight(.semibold))
                 .foregroundColor(.black)
-                .frame(maxWidth: .infinity, minHeight: 50)
+                .frame(maxWidth: .infinity, minHeight: 46)
                 .background(Capsule().fill(Color.accentColor))
         }
         .buttonStyle(.plain)
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             note("checkmark.circle.fill", .green,
                  "Paste or scan it into another wallet to watch these addresses there. It can't spend.")
             note("xmark.octagon.fill", .red,
@@ -117,7 +123,7 @@ struct AccountKpubView: View {
             note("shield.fill", .accentColor,
                  "Quantum-protected addresses aren't in it: a kpub would show the keys they hide.")
         }
-        .padding(16)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(sendKaspaGlass(cornerRadius: 18))
     }

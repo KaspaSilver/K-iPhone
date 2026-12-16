@@ -529,8 +529,6 @@ struct WhoCanMessageView: View {
                 .sheet(isPresented: $showAccountKpub) {
                     AccountKpubView()
                 }
-            } footer: {
-                Text("The kpub, to watch this account in another wallet. It can't spend.")
             }
             SecuritySection()
             deleteAccountSection
@@ -1869,6 +1867,8 @@ struct SeedPhraseView: View {
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
     @State private var showScreenshotWarning = false
+    /// The words as a SeedQR for KasSigner (owner, 2026-12-15).
+    @State private var showSeedQR = false
 
     var body: some View {
         NavigationStack {
@@ -1968,8 +1968,17 @@ struct SeedPhraseView: View {
                             } label: {
                                 Label("Copy Private Key Hex", systemImage: "number")
                             }
+                            Button {
+                                showSeedQR = true
+                            } label: {
+                                Label("Show SeedQR for KasSigner", systemImage: "qrcode")
+                            }
                         }
                         .padding(.top)
+                        .sheet(isPresented: $showSeedQR) {
+                            SeedQRView(words: seedPhrase.words,
+                                       hasPassphrase: !(seedPhrase.passphrase ?? "").isEmpty)
+                        }
                     } else {
                         Button {
                             isRevealed = true

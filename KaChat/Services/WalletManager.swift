@@ -455,10 +455,9 @@ final class WalletManager: ObservableObject {
         // Marked inside the import, before the keys are saved, so an app killed mid-create
         // can't leave an account that is never owed its backup.
         let wallet = try await importWallet(from: sp, alias: alias, owesBackup: true)
-        // new words: no gift or waiting period of theirs to look for, on either network (audit 2026-12-10-5 L3)
+        // new words: no gift or invite of theirs to look for, on either network (audit 2026-12-10-5 L3)
         for variant in Self.accountAddressVariants(wallet.publicAddress) {
             UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(variant))
-            UserDefaults.standard.set(true, forKey: WaitingPeriodManager.lookedKey(variant))
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: InviteManager.lookedKey(variant))
         }
         return wallet

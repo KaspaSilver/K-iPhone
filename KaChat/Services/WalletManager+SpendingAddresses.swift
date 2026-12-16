@@ -1606,6 +1606,19 @@ extension WalletManager {
         if let key = spendingDefaultsKey("autoHidden", owner: nil) { UserDefaults.standard.removeObject(forKey: key) }
     }
 
+    /// Manage Addresses' + > Hide Empty Used Addresses (owner, 2026-12-15): the ones given, for `owner`. Kaspa landing on
+    /// one later brings it back by itself.
+    func hideEmptySpendingAddresses(_ indices: Set<Int>, owner: String) {
+        guard !indices.isEmpty, currentWallet?.publicAddress == owner else { return }
+        var waiting = waitingReceiveIndices(owner: owner)
+        if !waiting.isDisjoint(with: indices) {
+            waiting.subtract(indices)
+            setWaitingReceiveIndices(waiting, owner: owner)
+        }
+        setHiddenIndices(hiddenIndices(owner: owner).union(indices), owner: owner)
+        addAutoHidden(Array(indices), owner: owner)
+    }
+
     /// Read-only snapshot of the hidden set, so Manage Addresses can apply bulk
     /// visibility edits to its already-loaded rows instantly on sheet dismiss
     /// (before the full balance/used reload finishes).

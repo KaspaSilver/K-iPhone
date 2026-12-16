@@ -11,22 +11,29 @@ struct SendAssetChooser: View {
     @ObservedObject private var tokens = TokenWallet.shared
 
     private enum Choice: Equatable {
-        case kaspa
+        /// Kaspa asks next: from one address, or several at once (owner, 2026-12-15).
+        case kaspaKind
+        case kaspa(multi: Bool)
         /// Kaspa behind a link, yours again if nobody opens it.
         case gift
         case token(WalletToken)
     }
 
     @State private var choice: Choice?
+    /// Back to what's being sent: that screen comes in from the left.
+    @State private var goingBack = false
 
     var body: some View {
         ZStack {
             switch choice {
             case .none:
                 chooser.transition(.asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .leading)))
-            case .kaspa:
+            case .kaspaKind:
+                kaspaKind.transition(.asymmetric(insertion: .move(edge: goingBack ? .leading : .trailing),
+                                                 removal: .move(edge: goingBack ? .trailing : .leading)))
+            case .kaspa(let multi):
                 if let wallet = walletManager.currentWallet {
-                    WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi)
+                    WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isMulti: multi)
                         .transition(.move(edge: .trailing))
                 }
             case .gift:
@@ -39,6 +46,30 @@ struct SendAssetChooser: View {
                     .transition(.move(edge: .trailing))
             }
         }
+    }
+
+    private var kaspaKind: some View {
+        StepChoiceSheet(title: "Send Kaspa", question: "How do you want to send it?", onBack: {
+            goingBack = true
+            DispatchQueue.main.async {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choice = nil }
+            }
+        }) {
+            option(icon: kindIcon("arrow.right"), title: "Normal Send",
+                   subtitle: AppLocalization.string("From one of your addresses to one place."), amount: "") { pick(.kaspa(multi: false)) }
+            option(icon: kindIcon("arrow.triangle.merge"), title: "Multi Send",
+                   subtitle: AppLocalization.string("From several of your addresses to one place, in one transaction."), amount: "") { pick(.kaspa(multi: true)) }
+        }
+    }
+
+    private func kindIcon(_ name: String) -> AnyView {
+        AnyView(
+            Image(systemName: name)
+                .font(.title3.weight(.semibold))
+                .foregroundColor(.accentColor)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.accentColor.opacity(0.18)))
+        )
     }
 
     private var chooser: some View {
@@ -58,7 +89,7 @@ struct SendAssetChooser: View {
                         title: "Kaspa",
                         subtitle: KaspaUnit.symbol,
                         amount: kaspaTotal.map(KaspaUnit.amount)
-                    ) { pick(.kaspa) }
+                    ) { pick(.kaspaKind) }
                     ForEach(tokens.tokens) { token in
                         option(
                             icon: AnyView(TokenIcon(token: token, size: 44)),
@@ -106,7 +137,11 @@ struct SendAssetChooser: View {
 
     private func pick(_ next: Choice) {
         Haptics.impact(.light)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choice = next }
+        goingBack = false
+        // the leaving screen takes the direction first
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choice = next }
+        }
     }
 
     private func option(icon: AnyView, title: LocalizedStringKey, subtitle: String, amount: String?,

@@ -1,6 +1,8 @@
 import Combine
+import CryptoKit
 import Foundation
 import P256K
+import SwiftUI
 import UIKit
 import UserNotifications
 
@@ -13,14 +15,18 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// A send, from the moment it's put on hold, and for good after that.
     struct Hold: Codable, Equatable, Identifiable {
-        enum End: String, Codable { case sent, cancelled }
+        /// `escaped`: to the Trusted Address, for a lost Recovery Phrase (owner, 2026-12-15).
+        enum End: String, Codable { case sent, cancelled, escaped }
 
         /// The transaction that put it on hold; the Kaspa is its first output.
         let txId: String
         let wait: Int
+        /// Which vault, beside its wait; nil for one from before vaults had their own keys: only history.
+        var vaultRaw: Int?
+        var vault: VaultID? { vaultRaw.map { VaultID(raw: $0) } }
         /// The rule it was started from.
         let index: Int
-        /// Where it waits.
+        /// Where it vaults.
         let address: String
         let to: String
         /// What they were called when it was started.
@@ -48,22 +54,60 @@ final class WaitingPeriodManager: ObservableObject {
         var leavesAt: Date { startedAt.addingTimeInterval(TimeInterval(wait)) }
     }
 
-    /// The waits set up here, or found with Kaspa under them.
-    @Published private(set) var waits: [Int] = []
+    /// The open vaults, shortest wait first.
+    @Published private(set) var vaults: [VaultID] = []
+    /// The closed ones (owner, 2026-12-15), newest first as far as known. Each keeps its keys and, on chain, its marker
+    /// coin, so Kaspa sent to one by mistake can still be taken out, on any phone with the words.
+    @Published private(set) var closed: [VaultID] = []
+    /// When each was closed on this phone.
+    private(set) var closedAt: [Int: Date] = [:]
+    /// Deleted for good here: their marker slots are used last, and the ones whose marker isn't back yet (`settleReturns`).
+    private var deleted: Set<Int> = []
+    private var owedMarkers: Set<Int> = []
+    /// Setups with no vault left whose coins aren't all back, and those waiting for their Safe Address to be emptied.
+    private var owedSetups: Set<Int> = []
+    private var safeFirst: Set<Int> = []
+    /// Found by their marker coins, their sends not read from the history yet: how far along they are isn't certain.
+    private var unread: Set<Int> = []
+    /// Closed vaults are read once an hour, and while their list shows.
+    private var closedReadAt: Date?
+    var showsClosed = false { didSet { if showsClosed, !oldValue { closedReadAt = nil; Task { await refresh() } } } }
     /// What each holds, on hold left out; nil until read.
-    @Published private(set) var balances: [Int: UInt64] = [:]
+    @Published private(set) var balances: [VaultID: UInt64] = [:]
     @Published private(set) var holds: [Hold] = []
     /// Saved holds this build couldn't read, written back unchanged on every save (audit 2026-12-10-3 M1).
     private var unreadableHolds: [Data] = []
     /// Being cancelled or pushed through.
     @Published private(set) var busy: Set<String> = []
+    /// Marker coins sent or moved and not yet seen on chain, by vault: never twice (owner, 2026-12-15).
+    private var markerSentAt: [VaultID: Date] = [:]
+    /// Part of the backup (a marker or a data coin) isn't on chain: the account's words alone wouldn't bring every vault back.
+    /// Never paid for by itself (owner, 2026-12-15: nothing leaves an address without its Review): Back Up Again asks.
+    @Published private(set) var needsBackup = false
+    /// When a piece was first seen missing: a moment is only the network catching up.
+    private var missingSince: Date?
+    private var missingMarkers: Set<VaultID> = []
+    /// Data coins sent and not yet seen, by setup and coin.
+    private var dataSentAt: [Int: Date] = [:]
+    /// When each setup's markers and data coins were last all in order, so they aren't read on every beat.
+    private var markersInOrderAt: [Int: Date] = [:]
+    private var dataInOrderAt: [Int: Date] = [:]
+    /// The account's vault read back from its data coins, at most every few minutes while there's none on this phone.
+    private var dataRestoreTriedAt: [String: Date] = [:]
+    /// Being settled, marked or saved: one pass at a time, or two would pay for the same coin.
+    private var isSettling = false
+    private var isMarking = false
+    /// An action's Review was swiped and its transactions are going out: nothing else touches its coins meanwhile.
+    private var isActing = false
+    /// The last histories read, by vault, for drawing at once.
+    private var histories: [VaultID: [VaultMove]] = [:]
 
     private var account: String?
     /// Worked out once, off the main thread: a chain is a thousand addresses.
-    private var chains: [Int: [WaitingPeriod]] = [:]
-    private var chainTasks: [Int: Task<[WaitingPeriod], Never>] = [:]
-    /// The first rule of each wait whose key hasn't been shown: where Kaspa is added.
-    /// How far along each wait's chain is (the rule Kaspa goes to now). Past the last rule once that one has spent.
+    private var chains: [VaultID: [WaitingPeriod]] = [:]
+    private var chainTasks: [VaultID: Task<[WaitingPeriod], Never>] = [:]
+    /// The first rule of each vault whose key hasn't been shown: where Kaspa is added.
+    /// How far along each vault's chain is (the rule Kaspa goes to now). Past the last rule once that one has spent.
     @Published private var current: [String: Int] = [:]
     /// The rules' coins as last seen ("txid:index" and the rule they're under), and those spent from here: one gone any
     /// other way was spent by someone else with the words.
@@ -73,24 +117,38 @@ final class WaitingPeriodManager: ObservableObject {
     private var spentHere: Set<String> = []
     /// When coins were moved on from here: still listed minutes later, they weren't.
     private var movedAt: [String: Date] = [:]
-    /// Coins spent by someone else, kept until the spend is found ("wait:index:txid:n", since when), and rules still to be
-    /// read ("wait:index"). A thief's send must never go unseen because one read was early or failed (audit 2026-12-04 H4).
+    /// Coins spent by someone else, kept until the spend is found ("vault:index:txid:n", since when), and rules still to be
+    /// read ("vault:index"). A thief's send must never go unseen because one read was early or failed (audit 2026-12-04 H4).
     private var lookUp: [String: Date] = [:]
-    private var followedAt: [Int: Date] = [:]
+    private var followedAt: [VaultID: Date] = [:]
     private var reminded: Set<String> = []
     private var runningFor: String?
     /// When the vault's record was last looked for, by account, and last tried on chain.
-    private var restoreTriedAt: [String: Date] = [:]
-    private var recordTriedAt: Date?
     private var loop: Task<Void, Never>?
 
-    static func waitsKey(_ wallet: String) -> String { "kachat_waiting_waits_\(wallet.lowercased())" }
     static func holdsKey(_ wallet: String) -> String { "kachat_waiting_holds_\(wallet.lowercased())" }
-    static func lookedKey(_ wallet: String) -> String { "kachat_waiting_looked_v2_\(wallet.lowercased())" }
-    static func coinsKey(_ wallet: String) -> String { "kachat_waiting_coins_\(wallet.lowercased())" }
-    static func currentKey(_ wallet: String) -> String { "kachat_waiting_current_\(wallet.lowercased())" }
+    /// The vaults, open, closed and deleted, and what's still to be done for them (`Saved`).
+    static func vaultsKey(_ wallet: String) -> String { "kachat_vaults_v1_\(wallet.lowercased())" }
+    static func coinsKey(_ wallet: String) -> String { "kachat_vault_coins_v1_\(wallet.lowercased())" }
+    static func currentKey(_ wallet: String) -> String { "kachat_vault_current_v1_\(wallet.lowercased())" }
     static func addressesKey(_ wallet: String) -> String { "kachat_waiting_addresses_\(wallet.lowercased())" }
-    static func lookUpKey(_ wallet: String) -> String { "kachat_waiting_lookup_\(wallet.lowercased())" }
+    static func lookUpKey(_ wallet: String) -> String { "kachat_vault_lookup_v1_\(wallet.lowercased())" }
+    /// From when a vault was its wait (before 2026-12-15): removed, never read.
+    private static func oldKeys(_ wallet: String) -> [String] {
+        ["kachat_waiting_waits_", "kachat_waiting_looked_v2_", "kachat_waiting_coins_", "kachat_waiting_current_", "kachat_waiting_lookup_",
+         "kachat_vault_closed_"].map { $0 + wallet.lowercased() }
+    }
+
+    private struct Saved: Codable {
+        var open: [Int] = []
+        var closed: [Int] = []
+        var closedAt: [String: Date] = [:]
+        var deleted: [Int] = []
+        var owedMarkers: [Int] = []
+        var owedSetups: [Int] = []
+        var safeFirst: [Int] = []
+        var unread: [Int] = []
+    }
 
     /// The account left, or was deleted: nothing of it stays to be written back.
     func reset() {
@@ -110,7 +168,24 @@ final class WaitingPeriodManager: ObservableObject {
         movedAt = [:]
         followedAt = [:]
         reminded = []
-        waits = []
+        vaults = []
+        closed = []
+        closedAt = [:]
+        deleted = []
+        owedMarkers = []
+        owedSetups = []
+        safeFirst = []
+        unread = []
+        closedReadAt = nil
+        histories = [:]
+        markerSentAt = [:]
+        markersInOrderAt = [:]
+        dataInOrderAt = [:]
+        dataSentAt = [:]
+        needsBackup = false
+        missingSince = nil
+        missingMarkers = []
+        isActing = false
         holds = []
         unreadableHolds = []
         seenCoins = [:]
@@ -126,7 +201,16 @@ final class WaitingPeriodManager: ObservableObject {
         clear()
         account = current
         let defaults = UserDefaults.standard
-        waits = current.flatMap { defaults.array(forKey: Self.waitsKey($0)) as? [Int] }?.filter { WaitingPeriod.isValid($0) }.sorted() ?? []
+        if let saved = current.flatMap({ defaults.data(forKey: Self.vaultsKey($0)) }).flatMap({ try? JSONDecoder().decode(Saved.self, from: $0) }) {
+            vaults = saved.open.map { VaultID(raw: $0) }.filter(\.isValid).sorted()
+            closed = saved.closed.map { VaultID(raw: $0) }.filter(\.isValid)
+            closedAt = Dictionary(saved.closedAt.compactMap { key, date in Int(key).map { ($0, date) } }, uniquingKeysWith: { first, _ in first })
+            deleted = Set(saved.deleted)
+            owedMarkers = Set(saved.owedMarkers)
+            owedSetups = Set(saved.owedSetups)
+            safeFirst = Set(saved.safeFirst)
+            unread = Set(saved.unread)
+        }
         // entry by entry: one hold this build can't read no longer empties the list for the next save (audit 2026-12-10-3 M1)
         let savedHolds = current.flatMap { SavedList.load(Hold.self, key: Self.holdsKey($0)) }
         holds = savedHolds?.items ?? []
@@ -135,39 +219,56 @@ final class WaitingPeriodManager: ObservableObject {
         seenCoins = current.flatMap { defaults.dictionary(forKey: Self.coinsKey($0)) as? [String: String] } ?? [:]
         self.current = current.flatMap { defaults.dictionary(forKey: Self.currentKey($0)) as? [String: Int] } ?? [:]
         lookUp = current.flatMap { defaults.dictionary(forKey: Self.lookUpKey($0)) as? [String: Date] } ?? [:]
+        // a vault from before vaults had their own keys (owner, 2026-12-15): not read any more. What ended stays as history
+        if let current {
+            for key in Self.oldKeys(current) where defaults.object(forKey: key) != nil { defaults.removeObject(forKey: key) }
+            if holds.contains(where: { $0.vault == nil && $0.outcome == nil }) {
+                for hold in holds where hold.vault == nil && hold.outcome == nil { forgetReminder(hold.txId) }
+                holds.removeAll { $0.vault == nil && $0.outcome == nil }
+                save()
+            }
+        }
         spentHere = Set(holds.filter { $0.end == nil }.flatMap { $0.spent ?? [] })
     }
 
-    /// One wait's rules; empty without the words.
-    private func chain(_ wait: Int) async -> [WaitingPeriod] {
+    /// Every vault on this phone, open or closed.
+    private var all: [VaultID] { vaults + closed }
+    /// The setup in use (its Recovery Phrase and Trusted Address): 0 for the first, one more after every Start Over.
+    var generation: Int { account.map { VaultRecovery.generation(account: $0) } ?? 0 }
+    private func keys(_ generation: Int) -> VaultRecovery.Keys? { account.flatMap { VaultRecovery.setups(account: $0)[generation] } }
+    /// Of a setup before the one in use: its Recovery Phrase was let go of, so only its Trusted Address is offered.
+    func isRetired(_ vault: VaultID) -> Bool { vault.generation != generation }
+    func isClosed(_ vault: VaultID) -> Bool { closed.contains(vault) }
+
+    /// One vault's rules; empty without the words.
+    private func chain(_ vault: VaultID) async -> [WaitingPeriod] {
         load()
-        if let known = chains[wait] { return known }
+        if let known = chains[vault] { return known }
         // a vault is made with the Recovery Phrase's public key (VaultRecovery): none, no vault
-        guard let owner = account, let root = CovenantKeys.root(), WaitingPeriod.isValid(wait),
-              let keys = VaultRecovery.keys(account: owner) else { return [] }
-        let task = chainTasks[wait] ?? Task.detached(priority: .userInitiated) {
-            WaitingPeriod.chain(root: root, wait: wait, recoveryKey: keys.recovery, safeKey: keys.safe)
+        guard let owner = account, let root = CovenantKeys.root(), vault.isValid, let keys = keys(vault.generation) else { return [] }
+        let task = chainTasks[vault] ?? Task.detached(priority: .userInitiated) {
+            WaitingPeriod.chain(root: root, vault: vault, recoveryKey: keys.recovery, safeKey: keys.safe, trusted: keys.trusted)
         }
-        chainTasks[wait] = task
+        chainTasks[vault] = task
         let made = await task.value
         guard owner == account, !made.isEmpty else { return [] }
-        chains[wait] = made
-        chainTasks[wait] = nil
+        chains[vault] = made
+        chainTasks[vault] = nil
         return made
     }
 
-    private func currentIndex(_ wait: Int) -> Int { min(current["\(wait)"] ?? 0, WaitingPeriod.chainLength - 1) }
+    private func currentIndex(_ vault: VaultID) -> Int { min(current["\(vault.raw)"] ?? 0, WaitingPeriod.chainLength - 1) }
 
     /// The addresses a vault's chain has left, the one Kaspa goes to now included (owner, 2026-12-14): 0 once its last
     /// has sent something, which put that one's key on chain. Nothing more can go in then; what's there is swept.
-    func addressesLeft(_ wait: Int) -> Int { max(0, WaitingPeriod.chainLength - (current["\(wait)"] ?? 0)) }
+    func addressesLeft(_ vault: VaultID) -> Int { max(0, WaitingPeriod.chainLength - (current["\(vault.raw)"] ?? 0)) }
 
     /// From this many left, the vault's card says it's nearly used up.
     static let fewAddressesLeft = 10
 
-    private func advance(_ wait: Int, to index: Int) {
-        guard index > currentIndex(wait) else { return }
-        current["\(wait)"] = index
+    private func advance(_ vault: VaultID, to index: Int) {
+        guard index > currentIndex(vault) else { return }
+        current["\(vault.raw)"] = index
         save()
         // the push service watches the vault's current rule (`vault_addresses`): it moved on
         Task { await PushNotificationManager.shared.updateWatchedAddresses() }
@@ -183,21 +284,21 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     /// Where Kaspa goes under the rule now: an address whose key nobody has seen.
-    func depositAddress(_ wait: Int) async -> Deposit {
+    func depositAddress(_ vault: VaultID) async -> Deposit {
         load()
         guard let owner = account else { return .signedOut }
         // how far along it is: just after the words were typed in, or with another phone using it too
         for _ in 0..<60 where runningFor == owner { try? await Task.sleep(nanoseconds: 250_000_000) }
-        followedAt[wait] = nil
+        followedAt[vault] = nil
         await run()
-        let rules = await chain(wait)
+        let rules = await chain(vault)
         guard owner == account, !rules.isEmpty else { return .signedOut }
-        // one this phone doesn't follow yet: another phone may have
-        if !Self.isFake, !waits.contains(wait), await !discover(wait, adds: false) { return .unreachable }
+        // found again from its marker, its sends not read yet: an address whose key was shown is never handed out
+        if !Self.isFake, unread.contains(vault.raw) { return .unreachable }
         guard owner == account else { return .signedOut }
         // the last address's key is on chain and nothing follows it: never handed out again (owner, 2026-12-14)
-        if addressesLeft(wait) == 0 { return .usedUp }
-        guard let address = rules[currentIndex(wait)].address else { return .signedOut }
+        if addressesLeft(vault) == 0 { return .usedUp }
+        guard let address = rules[currentIndex(vault)].address else { return .signedOut }
         // known before anything goes there: its send is never just "Sent"
         if ruleAddresses.insert(address.lowercased()).inserted { save() }
         return .address(address)
@@ -206,7 +307,11 @@ final class WaitingPeriodManager: ObservableObject {
     private func save() {
         guard let account else { return }
         let defaults = UserDefaults.standard
-        defaults.set(waits, forKey: Self.waitsKey(account))
+        let saved = Saved(open: vaults.map(\.raw), closed: closed.map(\.raw),
+                          closedAt: Dictionary(closedAt.map { ("\($0.key)", $0.value) }, uniquingKeysWith: { first, _ in first }),
+                          deleted: Array(deleted), owedMarkers: Array(owedMarkers), owedSetups: Array(owedSetups),
+                          safeFirst: Array(safeFirst), unread: Array(unread))
+        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.vaultsKey(account)) }
         SavedList.save(holds, keeping: unreadableHolds, key: Self.holdsKey(account))
         defaults.set(seenCoins, forKey: Self.coinsKey(account))
         defaults.set(current, forKey: Self.currentKey(account))
@@ -215,12 +320,14 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     static func removeAllData(forWalletAddress address: String) {
+        removeGeneration(forWalletAddress: address)
         if let data = UserDefaults.standard.data(forKey: holdsKey(address)), let holds = SavedList.decodeEach(Hold.self, from: data)?.items {
             let ids = holds.map { reminderId($0.txId) }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
-        for key in [waitsKey(address), holdsKey(address), holdsKey(address) + "_unreadable", lookedKey(address), coinsKey(address), currentKey(address), lookUpKey(address), addressesKey(address)] {
+        for key in [vaultsKey(address), holdsKey(address), holdsKey(address) + "_unreadable", coinsKey(address), currentKey(address), lookUpKey(address),
+                    addressesKey(address)] + oldKeys(address) {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
@@ -234,36 +341,80 @@ final class WaitingPeriodManager: ObservableObject {
     static var isComingSoon: Bool { AppSettings.activeNetwork == .mainnet }
 
     /// Someone who tried one before still has Kaspa in it, or may have: it's shown to them, to send or take out.
-    var hasKaspaUnderRules: Bool { !waiting.isEmpty || waits.contains { balances[$0] != 0 } }
+    var hasKaspaUnderRules: Bool { !waiting.isEmpty || vaults.contains { balances[$0] != 0 } || closed.contains { (balances[$0] ?? 0) > 0 } }
+
+    /// What the closed vaults hold: Kaspa sent to one after it was closed (owner, 2026-12-15).
+    var closedSompi: UInt64 { closed.reduce(UInt64(0)) { $0.addingSaturated(balances[$1] ?? 0) } }
 
     /// Everything under a rule, on hold or not.
     var totalSompi: UInt64 {
         balances.values.reduce(UInt64(0)) { $0.addingSaturated($1) }.addingSaturated(waiting.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) })
     }
 
-    func add(wait: Int) {
-        load()
-        guard WaitingPeriod.isValid(wait), !waits.contains(wait) else { return }
-        waits = (waits + [wait]).sorted()
-        save()
-        Task {
-            _ = await chain(wait)
-            await PushNotificationManager.shared.updateWatchedAddresses()
-            // a wait picked on the wheel goes in the vault's record, so the words find it: once the deposit has gone
-            // (its coin is reserved before this; `run` tries again on every opening if this fails)
-            guard let owner = account, let keys = VaultRecovery.keys(account: owner),
-                  VaultRecovery.needsRecord(account: owner, waits: waits) else { return }
-            try? await Task.sleep(nanoseconds: 20_000_000_000)
-            guard owner == account else { return }
-            recordTriedAt = Date()
-            try? await VaultRecovery.record(keys: keys, waits: waits)
+    /// What's on all of a vault's addresses handed out so far, and a few past them, and on its withdrawals: nil when no node
+    /// answered.
+    private func holdsNow(_ vault: VaultID) async -> UInt64? {
+        let rules = await chain(vault)
+        guard !rules.isEmpty else { return nil }
+        let addresses = rules.prefix(currentIndex(vault) + 6).compactMap(\.address) + waiting.filter { $0.vault == vault }.map(\.address)
+        var total: UInt64 = 0
+        for start in stride(from: 0, to: addresses.count, by: 100) {
+            guard let coins = try? await ChatService.shared.nodeAnsweredUtxos(Array(addresses[start..<min(start + 100, addresses.count)])) else { return nil }
+            total = coins.filter { $0.isPlainSpendable }.reduce(total) { $0.addingSaturated($1.amount) }
         }
+        return total
     }
 
-    /// Off the list; only with nothing under it.
-    func remove(wait: Int) {
-        guard (balances[wait] ?? 1) == 0, !holds.contains(where: { $0.wait == wait && $0.end == nil }), !lookUp.keys.contains(where: { $0.hasPrefix("\(wait):") }) else { return }
-        waits.removeAll { $0 == wait }
+    private func markClosed(_ vault: VaultID) {
+        vaults.removeAll { $0 == vault }
+        if !closed.contains(vault) { closed.insert(vault, at: 0) }
+        if closedAt[vault.raw] == nil { closedAt[vault.raw] = Date() }
+        balances[vault] = balances[vault] ?? 0
+        markersInOrderAt[vault.generation] = nil
+        save()
+    }
+
+    /// A closed vault off this phone for good: its marker coin is owed back, and the last of its setup takes the setup with it
+    /// (its Recovery Phrase, Trusted Address and data coins) unless its Safe Address still holds Kaspa.
+    private func forgetVault(_ vault: VaultID, isLast: Bool, safeHolds: UInt64) {
+        closed.removeAll { $0 == vault }
+        closedAt[vault.raw] = nil
+        balances[vault] = nil
+        chains[vault] = nil
+        histories[vault] = nil
+        current["\(vault.raw)"] = nil
+        lookUp = lookUp.filter { !$0.key.hasPrefix("\(vault.raw):") }
+        seenCoins = seenCoins.filter { !$0.value.hasPrefix("\(vault.raw):") }
+        deleted.insert(vault.raw)
+        owedMarkers.insert(vault.raw)
+        if isLast {
+            if safeHolds > 0 { safeFirst.insert(vault.generation) } else { release(vault.generation) }
+        }
+        save()
+    }
+
+    /// What one setup's Safe Address holds; nil when no node answered.
+    private func safeHeld(_ setup: Int) async -> UInt64? {
+        guard let keys = keys(setup), let root = CovenantKeys.root(),
+              let safe = VaultRecovery.safeAddress(keys: keys, root: root, generation: setup) else { return 0 }
+        return (try? await ChatService.shared.nodeAnsweredUtxos([safe]))?.filter { $0.isPlainSpendable && $0.amount >= 1_000_000 }
+            .reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+    }
+
+    /// A setup with no vault left, open or closed: its keys go from this phone and its coins come back (`settleReturns`). The
+    /// next vault begins another setup, with new addresses and streams: nothing links the two.
+    private func release(_ setup: Int) {
+        guard let owner = account else { return }
+        owedSetups.insert(setup)
+        safeFirst.remove(setup)
+        owedMarkers = owedMarkers.filter { VaultID(raw: $0).generation != setup }
+        VaultRecovery.forget(account: owner, generation: setup)
+        if setup == generation {
+            VaultRecovery.setGeneration(setup + 1, account: owner)
+            needsBackup = false
+            missingSince = nil
+            dataSentAt = [:]
+        }
         save()
     }
 
@@ -299,17 +450,17 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// The rule to spend from and its coins, without those just spent or the specks anyone can send there. Kaspa is under
     /// one rule at a time but for a moment after a spend; then the one holding the most.
-    private func source(_ wait: Int) async throws -> (rule: WaitingPeriod, coins: [UTXO], isAll: Bool)? {
-        let rules = await chain(wait)
+    private func source(_ vault: VaultID) async throws -> (rule: WaitingPeriod, coins: [UTXO], isAll: Bool)? {
+        let rules = await chain(vault)
         guard !rules.isEmpty else { throw Failure.signedOut }
         if Self.isFake {
-            let rule = rules[currentIndex(wait)]
+            let rule = rules[currentIndex(vault)]
             return (rule, [UTXO(address: rule.address ?? "", outpoint: .init(transactionId: String(repeating: "ab", count: 32), index: 0), amount: 10_000_000_000,
                                 scriptPublicKey: rule.lockingScript, blockDaaScore: 1, isCoinbase: false)], true)
         }
         var byAddress: [String: WaitingPeriod] = [:]
         // keyed lowercased, as `UTXOsByAddress.group` names them (audit 2026-12-10-6 MO7)
-        for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
+        for rule in rules.prefix(currentIndex(vault) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
         // only the backup server answered: say so, never "not enough" (audit 2026-12-08-2 L21), told by the read itself
         // (2026-12-08-5 L26)
         let read = try await ChatService.shared.nodeAnsweredUtxos(Array(byAddress.keys))
@@ -322,10 +473,10 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     /// The transaction a send would be, and what it pays the network. `amount` nil is everything one send can carry.
-    func quote(_ wait: Int, amount: UInt64?, to address: String) async throws -> (amount: UInt64, fee: UInt64) {
+    func quote(_ vault: VaultID, amount: UInt64?, to address: String) async throws -> (amount: UInt64, fee: UInt64) {
         load()
         guard let root = CovenantKeys.root() else { throw Failure.signedOut }
-        guard let source = try await source(wait) else { throw WaitingPeriod.Failure.notEnough }
+        guard let source = try await source(vault) else { throw WaitingPeriod.Failure.notEnough }
         let transaction = try source.rule.start(amount: amount, to: address, coins: source.coins, root: root)
         return (transaction.outputs[0].value, Self.fee(of: transaction, coins: source.coins))
     }
@@ -338,10 +489,10 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     /// Puts it on hold. Saved before it goes: whatever happens next, K knows where the Kaspa is.
-    func start(_ wait: Int, amount: UInt64, to address: String, name: String?, expectedFee: UInt64?) async throws -> Hold {
+    func start(_ vault: VaultID, amount: UInt64, to address: String, name: String?, expectedFee: UInt64?) async throws -> Hold {
         load()
         guard let root = CovenantKeys.root(), let owner = account else { throw Failure.signedOut }
-        guard let source = try await source(wait) else { throw WaitingPeriod.Failure.notEnough }
+        guard let source = try await source(vault) else { throw WaitingPeriod.Failure.notEnough }
         let rule = source.rule
         let coins = source.coins
         guard owner == account, let holdAddress = rule.holdAddress(for: address) else { throw Failure.signedOut }
@@ -351,7 +502,7 @@ final class WaitingPeriodManager: ObservableObject {
         let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
         let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
         // unsure until the node has answered: K closed in between can't tell
-        var hold = Hold(txId: txId, wait: wait, index: rule.index, address: holdAddress, to: address.lowercased(), name: name, sompi: transaction.outputs[0].value, startedAt: Date(),
+        var hold = Hold(txId: txId, wait: vault.wait, vaultRaw: vault.raw, index: rule.index, address: holdAddress, to: address.lowercased(), name: name, sompi: transaction.outputs[0].value, startedAt: Date(),
                         isUnsure: !Self.isFake, spent: spent)
         holds.removeAll { $0.txId == txId }
         holds.append(hold)
@@ -359,7 +510,7 @@ final class WaitingPeriodManager: ObservableObject {
         if !Self.isFake { save() }
         if Self.isFake { return hold }
         // its key is about to be seen: nothing goes there any more, whatever becomes of this
-        advance(wait, to: rule.index + 1)
+        advance(vault, to: rule.index + 1)
         do {
             // never into a node's orphan pool, and an unknown outcome remembers its coins: Kaspa leaves here
             // (audit 2026-12-10-2 L7)
@@ -380,9 +531,9 @@ final class WaitingPeriodManager: ObservableObject {
         guard owner == account else { return hold }
         hold.isUnsure = false
         update(txId) { $0.isUnsure = false }
-        if let held = balances[wait] {
+        if let held = balances[vault] {
             let left = Self.fee(of: transaction, coins: coins).addingSaturated(hold.sompi)
-            balances[wait] = held > left ? held - left : 0
+            balances[vault] = held > left ? held - left : 0
         }
         remind(about: hold)
         startLoop()
@@ -407,104 +558,46 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     private func rule(of hold: Hold) async -> WaitingPeriod? {
-        let rules = await chain(hold.wait)
+        guard let vault = hold.vault else { return nil }
+        let rules = await chain(vault)
         return rules.indices.contains(hold.index) ? rules[hold.index] : nil
     }
 
-    /// To the Safe Address, signed by the Recovery Phrase typed in (never kept): the account's words can't cancel.
-    func cancel(_ hold: Hold, recoveryWords: [String]) async throws {
-        load()
-        guard let owner = account, let rule = await rule(of: hold) else { throw Failure.signedOut }
-        guard let keys = VaultRecovery.keys(account: owner),
-              let key = VaultRecovery.recoveryKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
-        guard busy.insert(hold.txId).inserted else { return }
-        defer { busy.remove(hold.txId) }
-        guard let coin = try await coin(of: hold), owner == account else {
-            await refresh()
-            throw Failure.gone
-        }
-        // it leaves the vault: an unknown outcome remembers its coin
-        let txId = try await submit(try rule.cancel(coin, for: hold.to, recoveryKey: key), leaves: true)
-        guard owner == account else { return }
-        close(hold.txId, .cancelled, txId)
-    }
-
-    /// Everything in the vault to the Safe Address, signed by the Recovery Phrase typed in: what to do the moment a
-    /// withdrawal you didn't start shows up, or the account's words may have leaked. Withdrawals on hold are cancelled
-    /// too. Returns what was swept, in sompi.
-    @discardableResult
-    func sweep(_ wait: Int, recoveryWords: [String]) async throws -> UInt64 {
-        load()
-        guard let owner = account else { throw Failure.signedOut }
-        guard let keys = VaultRecovery.keys(account: owner),
-              let key = VaultRecovery.recoveryKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
-        var swept: UInt64 = 0
-        // the holds first: each is a coin of its own
-        for hold in waiting where hold.wait == wait && !busy.contains(hold.txId) {
-            guard owner == account else { break }
-            if (try? await cancel(hold, recoveryWords: recoveryWords)) != nil { swept = swept.addingSaturated(hold.sompi) }
-        }
-        let rules = await chain(wait)
-        guard owner == account, !rules.isEmpty else { throw Failure.signedOut }
-        // every rule up to just past the current one: what isn't held at the current one (more coins than a spend takes,
-        // something added late) is on one before it
-        var byAddress: [String: WaitingPeriod] = [:]
-        for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
-        let read = try await ChatService.shared.nodeAnsweredUtxos(Array(byAddress.keys))
-        guard owner == account else { throw Failure.signedOut }
-        let coins = read.filter { $0.isPlainSpendable && $0.amount >= 1_000_000 }
-        for (address, found) in UTXOsByAddress.group(coins, asked: Array(byAddress.keys)) {
-            guard let rule = byAddress[address], !found.isEmpty else { continue }
-            // eight coins a spend, as many spends as it takes
-            var left = found.sorted { $0.amount > $1.amount }
-            while !left.isEmpty, owner == account {
-                let batch = Array(left.prefix(WaitingPeriod.maxCoins))
-                left.removeFirst(batch.count)
-                let transaction = try rule.recover(batch, recoveryKey: key)
-                let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
-                spentHere.formUnion(spent)
-                _ = try await submit(transaction, leaves: true)
-                swept = swept.addingSaturated(transaction.outputs.first?.value ?? 0)
-            }
-        }
-        guard owner == account else { return swept }
-        balances[wait] = 0
-        save()
-        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
-        return swept
-    }
-
-    /// The Safe Address of this account's vaults, once a Recovery Phrase was made.
+    /// The Safe Address of this account's vaults, once a Recovery Phrase and a Trusted Address were picked.
     var safeAddress: String? {
-        VaultRecovery.keys(account: account ?? WalletManager.shared.currentWallet?.publicAddress).flatMap { VaultRecovery.safeAddress(safeKey: $0.safe) }
+        guard let keys = VaultRecovery.keys(account: account ?? WalletManager.shared.currentWallet?.publicAddress),
+              let root = CovenantKeys.root() else { return nil }
+        return VaultRecovery.safeAddress(keys: keys, root: root, generation: generation)
     }
 
-    /// Everything on the Safe Address to `destination`, signed with the Recovery Phrase's Safe Address key (typed in, never
-    /// kept). Returns the transaction id.
-    func moveFromSafe(to destination: String, recoveryWords: [String]) async throws -> String {
-        load()
-        guard let owner = account, let keys = VaultRecovery.keys(account: owner), let safe = VaultRecovery.safeAddress(safeKey: keys.safe) else {
-            throw Failure.signedOut
+    /// One vault's Trusted Address: its setup's.
+    func trustedAddress(of vault: VaultID?) -> String? {
+        vault.flatMap { keys($0.generation) }.flatMap { KaspaAddress.address(fromScriptPublicKey: $0.trusted, hrp: KachatNamesService.addressPrefix) }
+    }
+
+    /// Where I Lost My Recovery Phrase takes everything (owner, 2026-12-15).
+    var trustedAddress: String? {
+        VaultRecovery.keys(account: account ?? WalletManager.shared.currentWallet?.publicAddress)
+            .flatMap { KaspaAddress.address(fromScriptPublicKey: $0.trusted, hrp: KachatNamesService.addressPrefix) }
+    }
+
+    /// After I Lost My Recovery Phrase took everything: this setup's vaults are closed, and the next Timed Vault asks for a new
+    /// Recovery Phrase and Trusted Address. The old ones stay backed up on chain until they're deleted, so Kaspa sent to one
+    /// later can still go to its Trusted Address (owner, 2026-12-15).
+    private func beginNextSetup() {
+        guard let owner = account else { return }
+        let setup = generation
+        for vault in vaults where vault.generation == setup { markClosed(vault) }
+        if all.contains(where: { $0.generation == setup }) {
+            VaultRecovery.setGeneration(setup + 1, account: owner)
+            needsBackup = false
+            missingSince = nil
+            dataSentAt = [:]
+            save()
+        } else {
+            release(setup)
         }
-        guard let key = VaultRecovery.safeKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
-        guard KaspaAddress.isValidOnActiveNetwork(destination) else { throw KasiaError.invalidAddress }
-        let coins = try await ChatService.shared.nodeAnsweredUtxos([safe]).filter { $0.isPlainSpendable }
-        guard owner == account else { throw Failure.signedOut }
-        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        guard total > WaitingPeriod.minimumSompi else { throw WaitingPeriod.Failure.notEnough }
-        let redeem = WaitingPeriod.safeRedeem(safeKey: keys.safe)
-        let score = await NodePoolService.shared.currentVirtualDaaScore()
-        // everything: a first build learns the fee, the second sends all but it, with no change
-        func build(_ amount: UInt64) throws -> KaspaRpcTransaction {
-            try KasiaTransactionBuilder.buildPlainTransferTx(from: safe, to: destination, amount: amount, senderPrivateKey: key, utxos: coins,
-                                                             manualUtxos: coins, virtualDaaScore: score, senderRedeemScript: redeem)
-        }
-        let probe = try build(total - 1_000_000)
-        let fee = total - probe.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
-        let transaction = try build(total - fee)
-        let txId = try await submit(transaction, leaves: true)
-        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
-        return txId
+        objectWillChange.send()
     }
 
     /// The addresses a withdrawal would be spent from (each vault's current rule and the one after it), for the push
@@ -512,9 +605,9 @@ final class WaitingPeriodManager: ObservableObject {
     func pushAddresses() -> [String] {
         guard let owner = account ?? WalletManager.shared.currentWallet?.publicAddress, owner == account else { return [] }
         var addresses: [String] = []
-        for wait in waits {
-            guard let rules = chains[wait], !rules.isEmpty else { continue }
-            let at = currentIndex(wait)
+        for vault in vaults + closed.filter({ (balances[$0] ?? 0) > 0 }) {
+            guard let rules = chains[vault], !rules.isEmpty else { continue }
+            let at = currentIndex(vault)
             for rule in rules[at..<min(at + 2, rules.count)] { if let address = rule.address { addresses.append(address.lowercased()) } }
         }
         return Array(addresses.prefix(24))
@@ -616,22 +709,27 @@ final class WaitingPeriodManager: ObservableObject {
     func refresh() async {
         load()
         if Self.isFake {
-            balances = Dictionary(uniqueKeysWithValues: waits.map { ($0, 10_000_000_000) })
+            balances = Dictionary(all.map { ($0, isClosed($0) ? 500_000_000 : 10_000_000_000) }, uniquingKeysWith: { first, _ in first })
             return
         }
-        guard let owner = account, !waits.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
+        guard let owner = account, !all.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
+        // the closed ones once an hour, and whenever their list shows or one holds something
+        let readsClosed = showsClosed || Date().timeIntervalSince(closedReadAt ?? .distantPast) > 3600
+        let watched = vaults + closed.filter { vault in
+            readsClosed || (balances[vault] ?? 0) > 0 || holds.contains { $0.vault == vault && $0.end == nil }
+        }
         // every rule up to the current one, and a few past it: another phone may have gone on
         var ruleAt: [String: WaitingPeriod] = [:]
         var nearest: Set<String> = []
         var used = ruleAddresses
-        for wait in waits {
-            let rules = await chain(wait)
+        for vault in watched {
+            let rules = await chain(vault)
             guard owner == account, !rules.isEmpty else { return }
-            for rule in rules.prefix(currentIndex(wait) + 6) {
+            for rule in rules.prefix(currentIndex(vault) + 6) {
                 guard let address = rule.address else { continue }
                 ruleAt[address] = rule
-                if rule.index <= currentIndex(wait) { used.insert(address.lowercased()) }
-                if rule.index >= currentIndex(wait), rule.index < currentIndex(wait) + 2 { nearest.insert(address) }
+                if rule.index <= currentIndex(vault) { used.insert(address.lowercased()) }
+                if rule.index >= currentIndex(vault), rule.index < currentIndex(vault) + 2 { nearest.insert(address) }
             }
         }
         if used != ruleAddresses {
@@ -643,7 +741,7 @@ final class WaitingPeriodManager: ObservableObject {
         var asked = Set(ruleAt.keys).union(holdAddresses)
         guard !asked.isEmpty else { return }
         let all: [UTXO]
-        // Only some addresses read (the fallback below): a wait none of whose coins were seen is
+        // Only some addresses read (the fallback below): a vault none of whose coins were seen is
         // unknown, never 0, since 0 is what allows Remove (audit 2026-12-10-2 L6).
         var partial = false
         if let found = try? await NodePoolService.shared.getUtxosByAddresses(Array(asked), allowRestFallback: false) {
@@ -667,29 +765,31 @@ final class WaitingPeriodManager: ObservableObject {
             all = found.utxos
         }
         guard owner == account else { return }
-        let askedPlaces = Set(ruleAt.filter { asked.contains($0.key) }.map { "\($0.value.wait):\($0.value.index)" })
-        var held: [Int: UInt64] = [:]
+        let askedPlaces = Set(ruleAt.filter { asked.contains($0.key) }.map { "\($0.value.vault.raw):\($0.value.index)" })
+        var held: [VaultID: UInt64] = [:]
         var coins: [String: String] = [:]
         var stale: [(rule: WaitingPeriod, coins: [UTXO])] = []
         // by the address each coin was read for: the node pool can leave a coin's own address empty (audit 2026-12-10-6 MO7)
         let ruleAtLowered = Dictionary(ruleAt.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
         for (address, found) in UTXOsByAddress.group(all.filter({ $0.covenantId == nil }), asked: Array(asked)) {
             guard let rule = ruleAtLowered[address] else { continue }
-            for coin in found { coins[Self.name(coin)] = "\(rule.wait):\(rule.index)" }
+            for coin in found { coins[Self.name(coin)] = "\(rule.vault.raw):\(rule.index)" }
             let real = found.filter { $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
             guard !real.isEmpty else { continue }
-            held[rule.wait] = real.reduce(held[rule.wait] ?? 0) { $0.addingSaturated($1.amount) }
-            if rule.index > currentIndex(rule.wait) { advance(rule.wait, to: rule.index) }
+            held[rule.vault] = real.reduce(held[rule.vault] ?? 0) { $0.addingSaturated($1.amount) }
+            if rule.index > currentIndex(rule.vault) { advance(rule.vault, to: rule.index) }
             stale.append((rule, real))
         }
-        for wait in waits where held[wait] == nil {
+        for vault in watched where held[vault] == nil {
             if partial {
                 // as it was, or unknown (L6)
-                if let known = balances[wait] { held[wait] = known }
+                if let known = balances[vault] { held[vault] = known }
             } else {
-                held[wait] = 0
+                held[vault] = 0
             }
         }
+        for vault in self.all where !watched.contains(vault) { held[vault] = balances[vault] }
+        if readsClosed, !partial { closedReadAt = Date() }
         if held != balances { balances = held }
         // gone, and not by a spend from here: looked up until the spend is found
         for (name, place) in seenCoins where coins[name] == nil && askedPlaces.contains(place) && !spentHere.contains(name) {
@@ -729,31 +829,32 @@ final class WaitingPeriodManager: ObservableObject {
         await lookUpSpent(coins)
         guard owner == account else { return }
         // nothing where Kaspa should be: another phone may be further along than the few rules looked at
-        for wait in waits where held[wait] == 0 && Date().timeIntervalSince(followedAt[wait] ?? .distantPast) > 600 {
-            followedAt[wait] = Date()
-            await follow(wait, from: currentIndex(wait), coins: coins)
+        for vault in watched where held[vault] == 0 && Date().timeIntervalSince(followedAt[vault] ?? .distantPast) > 600 {
+            followedAt[vault] = Date()
+            await follow(vault, from: currentIndex(vault), coins: coins)
             guard owner == account else { return }
         }
-        for (rule, coins) in stale where rule.index < currentIndex(rule.wait) { await moveOn(rule, coins) }
+        for (rule, coins) in stale where rule.index < currentIndex(rule.vault) { await moveOn(rule, coins) }
     }
 
     private func note(_ key: String) { if lookUp[key] == nil { lookUp[key] = Date() } }
 
     private func lookUpSpent(_ coins: [String: String]) async {
         let owner = account
-        var namesAt: [[Int]: [(key: String, name: String)]] = [:]
+        struct Place: Hashable { let vault: VaultID; let index: Int }
+        var namesAt: [Place: [(key: String, name: String)]] = [:]
         for key in lookUp.keys {
             let parts = key.split(separator: ":").map(String.init)
-            guard parts.count >= 2, let wait = Int(parts[0]), let index = Int(parts[1]) else {
+            guard parts.count >= 2, let raw = Int(parts[0]), let index = Int(parts[1]), all.contains(VaultID(raw: raw)) else {
                 lookUp[key] = nil
                 continue
             }
             let name = parts.count == 4 ? "\(parts[2]):\(parts[3])" : ""
             // back on the node: the one asked before was behind
-            if !name.isEmpty, coins[name] != nil { lookUp[key] = nil } else { namesAt[[wait, index], default: []].append((key, name)) }
+            if !name.isEmpty, coins[name] != nil { lookUp[key] = nil } else { namesAt[Place(vault: VaultID(raw: raw), index: index), default: []].append((key, name)) }
         }
         for (place, entries) in namesAt {
-            let found = await read(wait: place[0], index: place[1], isNews: true)
+            let found = await read(vault: place.vault, index: place.index, isNews: true)
             guard owner == account else { return }
             guard let found else { continue }
             var isNew = false
@@ -766,7 +867,7 @@ final class WaitingPeriodManager: ObservableObject {
                     lookUp[entry.key] = nil
                 }
             }
-            if isNew, !found.spent.isEmpty { await follow(place[0], from: place[1] + 1, coins: coins) }
+            if isNew, !found.spent.isEmpty { await follow(place.vault, from: place.index + 1, coins: coins) }
             guard owner == account else { return }
             save()
         }
@@ -774,16 +875,16 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// Along the chain for as long as each rule has been spent from. Something received and not spent that the node doesn't
     /// have was spent a moment ago: looked up again.
-    private func follow(_ wait: Int, from start: Int, coins: [String: String]) async {
+    private func follow(_ vault: VaultID, from start: Int, coins: [String: String]) async {
         let owner = account
         for index in start..<max(start, WaitingPeriod.chainLength) {
-            let found = await read(wait: wait, index: index, isNews: true)
+            let found = await read(vault: vault, index: index, isNews: true)
             guard owner == account else { return }
             guard let found else {
-                if index > start { note("\(wait):\(index)") }
+                if index > start { note("\(vault.raw):\(index)") }
                 return
             }
-            for name in found.received.subtracting(found.spent).subtracting(spentHere) where coins[name] == nil { note("\(wait):\(index):\(name)") }
+            for name in found.received.subtracting(found.spent).subtracting(spentHere) where coins[name] == nil { note("\(vault.raw):\(index):\(name)") }
             if found.spent.isEmpty { return }
         }
     }
@@ -791,7 +892,7 @@ final class WaitingPeriodManager: ObservableObject {
     /// Kaspa on an address whose key has been shown (more coins than one send could take, a cancelled send that came back
     /// after another had gone, something added late) goes along to the next, with no wait.
     private func moveOn(_ rule: WaitingPeriod, _ coins: [UTXO]) async {
-        guard let owner = account, let root = CovenantKeys.root() else { return }
+        guard !isActing, let owner = account, let root = CovenantKeys.root() else { return }
         // never a coin another refresh or a send is already spending from here (audit 2026-12-07 L20)
         // never coins only the REST API listed: it can't say whether one is still there (audit 2026-12-08-2 L21)
         let free = ChatService.shared.unreservedUtxos(coins).filter { $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
@@ -810,6 +911,13 @@ final class WaitingPeriodManager: ObservableObject {
             for name in spent { movedAt[name] = Date() }
             _ = try await submit(transaction, leaves: false)
             AppLog.log("[Rules] moved %d coins on from rule %d", spent.count, rule.index)
+            let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+            GlobalNotificationCenter.shared.record(
+                id: "vault-moved-\(txId)", source: .wallet, title: AppLocalization.string("Moved Within Your Timed Vault"),
+                body: String(format: AppLocalization.string("%1$@ arrived at an address your vault had already used, so K moved it to the vault's next one. The network fee was %2$@."),
+                             WaitingPeriodText.amount(transaction.outputs.first?.value ?? 0), WaitingPeriodText.amount(Self.fee(of: transaction, coins: free))),
+                timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget
+            )
         } catch {
             if owner == account, !(error is SendOutcomeUnknownError) { spentHere.subtract(added) }
             AppLog.log("[Rules] moving on: %@", error.localizedDescription)
@@ -827,7 +935,9 @@ final class WaitingPeriodManager: ObservableObject {
         if let spend {
             let went = spend.outputs.first?.scriptPublicKeyAddress?.lowercased()
             // a 0 block time is now, never 1970 (audit 2026-12-08-6 M8)
-            finish(hold.txId, went == hold.to ? .sent : .cancelled, spend.transactionId.lowercased(), at: GiftRequestManager.when(spend))
+            let end: Hold.End = went == hold.to ? .sent
+                : (went == trustedAddress(of: hold.vault)?.lowercased() || hold.pending == .escaped) ? .escaped : .cancelled
+            finish(hold.txId, end, spend.transactionId.lowercased(), at: GiftRequestManager.when(spend))
         } else if hold.score == nil, history.transactions.count < 1_000, !history.transactions.contains(where: { $0.transactionId.lowercased() == hold.txId }),
                   Date().timeIntervalSince(hold.startedAt) > 30 * 60 {
             // it never got there: no node ever showed it either (one that did, and a history that's behind, is still a send)
@@ -837,9 +947,9 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// One rule's history: the coins it received and the ones spent from it. The sends it started that this phone didn't are
     /// put on the list. Nil when it couldn't be read.
-    private func read(wait: Int, index: Int, isNews: Bool) async -> (received: Set<String>, spent: Set<String>)? {
+    private func read(vault: VaultID, index: Int, isNews: Bool) async -> (received: Set<String>, spent: Set<String>)? {
         guard let owner = account else { return nil }
-        let rules = await chain(wait)
+        let rules = await chain(vault)
         guard rules.indices.contains(index), let address = rules[index].address else { return nil }
         let rule = rules[index]
         let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 2_000)
@@ -862,7 +972,7 @@ final class WaitingPeriodManager: ObservableObject {
                   output.scriptPublicKeyAddress?.lowercased() == holdAddress else { continue }
             // a 0 block time is now, never 1970: dated 1970 it read as already over and never warned (audit 2026-12-08-6 M8)
             let at = GiftRequestManager.when(tx)
-            let hold = Hold(txId: tx.transactionId.lowercased(), wait: wait, index: index, address: holdAddress, to: to, sompi: output.amount, startedAt: at)
+            let hold = Hold(txId: tx.transactionId.lowercased(), wait: vault.wait, vaultRaw: vault.raw, index: index, address: holdAddress, to: to, sompi: output.amount, startedAt: at)
             holds.append(hold)
             save()
             if hold.leavesAt > Date() {
@@ -870,28 +980,15 @@ final class WaitingPeriodManager: ObservableObject {
                 if isNews { warn(about: hold) }
             }
         }
-        if !spent.isEmpty { advance(wait, to: index + 1) }
+        if !spent.isEmpty { advance(vault, to: index + 1) }
         return (received, spent)
     }
 
-    /// Once per account on this phone: which waits were ever used, how far along each is, and the sends they started.
-    private func discover() async {
-        guard let owner = account else { return }
-        // the waits K offered as buttons, then any the vault's record names (a wait picked on the wheel)
-        let recorded = VaultRecovery.recordedWaits(account: owner).filter { !WaitingPeriod.choices.contains($0) }
-        for wait in WaitingPeriod.choices + recorded {
-            guard await discover(wait, adds: true), owner == account else { return }
-        }
-        UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
-        // a wait never used holds nothing: its 1,000 rules leave memory, made again by `chain` if it's ever asked for
-        // (audit 2026-12-10 L9: all 6,000 stayed while Waiting Period is Coming Soon)
-        chains = chains.filter { entry in waits.contains(entry.key) || holds.contains { $0.wait == entry.key && $0.end == nil } }
-    }
-
-    /// False when it couldn't be read to the end.
-    private func discover(_ wait: Int, adds: Bool) async -> Bool {
+    /// How far along a vault found again is, and the sends it started, from its addresses' histories. False when they couldn't
+    /// be read to the end.
+    private func discover(_ vault: VaultID) async -> Bool {
         guard let owner = account else { return false }
-        let rules = await chain(wait)
+        let rules = await chain(vault)
         guard owner == account, !rules.isEmpty else { return false }
         var from = 0
         // a hundred at a time, on while the last of them still show something
@@ -902,12 +999,8 @@ final class WaitingPeriodManager: ObservableObject {
             guard let active = await AddressActivityService.lastActivity(for: Array(indexOf.keys)), owner == account else { return false }
             let used = active.keys.compactMap { indexOf[$0.lowercased()] }.sorted()
             for index in used {
-                guard await read(wait: wait, index: index, isNews: false) != nil, owner == account else { return false }
-                advance(wait, to: index)
-            }
-            if !used.isEmpty, !waits.contains(wait), adds || holds.contains(where: { $0.wait == wait && $0.end == nil }) {
-                waits = (waits + [wait]).sorted()
-                save()
+                guard await read(vault: vault, index: index, isNews: false) != nil, owner == account else { return false }
+                advance(vault, to: index)
             }
             guard let last = used.last, last >= from + window.count - 20 else { break }
             from += window.count
@@ -919,31 +1012,34 @@ final class WaitingPeriodManager: ObservableObject {
     func run() async {
         load()
         if Self.isFake {
-            waits = [600, 86_400]
+            vaults = [VaultID(generation: 0, slot: 0, nonce: 1, wait: 600), VaultID(generation: 0, slot: 1, nonce: 1, wait: 86_400)]
+            closed = [VaultID(generation: 0, slot: 2, nonce: 1, wait: 259_200)]
             return await refresh()
         }
         // one left running for the account before never holds this one up
-        guard let owner = account, runningFor != owner else { return }
+        guard let owner = account, runningFor != owner, !isActing else { return }
         runningFor = owner
         defer { if runningFor == owner { runningFor = nil } }
-        // the vault's Recovery Phrase public key, found again from the words (its sealed record on chain): read at most
-        // once an hour while there's none, since an account with no vault has none to find
-        if VaultRecovery.keys(account: owner) == nil {
-            guard Date().timeIntervalSince(restoreTriedAt[owner] ?? .distantPast) > 3600 else { return }
-            restoreTriedAt[owner] = Date()
-            guard await VaultRecovery.restore() == true, owner == account else { return }
-            chains = [:]
+        if !owedMarkers.isEmpty || !owedSetups.isEmpty || !safeFirst.isEmpty { await settleReturns() }
+        guard owner == account else { return }
+        // no setup on this phone: the account's data coins bring every vault back from the UTXO set alone (owner, 2026-12-15).
+        // One read an hour for an account with none; five minutes after one no node answered
+        if VaultRecovery.setups(account: owner).isEmpty {
+            guard !Self.isComingSoon, Date() >= (dataRestoreTriedAt[owner] ?? .distantPast) else { return }
+            dataRestoreTriedAt[owner] = Date().addingTimeInterval(300)
+            guard let found = try? await restoreFromData(), owner == account else { return }
+            if !found { dataRestoreTriedAt[owner] = Date().addingTimeInterval(3600) }
         }
-        if !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)) { await discover() }
-        guard owner == account, !waits.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
-        // the recovery key's record not on chain yet (no Kaspa on the Chatting Address when the vault was made): again
-        // also when a wait picked on the wheel isn't in it yet: without it the words couldn't find that vault
-        if let keys = VaultRecovery.keys(account: owner), VaultRecovery.needsRecord(account: owner, waits: waits),
-           Date().timeIntervalSince(recordTriedAt ?? .distantPast) > 600 {
-            recordTriedAt = Date()
-            try? await VaultRecovery.record(keys: keys, waits: waits)
-            guard owner == account else { return }
+        guard owner == account, !all.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
+        for vault in all where unread.contains(vault.raw) {
+            guard await discover(vault), owner == account else { break }
+            unread.remove(vault.raw)
+            save()
         }
+        guard owner == account else { return }
+        // a closed vault's marker not moved yet: again. One missing is said, never paid for by itself
+        await checkBackup()
+        guard owner == account else { return }
         await refresh()
         await letThrough()
         guard owner == account else { return }
@@ -953,7 +1049,7 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// With anything under a rule, the network is asked on the shared beat while K is open, every minute or so.
     private func startLoop() {
-        guard loop == nil, !waits.isEmpty else { return }
+        guard loop == nil, !all.isEmpty else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await ForegroundBeat.sleepUntilNextBeat(offset: 3)
@@ -1022,5 +1118,1253 @@ final class WaitingPeriodManager: ObservableObject {
         content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
         content.threadIdentifier = Self.threadId
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "waiting-foreign-\(hold.txId)", content: content, trigger: nil))
+    }
+}
+
+// MARK: - Marker coins (owner, 2026-12-15): a vault found again from the UTXO set alone, open or closed
+
+/// A small coin per vault at one of 32 addresses made from the account's words: 0.2 KAS plus the vault's wait in minutes and
+/// its random number, XORed with a mask from the words, so nobody else reads them. Every node keeps the UTXO set, so the
+/// account's words find which vaults there are with no history. A closed vault keeps its coin where it is: closing is free and
+/// only on this phone (owner, 2026-12-15). For a few hours that day it moved to its slot's closed address, 0.01 KAS smaller:
+/// `closed` still reads those, and nothing makes one.
+/// Each address is quantum resistant (KIP-22: a key behind its hash) until its coin moves. Every setup is a generation of its
+/// own (`WaitingPeriodManager.generation`): new addresses and new masks, so nothing links one setup to the next.
+enum VaultMarker {
+    static let slots = VaultRecovery.maxVaults
+    static let base: UInt64 = 20_000_000
+    static let closeCost: UInt64 = 1_000_000
+
+    static func key(root: Data, generation: Int, slot: Int, closed: Bool) -> Data {
+        CovenantKeys.derive(root, "vault:\(closed ? "closed-mark" : "mark"):\(generation):\(slot)", 32)
+    }
+    static func redeem(root: Data, generation: Int, slot: Int, closed: Bool) -> Data? {
+        WaitingPeriod.publicKey(key(root: root, generation: generation, slot: slot, closed: closed)).map { Data([0x20]) + $0 + Data([0xac]) }
+    }
+    static func address(root: Data, generation: Int, slot: Int, closed: Bool) -> String? {
+        redeem(root: root, generation: generation, slot: slot, closed: closed).flatMap { KachatNamesService.p2shAddress(script: KachatNames.Codec.p2shScript($0)) }
+    }
+    private static func mask(root: Data, generation: Int, slot: Int) -> UInt64 {
+        CovenantKeys.derive(root, "vault:mark-mask:\(generation):\(slot)", 3).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+    }
+    static func amount(_ vault: VaultID, root: Data, closed: Bool) -> UInt64 {
+        let plain = UInt64(vault.nonce) << 16 | UInt64(vault.wait / 60)
+        return base + (plain ^ mask(root: root, generation: vault.generation, slot: vault.slot)) - (closed ? closeCost : 0)
+    }
+    /// The vault a coin of this amount at this slot names; nil when it names none.
+    static func vault(amount: UInt64, root: Data, generation: Int, slot: Int, closed: Bool) -> VaultID? {
+        let full = amount.addingSaturated(closed ? closeCost : 0)
+        guard full >= base, full - base < 1 << 24 else { return nil }
+        let plain = Int((full - base) ^ mask(root: root, generation: generation, slot: slot))
+        guard plain < 1 << 23 else { return nil }
+        let vault = VaultID(generation: generation, slot: slot, nonce: plain >> 16, wait: (plain & 0xffff) * 60)
+        return vault.isValid ? vault : nil
+    }
+}
+
+extension WaitingPeriodManager {
+    /// One of this account's vault addresses: Wallet's Send leaves the Chatting Address out for it.
+    func isVaultAddress(_ address: String) -> Bool { ruleAddresses.contains(address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
+
+    // MARK: One vault's history (owner, 2026-12-15: all its transactions, like any address's)
+
+    /// What one transaction did to a vault.
+    struct VaultMove: Identifiable {
+        enum Kind { case received, started, sent, cancelled, swept, escaped, moved }
+        let tx: KaspaFullTransactionResponse
+        let kind: Kind
+        let sompi: UInt64
+        /// Who a withdrawal is for.
+        var to: String?
+        var id: String { tx.transactionId }
+    }
+
+    /// The last one read while K runs.
+    func knownHistory(of vault: VaultID) -> [VaultMove]? { histories[vault] }
+
+    /// Every transaction of one vault, newest first: across all the addresses its chain has used and its withdrawals on hold.
+    /// `complete` is false when some couldn't be read.
+    func history(of vault: VaultID) async -> (moves: [VaultMove], complete: Bool) {
+        load()
+        guard let owner = account else { return ([], false) }
+        let rules = await chain(vault)
+        guard owner == account, !rules.isEmpty else { return ([], false) }
+        let placeOf = Dictionary(rules.prefix(currentIndex(vault) + 2).compactMap { rule in rule.address.map { ($0.lowercased(), rule) } },
+                                 uniquingKeysWith: { first, _ in first })
+        var complete = true
+        var asked: [String]
+        if let active = await AddressActivityService.lastActivity(for: Array(placeOf.keys)) {
+            asked = active.sorted { $0.value > $1.value }.map { $0.key.lowercased() }
+        } else {
+            // which were used isn't known: the newest of them
+            asked = placeOf.sorted { $0.value.index > $1.value.index }.map(\.key)
+        }
+        if asked.count > 100 {
+            asked = Array(asked.prefix(100))
+            complete = false
+        }
+        var onHold = Set(holds.filter { $0.vault == vault }.map { $0.address.lowercased() })
+        var byId: [String: KaspaFullTransactionResponse] = [:]
+        func read(_ addresses: [String]) async {
+            for start in stride(from: 0, to: addresses.count, by: 4) {
+                guard owner == account, !Task.isCancelled else { return }
+                await withTaskGroup(of: ChatService.HistoryFetchResult.self) { group in
+                    for address in addresses[start..<min(start + 4, addresses.count)] {
+                        group.addTask { await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 200) }
+                    }
+                    for await result in group {
+                        if !result.complete { complete = false }
+                        for tx in result.transactions where tx.belongsInHistory && tx.isAccepted != false { byId[tx.transactionId.lowercased()] = tx }
+                    }
+                }
+            }
+        }
+        await read(asked + onHold.filter { !asked.contains($0) })
+        // withdrawals this phone doesn't know of: what each waits at, from its start
+        var more: Set<String> = []
+        for tx in byId.values {
+            guard let to = Self.recipient(of: tx), let from = (tx.inputs ?? []).compactMap({ $0.previousOutpointAddress?.lowercased() }).first(where: { placeOf[$0] != nil }),
+                  let address = placeOf[from]?.holdAddress(for: to)?.lowercased(), !onHold.contains(address) else { continue }
+            more.insert(address)
+        }
+        onHold.formUnion(more)
+        await read(Array(more))
+        guard owner == account else { return ([], false) }
+        let own = Set(placeOf.keys).union(onHold)
+        let moves = byId.values.map { Self.move($0, own: own, onHold: onHold) }
+            .sorted { ($0.tx.blockTime ?? .max) > ($1.tx.blockTime ?? .max) }
+        if complete || histories[vault] == nil { histories[vault] = moves }
+        return (moves, complete)
+    }
+
+    private static func recipient(of tx: KaspaFullTransactionResponse) -> String? {
+        guard let text = tx.payload.flatMap({ Data(hexString: $0) }).flatMap({ String(data: $0, encoding: .utf8) }),
+              text.hasPrefix(WaitingPeriod.payloadPrefix) else { return nil }
+        return String(text.dropFirst(WaitingPeriod.payloadPrefix.count)).lowercased()
+    }
+
+    private static func move(_ tx: KaspaFullTransactionResponse, own: Set<String>, onHold: Set<String>) -> VaultMove {
+        let from = (tx.inputs ?? []).compactMap { $0.previousOutpointAddress?.lowercased() }.filter { own.contains($0) }
+        let landed = tx.outputs.filter { own.contains($0.scriptPublicKeyAddress?.lowercased() ?? "") }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        guard !from.isEmpty else { return VaultMove(tx: tx, kind: .received, sompi: landed) }
+        let first = tx.outputs.first?.amount ?? 0
+        switch tx.kind {
+        case .waitingHeld: return VaultMove(tx: tx, kind: .started, sompi: first, to: recipient(of: tx))
+        case .waitingSent: return VaultMove(tx: tx, kind: .sent, sompi: first, to: tx.outputs.first?.scriptPublicKeyAddress?.lowercased())
+        case .waitingCancelled: return VaultMove(tx: tx, kind: from.contains { onHold.contains($0) } ? .cancelled : .swept, sompi: first)
+        case .waitingEscaped: return VaultMove(tx: tx, kind: .escaped, sompi: first)
+        default:
+            return landed > 0 ? VaultMove(tx: tx, kind: .moved, sompi: landed)
+                : VaultMove(tx: tx, kind: .sent, sompi: first, to: tx.outputs.first?.scriptPublicKeyAddress?.lowercased())
+        }
+    }
+
+    // MARK: Which setup, and who pays (owner, 2026-12-15)
+
+    static func removeGeneration(forWalletAddress address: String) {
+        UserDefaults.standard.removeObject(forKey: payerKey(address))
+        UserDefaults.standard.removeObject(forKey: takeOutKey(address))
+    }
+
+    /// The most a first vault's backup can cost (owner, 2026-12-15): 35 data coins at their largest, their fees, the payment
+    /// that fills the temporary address, and the first vault's marker. What the paying address must hold before setup goes on; about 10 KAS of it is what stays.
+    static let backupMostSompi: UInt64 = {
+        let most = UInt64(VaultData.coins) * (VaultData.base + (1 << 24) - 1 + 300_000) + VaultMarker.base + (1 << 24) - 1 + 2_000_000 + 5_000_000
+        // up to the next tenth of a Kaspa: 13.5 KAS, a number people can read
+        return (most + 9_999_999) / 10_000_000 * 10_000_000
+    }()
+
+    private static func takeOutKey(_ account: String) -> String { "kachat_vault_take_out_\(account.lowercased())" }
+
+    /// Where Take Out and the Safe Address's shortcut send Kaspa (owner, 2026-12-15: never the Chatting Address, which would
+    /// tie it to the vault): a fresh quantum-protected address reserved for this alone, as a payment request's is, so
+    /// Receive never shows it during the wait and it stays off Manage Addresses until the Kaspa lands. The one reserved
+    /// last is given again until a withdrawal uses it, so opening the screen and leaving uses nothing up. Nil when none
+    /// could be checked on chain.
+    func freshTakeOutAddress() async -> String? {
+        load()
+        guard let owner = account else { return nil }
+        if let saved = UserDefaults.standard.string(forKey: Self.takeOutKey(owner)), KaspaAddress.isValidOnActiveNetwork(saved),
+           !holds.contains(where: { $0.to.lowercased() == saved.lowercased() }),
+           ChatService.shared.cachedSpendingAddressUsedState(saved) != true {
+            return saved
+        }
+        guard let fresh = await WalletManager.shared.reserveFreshSpendingAddresses(count: 1).first?.address, owner == account else { return nil }
+        UserDefaults.standard.set(fresh, forKey: Self.takeOutKey(owner))
+        return fresh
+    }
+
+    /// Kaspa went to it: the next one is another.
+    func usedTakeOutAddress(_ address: String) {
+        guard let account, UserDefaults.standard.string(forKey: Self.takeOutKey(account))?.lowercased() == address.lowercased() else { return }
+        UserDefaults.standard.removeObject(forKey: Self.takeOutKey(account))
+    }
+
+    private static func payerKey(_ account: String) -> String { "kachat_vault_payer_\(account.lowercased())" }
+
+    /// The address picked to pay the backup: later vaults' markers are paid from it too while it holds enough.
+    func rememberPayer(_ index: Int) {
+        guard let account else { return }
+        UserDefaults.standard.set(index, forKey: Self.payerKey(account))
+    }
+
+    /// What pays a marker or a repair: never the Chatting Address, so nothing ties it to a vault (owner, 2026-12-15). The
+    /// address picked in setup when it holds at least `needed`, else the one holding the most, quantum or regular.
+    private func payerIndex(needed: UInt64) async -> Int? {
+        let manager = WalletManager.shared
+        let chatting = manager.currentWallet?.publicAddress.lowercased()
+        let list = await manager.getSpendingAddressList()
+            .filter { $0.address.lowercased() != chatting && $0.balanceUnknown != true && $0.balanceSompi >= needed }
+        let picked = account.flatMap { UserDefaults.standard.object(forKey: Self.payerKey($0)) as? Int }
+        return (list.first { $0.index == picked } ?? list.max { $0.balanceSompi < $1.balanceSompi })?.index
+    }
+
+    /// The addresses that can pay a vault's coins in setup (owner, 2026-12-15): quantum-protected and regular, fullest first;
+    /// never the Chatting Address.
+    func backupPayers() async -> [SpendingAddressEntry] {
+        let manager = WalletManager.shared
+        let chatting = manager.currentWallet?.publicAddress.lowercased()
+        return await manager.getSpendingAddressList()
+            .filter { $0.address.lowercased() != chatting }
+            .sorted { $0.balanceSompi > $1.balanceSompi }
+    }
+
+    enum BackupFailure: LocalizedError {
+        case notEnough
+        case notAllSent
+        case tooMany
+        var errorDescription: String? {
+            switch self {
+            case .notEnough: return AppLocalization.string("That address doesn't hold enough. Pick another, or add Kaspa to it.")
+            case .notAllSent: return AppLocalization.string("Not every part of the backup went out. Try again: what went is kept.")
+            case .tooMany: return AppLocalization.string("You have as many vaults as K can keep. Delete a closed one first.")
+            }
+        }
+    }
+
+    /// The setup's keys kept on this phone, once its backup is on chain.
+    private func keep(_ keys: VaultRecovery.Keys) {
+        guard let account else { return }
+        VaultRecovery.setKeys(keys, account: account, generation: generation)
+        objectWillChange.send()
+    }
+
+    /// Where a vault's coins go back to (never the Chatting Address): a fresh quantum-protected address when one paid, else
+    /// the regular address that paid, else the regular one holding the most. Ask once per batch, so all of it lands together.
+    private func homeForReturns(payer: Int? = nil) async -> String? {
+        let manager = WalletManager.shared
+        let picked = payer ?? account.flatMap { UserDefaults.standard.object(forKey: Self.payerKey($0)) as? Int }
+        let chatting = manager.currentWallet?.publicAddress.lowercased()
+        let regular = await manager.getSpendingAddressList().filter { !$0.isQuantum && $0.address.lowercased() != chatting }
+        if let picked, !WalletManager.isQuantumIndex(picked), let paid = regular.first(where: { $0.index == picked }) { return paid.address }
+        if (picked.map { WalletManager.isQuantumIndex($0) } ?? false) || regular.isEmpty, let fresh = await freshTakeOutAddress() {
+            return fresh
+        }
+        return regular.max(by: { $0.balanceSompi < $1.balanceSompi })?.address ?? manager.spendingAddress(at: 0)
+    }
+
+    // MARK: The temporary paying address (owner, 2026-12-15: a quantum address can pay too)
+
+    /// The data coins go out as 35 transactions, each showing its payer's key, so they're paid from one temporary KIP-22
+    /// address made from the words (per setup), funded by a single payment from the address picked: that one shows one
+    /// ordinary send. What's left on it comes back after.
+    private static func fundKey(root: Data, generation: Int) -> Data { CovenantKeys.derive(root, "vault:fund:\(generation)", 32) }
+
+    private func fund(root: Data, generation: Int) -> (address: String, key: Data, redeem: Data)? {
+        let key = Self.fundKey(root: root, generation: generation)
+        guard let shown = WaitingPeriod.publicKey(key) else { return nil }
+        let redeem = Data([0x20]) + shown + Data([0xac])
+        guard let address = KachatNamesService.p2shAddress(script: KachatNames.Codec.p2shScript(redeem)) else { return nil }
+        return (address, key, redeem)
+    }
+
+    private func held(on address: String) async throws -> UInt64 {
+        try await ChatService.shared.nodeAnsweredUtxos([address]).filter { $0.isPlainSpendable }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+    }
+
+    /// What's left on the temporary address back home, quietly. `home` is worked out (a fresh quantum address may be handed
+    /// out) only when there's something to send.
+    private func emptyFund(root: Data, generation: Int, home: String? = nil, payer: Int? = nil) async -> UInt64 {
+        guard let fund = fund(root: root, generation: generation),
+              let coins = try? await ChatService.shared.nodeAnsweredUtxos([fund.address]).filter({ $0.isPlainSpendable }) else { return 0 }
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        guard total > 3_000_000 else { return 0 }
+        var target = home
+        if target == nil { target = await homeForReturns(payer: payer) }
+        guard let home = target else { return 0 }
+        return await giveBack(coins, key: fund.key, redeem: fund.redeem, from: fund.address, to: home)
+    }
+
+    /// Coins on one of the vault's own KIP-22 addresses back to `home`, all of them less the fee, and what comes back.
+    private func returnTransaction(_ coins: [UTXO], key: Data, redeem: Data, from address: String, to home: String,
+                                   score: UInt64?) throws -> (transaction: KaspaRpcTransaction, sompi: UInt64) {
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        guard total > 1_000_000 else { throw WaitingPeriod.Failure.notEnough }
+        func build(_ amount: UInt64) throws -> KaspaRpcTransaction {
+            try KasiaTransactionBuilder.buildPlainTransferTx(from: address, to: home, amount: amount, senderPrivateKey: key, utxos: coins,
+                                                             manualUtxos: coins, virtualDaaScore: score, senderRedeemScript: redeem)
+        }
+        let probe = try build(total - 1_000_000)
+        let fee = total - probe.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+        let transaction = try build(total - fee)
+        return (transaction, transaction.outputs.first?.value ?? 0)
+    }
+
+    /// Before one of those goes: neither K's Received check nor the push extension announces it (owner, 2026-12-15: one notice
+    /// says what a deleted vault gave back).
+    private func keepQuiet(_ transaction: KaspaRpcTransaction) {
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+        AddressActivityNotifier.shared.markOwnTransaction(txId)
+        QuietReceives.note(txId)
+    }
+
+    /// Sent by itself: what a delete couldn't finish. Returns what came back, in sompi.
+    @discardableResult
+    private func giveBack(_ coins: [UTXO], key: Data, redeem: Data, from address: String, to home: String) async -> UInt64 {
+        do {
+            let made = try returnTransaction(coins, key: key, redeem: redeem, from: address, to: home,
+                                             score: await NodePoolService.shared.currentVirtualDaaScore())
+            keepQuiet(made.transaction)
+            _ = try await submit(made.transaction, leaves: false)
+            // listed until the network takes it: not sent again meanwhile
+            markSpent(made.transaction)
+            return made.sompi
+        } catch {
+            AppLog.log("[Vault] coin not given back: %@", error.localizedDescription)
+            return 0
+        }
+    }
+
+    /// A coin spent here, until the network stops listing it.
+    private func markSpent(_ transaction: KaspaRpcTransaction) {
+        for input in transaction.inputs {
+            let name = "\(input.previousOutpoint.transactionId.lowercased()):\(input.previousOutpoint.index)"
+            spentHere.insert(name)
+            movedAt[name] = Date()
+        }
+    }
+
+    /// One notice for everything a deleted vault gave back (owner, 2026-12-15), in the bell and as a notification.
+    /// `rings`: not when the person just watched it happen.
+    private func announceReturned(_ sompi: UInt64, rings: Bool = true) {
+        guard sompi > 0 else { return }
+        let amount = "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"
+        let title = AppLocalization.string("Timed Vault Deleted")
+        let body = String(format: AppLocalization.string("%@ came back from your deleted Timed Vault."), amount)
+        let id = "vault-returned-\(UUID().uuidString)"
+        GlobalNotificationCenter.shared.record(id: id, source: .wallet, title: title, body: body,
+                                               timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+        guard rings, AppSettings.load().notificationsEnabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
+        content.threadIdentifier = Self.threadId
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+
+    // MARK: Marker coins
+
+    private struct Marker {
+        let slot: Int
+        let closed: Bool
+        let coin: UTXO
+        /// Nil: an amount that names no vault, anyone's coin.
+        let vault: VaultID?
+    }
+
+    /// Every coin on one setup's marker addresses, open and closed.
+    private func readMarkers(root: Data, generation: Int) async throws -> [Marker] {
+        var placeOf: [String: (slot: Int, closed: Bool)] = [:]
+        for slot in 0..<VaultMarker.slots {
+            for closed in [false, true] {
+                if let address = VaultMarker.address(root: root, generation: generation, slot: slot, closed: closed) { placeOf[address.lowercased()] = (slot, closed) }
+            }
+        }
+        let read = try await ChatService.shared.nodeAnsweredUtxos(Array(placeOf.keys))
+        var found: [Marker] = []
+        for (address, coins) in UTXOsByAddress.group(read, asked: Array(placeOf.keys)) {
+            guard let place = placeOf[address] else { continue }
+            for coin in coins where coin.isPlainSpendable {
+                found.append(Marker(slot: place.slot, closed: place.closed, coin: coin,
+                                    vault: VaultMarker.vault(amount: coin.amount, root: root, generation: generation, slot: place.slot, closed: place.closed)))
+            }
+        }
+        return found
+    }
+
+    /// Whether the account's words would bring every vault back, open and closed: each has its marker coin on chain, and every
+    /// setup its data coins. Anything missing is said (`needsBackup`), never paid for by itself. Looked at on every `run` until it's all there, then every ten minutes (an
+    /// earlier setup's, every hour).
+    func checkBackup() async {
+        guard !Self.isFake, !isMarking, !isActing, let owner = account, let root = CovenantKeys.root() else { return }
+        isMarking = true
+        defer { isMarking = false }
+        var missing = false
+        var looked = false
+        for setup in Set(all.map(\.generation)).sorted() {
+            if let at = markersInOrderAt[setup], Date().timeIntervalSince(at) < (setup == generation ? 600 : 3600) { continue }
+            guard let coins = try? await readMarkers(root: root, generation: setup), let keys = keys(setup),
+                  let data = try? await readData(root: root, generation: setup), owner == account, !isActing else { return }
+            looked = true
+            var inOrder = true
+            for vault in all where vault.generation == setup {
+                let own = coins.filter { $0.vault == vault }
+                if !own.isEmpty {
+                    missingMarkers.remove(vault)
+                } else {
+                    inOrder = false
+                    if Date().timeIntervalSince(markerSentAt[vault] ?? .distantPast) > 600 {
+                        missing = true
+                        missingMarkers.insert(vault)
+                    }
+                }
+                guard owner == account else { return }
+            }
+            let expected = VaultData.encode(keys, root: root, generation: setup) ?? []
+            for index in expected.indices where !(data.coins[index] ?? []).contains(where: { $0.amount == expected[index] }) {
+                inOrder = false
+                if Date().timeIntervalSince(dataSentAt[setup * 100 + index] ?? .distantPast) > 600 { missing = true }
+            }
+            markersInOrderAt[setup] = inOrder ? Date() : nil
+        }
+        guard looked else { return }
+        if missing {
+            let since = missingSince ?? Date()
+            missingSince = since
+            if Date().timeIntervalSince(since) > 60 { needsBackup = true }
+        } else {
+            missingSince = nil
+            needsBackup = false
+        }
+    }
+
+    /// Deleted vaults' marker coins, and everything of the setups let go of (data coins, markers, the temporary address), back to
+    /// one address: tried again on every `run` until none is left on chain. One notice a pass.
+    func settleReturns() async {
+        guard !Self.isFake, !isSettling, !isActing, let owner = account, let root = CovenantKeys.root() else { return }
+        isSettling = true
+        defer { isSettling = false }
+        // no vault left but Kaspa on the Safe Address: once it's out, the setup goes
+        for setup in safeFirst {
+            if all.contains(where: { $0.generation == setup }) { safeFirst.remove(setup) }
+            else if let held = await safeHeld(setup), held == 0, owner == account { release(setup) }
+            guard owner == account else { return }
+        }
+        var home: String?
+        var returned: UInt64 = 0
+        func giveBackMarker(_ marker: Marker, _ setup: Int) async {
+            if home == nil { home = await homeForReturns() }
+            guard owner == account, let home, !isSpentHere(Self.name(marker.coin)), marker.coin.amount > 3_000_000,
+                  let redeem = VaultMarker.redeem(root: root, generation: setup, slot: marker.slot, closed: marker.closed),
+                  let address = VaultMarker.address(root: root, generation: setup, slot: marker.slot, closed: marker.closed) else { return }
+            returned = returned.addingSaturated(await giveBack([marker.coin], key: VaultMarker.key(root: root, generation: setup, slot: marker.slot, closed: marker.closed),
+                                                               redeem: redeem, from: address, to: home))
+        }
+        for setup in Set(owedMarkers.map { VaultID(raw: $0).generation }) {
+            guard let coins = try? await readMarkers(root: root, generation: setup), owner == account else { continue }
+            for raw in owedMarkers where VaultID(raw: raw).generation == setup {
+                let own = coins.filter { $0.vault?.raw == raw }
+                // none: back already, unless it was sent or moved a moment ago
+                if own.isEmpty, Date().timeIntervalSince(markerSentAt[VaultID(raw: raw)] ?? .distantPast) > 600 { owedMarkers.remove(raw) }
+                for marker in own { await giveBackMarker(marker, setup) }
+                guard owner == account else { return }
+            }
+        }
+        for setup in owedSetups {
+            guard let coins = try? await readMarkers(root: root, generation: setup), let data = try? await readData(root: root, generation: setup),
+                  let fund = fund(root: root, generation: setup), let onFund = try? await held(on: fund.address), owner == account else { continue }
+            let markers = coins.filter { $0.coin.amount > 3_000_000 }
+            if markers.isEmpty, data.coins.isEmpty, onFund <= 3_000_000 {
+                owedSetups.remove(setup)
+                deleted = deleted.filter { VaultID(raw: $0).generation != setup }
+                continue
+            }
+            for marker in markers { await giveBackMarker(marker, setup) }
+            if home == nil { home = await homeForReturns() }
+            guard owner == account, let target = home else { return }
+            returned = returned.addingSaturated(await emptyFund(root: root, generation: setup, home: target))
+            for (index, held) in data.coins {
+                let left = held.filter { !isSpentHere(Self.name($0)) }
+                guard owner == account, !left.isEmpty, let redeem = VaultData.redeem(root: root, generation: setup, coin: index),
+                      let address = VaultData.address(root: root, generation: setup, coin: index) else { continue }
+                returned = returned.addingSaturated(await giveBack(left, key: VaultData.key(root: root, generation: setup, coin: index),
+                                                                   redeem: redeem, from: address, to: target))
+            }
+        }
+        guard owner == account else { return }
+        save()
+        announceReturned(returned)
+    }
+
+    // MARK: Restoring (owner, 2026-12-15): from the account's words and the UTXO set alone
+
+    /// Every setup whose data coins are all there: its keys and Trusted Address, then the vaults its markers name, each put where
+    /// its coins are. The newest is the one in use; the vaults of the ones before it are closed. Which of its own were closed
+    /// is only on the phone that closed them, so they come back open. Nothing is kept unless all of it could be read. False
+    /// when this account has none.
+    func restoreFromData() async throws -> Bool {
+        load()
+        guard let owner = account, let root = CovenantKeys.root() else { return false }
+        // one read says which setups there are: their first coin
+        var setupOf: [String: Int] = [:]
+        for setup in 0..<VaultData.generations where !owedSetups.contains(setup) {
+            if let address = VaultData.address(root: root, generation: setup, coin: 0) { setupOf[address.lowercased()] = setup }
+        }
+        let first = try await ChatService.shared.nodeAnsweredUtxos(Array(setupOf.keys))
+        let there = UTXOsByAddress.group(first, asked: Array(setupOf.keys)).compactMap { $0.value.isEmpty ? nil : setupOf[$0.key] }.sorted()
+        guard owner == account, !there.isEmpty else { return false }
+        var setups: [Int: VaultRecovery.Keys] = [:]
+        var found: [(setup: Int, vaults: Set<VaultID>, closed: Set<VaultID>)] = []
+        var places: [VaultID: Int] = [:]
+        var made: [VaultID: [WaitingPeriod]] = [:]
+        for setup in there {
+            let data = try await readData(root: root, generation: setup)
+            guard owner == account else { return false }
+            guard let keys = VaultData.decode(data.amounts, root: root, generation: setup) else { continue }
+            setups[setup] = keys
+            // the oldest coin of each marker address: one anyone sent there later never hides a vault
+            var oldest: [String: Marker] = [:]
+            for marker in try await readMarkers(root: root, generation: setup) where marker.vault != nil {
+                let place = "\(marker.slot):\(marker.closed)"
+                if let known = oldest[place], known.coin.blockDaaScore <= marker.coin.blockDaaScore { continue }
+                oldest[place] = marker
+            }
+            let here = Set(oldest.values.compactMap(\.vault))
+            found.append((setup, here, Set(oldest.values.filter(\.closed).compactMap(\.vault))))
+            for vault in here {
+                let rules = await Task.detached(priority: .userInitiated) {
+                    WaitingPeriod.chain(root: root, vault: vault, recoveryKey: keys.recovery, safeKey: keys.safe, trusted: keys.trusted)
+                }.value
+                guard owner == account, !rules.isEmpty else { throw Failure.signedOut }
+                var last = 0
+                for start in stride(from: 0, to: rules.count, by: 100) {
+                    var indexOf: [String: Int] = [:]
+                    for rule in rules[start..<min(start + 100, rules.count)] { if let address = rule.address { indexOf[address.lowercased()] = rule.index } }
+                    let coins = try await ChatService.shared.nodeAnsweredUtxos(Array(indexOf.keys))
+                    guard owner == account else { throw Failure.signedOut }
+                    for (address, held) in UTXOsByAddress.group(coins, asked: Array(indexOf.keys)) where !held.isEmpty {
+                        if let index = indexOf[address] { last = max(last, index) }
+                    }
+                }
+                places[vault] = last
+                made[vault] = rules
+            }
+        }
+        guard let newest = setups.keys.max() else { return false }
+        for (setup, keys) in setups { VaultRecovery.setKeys(keys, account: owner, generation: setup) }
+        VaultRecovery.setGeneration(max(newest, generation), account: owner)
+        let shut = found.reduce(into: Set<VaultID>()) { $0.formUnion($1.setup == newest ? $1.closed : $1.vaults) }
+        let open = found.reduce(into: Set<VaultID>()) { $0.formUnion($1.vaults) }.subtracting(shut)
+        vaults = open.sorted()
+        closed = shut.sorted()
+        chains.merge(made) { _, new in new }
+        for (vault, index) in places { current["\(vault.raw)"] = index }
+        // their sends, and how far along each really is, come from their addresses' histories next
+        unread.formUnion(open.union(shut).map(\.raw))
+        save()
+        return true
+    }
+
+    // MARK: Data coins (owner, 2026-12-15)
+
+    /// One generation's 35 data coins on chain: the amounts in order when every one is there (empty otherwise; the oldest, where someone sent another), and
+    /// all the coins found, by index.
+    private func readData(root: Data, generation: Int) async throws -> (amounts: [UInt64], coins: [Int: [UTXO]]) {
+        var indexOf: [String: Int] = [:]
+        for index in 0..<VaultData.coins {
+            if let address = VaultData.address(root: root, generation: generation, coin: index) { indexOf[address.lowercased()] = index }
+        }
+        let read = try await ChatService.shared.nodeAnsweredUtxos(Array(indexOf.keys))
+        var coins: [Int: [UTXO]] = [:]
+        for (address, held) in UTXOsByAddress.group(read, asked: Array(indexOf.keys)) {
+            guard let index = indexOf[address] else { continue }
+            let usable = held.filter { $0.isPlainSpendable }
+            if !usable.isEmpty { coins[index] = usable }
+        }
+        let amounts = (0..<VaultData.coins).compactMap { index -> UInt64? in
+            coins[index]?.filter { $0.amount >= VaultData.base && $0.amount - VaultData.base < 1 << 24 }
+                .min { $0.blockDaaScore < $1.blockDaaScore }?.amount
+        }
+        return (amounts.count == VaultData.coins ? amounts : [], coins)
+    }
+
+    // MARK: Actions (owner, 2026-12-15): everything that goes on chain has its Review first, then shows each transaction
+
+    enum ActionFailure: LocalizedError {
+        case holdsKaspa
+        case noNode
+        case nothingToMove
+        var errorDescription: String? {
+            switch self {
+            case .holdsKaspa: return AppLocalization.string("This vault holds Kaspa or has a withdrawal waiting. Move it out first.")
+            case .noNode: return AppLocalization.string("No Kaspa node answered. Try again in a moment.")
+            case .nothingToMove: return AppLocalization.string("There's no Kaspa here to move.")
+            }
+        }
+    }
+
+    /// From the swipe to the last transaction: the loop, the repairs and the returns keep away.
+    func beginAction() { isActing = true }
+    func endAction() {
+        isActing = false
+        markersInOrderAt = [:]
+        save()
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+        Task {
+            await PushNotificationManager.shared.updateWatchedAddresses()
+            await run()
+        }
+    }
+
+    /// One transaction already signed: exactly the one the Review showed.
+    private func step(_ group: Int, _ transaction: KaspaRpcTransaction, owner: String, leaves: Bool, quiet: Bool = false,
+                      then: @escaping @MainActor (String) -> Void = { _ in }) -> VaultPlan.Step {
+        VaultPlan.Step(group: group) { [weak self] in
+            guard let self, self.account == owner else { throw Failure.signedOut }
+            if quiet { self.keepQuiet(transaction) }
+            let before = self.spentHere
+            self.markSpent(transaction)
+            do {
+                let txId = try await self.submit(transaction, leaves: leaves)
+                guard self.account == owner else { return txId }
+                then(txId)
+                return txId
+            } catch {
+                if self.account == owner, !(error is SendOutcomeUnknownError) { self.spentHere = before }
+                throw error
+            }
+        }
+    }
+
+    private static func short(_ vault: VaultID) -> String { WaitingPeriodText.title(vault.wait) }
+
+    // MARK: The backup, listed (owner, 2026-12-15: its addresses could be found nowhere)
+
+    /// One line of the vault backup on chain: a vault's own coin, or a setup's data coins.
+    struct BackupEntry: Identifiable {
+        let id: String
+        /// The vault it's for; nil for the Recovery Phrase's public keys and the Trusted Address.
+        let vault: VaultID?
+        let isClosed: Bool
+        let coins: [(address: String, sompi: UInt64)]
+        var sompi: UInt64 { coins.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) } }
+    }
+
+    /// Everything of it a node holds now. Nil when none answered.
+    func backupEntries() async -> [BackupEntry]? {
+        load()
+        guard let owner = account, let root = CovenantKeys.root() else { return nil }
+        var entries: [BackupEntry] = []
+        var data: [BackupEntry] = []
+        for setup in VaultRecovery.setups(account: owner).keys.sorted(by: >) {
+            guard let markers = try? await readMarkers(root: root, generation: setup), let held = try? await readData(root: root, generation: setup),
+                  owner == account else { return nil }
+            for vault in all where vault.generation == setup {
+                let own = markers.filter { $0.vault == vault }.compactMap { marker in
+                    VaultMarker.address(root: root, generation: setup, slot: marker.slot, closed: marker.closed).map { (address: $0, sompi: marker.coin.amount) }
+                }
+                if !own.isEmpty { entries.append(.init(id: "\(vault.raw)", vault: vault, isClosed: isClosed(vault), coins: own)) }
+            }
+            let coins = (0..<VaultData.coins).flatMap { index -> [(address: String, sompi: UInt64)] in
+                guard let address = VaultData.address(root: root, generation: setup, coin: index) else { return [] }
+                return (held.coins[index] ?? []).map { (address: address, sompi: $0.amount) }
+            }
+            if !coins.isEmpty { data.append(.init(id: "data\(setup)", vault: nil, isClosed: setup != generation, coins: coins)) }
+        }
+        return entries + data
+    }
+
+    /// Off the open list, only with nothing in it or waiting to leave it. Free, and only on this phone (owner, 2026-12-15:
+    /// nobody could tell what its transaction was for): it keeps its keys and its backup coin, so what's sent there later can
+    /// still be taken out, on any phone with the words.
+    func closeVault(_ vault: VaultID) async throws {
+        load()
+        guard let owner = account, vaults.contains(vault) else { throw Failure.signedOut }
+        guard !unread.contains(vault.raw), let held = await holdsNow(vault) else { throw ActionFailure.noNode }
+        guard owner == account, vaults.contains(vault) else { throw Failure.signedOut }
+        guard held < 1_000_000, !waiting.contains(where: { $0.vault == vault }) else { throw ActionFailure.holdsKaspa }
+        markClosed(vault)
+        await PushNotificationManager.shared.updateWatchedAddresses()
+    }
+
+    /// A closed vault for good: its backup coin comes back, and nothing K has finds it again. The last of its setup brings the
+    /// setup's data coins back too and resets the Recovery Phrase and Trusted Address, once the Safe Address is empty.
+    func planDelete(_ vault: VaultID) async throws -> VaultPlan {
+        load()
+        let setup = vault.generation
+        guard let owner = account, let root = CovenantKeys.root(), closed.contains(vault) else { throw Failure.signedOut }
+        guard !unread.contains(vault.raw), let held = await holdsNow(vault), owner == account else { throw ActionFailure.noNode }
+        guard held < 1_000_000, !waiting.contains(where: { $0.vault == vault }) else { throw ActionFailure.holdsKaspa }
+        let isLast = !all.contains { $0 != vault && $0.generation == setup }
+        let inUse = setup == generation
+        var safeHolds: UInt64 = 0
+        if isLast {
+            guard let total = await safeHeld(setup), owner == account else { throw ActionFailure.noNode }
+            safeHolds = total
+        }
+        let releases = isLast && safeHolds == 0
+        let markers = try await readMarkers(root: root, generation: setup)
+            .filter { (releases || $0.vault == vault) && $0.coin.amount > 3_000_000 && !isSpentHere(Self.name($0.coin)) }
+        let data = releases ? try await readData(root: root, generation: setup).coins : [:]
+        let score = await NodePoolService.shared.currentVirtualDaaScore()
+        guard let home = await homeForReturns(), owner == account else { throw ActionFailure.noNode }
+        var note = AppLocalization.string("K can't find it again after this, so Kaspa sent to it later is lost. Its backup coin comes back to you.")
+        if isLast {
+            note += "\n\n" + (safeHolds > 0
+                ? String(format: AppLocalization.string("Your Recovery Phrase stays, since your Safe Address still holds %@."), WaitingPeriodText.amount(safeHolds))
+                : AppLocalization.string(inUse ? "It's your last one: your Recovery Phrase and Trusted Address are reset, and the backup of about 10 KAS comes back too."
+                                         : "Its backup of about 10 KAS comes back too."))
+        }
+        var plan = VaultPlan(headline: "Delete for Good", note: note,
+                             to: .init(name: WalletManager.shared.ownAddressLabel(for: home) ?? AppLocalization.string("Fresh Quantum-Resistant Address"), address: home, icon: "wallet.pass.fill"))
+        plan.groups = [AppLocalization.string("This vault's backup coin back to you"), AppLocalization.string("Your vault backup back to you")]
+        plan.onFirst = { [weak self] in self?.forgetVault(vault, isLast: isLast, safeHolds: safeHolds) }
+        func add(_ group: Int, _ coins: [UTXO], key: Data, redeem: Data, from address: String) throws {
+            let made = try returnTransaction(coins, key: key, redeem: redeem, from: address, to: home, score: score)
+            plan.add(made.transaction, fee: Self.fee(of: made.transaction, coins: coins))
+            plan.steps.append(step(group, made.transaction, owner: owner, leaves: false, quiet: true))
+        }
+        for marker in markers {
+            guard let redeem = VaultMarker.redeem(root: root, generation: setup, slot: marker.slot, closed: marker.closed),
+                  let address = VaultMarker.address(root: root, generation: setup, slot: marker.slot, closed: marker.closed) else { continue }
+            try add(marker.vault == vault ? 0 : 1, [marker.coin], key: VaultMarker.key(root: root, generation: setup, slot: marker.slot, closed: marker.closed), redeem: redeem, from: address)
+            if marker.vault == vault { plan.from = [.init(name: String(format: AppLocalization.string("%@: Vault Backup"), Self.short(vault)), address: address, icon: "lock.shield.fill")] }
+        }
+        for (index, held) in data.sorted(by: { $0.key < $1.key }) {
+            let left = held.filter { !isSpentHere(Self.name($0)) && $0.amount > 3_000_000 }
+            guard !left.isEmpty, let redeem = VaultData.redeem(root: root, generation: setup, coin: index),
+                  let address = VaultData.address(root: root, generation: setup, coin: index) else { continue }
+            try add(1, left, key: VaultData.key(root: root, generation: setup, coin: index), redeem: redeem, from: address)
+        }
+        if releases, let fund = fund(root: root, generation: setup) {
+            let left = try await ChatService.shared.nodeAnsweredUtxos([fund.address]).filter { $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
+            if left.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > 3_000_000 { try add(1, left, key: fund.key, redeem: fund.redeem, from: fund.address) }
+        }
+        // many addresses: named, not listed
+        if plan.steps.count > 1 { plan.from = [.init(name: AppLocalization.string("Vault Backup"), address: nil, icon: "lock.shield.fill")] }
+        let total = plan.sompi
+        if !plan.steps.isEmpty {
+            plan.paidBy = String(format: AppLocalization.string("When you made your vaults, %1$@ of your Kaspa was put on chain as their backup. %2$@ of it pays the network fee, and the rest comes back to you."),
+                                 WaitingPeriodText.amount(plan.sompi.addingSaturated(plan.fee)), WaitingPeriodText.amount(plan.fee))
+        }
+        plan.onEnd = { [weak self] allSent in
+            self?.usedTakeOutAddress(home)
+            if allSent { self?.announceReturned(total, rings: false) }
+            guard isLast, inUse else { return nil }
+            return safeHolds > 0
+                ? String(format: AppLocalization.string("Deleted. Your Recovery Phrase stays, since your Safe Address still holds %@. Move it out to reset it."), WaitingPeriodText.amount(safeHolds))
+                : AppLocalization.string("Deleted. Your Recovery Phrase and Trusted Address were reset too: a new vault starts with new ones.")
+        }
+        return plan
+    }
+
+    /// A new vault, with keys of its own whatever its wait: its backup coin, paid by another address than the Chatting Address,
+    /// so it's restorable the moment it's on the list.
+    func planCreate(wait: Int) async throws -> VaultPlan {
+        load()
+        let setup = generation
+        guard let owner = account, let root = CovenantKeys.root(), WaitingPeriod.isValid(wait), keys(setup) != nil else { throw Failure.signedOut }
+        let coins = try await readMarkers(root: root, generation: setup)
+        guard owner == account else { throw Failure.signedOut }
+        // a slot never used here first; one a deleted vault left is as good, its number is new
+        let taken = Set(coins.map(\.slot)).union(all.filter { $0.generation == setup }.map(\.slot))
+        let before = Set(deleted.map { VaultID(raw: $0) }.filter { $0.generation == setup }.map(\.slot))
+        let free = (0..<VaultMarker.slots).filter { !taken.contains($0) }
+        guard let slot = free.first(where: { !before.contains($0) }) ?? free.first else { throw BackupFailure.tooMany }
+        var picked = VaultID(generation: setup, slot: slot, nonce: Int.random(in: 0..<VaultID.nonces), wait: wait)
+        while deleted.contains(picked.raw) { picked = VaultID(generation: setup, slot: slot, nonce: Int.random(in: 0..<VaultID.nonces), wait: wait) }
+        let vault = picked
+        guard let address = VaultMarker.address(root: root, generation: setup, slot: slot, closed: false) else { throw Failure.signedOut }
+        let amount = VaultMarker.amount(vault, root: root, closed: false)
+        guard let index = await payerIndex(needed: amount.addingSaturated(2_000_000)), let payer = WalletManager.shared.spendingAddress(at: index),
+              owner == account else { throw BackupFailure.notEnough }
+        let fee = try await ChatService.shared.estimateSpendingAddressWithdrawalFee(index: index, toAddress: address, amountSompi: amount).total(extra: 0)
+        var plan = VaultPlan(
+            headline: "Create a Timed Vault",
+            note: AppLocalization.string("This small coin stays on chain so your account's words can always find this vault. It comes back when you delete the vault."),
+            to: .init(name: String(format: AppLocalization.string("%@: Vault Backup"), Self.short(vault)), address: address, icon: "lock.shield.fill")
+        )
+        plan.from = [.init(name: WalletManager.shared.ownAddressLabel(for: payer) ?? "", address: payer, icon: "wallet.pass.fill")]
+        plan.groups = [AppLocalization.string("This vault's backup coin")]
+        plan.sompi = amount
+        plan.fee = fee
+        plan.leavesYou = true
+        plan.made = vault
+        plan.steps = [VaultPlan.Step(group: 0) { [weak self] in
+            guard let self, self.account == owner else { throw Failure.signedOut }
+            // on the list before it's paid: K closed in between, `checkBackup` looks whether it went
+            self.vaults = (self.vaults + [vault]).sorted()
+            self.safeFirst.remove(setup)
+            self.markerSentAt[vault] = Date()
+            self.save()
+            do {
+                return try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: address, amountSompi: amount, expectedFeeSompi: fee, expectedAddress: payer)
+            } catch {
+                // no answer: it may be there, so the vault stays and is looked at again
+                if self.account == owner, !(error is SendOutcomeUnknownError) {
+                    self.vaults.removeAll { $0 == vault }
+                    self.markerSentAt[vault] = nil
+                    self.save()
+                }
+                throw error
+            }
+        }]
+        plan.onEnd = { [weak self] _ in
+            Task { _ = await self?.chain(vault) }
+            return nil
+        }
+        return plan
+    }
+
+    /// The setup's backup (owner, 2026-12-15: a vault is always restorable): every data coin of these keys, paid by the address
+    /// picked through the temporary paying address, before the first vault can be made. Coins already there for these keys
+    /// are kept (a try that stopped halfway), and so is what the temporary address still holds.
+    func planBackup(keys: VaultRecovery.Keys, payerIndex: Int) async throws -> VaultPlan {
+        load()
+        guard let owner = account, let root = CovenantKeys.root() else { throw Failure.signedOut }
+        var setup = generation
+        var read = try await readData(root: root, generation: setup)
+        guard owner == account else { throw Failure.signedOut }
+        guard var expected = VaultData.encode(keys, root: root, generation: setup) else { throw WaitingPeriod.Failure.notThisVault }
+        // another phrase's or Trusted Address's coins there (a try given up), or addresses this account's words used before on
+        // another phone: the next setup instead. Never one stream over two contents, and nothing linked to what was there
+        while setup < VaultData.generations - 1 {
+            let hasOthers = (0..<VaultData.coins).contains { index in (read.coins[index] ?? []).contains { $0.amount != expected[index] } }
+            var wasUsed = false
+            if read.coins.isEmpty, dataSentAt.isEmpty, let first = VaultData.address(root: root, generation: setup, coin: 0) {
+                wasUsed = await AddressActivityService.lastActivity(for: [first])?.isEmpty == false
+            }
+            guard owner == account else { throw Failure.signedOut }
+            guard hasOthers || wasUsed else { break }
+            if hasOthers { owedSetups.insert(setup) }
+            setup += 1
+            dataSentAt = [:]
+            VaultRecovery.setGeneration(setup, account: owner)
+            save()
+            read = try await readData(root: root, generation: setup)
+            guard owner == account else { throw Failure.signedOut }
+            guard let next = VaultData.encode(keys, root: root, generation: setup) else { throw WaitingPeriod.Failure.notThisVault }
+            expected = next
+        }
+        var plan = try await backupPlan(setups: [(setup, expected, read.coins)], markers: [], payerIndex: payerIndex, owner: owner, root: root)
+        plan.headline = "Back Up Your Vault"
+        plan.onEnd = { [weak self] allSent in
+            guard allSent else { return nil }
+            self?.rememberPayer(payerIndex)
+            // kept on this phone; on chain as data coins, so the account's words alone bring it back anywhere
+            self?.keep(keys)
+            return nil
+        }
+        return plan
+    }
+
+    /// What's missing of the backup, sent again: the data coins and markers `checkBackup` didn't find.
+    func planRepair() async throws -> VaultPlan {
+        load()
+        guard let owner = account, let root = CovenantKeys.root() else { throw Failure.signedOut }
+        var setups: [(Int, [UInt64], [Int: [UTXO]])] = []
+        var markers: [VaultID] = []
+        for setup in Set(all.map(\.generation)).sorted() {
+            guard let keys = keys(setup), let expected = VaultData.encode(keys, root: root, generation: setup) else { continue }
+            setups.append((setup, expected, try await readData(root: root, generation: setup).coins))
+            let there = Set(try await readMarkers(root: root, generation: setup).compactMap(\.vault))
+            markers += all.filter { $0.generation == setup && !there.contains($0) }
+            guard owner == account else { throw Failure.signedOut }
+        }
+        var plan = try await backupPlan(setups: setups, markers: markers, payerIndex: nil, owner: owner, root: root)
+        plan.headline = "Back Up Again"
+        plan.onEnd = { [weak self] allSent in
+            if allSent {
+                self?.needsBackup = false
+                self?.missingSince = nil
+            }
+            return nil
+        }
+        return plan
+    }
+
+    /// The change each of the temporary address's payments spends next.
+    private final class FundChange { var coins: [UTXO] = [] }
+
+    /// Data coins and markers paid from the temporary address, filled first by one ordinary send from the payer: exactly what
+    /// they and their fees take, worked out by building every one of them.
+    private func backupPlan(setups: [(setup: Int, expected: [UInt64], there: [Int: [UTXO]])], markers: [VaultID], payerIndex picked: Int?, owner: String, root: Data) async throws -> VaultPlan {
+        var sends: [(group: Int, address: String, amount: UInt64, sent: @MainActor () -> Void)] = []
+        for item in setups {
+            for index in 0..<VaultData.coins where !(item.there[index] ?? []).contains(where: { $0.amount == item.expected[index] }) {
+                guard let address = VaultData.address(root: root, generation: item.setup, coin: index) else { throw Failure.signedOut }
+                sends.append((1, address, item.expected[index], { [weak self] in self?.dataSentAt[item.setup * 100 + index] = Date() }))
+            }
+        }
+        for vault in markers {
+            guard let address = VaultMarker.address(root: root, generation: vault.generation, slot: vault.slot, closed: false) else { continue }
+            sends.append((1, address, VaultMarker.amount(vault, root: root, closed: false), { [weak self] in self?.markerSentAt[vault] = Date() }))
+        }
+        var plan = VaultPlan(
+            headline: "Back Up Your Vault",
+            note: AppLocalization.string("About 10 KAS is kept on chain as a backup, so your account's words alone restore your vaults. It comes back when you delete your last one."),
+            to: .init(name: AppLocalization.string("Vault Backup"), address: nil, icon: "lock.shield.fill")
+        )
+        plan.groups = [AppLocalization.string("Payment for the backup"), AppLocalization.string("Backup coins")]
+        plan.isChained = true
+        plan.leavesYou = true
+        guard !sends.isEmpty else { return plan }
+        guard let fund = fund(root: root, generation: setups.last?.setup ?? generation), let fundScript = KaspaAddress.scriptPublicKey(from: fund.address) else { throw Failure.signedOut }
+        // what one of them pays the network: they're all the same size
+        let trial = UTXO(address: fund.address, outpoint: .init(transactionId: String(repeating: "00", count: 32), index: 0), amount: 10_000_000_000,
+                         scriptPublicKey: fundScript, blockDaaScore: 0, isCoinbase: false)
+        var each: UInt64 = 0
+        for send in sends {
+            let built = try KasiaTransactionBuilder.buildPlainTransferTx(from: fund.address, to: send.address, amount: send.amount, senderPrivateKey: fund.key,
+                                                                         utxos: [trial], senderRedeemScript: fund.redeem)
+            each = max(each, Self.fee(of: built, coins: [trial]))
+        }
+        let coins = sends.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let fees = each.multipliedReportingOverflow(by: UInt64(sends.count)).partialValue
+        let onFund = try await held(on: fund.address)
+        let needed = coins.addingSaturated(fees)
+        let short = needed > onFund ? max(needed - onFund, 20_000_000) : 0
+        plan.sompi = coins
+        plan.fee = fees
+        plan.through = fund.address
+        if short > 0 {
+            var index = picked
+            if index == nil { index = await self.payerIndex(needed: short.addingSaturated(5_000_000)) }
+            guard let index, let payer = WalletManager.shared.spendingAddress(at: index), owner == account else { throw BackupFailure.notEnough }
+            let paying = try await held(on: payer)
+            guard paying > short else { throw BackupFailure.notEnough }
+            let fee = try await ChatService.shared.estimateSpendingAddressWithdrawalFee(index: index, toAddress: fund.address, amountSompi: short).total(extra: 0)
+            guard owner == account else { throw Failure.signedOut }
+            plan.fee = plan.fee.addingSaturated(fee)
+            plan.from = [.init(name: WalletManager.shared.ownAddressLabel(for: payer) ?? "", address: payer, icon: "wallet.pass.fill")]
+            plan.steps.append(VaultPlan.Step(group: 0) { [weak self] in
+                guard let self, self.account == owner else { throw Failure.signedOut }
+                let txId = try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: fund.address, amountSompi: short, expectedFeeSompi: fee, expectedAddress: payer)
+                // the rest is paid from it
+                for _ in 0..<30 {
+                    guard self.account == owner else { throw Failure.signedOut }
+                    if let now = try? await self.held(on: fund.address), now >= needed { return txId }
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
+                throw BackupFailure.notAllSent
+            })
+        } else {
+            plan.from = [.init(name: AppLocalization.string("What's left of your last try"), address: fund.address, icon: "lock.shield.fill")]
+        }
+        let change = FundChange()
+        for send in sends {
+            plan.steps.append(VaultPlan.Step(group: send.group) { [weak self] in
+                guard let self, self.account == owner else { throw Failure.signedOut }
+                // a node that hasn't seen the one before it yet refuses this one: a moment, then again
+                var tries = 0
+                while true {
+                    do {
+                        let node = ChatService.shared.unreservedUtxos(try await NodePoolService.shared.getUtxosByAddresses([fund.address])).filter { $0.isPlainSpendable && !self.isSpentHere(Self.name($0)) }
+                        let known = Set(node.map { Self.name($0) })
+                        let utxos = node + change.coins.filter { !known.contains(Self.name($0)) && !self.isSpentHere(Self.name($0)) }
+                        let transaction = try KasiaTransactionBuilder.buildPlainTransferTx(from: fund.address, to: send.address, amount: send.amount, senderPrivateKey: fund.key,
+                                                                                          utxos: utxos, senderRedeemScript: fund.redeem)
+                        let txId = try await self.submit(transaction, leaves: false)
+                        self.markSpent(transaction)
+                        // its change pays for the next one before any node lists it
+                        if transaction.outputs.count > 1 {
+                            change.coins.append(UTXO(address: fund.address, outpoint: .init(transactionId: txId, index: 1), amount: transaction.outputs[1].value,
+                                                     scriptPublicKey: transaction.outputs[1].scriptPublicKey.script, blockDaaScore: 0, isCoinbase: false))
+                        }
+                        send.sent()
+                        return txId
+                    } catch {
+                        tries += 1
+                        // no answer says nothing: never a second one beside it
+                        guard tries < 5, !(error is SendOutcomeUnknownError), self.account == owner else { throw error }
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    }
+                }
+            })
+        }
+        return plan
+    }
+
+    /// Everything on a vault's addresses handed out so far, as spends of at most eight coins of one address.
+    private func batches(_ vault: VaultID) async throws -> [(rule: WaitingPeriod, coins: [UTXO])] {
+        let rules = await chain(vault)
+        guard !rules.isEmpty else { throw Failure.signedOut }
+        // what isn't held at the current one (more coins than a spend takes, something added late) is on one before it
+        var byAddress: [String: WaitingPeriod] = [:]
+        for rule in rules.prefix(currentIndex(vault) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
+        let coins = try await ChatService.shared.nodeAnsweredUtxos(Array(byAddress.keys)).filter { $0.isPlainSpendable && $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
+        var found: [(rule: WaitingPeriod, coins: [UTXO])] = []
+        for (address, held) in UTXOsByAddress.group(coins, asked: Array(byAddress.keys)) {
+            guard let rule = byAddress[address] else { continue }
+            let sorted = held.sorted { $0.amount > $1.amount }
+            for start in stride(from: 0, to: sorted.count, by: WaitingPeriod.maxCoins) { found.append((rule, Array(sorted[start..<min(start + WaitingPeriod.maxCoins, sorted.count)]))) }
+        }
+        return found.sorted { $0.rule.index < $1.rule.index }
+    }
+
+    private static func party(_ vault: VaultID, _ spends: [(rule: WaitingPeriod, coins: [UTXO])]) -> VaultPlan.Party {
+        let addresses = Set(spends.compactMap(\.rule.address))
+        return .init(name: short(vault), address: addresses.count == 1 ? addresses.first : nil, icon: "lock.shield.fill")
+    }
+
+    /// One withdrawal to the Safe Address, signed by the Recovery Phrase typed in (never kept): the account's words can't cancel.
+    func planCancel(_ hold: Hold, recoveryWords: [String]) async throws -> VaultPlan {
+        load()
+        guard let owner = account, let rule = await rule(of: hold), let keys = hold.vault.flatMap({ keys($0.generation) }) else { throw Failure.signedOut }
+        guard let key = VaultRecovery.recoveryKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
+        guard let coin = try await coin(of: hold), owner == account else {
+            await refresh()
+            throw Failure.gone
+        }
+        let transaction = try rule.cancel(coin, for: hold.to, recoveryKey: key)
+        var plan = VaultPlan(headline: "Cancel the Send", note: String(format: AppLocalization.string("It never reaches %@. It goes to your Safe Address, not back into the vault."), Self.title(of: hold)),
+                             to: .init(name: AppLocalization.string("Safe Address"), address: rule.safeAddress, icon: "lock.shield.fill"))
+        plan.from = [.init(name: AppLocalization.string("On Hold"), address: hold.address, icon: "hourglass")]
+        plan.groups = [AppLocalization.string("Cancel the withdrawal")]
+        plan.add(transaction, fee: Self.fee(of: transaction, coins: [coin]))
+        plan.steps = [step(0, transaction, owner: owner, leaves: true) { [weak self] txId in self?.close(hold.txId, .cancelled, txId) }]
+        return plan
+    }
+
+    /// Everything in the vault to the Safe Address, signed by the Recovery Phrase typed in: what to do the moment a withdrawal you
+    /// didn't start shows up, or the account's words may have leaked. Withdrawals on hold are cancelled first.
+    func planSweep(_ vault: VaultID, recoveryWords: [String]) async throws -> VaultPlan {
+        load()
+        guard let owner = account, let keys = keys(vault.generation), let root = CovenantKeys.root() else { throw Failure.signedOut }
+        guard let key = VaultRecovery.recoveryKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
+        var plan = VaultPlan(
+            headline: "Sweep to Safe Address",
+            note: AppLocalization.string("Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked."),
+            to: .init(name: AppLocalization.string("Safe Address"), address: VaultRecovery.safeAddress(keys: keys, root: root, generation: vault.generation), icon: "lock.shield.fill")
+        )
+        plan.groups = [AppLocalization.string("Cancel the withdrawal"), AppLocalization.string("Everything in the vault")]
+        for hold in waiting where hold.vault == vault {
+            guard let rule = await rule(of: hold), let coin = try await coin(of: hold), owner == account else { continue }
+            let transaction = try rule.cancel(coin, for: hold.to, recoveryKey: key)
+            plan.add(transaction, fee: Self.fee(of: transaction, coins: [coin]))
+            plan.steps.append(step(0, transaction, owner: owner, leaves: true) { [weak self] txId in self?.close(hold.txId, .cancelled, txId) })
+        }
+        if !plan.steps.isEmpty { plan.from.append(.init(name: AppLocalization.string("On Hold"), address: nil, icon: "hourglass")) }
+        let spends = try await batches(vault)
+        guard owner == account else { throw Failure.signedOut }
+        for (rule, coins) in spends {
+            let transaction = try rule.recover(coins, recoveryKey: key)
+            plan.add(transaction, fee: Self.fee(of: transaction, coins: coins))
+            plan.steps.append(step(1, transaction, owner: owner, leaves: true))
+        }
+        if !spends.isEmpty { plan.from.insert(Self.party(vault, spends), at: 0) }
+        guard !plan.steps.isEmpty else { throw ActionFailure.nothingToMove }
+        return plan
+    }
+
+    /// Vaults' Kaspa to their Trusted Address, at once, signed by the account's words: withdrawals on hold first, then every rule
+    /// up to just past the current one. The contracts allow the Trusted Address only. Nil: every vault of the setup in use and
+    /// its Safe Address (I Lost My Recovery Phrase). One: a closed vault whose Recovery Phrase was let go of.
+    func planEscape(_ only: VaultID?) async throws -> VaultPlan {
+        load()
+        let setup = only?.generation ?? generation
+        guard let owner = account, let root = CovenantKeys.root(), let keys = keys(setup) else { throw Failure.signedOut }
+        let ids = only.map { [$0] } ?? all.filter { $0.generation == setup }
+        var plan = VaultPlan(
+            headline: only == nil ? "Send Everything to Trusted Address" : "Send to Trusted Address",
+            note: AppLocalization.string(only == nil
+                ? "Everything in your Timed Vaults goes to your Trusted Address now, with no wait: Kaspa in them, withdrawals waiting to leave, and your Safe Address. Then you can make a new vault."
+                : "Everything in this vault goes to its Trusted Address now, with no wait."),
+            to: .init(name: AppLocalization.string("Trusted Address"), address: KaspaAddress.address(fromScriptPublicKey: keys.trusted, hrp: KachatNamesService.addressPrefix),
+                      icon: "person.badge.shield.checkmark.fill")
+        )
+        plan.groups = [AppLocalization.string("Withdrawals on hold"), AppLocalization.string("Everything in the vault"), AppLocalization.string("Safe Address")]
+        for hold in waiting where hold.vault.map({ ids.contains($0) }) ?? false {
+            guard let rule = await rule(of: hold), let coin = try await coin(of: hold), owner == account else { continue }
+            let transaction = try rule.escape(coin, for: hold.to, root: root)
+            plan.add(transaction, fee: Self.fee(of: transaction, coins: [coin]))
+            plan.steps.append(step(0, transaction, owner: owner, leaves: true) { [weak self] txId in self?.close(hold.txId, .escaped, txId) })
+        }
+        if !plan.steps.isEmpty { plan.from.append(.init(name: AppLocalization.string("On Hold"), address: nil, icon: "hourglass")) }
+        for vault in ids {
+            let spends = try await batches(vault)
+            guard owner == account else { throw Failure.signedOut }
+            for (rule, coins) in spends {
+                let transaction = try rule.escape(coins, root: root)
+                plan.add(transaction, fee: Self.fee(of: transaction, coins: coins))
+                // this rule's key is on chain then: what arrives next goes to the one after it
+                plan.steps.append(step(1, transaction, owner: owner, leaves: true) { [weak self] _ in self?.advance(vault, to: rule.index + 1) })
+            }
+            if !spends.isEmpty { plan.from.append(Self.party(vault, spends)) }
+        }
+        if only == nil, let safe = VaultRecovery.safeAddress(keys: keys, root: root, generation: setup) {
+            let coins = try await ChatService.shared.nodeAnsweredUtxos([safe]).filter { $0.isPlainSpendable && $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
+                .sorted { $0.amount > $1.amount }
+            guard owner == account else { throw Failure.signedOut }
+            for start in stride(from: 0, to: coins.count, by: WaitingPeriod.maxCoins) {
+                let batch = Array(coins[start..<min(start + WaitingPeriod.maxCoins, coins.count)])
+                let transaction = try WaitingPeriod.escapeSafe(batch, safeKey: keys.safe, trusted: keys.trusted, root: root, generation: setup)
+                plan.add(transaction, fee: Self.fee(of: transaction, coins: batch))
+                plan.steps.append(step(2, transaction, owner: owner, leaves: true))
+            }
+            if !coins.isEmpty { plan.from.append(.init(name: AppLocalization.string("Safe Address"), address: safe, icon: "lock.shield.fill")) }
+        }
+        if only != nil, plan.steps.isEmpty { throw ActionFailure.nothingToMove }
+        return plan
+    }
+
+    /// After that: this setup's vaults move to Closed, and the next vault starts with a new Recovery Phrase and Trusted Address.
+    /// Nothing goes on chain.
+    func startOver() {
+        load()
+        guard account != nil, CovenantKeys.root() != nil, keys(generation) != nil else { return }
+        beginNextSetup()
+        Task { await PushNotificationManager.shared.updateWatchedAddresses() }
+    }
+
+    /// Everything on the Safe Address to `destination`, signed with the Recovery Phrase's Safe Address key (typed in, never
+    /// kept): eight coins a spend, as many as it takes.
+    func planMoveFromSafe(to destination: String, recoveryWords: [String]) async throws -> VaultPlan {
+        load()
+        let setup = generation
+        guard let owner = account, let keys = keys(setup), let root = CovenantKeys.root(), let safe = VaultRecovery.safeAddress(keys: keys, root: root, generation: setup) else { throw Failure.signedOut }
+        guard let key = VaultRecovery.safeKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
+        guard KaspaAddress.isValidOnActiveNetwork(destination), let to = KaspaAddress.scriptPublicKey(from: destination) else { throw KasiaError.invalidAddress }
+        let coins = try await ChatService.shared.nodeAnsweredUtxos([safe]).filter { $0.isPlainSpendable && !isSpentHere(Self.name($0)) }.sorted { $0.amount > $1.amount }
+        guard owner == account else { throw Failure.signedOut }
+        guard coins.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > WaitingPeriod.minimumSompi else { throw ActionFailure.nothingToMove }
+        var plan = VaultPlan(headline: "Move from Safe Address", note: "",
+                             to: .init(name: WalletManager.shared.ownAddressLabel(for: destination) ?? "", address: destination, icon: "wallet.pass.fill"))
+        plan.from = [.init(name: AppLocalization.string("Safe Address"), address: safe, icon: "lock.shield.fill")]
+        plan.groups = [AppLocalization.string("Safe Address")]
+        for start in stride(from: 0, to: coins.count, by: WaitingPeriod.maxCoins) {
+            let batch = Array(coins[start..<min(start + WaitingPeriod.maxCoins, coins.count)])
+            let transaction = try WaitingPeriod.spendSafe(batch, to: to, safePrivateKey: key, trusted: keys.trusted, root: root, generation: setup)
+            plan.add(transaction, fee: Self.fee(of: transaction, coins: batch))
+            plan.steps.append(step(0, transaction, owner: owner, leaves: true))
+        }
+        plan.onEnd = { [weak self] _ in
+            self?.usedTakeOutAddress(destination)
+            return nil
+        }
+        return plan
+    }
+}
+
+/// What a vault action puts on chain, worked out before anything goes (owner, 2026-12-15): its Review (`VaultActionView`)
+/// shows who pays what to whom, and a swipe sends exactly these, one after another.
+struct VaultPlan {
+    struct Party: Identifiable {
+        let id = UUID()
+        var name: String
+        var address: String?
+        let icon: String
+    }
+    struct Step {
+        /// Which line of `groups` it's shown under.
+        let group: Int
+        /// Sends it; its transaction's id.
+        let send: @MainActor () async throws -> String
+    }
+
+    var headline: LocalizedStringKey
+    var note: String
+    var from: [Party] = []
+    var to: Party
+    /// What arrives, and what the network is paid, over all of them.
+    var sompi: UInt64 = 0
+    var fee: UInt64 = 0
+    var groups: [String] = []
+    var steps: [Step] = []
+    /// A temporary address of the account's own the Kaspa passes through.
+    var through: String?
+    /// Each needs the one before it: the first that fails stops the rest.
+    var isChained = false
+    /// What pays when it isn't one of the account's addresses, and how it came to hold Kaspa.
+    var paidBy: String?
+    /// Paid by one of the account's addresses: the Review says the total leaving it.
+    var leavesYou = false
+    /// Once the first is out (at once with none to send), and after the last, with what else to say.
+    var onFirst: (@MainActor () -> Void)?
+    var onEnd: (@MainActor (_ allSent: Bool) -> String?)?
+    /// The vault it makes.
+    var made: VaultID?
+
+    init(headline: LocalizedStringKey, note: String, to: Party) {
+        self.headline = headline
+        self.note = note
+        self.to = to
+    }
+
+    mutating func add(_ transaction: KaspaRpcTransaction, fee paid: UInt64) {
+        sompi = sompi.addingSaturated(transaction.outputs.first?.value ?? 0)
+        fee = fee.addingSaturated(paid)
+    }
+}
+
+/// The account's vault keys and Trusted Address on chain as 35 coins (owner, 2026-12-15), so its words alone bring the
+/// vaults back from the UTXO set, which every node keeps. Each coin is 0.2 KAS plus three bytes in the last digits of its
+/// amount (about 10 KAS in all), at one of 35 KIP-22 addresses made from the words, new ones for every vault setup. The 105 bytes: a version (1), the
+/// Recovery Phrase's recovery key (32) and Safe Address key (32), the Trusted Address's script with its length (1 + 35,
+/// zero-padded), the first two bytes of the SHA-256 of all that, two zeros; XORed with a stream made from the words, so
+/// nobody else reads the Trusted Address from them. Public keys only: they find the vaults, never move them.
+enum VaultData {
+    static let coins = 35
+    static let base: UInt64 = 20_000_000
+    static let length = coins * 3
+
+    /// The most vault setups an account looks through: each Start Over is the next one.
+    static let generations = 32
+
+    static func key(root: Data, generation: Int, coin: Int) -> Data { CovenantKeys.derive(root, "vault:data:\(generation):\(coin)", 32) }
+    static func redeem(root: Data, generation: Int, coin: Int) -> Data? {
+        WaitingPeriod.publicKey(key(root: root, generation: generation, coin: coin)).map { Data([0x20]) + $0 + Data([0xac]) }
+    }
+    static func address(root: Data, generation: Int, coin: Int) -> String? {
+        redeem(root: root, generation: generation, coin: coin).flatMap { KachatNamesService.p2shAddress(script: KachatNames.Codec.p2shScript($0)) }
+    }
+    /// Its own stream for every generation: never one stream over two different contents.
+    private static func stream(root: Data, generation: Int) -> [UInt8] { [UInt8](CovenantKeys.derive(root, "vault:data-stream:\(generation)", length)) }
+
+    /// The 35 amounts, in order.
+    static func encode(_ keys: VaultRecovery.Keys, root: Data, generation: Int) -> [UInt64]? {
+        guard keys.recovery.count == 32, keys.safe.count == 32, (1...35).contains(keys.trusted.count) else { return nil }
+        var plain = Data([1]) + keys.recovery + keys.safe + Data([UInt8(keys.trusted.count)]) + keys.trusted
+            + Data(repeating: 0, count: 35 - keys.trusted.count)
+        plain += Data(SHA256.hash(data: plain)).prefix(2)
+        plain += Data(repeating: 0, count: length - plain.count)
+        let sealed = zip([UInt8](plain), stream(root: root, generation: generation)).map { $0 ^ $1 }
+        return (0..<coins).map { j -> UInt64 in
+            let high = UInt64(sealed[3 * j]) << 16
+            let middle = UInt64(sealed[3 * j + 1]) << 8
+            let low = UInt64(sealed[3 * j + 2])
+            return base + (high | middle | low)
+        }
+    }
+
+    /// The keys back from the 35 amounts in order; nil when any is off, or they were made from other words.
+    static func decode(_ amounts: [UInt64], root: Data, generation: Int) -> VaultRecovery.Keys? {
+        guard amounts.count == coins, amounts.allSatisfy({ $0 >= base && $0 - base < 1 << 24 }) else { return nil }
+        var sealed: [UInt8] = []
+        for amount in amounts { let value = amount - base; sealed += [UInt8(value >> 16 & 0xff), UInt8(value >> 8 & 0xff), UInt8(value & 0xff)] }
+        let plain = zip(sealed, stream(root: root, generation: generation)).map { $0 ^ $1 }
+        let count = Int(plain[65])
+        guard plain[0] == 1, (1...35).contains(count), Data(SHA256.hash(data: Data(plain[0..<101]))).prefix(2) == Data(plain[101..<103]) else { return nil }
+        return VaultRecovery.Keys(recovery: Data(plain[1..<33]), safe: Data(plain[33..<65]), trusted: Data(plain[66..<66 + count]))
+    }
+}
+
+/// Transactions of K's own whose Received push the notification extension silences (owner, 2026-12-15: a closed vault's
+/// returning coins, announced once together instead). App Group `shared_quiet_receives_v1`: txid -> when, 2 hours, the
+/// newest 200. Noted before the transaction goes out.
+@MainActor
+enum QuietReceives {
+    static let key = "shared_quiet_receives_v1"
+
+    static func note(_ txId: String) {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let now = Date().timeIntervalSince1970
+        var ledger = ((defaults.dictionary(forKey: key) as? [String: Double]) ?? [:]).filter { now - $0.value < 2 * 60 * 60 }
+        ledger[txId.lowercased()] = now
+        if ledger.count > 200 {
+            ledger = Dictionary(ledger.sorted { $0.value > $1.value }.prefix(200).map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+        }
+        defaults.set(ledger, forKey: key)
     }
 }

@@ -47,6 +47,7 @@ struct KaChatApp: App {
         InviteSelfTest.runIfAsked()
         GiftRequestSelfTest.runIfAsked()
         WaitingPeriodSelfTest.runIfAsked()
+        MultiSendSelfTest.runIfAsked()
         #endif
         // Warm up audio session and crypto on background thread to avoid first-interaction lag
         Task.detached(priority: .utility) {
@@ -1692,6 +1693,20 @@ enum InsideTabRoute {
 }
 
 /// Wallet > Timed Vaults, straight there (the on-hold banner, owner 2026-12-14): Wallet comes up, then pushes it.
+/// A button elsewhere (Back Up Your Vault, when no address holds enough) straight to Manage Addresses for Kaspa, on
+/// Wallet (owner, 2026-12-15).
+enum ManageAddressesRoute {
+    static var pending = false
+
+    @MainActor
+    static func open() {
+        pending = true
+        PendingTabRoute.pending = .wallet
+        NotificationCenter.default.post(name: .openHubSection, object: nil)
+        NotificationCenter.default.post(name: .openInsideTab, object: nil)
+    }
+}
+
 enum VaultsRoute {
     static var pending = false
 

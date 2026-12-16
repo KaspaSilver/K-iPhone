@@ -1897,13 +1897,22 @@ struct KasiaTransactionBuilder {
         outputs: [KaspaRpcTransactionOutput],
         signatureScriptSize: Int
     ) -> UInt64 {
-        let dummyInput = KaspaRpcTransactionInput(
-            previousOutpoint: UTXO.Outpoint(transactionId: String(repeating: "0", count: 64), index: 0),
-            signatureScript: Data(repeating: 0, count: max(0, signatureScriptSize)),
-            sequence: 0,
-            sigOpCount: 1
-        )
-        let inputs = Array(repeating: dummyInput, count: inputCount)
+        estimateFee(payload: payload, outputs: outputs, signatureScriptSizes: Array(repeating: signatureScriptSize, count: inputCount))
+    }
+
+    private static func estimateFee(
+        payload: Data,
+        outputs: [KaspaRpcTransactionOutput],
+        signatureScriptSizes: [Int]
+    ) -> UInt64 {
+        let inputs = signatureScriptSizes.map { size in
+            KaspaRpcTransactionInput(
+                previousOutpoint: UTXO.Outpoint(transactionId: String(repeating: "0", count: 64), index: 0),
+                signatureScript: Data(repeating: 0, count: max(0, size)),
+                sequence: 0,
+                sigOpCount: 1
+            )
+        }
         let computeMass = computeComputeMass(
             version: 0,
             inputs: inputs,
@@ -1985,7 +1994,17 @@ struct KasiaTransactionBuilder {
         utxos: [UTXO],
         redeemScript: Data? = nil
     ) throws -> KaspaRpcTransaction {
-        let schnorrPrivKey = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKey)
+        let key = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKey)
+        return try signTransaction(transaction, utxos: utxos,
+                                   signers: Array(repeating: (key, redeemScript), count: transaction.inputs.count))
+    }
+
+    /// Each input with its own address's key (Multi Send spends from several at once).
+    private static func signTransaction(
+        _ transaction: KaspaRpcTransaction,
+        utxos: [UTXO],
+        signers: [(key: P256K.Schnorr.PrivateKey, redeemScript: Data?)]
+    ) throws -> KaspaRpcTransaction {
         var signedInputs: [KaspaRpcTransactionInput] = []
 
         for (index, input) in transaction.inputs.enumerated() {
@@ -1998,7 +2017,7 @@ struct KasiaTransactionBuilder {
             )
 
             var sighashBytes = [UInt8](sighash)
-            let signature = try schnorrPrivKey.signature(message: &sighashBytes, auxiliaryRand: nil)
+            let signature = try signers[index].key.signature(message: &sighashBytes, auxiliaryRand: nil)
             // Zero sighash bytes after signing
             for i in sighashBytes.indices { sighashBytes[i] = 0 }
             let sigBytes = Data(signature.bytes)
@@ -2008,7 +2027,7 @@ struct KasiaTransactionBuilder {
             sigScript.append(0x41) // push 65 bytes
             sigScript.append(sigBytes)
             sigScript.append(0x01) // SIGHASH_ALL
-            if let redeemScript {
+            if let redeemScript = signers[index].redeemScript {
                 sigScript.append(try buildCanonicalPushData(redeemScript))
             }
 
@@ -2644,6 +2663,208 @@ struct KasiaTransactionBuilder {
 
     private static func hexString(from string: String) -> String {
         return Data(string.utf8).hexString
+    }
+}
+
+// MARK: - Multi Send (owner, 2026-12-15): several of your own addresses to one place, in one transaction
+
+/// One of the addresses a Multi Send may spend from, with the coins it can spend now.
+struct MultiSendSource {
+    let address: String
+    let isQuantum: Bool
+    let isChatting: Bool
+    let coins: [UTXO]
+    /// Coins on it this send can't take (unripe mining rewards): they'd stay behind a quantum key it reveals.
+    var unspendable: Int = 0
+}
+
+/// What a Multi Send spends and where the rest goes, decided once: the Review prices it and the swipe builds it.
+struct MultiSendPlan {
+    let amount: UInt64
+    /// The coins, with the address each leaves from.
+    let coins: [(utxo: UTXO, address: String)]
+    let change: UInt64
+    /// Whose Kaspa comes back: that address. `changeGoesToFresh`: not onto it but to a new quantum-protected one, since
+    /// this send puts its key on chain.
+    let changeOwner: String?
+    let changeGoesToFresh: Bool
+    let estimate: SendFeeEstimate
+    /// Max left out coins one transaction can't carry.
+    let isCapped: Bool
+
+    /// What leaves each address, fee included, in the order they're spent: adds up to the amount plus the fee.
+    var leaving: [(address: String, sompi: UInt64)] {
+        var order: [String] = []
+        var sums: [String: UInt64] = [:]
+        for coin in coins {
+            if sums[coin.address] == nil { order.append(coin.address) }
+            sums[coin.address] = (sums[coin.address] ?? 0).addingSaturated(coin.utxo.amount)
+        }
+        return order.map { address in
+            let sum = sums[address] ?? 0
+            return (address, address == changeOwner ? sum - min(sum, change) : sum)
+        }
+    }
+}
+
+extension KasiaTransactionBuilder {
+    /// A fresh quantum slot's script length, for pricing before one is claimed.
+    private static let freshSlotScript = Data(repeating: 0, count: 35)
+
+    /// Picks what to spend. `amount` nil is Max.
+    ///
+    /// Only as many of the addresses as the amount needs: quantum-protected ones first, each whole (its first spend puts
+    /// its key on chain), then regular ones coin by coin, the Chatting Address last so it stays funded. So the change is
+    /// what's left of the last address, and goes back to it; a quantum one's goes to a fresh slot. A coin of an earlier
+    /// send whose outcome is unknown goes in first, so at most one of the two lands (M1).
+    static func planMultiSend(sources: [MultiSendSource], amount: UInt64?, recipientScriptPubKey: Data,
+                              extraFeeSompi: UInt64 = 0) throws -> MultiSendPlan {
+        struct Unit { let source: MultiSendSource; let coins: [UTXO] }
+        func sum(_ coins: [UTXO]) -> UInt64 { coins.reduce(0) { $0.addingSaturated($1.amount) } }
+        func key(_ utxo: UTXO) -> String { "\(utxo.outpoint.transactionId):\(utxo.outpoint.index)" }
+
+        let funded = sources.filter { !$0.coins.isEmpty }
+        guard !funded.isEmpty else { throw KasiaError.networkError(AppLocalization.string("No spendable UTXOs available")) }
+        let quantum = funded.filter(\.isQuantum).sorted { sum($0.coins) > sum($1.coins) }
+        let regular = funded.filter { !$0.isQuantum }
+            .sorted { ($0.isChatting ? 1 : 0, sum($1.coins)) < ($1.isChatting ? 1 : 0, sum($0.coins)) }
+        var units = quantum.map { Unit(source: $0, coins: quantumSourceCoins($0.coins)) }
+        for source in regular {
+            units += source.coins.sorted { $0.amount > $1.amount }.map { Unit(source: source, coins: [$0]) }
+        }
+        if let lead = UnknownOutcomeCoins.leading(in: funded.flatMap(\.coins)),
+           let at = units.firstIndex(where: { $0.coins.contains { key($0) == lead } }), at > 0 {
+            units.insert(units.remove(at: at), at: 0)
+        }
+
+        var used: [Unit] = []
+        var coinCount = 0
+        var total: UInt64 = 0
+        var leftOut = false
+
+        func feeFor(amount: UInt64, changeScript: Data?) -> UInt64 {
+            var outputs = [KaspaRpcTransactionOutput(value: amount, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: recipientScriptPubKey))]
+            if let changeScript {
+                outputs.append(KaspaRpcTransactionOutput(value: 0, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: changeScript)))
+            }
+            let sizes = used.flatMap { unit in unit.coins.map { _ in unit.source.isQuantum ? kip22SignatureScriptSize : 66 } }
+            return estimateFee(payload: Data(), outputs: outputs, signatureScriptSizes: sizes) + 3 + extraFeeSompi
+        }
+
+        /// Whose the change is: the last address spent from, or, when the change is more than that one put in, one that
+        /// put in enough.
+        func owner(of change: UInt64) -> MultiSendSource? {
+            var spent: [String: UInt64] = [:]
+            for unit in used { spent[unit.source.address] = (spent[unit.source.address] ?? 0).addingSaturated(sum(unit.coins)) }
+            let covers = { (source: MultiSendSource) in (spent[source.address] ?? 0) >= change }
+            return used.last.map(\.source).flatMap { covers($0) ? $0 : nil }
+                ?? used.map(\.source).last { !$0.isQuantum && covers($0) }
+                ?? used.map(\.source).last(where: covers)
+        }
+
+        func plan(amount: UInt64, change: UInt64, owner: MultiSendSource?, networkFee: UInt64, folded: UInt64) -> MultiSendPlan {
+            let quantumSources = Dictionary(used.filter(\.source.isQuantum).map { ($0.source.address, $0.source) }, uniquingKeysWith: { first, _ in first })
+            let quantumSpent = used.filter(\.source.isQuantum).reduce(0) { $0 + $1.coins.count }
+            let behind = quantumSources.values.reduce(0) { $0 + $1.coins.count + $1.unspendable } - quantumSpent
+            var estimate = SendFeeEstimate(networkFee: networkFee, foldedChange: folded)
+            estimate.coinsLeftBehind = max(0, behind)
+            estimate.spentOutpoints = Set(used.flatMap { $0.coins.map(key) })
+            return MultiSendPlan(amount: amount, coins: used.flatMap { unit in unit.coins.map { ($0, unit.source.address) } },
+                                 change: change, changeOwner: change > 0 ? owner?.address : nil,
+                                 changeGoesToFresh: change > 0 && owner?.isQuantum != false, estimate: estimate, isCapped: leftOut)
+        }
+
+        func changeScript(for source: MultiSendSource?) -> Data {
+            guard let source, !source.isQuantum, let script = KaspaAddress.scriptPublicKey(from: source.address) else { return freshSlotScript }
+            return script
+        }
+
+        var folded: MultiSendPlan?
+        var blockedByStorageMass = false
+        for unit in units {
+            // enough already but for a little dust: never another quantum key on chain just to keep that
+            if folded != nil, unit.source.isQuantum { continue }
+            guard coinCount + unit.coins.count <= maxInputsPerTransaction else {
+                leftOut = true
+                continue
+            }
+            used.append(unit)
+            coinCount += unit.coins.count
+            for coin in unit.coins { total = try addSompiChecked(total, coin.amount, context: "multi send") }
+            guard let amount, total > amount else { continue }
+            let inputs = used.flatMap { $0.coins.map(\.amount) }
+
+            // the change kept, whenever the network allows it (as `selectUtxosForPayment`)
+            let payer = owner(of: total - amount) ?? used.last?.source
+            let feeWithChange = feeFor(amount: amount, changeScript: changeScript(for: payer))
+            if total - amount >= feeWithChange {
+                let change = total - amount - feeWithChange
+                if fitsStorageMass(inputAmounts: inputs, outputAmounts: [amount, change]) {
+                    if let folded, folded.estimate.networkFee + folded.estimate.foldedChange <= feeWithChange { return folded }
+                    return plan(amount: amount, change: change, owner: payer, networkFee: feeWithChange, folded: 0)
+                }
+            }
+            // else only dust goes to the fee: another coin is tried first
+            let feeNoChange = feeFor(amount: amount, changeScript: nil)
+            if total - amount >= feeNoChange {
+                let rest = total - amount - feeNoChange
+                if rest <= maxFoldedChangeSompi, fitsStorageMass(inputAmounts: inputs, outputAmounts: [amount]) {
+                    if folded == nil { folded = plan(amount: amount, change: 0, owner: nil, networkFee: feeNoChange, folded: rest) }
+                } else {
+                    blockedByStorageMass = true
+                }
+            }
+        }
+
+        guard let amount else {
+            let fee = feeFor(amount: 0, changeScript: nil)
+            guard total > fee else { throw KasiaError.networkError("Balance too low to cover fee") }
+            return plan(amount: total - fee, change: 0, owner: nil, networkFee: fee, folded: 0)
+        }
+        if let folded { return folded }
+        if blockedByStorageMass { throw KasiaError.networkError(smallSendMassMessage) }
+        if leftOut {
+            throw KasiaError.networkError(String(format: AppLocalization.string("One transaction can carry %d coins, and this needs more. Send a smaller amount, then send again for the rest."),
+                                                 locale: AppLocalization.locale, maxInputsPerTransaction))
+        }
+        if total > amount {
+            throw KasiaError.networkError(AppLocalization.string("The addresses you picked don't hold enough for this and its network fee."))
+        }
+        throw KasiaError.networkError(AppLocalization.string("This is more than the addresses you picked hold."))
+    }
+
+    /// The transaction of a plan. `signers`: each address's key, and a quantum one's redeem script.
+    static func buildMultiSendTx(_ plan: MultiSendPlan, to recipientAddress: String, changeAddress: String?,
+                                 signers: [String: (privateKey: Data, redeemScript: Data?)]) throws -> KaspaRpcTransaction {
+        guard let recipientScript = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
+        var outputs = [KaspaRpcTransactionOutput(value: plan.amount, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: recipientScript))]
+        if plan.change > 0 {
+            guard let changeAddress, let script = KaspaAddress.scriptPublicKey(from: changeAddress) else { throw KasiaError.invalidAddress }
+            outputs.append(KaspaRpcTransactionOutput(value: plan.change, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: script)))
+        }
+        var keys: [String: (key: P256K.Schnorr.PrivateKey, redeemScript: Data?)] = [:]
+        for (address, signer) in signers {
+            keys[address] = (try P256K.Schnorr.PrivateKey(dataRepresentation: signer.privateKey), signer.redeemScript)
+        }
+        let inputSigners = try plan.coins.map { coin -> (key: P256K.Schnorr.PrivateKey, redeemScript: Data?) in
+            // a coin is only ever signed as the address it sits on
+            guard let signer = keys[coin.address], coin.utxo.scriptPublicKey == KaspaAddress.scriptPublicKey(from: coin.address) else {
+                throw KasiaError.keychainError("Could not derive this spending address")
+            }
+            return signer
+        }
+        let unsigned = KaspaRpcTransaction(
+            version: 0,
+            inputs: plan.coins.map {
+                KaspaRpcTransactionInput(previousOutpoint: $0.utxo.outpoint, signatureScript: Data(), sequence: 0, sigOpCount: 1)
+            },
+            outputs: outputs,
+            lockTime: 0,
+            subnetworkId: standardSubnetworkId,
+            gas: 0,
+            payload: Data()
+        )
+        return try signTransaction(unsigned, utxos: plan.coins.map(\.utxo), signers: inputSigners)
     }
 }
 

@@ -29,6 +29,8 @@ struct ManageAddressesView: View {
     @State private var onScreen = false
     @State private var isLoading = false
     @State private var isGenerating = false
+    /// Hide Empty Used Addresses is reading balances.
+    @State private var isHidingEmpty = false
     @State private var isDiscovering = false
     @State private var errorMessage: String?
     @State private var qrTarget: SpendingAddressEntry?
@@ -426,9 +428,13 @@ struct ManageAddressesView: View {
                       icon: "shield", showsHint: true) {
                     generateNew(quantum: true)
                 },
+                .init(title: "Hide Empty Used Addresses", hint: "Takes every used address with nothing on it off this list.",
+                      icon: "eye.slash", startsGroup: true, showsHint: true) {
+                    hideEmptyUsed()
+                },
             ],
             warning: "kUSDT can't be sent to or received on a quantum-protected address.",
-            isBusy: isGenerating,
+            isBusy: isGenerating || isHidingEmpty,
             // not while a pull-down Discover is still writing the list (audit 2026-11-26)
             isDisabled: isDiscovering
         )
@@ -749,6 +755,58 @@ struct ManageAddressesView: View {
             return updated
         }
         walletManager.storeSpendingAddressListCache(entries)
+    }
+
+    /// The + > Hide Empty Used Addresses (owner, 2026-12-15): every used address on the list that holds nothing, at once.
+    /// Kept: one holding Kaspa, kUSDT or a username, and one whose use or balance isn't known. An empty one on Manage
+    /// kUSDT's list comes off that list too, as with Hide All. Address Visibility brings any back.
+    private func hideEmptyUsed() {
+        guard !isHidingEmpty, let owner = walletManager.currentWallet?.publicAddress else { return }
+        isHidingEmpty = true
+        Task {
+            defer { isHidingEmpty = false }
+            @MainActor func stillOwner() -> Bool { walletManager.currentWallet?.publicAddress == owner }
+            let shown = entries.filter { !$0.hidden && $0.balanceSompi == 0 }
+            @MainActor func isUnknown(_ entry: SpendingAddressEntry) -> Bool {
+                unknownBalanceAddresses.contains(entry.address) || (!entry.everUsed && unknownUsedAddresses.contains(entry.address))
+            }
+            let checking = shown.contains(where: isUnknown)
+            var targets = shown.filter { $0.everUsed && !isUnknown($0) }
+            if !targets.isEmpty {
+                // a node's answer now: the rows may be the saved list's
+                guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(targets.map(\.address)), !read.fromRest else {
+                    if stillOwner() { showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."), style: .error) }
+                    return
+                }
+                let funded = Set(read.utxos.map { $0.address.lowercased() })
+                let named = await KachatNamesRegistry.shared.readOwnersOfNames(among: targets.map(\.address)).owners.union(domainOwningAddresses)
+                let tokens = TokenWallet.shared
+                let held = targets.contains { !$0.isQuantum } ? await tokens.freshHoldingIndices(of: .kusdt) : []
+                guard stillOwner() else { return }
+                let keep = held ?? tokens.possibleHoldingIndices(of: .kusdt)
+                targets.removeAll { funded.contains($0.address.lowercased()) || named.contains($0.address) || keep.contains($0.index) }
+                let hiding = Set(targets.map(\.index))
+                let onKusdtList = tokens.shownEmptyIndices(of: .kusdt)
+                if !onKusdtList.isDisjoint(with: hiding) { tokens.setShownEmptyIndices(onKusdtList.subtracting(hiding), of: .kusdt) }
+                walletManager.hideEmptySpendingAddresses(hiding, owner: owner)
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    entries = entries.map { entry in
+                        var updated = entry
+                        if hiding.contains(entry.index) { updated.hidden = true }
+                        return updated
+                    }
+                }
+                walletManager.storeSpendingAddressListCache(entries)
+            }
+            guard !targets.isEmpty else {
+                showToast(AppLocalization.string(checking ? "Still checking which addresses are used. Try again in a moment."
+                                                          : "No empty used addresses to hide."))
+                return
+            }
+            Haptics.success()
+            let count = String(format: AppLocalization.string("Addresses hidden: %lld."), locale: AppLocalization.locale, Int64(targets.count))
+            showToast(checking ? count + " " + AppLocalization.string("Some are still being checked.") : count)
+        }
     }
 
     /// Coin activity and primary changes reload once, a second after the last one: three

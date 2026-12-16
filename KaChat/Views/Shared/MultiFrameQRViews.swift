@@ -249,11 +249,15 @@ struct MultiFrameQRScannerView: View {
 // MARK: - UIKit camera plumbing
 
 private struct MultiFrameScannerRepresentable: UIViewControllerRepresentable {
-    let onFrame: (Data) -> Void
+    var onFrame: (Data) -> Void = { _ in }
+    /// Every code as read: its byte-mode payload when it has one, and its text. For SeedQR, whose Standard form is
+    /// numeric mode (no byte payload) and whose Compact form is raw bytes (no usable text).
+    var onCode: ((Data?, String?) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> MultiFrameScannerViewController {
         let controller = MultiFrameScannerViewController()
         controller.onFrame = onFrame
+        controller.onCode = onCode
         return controller
     }
 
@@ -266,6 +270,7 @@ private struct MultiFrameScannerRepresentable: UIViewControllerRepresentable {
 /// truncates/corrupts binary payloads with embedded 0x00 bytes (verified before this shipped).
 private class MultiFrameScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     var onFrame: ((Data) -> Void)?
+    var onCode: ((Data?, String?) -> Void)?
 
     private var captureSession: AVCaptureSession?
     private var previewLayer: AVCaptureVideoPreviewLayer?
@@ -350,11 +355,118 @@ private class MultiFrameScannerViewController: UIViewController, AVCaptureMetada
         guard now.timeIntervalSince(lastEmitTime) > 0.15 else { return }
         lastEmitTime = now
 
-        guard let payload = try? ByteModeQRCode.extractPayload(
+        let payload = try? ByteModeQRCode.extractPayload(
             errorCorrectedPayload: descriptor.errorCorrectedPayload,
             symbolVersion: descriptor.symbolVersion
-        ) else { return }
+        )
+        if let onCode {
+            onCode(payload, object.stringValue)
+            return
+        }
+        guard let payload else { return }
 
         onFrame?(payload)
+    }
+}
+
+
+// MARK: - SeedQR (owner, 2026-12-15)
+
+/// Scans a seed's code from KasSigner (Tools > Import / Export > Export > Seed Backup > QR Export): a Standard
+/// SeedQR, a CompactSeedQR or a Plain Text QR (`SeedQR`). Hands back the words and closes; anything else is
+/// refused over the camera, which goes on looking. What was read is never shown.
+struct SeedQRScannerView: View {
+    let onWords: ([String]) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var isAuthorized = false
+    @State private var showPermissionDenied = false
+    @State private var refused = false
+    @State private var done = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                if isAuthorized {
+                    MultiFrameScannerRepresentable(onCode: { payload, text in
+                        guard !done else { return }
+                        guard let words = SeedQR.words(scannedText: text, payload: payload,
+                                                       wordList: BIP39.shared.englishWordList) else {
+                            refused = true
+                            return
+                        }
+                        done = true
+                        Haptics.success()
+                        onWords(words)
+                        dismiss()
+                    })
+                    .ignoresSafeArea()
+
+                    VStack {
+                        Spacer()
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color.white, lineWidth: 3)
+                            .frame(width: 250, height: 250)
+                        Spacer()
+                        VStack(spacing: 8) {
+                            Text("Point the camera at KasSigner's SeedQR")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                                .multilineTextAlignment(.center)
+                            if refused {
+                                Text("That code isn't a seed. On KasSigner, show it from Seed Backup > QR Export.")
+                                    .font(.subheadline)
+                                    .foregroundColor(.orange)
+                                    .multilineTextAlignment(.center)
+                            }
+                        }
+                        .padding()
+                        .background(.ultraThinMaterial)
+                        .cornerRadius(8)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 50)
+                    }
+                    .environment(\.colorScheme, .dark)
+                } else if showPermissionDenied {
+                    VStack(spacing: 20) {
+                        Image(systemName: "camera.fill")
+                            .font(.scaled(size: 60))
+                            .foregroundColor(.secondary)
+                        Text("Camera Access Required")
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                        Button("Open Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                } else {
+                    ProgressView("Requesting camera access...")
+                }
+            }
+            .navigationTitle("Scan SeedQR")
+            .navigationBarTitleDisplayMode(.inline)
+            .cameraChrome(isAuthorized)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+        .task {
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized:
+                isAuthorized = true
+            case .notDetermined:
+                let granted = await AVCaptureDevice.requestAccess(for: .video)
+                isAuthorized = granted
+                showPermissionDenied = !granted
+            default:
+                showPermissionDenied = true
+            }
+        }
     }
 }

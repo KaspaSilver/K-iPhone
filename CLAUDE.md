@@ -1866,6 +1866,16 @@ the words or from a card, or finishing the steps starts a six-month timer; when 
 the passphrase if there is one. Passing, or Can't Complete This and the backup steps again, starts
 the timer over; closing leaves the card up.
 
+**SeedQR for KasSigner** (owner, 2026-12-15): View 12 or 24 Words, once revealed, has Show SeedQR for KasSigner
+(`SeedQRView`): the words as a Standard SeedQR (four-digit word numbers, numeric mode, error correction L: a version 2 code
+for 12 words, 3 for 24), which KasSigner loads from its home screen's scan. Never the Compact form for showing: KasSigner
+can't load about one 24-word Compact code in 266,000. Blurred while recorded, hidden after a minute, never the passphrase.
+Import's words screen has Scan beside Paste (`SeedQRScannerView`, on the multi-frame scanner's camera): a Standard SeedQR,
+a CompactSeedQR or KasSigner's Plain Text QR, from its Seed Backup > QR Export. `SeedQR` is pure; check changes with
+scripts/test_seedqr.swift (KasSigner's spec/vectors/v107/seedqr).
+Timed Vaults' Recovery Phrase too: its making screen has Show SeedQR for KasSigner (its own warning), and Enter Your
+Recovery Phrase has Scan beside Paste (12 words only), so the phrase can live on a KasSigner and come back by scan.
+
 **NFC is out of 5.5.1 and 5.6** (owner, 2026-12-15, App Review 2.1 asked for a hardware video; 5.6 by merging main): NFCCard.swift,
 NFCCardBackupView.swift and NFCCardRestoreView.swift aren't in the app target's Sources, their two buttons are behind
 `#if KACHAT_NFC` (never set), and the NFC entitlement, `NFCReaderUsageDescription` and the ISO 7816 identifiers are gone.
@@ -2017,6 +2027,14 @@ pasted or scanned (since 2026-11-21: KaPay is retired, so `KaPayHandoff` is gone
 `KaChatLinkRouter.openPaymentRequest`). Your own request shows itself. A request's QR holds its
 https link; `kapay://pay/...` links older apps made still open here.
 
+**Multi Send** (owner, 2026-12-15): Wallet's Send > Kaspa asks "How do you want to send it?" (`SendAssetChooser`): Normal Send, or
+Multi Send, several of your own addresses to one place in one transaction (`WithdrawKaspaView(isMulti:)`, `picks`;
+`OwnAddressList(picks:)`: funded addresses only, Select All, what they hold together). `KasiaTransactionBuilder.planMultiSend` takes only as many
+of the picked addresses as the amount needs: quantum-protected ones first, each whole, then regular ones, the Chatting Address last. What's left
+goes back to the last regular one spent from, or to a fresh quantum slot when it's a quantum one's. The Review lists every address with what leaves it
+(they add up to Total) and where the rest goes. No Coin Control; a payment request pasted there gives only its address.
+`ChatService+MultiSend.swift` sends it. Check any change with `MultiSendSelfTest` (`KACHAT_MULTI_SEND_TEST=1`).
+
 Every send has a **From** step: Chatting Address (the default) or Choose an Address
 (`OwnAddressList`: every address of the account, each marked Used or Unused), so it is always
 plain which address the Kaspa leaves. Request Payment (`CreatePaymentRequestView`) is steps
@@ -2153,15 +2171,67 @@ Change these pieces rather than one screen, so the screens stay matched.
 - **Vault**, shown as **Timed Vaults** (owner, 2026-12-14, K 5.6; **testnet only** until the owner says mainnet, `WaitingPeriodManager.isComingSoon`):
   Waiting Period became the Vault (nobody had used it; the Swift types keep the old names). Withdrawals wait; only a separate
   12-word **Recovery Phrase** (`VaultRecovery`: the recovery key `m/44'/111111'/0'/0/0` signs, the **Safe Address** is a
-  quantum-resistant KIP-22 script address of `m/22'/111111'/0'/0/0`; K keeps only the two public keys, sealed on chain as a
-  `kvr:1:` self-send) cancels them or sweeps the vault (`sweep`), and only to the Safe Address; Move from Safe Address
-  (`moveFromSafe`) spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
-  `contracts/vault.sil`, `vault_hold.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
-  (`KACHAT_WAITING_OUT`) and `scripts/vault_check` (101 of 101 on 2026-12-14; it builds with gift_request_check's Cargo.lock, a
-  dependency was yanked). Push `vault_addresses` / `vault_spent` (kachat-indexer docs/VAULT_SPENT_PUSH.md, open); K's own checks
+  script address of `m/22'/111111'/0'/0/0`'s key; K keeps only the public keys and the Trusted Address, on this phone) cancels them or sweeps the vault, and only to the Safe Address; Move from Safe Address
+  spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
+  `contracts/vault.sil`, `vault_hold.sil`, `vault_safe.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
+  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (159 of 159 on 2026-12-15; it
+  builds with gift_request_check's Cargo.lock, a dependency was yanked).
+  **Trusted Address** (owner, 2026-12-15): the vault's setup ends with Choose a Trusted Address (never this account's own,
+  `VaultRecovery.trustedScript`), written into every contract. Timed Vault Details has its card and
+  **I Lost My Recovery Phrase** (`planEscape`): the account's words send the vault, its holds and the Safe
+  Address (now a contract: the phrase's key anywhere, the account's escape key to the Trusted Address only) to the Trusted
+  Address at once, then Start Over (`startOver`, nothing on chain) begins the next setup, with a new phrase. Vaults made before it
+  (testnet) aren't read.
+  **Every vault has its own keys** (owner, 2026-12-15, `VaultID`: its setup, its marker's slot, a random number and its wait, in
+  one whole number; everything is filed by it, never by the wait). Two vaults never share a key, the same wait or not; vaults from
+  before (testnet) aren't read. A phrase with its Trusted Address is a **setup** (`generation`; `VaultRecovery.setups`, one in use).
+  **Open and Closed** (owner, 2026-12-15) are the two pills on Timed Vaults; a red dot on Closed while one holds Kaspa. Close Vault
+  (only with no Kaspa in it or on hold) moves it to Closed on this phone only: free, no transaction (`closeVault`, owner 2026-12-15; its
+  marker stays where it is), so closed vaults come back from the words too and Kaspa sent to one by mistake can be taken out (its card has Send, Take Out
+  and Sweep, no Receive). Closed ones are read hourly, and while their list shows. **Delete for Good** (closed and empty
+  only) returns its marker; the last of a setup returns the setup's data coins too and, for the one in use, resets the Recovery Phrase
+  and Trusted Address, unless the Safe Address still holds Kaspa (`safeFirst`: once it's out). Start Over closes the old setup's
+  vaults and keeps its backup on chain until they're deleted; such a vault (`isRetired`) offers only Send to Trusted Address. What's owed back is tried until none is left on chain (`settleReturns`, `owedMarkers`, `owedSetups`).
+  A tap on a vault's card opens its **history** (`VaultHistoryView`, `history(of:)`): every transaction across its used addresses
+  and its withdrawals, from the Kaspa REST API.
+  **Restoring from the UTXO set alone** (owner, 2026-12-15: history isn't on every node): nothing is typed. Every vault keeps a
+  marker coin (`VaultMarker`: 0.2 KAS plus its wait in minutes and its random number, XORed with a mask from the words, at one of 32
+  KIP-22 addresses; a closed vault's coin stays there),
+  and the account keeps 35 **data coins** (`VaultData`: 0.2 KAS plus three bytes each, about 10 KAS per account, not per vault)
+  holding the Recovery Phrase's two public keys and the Trusted Address, scrambled with the words, with a check. Each vault
+  setup is a **generation** (`generation`, `kachat_vault_generation_<account>`) with addresses, streams and an escape key of its
+  own, so nothing links two setups. They're **paid by
+  another address than the Chatting Address**, quantum or regular (`payerIndex`): one ordinary send from it fills a temporary
+  KIP-22 address made from the words (`fund`, per setup), which pays the 35 data coins, each transaction spending the change of
+  the one before; what's left on it, and every coin of a deleted vault, goes back to a fresh quantum address when a quantum one
+  paid, else the regular one (`homeForReturns`). Sent when the vault is made.
+  With no setup on the phone, `run` finds every complete generation and brings all their vaults back (which were closed is only on the phone that closed them: the newest setup's come back open, older ones' closed)
+  (`restoreFromData`; one read an hour for an account with none). The sends and how far along each is come from its history after
+  (`unread`: no Receive until then).
+  Nothing is read from history (the sealed record that needed it is gone, and so is the typed restore).
+  **A vault card has Receive, not Add Kaspa** (owner, 2026-12-15, `WaitingPeriodReceiveView`): the address it takes Kaspa at now,
+  with its QR, and **Add Kaspa** under it: Send Kaspa with that address fixed, starting on From (every address but the Chatting Address). K never pays a vault from the Chatting Address: not the backup, not a marker, and Wallet's Send to one of the
+  account's own vault addresses (`paysOwnVault`) lists every other address and refuses it.
+  Nothing comes out to it by itself either: Take Out and Move from Safe Address's shortcut go to a fresh quantum address reserved
+  for that (`freshTakeOutAddress`, given again until used; never Receive's).
+  **Nothing goes on chain without its Review** (owner, 2026-12-15: "the same review screen like normal send transactions, so you know
+  exactly what is paying from what address"). Every vault action is a plan (`VaultPlan`, `planDelete` / `planCreate` /
+  `planBackup` / `planRepair` / `planCancel` / `planSweep` / `planEscape` / `planMoveFromSafe`): its exact transactions, built before
+  anything goes. `VaultActionView` (VaultActionViews.swift) shows From, To, fee and every transaction, then swipe up, each transaction as
+  it goes out (`VaultStepsList`, `SwipeUpToSendScrollView`'s `working`) and its explorer link. A new vault action is a new plan, never a direct
+  send. What K does alone pays for itself from the vault's own coins (a withdrawal whose wait is over, Kaspa moved on from a used
+  address, a return that didn't finish) and is in the bell; nothing is paid from an address by itself: a missing backup is said (`needsBackup`,
+  `checkBackup`, `VaultBackupCard`) and Back Up Again has its Review. While an action runs (`isActing`) the loop keeps away. A Review paid by the vault's own backup says so first, and how that Kaspa got
+  there (`paidBy`); Timed Vault Details > Vault Backup (`VaultBackupView`) lists every backup coin and its address.
+  **Restorable is part of making a vault** (owner, 2026-12-15): setup **starts** with Back Up Your Vault, picking the address that
+  pays, quantum or regular; Continue is off until it holds `backupMostSompi` (13.5 KAS, the most the backup and first marker can cost;
+  about 10 KAS stays). After the Trusted Address comes the backup's Review, then each coin with progress, and the vault is saved only
+  once every one went; the payer is remembered (`rememberPayer`). A wait's Continue is the Review of its marker coin.
+  Coins coming back from a deleted vault are quiet (owner, 2026-12-15): each is marked K's own before it goes
+  (`markOwnTransaction`) and noted in `shared_quiet_receives_v1` (`QuietReceives`), which the push extension silences; one
+  notice, Timed Vault Deleted, says the total (`announceReturned`). Push `vault_addresses` / `vault_spent` (kachat-indexer docs/VAULT_SPENT_PUSH.md, open); K's own checks
   are the fallback. The wait is a days / hours / minutes wheel (owner, 2026-12-14: whole minutes, 10 minutes to 30 days,
-  `WaitingPeriod.isValid`); a wait that wasn't one of the old buttons is found from the words only because the `kvr:1:` record
-  lists it (`VaultRecovery.record(keys:waits:)`, rewritten when a new one is added), so keep `choices` and that list.
+  `WaitingPeriod.isValid`); a vault's marker coin carries its wait, so keep `VaultMarker`'s amounts and slots.
   While Kaspa is on hold to send (`WaitingPeriodManager.waiting`), the dock's Wallet has a red dot (`AppTabBadge`) and a banner,
   Kaspa Is on Hold to Send, drops in from the top over any tab as iOS's do (`VaultHoldDropBanner` on MainTabView, owner
   2026-12-14): when K opens or a new hold starts; swiped up it goes until K next opens; a tap opens Timed Vaults (`VaultsRoute`).
@@ -2178,8 +2248,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   until it leaves. **No indexer may have a part in it**, as with gifts.
   `WaitingPeriod` (the scripts, byte for byte what silverc makes of `contracts/waiting_period*.sil`, and its three transactions), `WaitingPeriodManager` (what each rule holds, sends on
   hold, `run()` on every activation, on the beat and in the background task: it lets through the ones whose wait is over by the node's DAA score). Adding Kaspa is Send Kaspa to
-  the rule's address (`WithdrawKaspaView(recipientIsFixed:)`); sending from it is Send Kaspa with `rule:` (no From, no fee to pick, ends "On Hold"). Take Out is a send to your own
-  Chatting Address, waiting like any other. **Quantum resistant after every send** (owner, 2026-12-04): a wait is a chain of 1,000 addresses, each naming the next, and what isn't sent, or
+  the rule's address (`WithdrawKaspaView(recipientIsFixed:)`); sending from it is Send Kaspa with `rule:` (no From, no fee to pick, ends "On Hold"). Take Out is a send to a fresh
+  quantum address of your own (never the Chatting Address, owner 2026-12-15), waiting like any other. **Quantum resistant after every send** (owner, 2026-12-04): a wait is a chain of 1,000 addresses, each naming the next, and what isn't sent, or
   comes back from a cancel, can only go to the next, whose key nobody has seen; `moveOn` takes along whatever is left on one already used. Never put Kaspa on a rule below the current one
   (`depositAddress`). Keys are `CovenantKeys.root()`'s, from the words: never from the chatting key, which is on chain (gift links too). Everything comes back from the words, so
   `WaitingPeriod.choices` (add, never change or drop), `chainLength` and the key names can never change.
@@ -2372,7 +2442,7 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 - `Services/Tokens/`: `Kusdt` (deployment ids, the pinned KCC20 template `Resources/kusdt-kcc20-template.json` checked by SHA-256, the 112-byte state and its P2SH script), `KusdtBalances` (Trestly's API, each coin believed only once the node holds that outpoint at the recomputed script with kUSDT's covenant id; `Expected` coins a send just made), `KusdtCore` (Trestly's WebAssembly builder in a hidden, offline `WKWebView`, files in `Resources/KusdtCore/` hash-pinned), `KusdtTransfer` (sends of at most 3 coins, KAS for the fee and change coin from the same address, fee from the token's own KAS on a whole send, every output checked before submit; Combine Coins). A send marks itself with `AddressActivityNotifier.markOwnTransaction`, so its KAS change is never "Received KAS".
 - `Views/Tokens/`: `TokenWallet` (refresh, Discover, visibility, fresh addresses, pending coins, Received notifications polled on the foreground beat from `MainTabView` (90 s until 2026-11-22; watching only the chatting address and addresses that hold, held or were handed out for kUSDT), titled just "Received 1.00 kUSDT" with no address line, history kept on the phone, cleared with the account), the Wallet tab's Assets (owner, 2026-12-02, `WalletAssetsRow` opening `WalletAssetsView`: `WalletBalanceRow`, `WalletTokenRows`, a row per asset with its logo, total and worth, Kaspa opening Manage Addresses and kUSDT `TokenManageView`), `TokenManageView` / `TokenAddressView` / `TokenAddressVisibilityView`, `TokenSendView` (with Fund This Address), `TokenCombineView`, `SendAssetChooser` (Wallet's Send asks "What are you sending?"), `TokenSupport.swift` (`fittedSheetDetents`, `lowercasedKaspaAddress`, `SwipeUpLabels.transaction`).
 - A tapped "Received kUSDT" notification (thread `token-received`) sets `TokenRoute.pending` and opens Manage kUSDT on the Wallet tab; the Notifications list has the `.token` source.
-- Tokens live only on the Chatting Address and regular (legacy P2PK) spending addresses, never quantum ones, and never go to a script address. So Receive hands out a fresh REGULAR address (`WalletManager.freshReceiveAddress`, `lowestUnusedRegularAddress`; below), as does Manage kUSDT's Receive (`FreshSlotPurpose.kusdtReceive`; owner 2026-11-28: revealed and watched, but hidden from Manage Addresses while it waits for its first payment, `hideWaitingReceiveAddress`, and back on the list by itself once it holds Kaspa, or kUSDT via Manage kUSDT's list; the kUSDT Receive and card buy addresses too, `revealFreshReceiveAddress`; Generate New Address stays shown), and Manage Addresses' floating + (`FloatingActionMenu`, owner 2026-12-03; a half sheet before) asks Regular Address or Quantum-Protected Address in a panel that says kUSDT can't be sent to or received on a quantum-protected one (owner, 2026-11-26: the Address Actions sheet is gone; Address Visibility is its top-right button and pulling down runs Discover Addresses). Each address row's ⋮ has Send to Chatting Address. Every receive screen is `Views/Shared/AddressReceiveView.swift` (QR on white, privacy note, tap anywhere to copy). Every full-screen QR has the same very dark green background (owner, 2026-12-02: `qrScreenBackground()`, `QRScreenStyle.background`, #151913): use it on any new one.
+- Tokens live only on the Chatting Address and regular (legacy P2PK) spending addresses, never quantum ones, and never go to a script address. So Receive hands out a fresh REGULAR address (`WalletManager.freshReceiveAddress`, `lowestUnusedRegularAddress`; below), as does Manage kUSDT's Receive (`FreshSlotPurpose.kusdtReceive`; owner 2026-11-28: revealed and watched, but hidden from Manage Addresses while it waits for its first payment, `hideWaitingReceiveAddress`, and back on the list by itself once it holds Kaspa, or kUSDT via Manage kUSDT's list; the kUSDT Receive and card buy addresses too, `revealFreshReceiveAddress`; Generate New Address stays shown), and Manage Addresses' floating + (`FloatingActionMenu`, owner 2026-12-03; a half sheet before) asks Regular Address or Quantum-Protected Address in a panel that says kUSDT can't be sent to or received on a quantum-protected one (its third choice is Hide Empty Used Addresses, owner 2026-12-15: every used address holding no Kaspa, kUSDT or username at once, `hideEmptyUsed`; Kaspa landing on one brings it back) (owner, 2026-11-26: the Address Actions sheet is gone; Address Visibility is its top-right button and pulling down runs Discover Addresses). Each address row's ⋮ has Send to Chatting Address. Every receive screen is `Views/Shared/AddressReceiveView.swift` (QR on white, privacy note, tap anywhere to copy). Every full-screen QR has the same very dark green background (owner, 2026-12-02: `qrScreenBackground()`, `QRScreenStyle.background`, #151913): use it on any new one.
 - Manage kUSDT is laid out as Manage Addresses (owner, 2026-11-26): each address on `ManagedAddressCard` (no quantum tag: kUSDT is never on a quantum address) with Copy, Send, Receive and Rename (not the Chatting Address) and Tap to View History; the ⋮ holds Send to Chatting Address, Combine Coins (more than one coin) and Hide, the Chatting Address's only Combine Coins. kUSDT Address Visibility is the top-right button, laid out as Kaspa's Address Visibility (owner, 2026-12-01: the same rows and pager; on the right a row's kUSDT balance when it holds some, else Used / Unused, never KAS; "…" while Used is checked, as Kaspa's list: every row on screen is checked, and the check runs again when the live list lands, since it carries no `everUsed`; unknown balances blank, never 0), the floating + adds a fresh regular address, swiping a row left hides it (owner, 2026-12-01, never the Chatting Address), and pulling down runs Discover kUSDT Addresses. `TokenAddressView` shows the full address on its card and has no Send / Receive.
 - Each Manage kUSDT row carries Manage Addresses' Used / Unused tag (owner's call, 2026-11-20, as KaPay has it; `TokenManageView.isUsed`): orange Used, green Unused. The Chatting Address is always Used; another address is Used once it holds kUSDT (units or coins), has kUSDT history on this phone (`TokenWallet.activity(of:at:)`), or Manage Addresses knows it as used (a `SpendingAddressEntry` with `everUsed` or a balance: the cached list first, then the live one). No "Checking" state: it shows what's known now.
 - Every address Manage kUSDT lists also shows in Manage Addresses (owner's call, 2026-11-20, as KaPay has it). **One way only, never a two-way sync:** an address using kUSDT needs KAS on it (the network fee, and the 1.5 KAS every kUSDT coin carries), so it must always be visible on the Kaspa side; a Kaspa address doesn't need kUSDT, so Manage kUSDT never has to list Kaspa addresses. `TokenWallet.listedSpendingIndices(of:)` is that set. Manage Addresses shows any of them that's hidden again once its list loads (`showKusdtListedAddresses`). Its row ⋮ Hide refuses with a toast. Address Visibility shows them locked and dimmed, and a tap gives the "Shown for kUSDT" alert. Hide All leaves shown only the ones holding kUSDT: it takes every empty address off Manage kUSDT's list too (owner, 2026-11-28), so nothing without a balance lingers. Once one is hidden from Manage kUSDT, it hides here as usual.

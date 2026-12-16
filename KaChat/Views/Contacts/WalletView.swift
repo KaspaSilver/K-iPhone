@@ -41,6 +41,8 @@ struct WalletView: View {
     @State private var showCovenants = false
     /// Timed Vaults, pushed straight from the on-hold banner (owner, 2026-12-14).
     @State private var showVaults = false
+    /// Manage Addresses for Kaspa from a route (`ManageAddressesRoute`); Assets opens it too.
+    @State private var showKaspaAddresses = false
     /// Buy's sheet (`BuyStartSheet`, owner 2026-12-01): the card purchases, going on in the sheet.
     @State private var showSwapChoice = false
     /// Swap's sheet (`SwapStartSheet`, owner 2026-12-01): kUSDT or Other Cryptos, going on in it.
@@ -154,6 +156,9 @@ struct WalletView: View {
             .navigationDestination(isPresented: $showVaults) {
                 WaitingPeriodsView()
             }
+            .navigationDestination(isPresented: $showKaspaAddresses) {
+                ManageAddressesView()
+            }
             // Gift Requests is Profile's Referral Link, never pushed on Wallet: an old bell row's route is only cleared
             // here (audit 2026-12-10-4 L6)
             .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in GiftRequestRoute.pending = false }
@@ -166,6 +171,7 @@ struct WalletView: View {
             .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in
                 takeInsideRoute()
                 takeVaultsRoute()
+                takeManageAddressesRoute()
             }
             // a route elsewhere: Wallet's sheets don't stay over the screen it opens (audit 2026-12-08-3 M8)
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
@@ -195,6 +201,7 @@ struct WalletView: View {
                 takeTokenRoute()
                 takeInsideRoute()
                 takeVaultsRoute()
+                takeManageAddressesRoute()
                 // Gift Requests aren't on Wallet any more: a pending route to them is dropped (audit 2026-12-10-4 L6)
                 GiftRequestRoute.pending = false
                 priceModel.refreshIfStale()
@@ -327,7 +334,8 @@ struct WalletView: View {
     /// Whatever was pushed here makes room for what a route opens (audit 2026-12-05-2 L9: every flag, so two
     /// destinations are never on at once). True when something was.
     private func clearPushed() -> Bool {
-        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || openToken != nil
+        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || openToken != nil || showKaspaAddresses
+        showKaspaAddresses = false
         showAssets = false
         showPriceChart = false
         showPortfolio = false
@@ -350,7 +358,23 @@ struct WalletView: View {
             showPortfolio = false
             showColdStorage = false
             showCovenants = false
+            showKaspaAddresses = false
             showVaults = true
+        }
+    }
+
+    /// Manage Addresses for Kaspa, whatever else was pushed here making room.
+    private func takeManageAddressesRoute() {
+        guard ManageAddressesRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard ManageAddressesRoute.pending else { return }
+            ManageAddressesRoute.pending = false
+            guard !showKaspaAddresses else { return }
+            let wasPushed = clearPushed() || showVaults || showCovenants
+            showVaults = false
+            showCovenants = false
+            // a pop and a push at once can be dropped: the push a moment after
+            DispatchQueue.main.asyncAfter(deadline: .now() + (wasPushed ? 0.5 : 0)) { showKaspaAddresses = true }
         }
     }
 
@@ -1446,7 +1470,9 @@ struct VaultHoldDropBanner: View {
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             Text(verbatim: first.leavesAt <= context.date
                                  ? AppLocalization.string("Ready to leave the next time K is open.")
-                                 : String(format: AppLocalization.string("Next leaves %@."), Self.relative(first.leavesAt, now: context.date)))
+                                 // one waiting: when it sends; several: the soonest (owner, 2026-12-15: "Next leaves" read oddly)
+                                 : String(format: AppLocalization.string(waitingIds.count > 1 ? "Next one sends %@." : "Sends %@."),
+                                          Self.relative(first.leavesAt, now: context.date)))
                                 .font(.caption2.weight(.medium))
                                 .foregroundColor(.orange)
                                 .lineLimit(1)

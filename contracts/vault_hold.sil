@@ -3,11 +3,12 @@
 // After `wait` (the age of the coin, in DAA score: ten a second) it can go to whoever it was started for, and nowhere
 // else. That needs no signature, so anyone can push it through. Until it has left, the recovery key can cancel it, to
 // the Safe Address (`safe`) only. The recovery key is only known by its hash until it's used, and it's never the
-// account's own words.
+// account's own words. With the Recovery Phrase lost (owner, 2026-12-15), the vault rule's owner key that started it can
+// send it to the Trusted Address (`trusted`) instead, before it leaves, and nowhere else.
 
 pragma silverscript ^0.1.0;
 
-contract VaultHold(byte[32] recipient, byte[32] recoveryKey, byte[] safe, int wait) {
+contract VaultHold(byte[32] recipient, byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[] trusted) {
     int constant MAX_FEE = 10000000;
 
     entry send() {
@@ -24,6 +25,14 @@ contract VaultHold(byte[32] recipient, byte[32] recoveryKey, byte[] safe, int wa
         require(tx.inputs.length == 1);
         require(tx.outputs.length == 1);
         require(tx.outputs[0].scriptPubKey == byte[](safe));
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+
+    entry escape(sig ownerSig) {
+        require(checkSig(ownerSig, owner));
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](trusted));
         require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
     }
 }

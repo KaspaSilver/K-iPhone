@@ -1669,6 +1669,10 @@ struct SwipeUpToSendScrollView<Content: View>: View {
     /// worked, and `outcome` shows under the title in place of the transaction.
     var succeeded = false
     var outcome: AnyView?
+    /// What's going out, live, under "Sending" (a vault action's transactions), and what became of it under "Failed".
+    var working: AnyView? = nil
+    /// Try Again was tapped: the form is coming back.
+    var onReturn: (() -> Void)? = nil
     /// The confirmation's Done.
     let onDone: () -> Void
     let action: () -> Void
@@ -1719,6 +1723,7 @@ struct SwipeUpToSendScrollView<Content: View>: View {
                         sent: dagShown ? sent : nil,
                         done: dagShown && (sent != nil || succeeded),
                         outcome: outcome,
+                        working: working,
                         labels: labels,
                         failure: failed && dagShown
                             ? (failureMessage ?? AppLocalization.string(labels.failedFallback))
@@ -1896,6 +1901,7 @@ struct SwipeUpToSendScrollView<Content: View>: View {
     /// Try Again: back down to the form, filled in as it was.
     private func returnToForm() {
         guard phase == .sending, !confirmed else { return }
+        onReturn?()
         withAnimation(Self.settle) {
             lift = 0
         }
@@ -1919,6 +1925,7 @@ private struct SendProgressScreen: View {
     /// It worked: `sent` (with its transaction) or a screen's own `outcome`.
     let done: Bool
     let outcome: AnyView?
+    var working: AnyView? = nil
     let labels: SwipeUpLabels
     /// Non-nil once the send failed: the error to show.
     let failure: String?
@@ -2051,6 +2058,14 @@ private struct SendProgressScreen: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 24)
                 .transition(.opacity)
+            }
+
+            if isSending, !done, let working {
+                ScrollView {
+                    working
+                        .padding(.horizontal, 20)
+                }
+                .padding(.top, 20)
             }
 
             if done, let outcome {
@@ -2362,7 +2377,12 @@ struct OwnAddressList: View {
     var excludeQuantum: Bool = false
     /// Only the ones holding Kaspa (and the Chatting Address): where it's being spent whole.
     var onlyFunded: Bool = false
-    let onPick: (SendSource) -> Void
+    /// Every address but the Chatting Address: Kaspa for a Timed Vault (owner, 2026-12-15).
+    var excludeChatting: Bool = false
+    /// Multi Send (owner, 2026-12-15): several can be picked, each with Kaspa on it, with what they hold together and
+    /// Select All on top. `onPick` isn't called.
+    var picks: Binding<[SendSource]>? = nil
+    var onPick: (SendSource) -> Void = { _ in }
     @State private var entries: [SpendingAddressEntry]?
     @State private var used: [String: Bool] = [:]
     /// Each quantum address's tag, worked out once when the list loads (release audit: the
@@ -2374,7 +2394,8 @@ struct OwnAddressList: View {
     var body: some View {
         // Lazy: an account can have hundreds of addresses (smoothness audit L2).
         LazyVStack(alignment: .leading, spacing: 8) {
-            if let chatting = WalletManager.shared.currentWallet {
+            if let picks { picksBar(picks) }
+            if !excludeChatting, let chatting = WalletManager.shared.currentWallet, picks == nil || (chatting.balanceSompi ?? 0) > 0 {
                 sectionTitle("Chatting Address")
                 row(title: AppLocalization.string("Chatting Address"), address: chatting.publicAddress,
                     balance: chatting.balanceSompi) { .chatting }
@@ -2415,6 +2436,49 @@ struct OwnAddressList: View {
             await checkUsed(shown)
             await quantum
         }
+    }
+
+    /// Every address that can be picked for a Multi Send, with what it holds.
+    private var pickable: [(source: SendSource, balance: UInt64)] {
+        var all: [(source: SendSource, balance: UInt64)] = []
+        if !excludeChatting, let balance = WalletManager.shared.currentWallet?.balanceSompi, balance > 0 { all.append((.chatting, balance)) }
+        for entry in entries ?? [] where entry.balanceSompi > 0 {
+            all.append((.spending(index: entry.index, address: entry.address, label: entry.displayLabel), entry.balanceSompi))
+        }
+        return all
+    }
+
+    private func picksBar(_ picks: Binding<[SendSource]>) -> some View {
+        let all = pickable
+        let picked = Set(picks.wrappedValue.compactMap(\.address))
+        let total = all.filter { picked.contains($0.source.address ?? "") }.reduce(UInt64(0)) { $0.addingSaturated($1.balance) }
+        let everyOne = !all.isEmpty && all.allSatisfy { picked.contains($0.source.address ?? "") }
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: String(format: AppLocalization.string("%lld picked"), locale: AppLocalization.locale, Int64(picked.count)))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text(verbatim: "\(KaspaUnit.plain(total)) \(KaspaUnit.symbol)")
+                    .font(.headline.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 8)
+            Button {
+                Haptics.impact(.light)
+                picks.wrappedValue = everyOne ? [] : all.map(\.source)
+            } label: {
+                Text(everyOne ? "Deselect All" : "Select All")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+            }
+            .buttonStyle(.plain)
+            .disabled(all.isEmpty)
+        }
+        .padding(.bottom, 4)
     }
 
     /// Every address not hidden, and every hidden one holding Kaspa. Where quantum ones can't be
@@ -2544,10 +2608,15 @@ struct OwnAddressList: View {
 
     private func row(title: String, address: String, balance: UInt64?, blockedNote: String? = nil,
                      source: @escaping () -> SendSource) -> some View {
-        let isSelected = address == selected && blockedNote == nil
+        let isSelected = (address == selected || picks?.wrappedValue.contains { $0.address == address } == true) && blockedNote == nil
         return Button {
             Haptics.impact(.light)
-            onPick(source())
+            guard let picks else { return onPick(source()) }
+            if isSelected {
+                picks.wrappedValue.removeAll { $0.address == address }
+            } else {
+                picks.wrappedValue.append(source())
+            }
         } label: {
           VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {

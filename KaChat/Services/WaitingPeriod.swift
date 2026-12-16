@@ -153,6 +153,36 @@ enum OwnCovenants {
     }
 }
 
+/// Which vault (owner, 2026-12-15: every vault has its own keys, whatever its wait): the setup it belongs to (its Recovery
+/// Phrase and Trusted Address, `VaultRecovery`), its marker coin's slot, a number picked at random when it's made, and its
+/// wait, in one whole number. All of it is in the marker coin, so the account's words find it again. A slot freed by a
+/// deleted vault can be used again: the random number keeps its keys new.
+struct VaultID: Hashable, Codable, Comparable {
+    static let nonces = 128
+    let raw: Int
+
+    init(raw: Int) { self.raw = raw }
+    init(generation: Int, slot: Int, nonce: Int, wait: Int) {
+        raw = ((generation * 32 + slot) * Self.nonces + nonce) << 16 | wait / 60
+    }
+    init(from decoder: Decoder) throws { raw = try decoder.singleValueContainer().decode(Int.self) }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(raw)
+    }
+
+    /// Seconds.
+    var wait: Int { (raw & 0xffff) * 60 }
+    var nonce: Int { raw >> 16 & 0x7f }
+    var slot: Int { raw >> 23 & 0x1f }
+    var generation: Int { raw >> 28 }
+    var isValid: Bool { raw > 0 && generation < VaultData.generations && WaitingPeriod.isValid(wait) }
+    /// What its keys are made from, beside the words. Never changed: every address depends on it.
+    var seed: String { "\(generation):\(slot):\(nonce):\(wait)" }
+
+    static func < (a: VaultID, b: VaultID) -> Bool { a.wait == b.wait ? a.raw < b.raw : a.wait < b.wait }
+}
+
 /// One vault rule's contract (owner, 2026-12-14: the Vault replaced Waiting Period, which nobody had used): its script,
 /// its address, and what it puts a withdrawal in. contracts/vault.sil and vault_hold.sil. The account's words start
 /// withdrawals; only the Recovery Phrase's key (`VaultRecovery`) cancels them or sweeps the vault, and only to the Safe
@@ -161,8 +191,8 @@ struct WaitingPeriod: Equatable {
     /// Seconds. What's offered: the words bring a vault back because there are only these. Add to them; never change or
     /// drop one.
     static let choices: [Int] = [600, 3600, 43_200, 86_400, 259_200, 604_800]
-    /// Any other wait picked on the wheel (owner, 2026-12-14): whole minutes, 10 minutes to 30 days. The words find
-    /// these only through the vault's record on chain (`VaultRecovery.record`), which lists them.
+    /// Any other wait picked on the wheel (owner, 2026-12-14): whole minutes, 10 minutes to 30 days. A vault's marker coin
+    /// (`VaultMarker`) carries its wait.
     static let minimumWait = 600
     static let maximumWait = 30 * 86_400
     static func isValid(_ wait: Int) -> Bool { choices.contains(wait) || (wait % 60 == 0 && (minimumWait...maximumWait).contains(wait)) }
@@ -180,7 +210,8 @@ struct WaitingPeriod: Equatable {
     /// The least put in one: enough to send some and leave some.
     static let minimumDepositSompi: UInt64 = 50_000_000
 
-    let wait: Int
+    let vault: VaultID
+    var wait: Int { vault.wait }
     /// Its place in the chain.
     let index: Int
     /// X-only, shown by the first spend.
@@ -192,6 +223,9 @@ struct WaitingPeriod: Equatable {
     let safe: Data
     /// The script of the rule after this one, where everything that isn't sent goes.
     let next: Data
+    /// The Trusted Address's script (owner, 2026-12-15): where `escape` takes everything when the Recovery Phrase is lost,
+    /// from the rule, its holds and the Safe Address, and nowhere else. Picked when the vault was made; never changed.
+    let trusted: Data
 
     var waitScore: UInt64 { UInt64(wait) * Self.scorePerSecond }
 
@@ -199,28 +233,41 @@ struct WaitingPeriod: Equatable {
     private static let recoverTag = Data([0x0f, 0x92, 0x75, 0xc2])
     private static let sendTag = Data([0x15, 0x1a, 0x4c, 0x95])
     private static let cancelTag = Data([0x76, 0x68, 0x51, 0x1c])
+    /// The same tag in the rule, the hold and the Safe Address: silverc's for `escape`.
+    private static let escapeTag = Data([0x37, 0xc3, 0xb6, 0x15])
+    private static let safeSpendTag = Data([0xbf, 0x4a, 0x16, 0x60])
     static let payloadPrefix = "kvt:1:hold:"
     /// After the last rule there is none: nothing can be spent to this.
     static let nowhere = Data(repeating: 0, count: 35)
 
-    static func spendKey(root: Data, wait: Int, index: Int) -> Data { CovenantKeys.derive(root, "vault:\(wait):\(index):spend", 32) }
+    static func spendKey(root: Data, vault: VaultID, index: Int) -> Data { CovenantKeys.derive(root, "vault:\(vault.seed):\(index):spend", 32) }
 
     static func publicKey(_ key: Data) -> Data? { (try? P256K.Schnorr.PrivateKey(dataRepresentation: key)).map { Data($0.xonly.bytes) } }
 
-    /// The Safe Address's redeem script (KIP-22: `<key> OP_CHECKSIG`) and its script, the hash of that.
-    static func safeRedeem(safeKey: Data) -> Data { Data([0x20]) + safeKey + Data([0xac]) }
-    static func safeScript(safeKey: Data) -> Data { KachatNames.Codec.p2shScript(safeRedeem(safeKey: safeKey)) }
+    /// The account's key that sends the Safe Address to the Trusted Address (contracts/vault_safe.sil `escape`), from the
+    /// words like every vault key. One per setup: using it shows it, and a later setup's Safe Address must not share it.
+    static func safeEscapeKey(root: Data, generation: Int) -> Data { CovenantKeys.derive(root, "vault:safe-escape:\(generation)", 32) }
+
+    /// The Safe Address's redeem script (contracts/vault_safe.sil, owner 2026-12-15): the Recovery Phrase's second key
+    /// moves it anywhere; the account's escape key only to the Trusted Address. Its script is the hash of that.
+    static func safeRedeem(safeKey: Data, escapeKey: Data, trusted: Data) -> Data {
+        joined([Piece.safeStart, safeKey, Piece.safeMiddle, escapeKey, Piece.safeEscape, pushed(versioned(trusted)), Piece.safeEnd])
+    }
+    static func safeScript(safeKey: Data, escapeKey: Data, trusted: Data) -> Data {
+        KachatNames.Codec.p2shScript(safeRedeem(safeKey: safeKey, escapeKey: escapeKey, trusted: trusted))
+    }
 
     /// The chain of one vault, from its last rule back: each has the script of the one after it.
-    static func chain(root: Data, wait: Int, recoveryKey: Data, safeKey: Data, length: Int = chainLength) -> [WaitingPeriod] {
-        guard recoveryKey.count == 32, safeKey.count == 32 else { return [] }
+    static func chain(root: Data, vault: VaultID, recoveryKey: Data, safeKey: Data, trusted: Data, length: Int = chainLength) -> [WaitingPeriod] {
+        guard recoveryKey.count == 32, safeKey.count == 32, !trusted.isEmpty,
+              let escape = publicKey(safeEscapeKey(root: root, generation: vault.generation)) else { return [] }
         let recoveryHash = KachatNames.blake2b256(recoveryKey)
-        let safe = safeScript(safeKey: safeKey)
+        let safe = safeScript(safeKey: safeKey, escapeKey: escape, trusted: trusted)
         var rules: [WaitingPeriod] = []
         var next = nowhere
         for index in (0..<length).reversed() {
-            guard let owner = publicKey(spendKey(root: root, wait: wait, index: index)) else { return [] }
-            let rule = WaitingPeriod(wait: wait, index: index, owner: owner, recoveryHash: recoveryHash, safe: safe, next: next)
+            guard let owner = publicKey(spendKey(root: root, vault: vault, index: index)) else { return [] }
+            let rule = WaitingPeriod(vault: vault, index: index, owner: owner, recoveryHash: recoveryHash, safe: safe, next: next, trusted: trusted)
             rules.append(rule)
             next = rule.lockingScript
         }
@@ -245,7 +292,12 @@ struct WaitingPeriod: Equatable {
     }
 
     private static func pushed(_ data: Data) -> Data {
-        data.count <= 75 ? Data([UInt8(data.count)]) + data : Data([0x4c, UInt8(data.count)]) + data
+        switch data.count {
+        case 0...75: return Data([UInt8(data.count)]) + data
+        case 76...255: return Data([0x4c, UInt8(data.count)]) + data
+        // the hold's tail with the escape is longer than 255 (owner, 2026-12-15)
+        default: return Data([0x4d, UInt8(data.count & 0xff), UInt8(data.count >> 8)]) + data
+        }
     }
 
     /// A script as the contracts see it on an output: its version first.
@@ -257,7 +309,9 @@ struct WaitingPeriod: Equatable {
         static let headEnd = hex("7600050000000001a569b1b3519c69b4519c6900c3aa20")
         static let tailStart = hex("876900c200be048096980094a26951677604") + cancelTag + hex("876375788201209d75768201419d7578aa20")
         static let tailMiddle = hex("8769765279ac69b3519c69b4519c6900c3")
-        static let tailEnd = hex("876900c200be048096980094a269757551676a6868")
+        static let tailEscape = hex("876900c200be048096980094a269757551677604") + escapeTag + hex("876375768201419d757620")
+        static let tailEscapeMiddle = hex("ac69b3519c69b4519c6900c3")
+        static let tailEnd = hex("876900c200be048096980094a2697551676a686868")
         static let ruleStart = hex("7604") + spendTag + hex("876375788201209d75768201419d757620")
         static let ruleHold = hex("ac69")
         static let rulePay = hex("52797e")
@@ -266,18 +320,29 @@ struct WaitingPeriod: Equatable {
         static let ruleMiddle = hex("87697651c293776800b358a16900b3787853799458a169") + loop
             + hex("54795479048096980094a26975757575757575757551677604") + recoverTag + hex("876375788201209d75768201419d7578aa20")
         static let recoverMiddle = hex("8769765279ac69b4519c6900c3")
-        static let ruleEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c25479048096980094a26975757575757551676a6868")
+        static let recoverEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c25479048096980094a2697575757575755167")
+            + hex("7604") + escapeTag + hex("876375768201419d757620")
+        static let escapeMiddle = hex("ac69b4519c6900c3")
+        static let ruleEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c25479048096980094a269757575757551676a686868")
+        static let safeStart = hex("7604") + safeSpendTag + hex("876375768201419d757620")
+        static let safeMiddle = hex("ac6975516776 04".replacingOccurrences(of: " ", with: "")) + escapeTag + hex("876375768201419d757620")
+        static let safeEscape = hex("ac69b4519c6900c3")
+        static let safeEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c25479048096980094a269757575757551676a6868")
     }
 
     /// The hold's script around who it's for.
     var holdHead: Data { Self.joined([Piece.headStart, Self.pushed(number: waitScore), Piece.headEnd]) }
-    var holdTail: Data { Self.joined([Piece.tailStart, recoveryHash, Piece.tailMiddle, Self.pushed(Self.versioned(safe)), Piece.tailEnd]) }
+    var holdTail: Data {
+        Self.joined([Piece.tailStart, recoveryHash, Piece.tailMiddle, Self.pushed(Self.versioned(safe)), Piece.tailEscape, owner,
+                     Piece.tailEscapeMiddle, Self.pushed(Self.versioned(trusted)), Piece.tailEnd])
+    }
 
     var redeem: Data {
         Self.joined([
             Piece.ruleStart, owner, Piece.ruleHold, Self.pushed(holdHead), Piece.rulePay, Self.pushed(holdTail),
             Piece.ruleFirst, Self.pushed(Self.versioned(next)), Piece.ruleSecond, Self.pushed(Self.versioned(next)), Piece.ruleMiddle,
-            recoveryHash, Piece.recoverMiddle, Self.pushed(Self.versioned(safe)), Piece.ruleEnd,
+            recoveryHash, Piece.recoverMiddle, Self.pushed(Self.versioned(safe)), Piece.recoverEnd, owner, Piece.escapeMiddle,
+            Self.pushed(Self.versioned(trusted)), Piece.ruleEnd,
         ])
     }
 
@@ -329,7 +394,7 @@ struct WaitingPeriod: Equatable {
     private func spend(_ coins: [UTXO], recipientHash: Data, payload: Data, root: Data, outputs: @escaping (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
         try KasiaTransactionBuilder.buildContractSpend(
             coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Self.pushed(recipientHash), tag: Self.spendTag, sigOps: 1,
-            lockTime: 0, sequence: 0, payload: payload, privateKey: Self.spendKey(root: root, wait: wait, index: index), outputs: outputs
+            lockTime: 0, sequence: 0, payload: payload, privateKey: Self.spendKey(root: root, vault: vault, index: index), outputs: outputs
         )
     }
 
@@ -408,18 +473,72 @@ struct WaitingPeriod: Equatable {
         ) { [safe] in $0 < total ? [(total - $0, safe)] : nil }
     }
 
+    // MARK: The Trusted Address (owner, 2026-12-15: a lost Recovery Phrase)
+
+    /// Everything one spend can carry from this rule to the Trusted Address, at once: the rule's own key, from the words.
+    func escape(_ all: [UTXO], root: Data) throws -> KaspaRpcTransaction {
+        let coins = Self.usable(all)
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        return try KasiaTransactionBuilder.buildContractSpend(
+            coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Data(), tag: Self.escapeTag, sigOps: 1,
+            lockTime: 0, sequence: 0, payload: Data(), privateKey: Self.spendKey(root: root, vault: vault, index: index)
+        ) { [trusted] in $0 < total ? [(total - $0, trusted)] : nil }
+    }
+
+    /// A withdrawal on hold to the Trusted Address instead, before it leaves: the key of the rule that started it.
+    func escape(_ coin: UTXO, for recipientAddress: String, root: Data) throws -> KaspaRpcTransaction {
+        guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
+        let hold = hold(for: recipient)
+        return try KasiaTransactionBuilder.buildContractSpend(
+            coins: [coin], redeem: hold.redeem, lockingScript: hold.lockingScript, arguments: Data(), tag: Self.escapeTag, sigOps: 1,
+            lockTime: 0, sequence: 0, payload: Data(), privateKey: Self.spendKey(root: root, vault: vault, index: index)
+        ) { [trusted] in $0 < coin.amount ? [(coin.amount - $0, trusted)] : nil }
+    }
+
+    /// Up to eight of the Safe Address's coins to the Trusted Address: the account's escape key.
+    static func escapeSafe(_ all: [UTXO], safeKey: Data, trusted: Data, root: Data, generation: Int) throws -> KaspaRpcTransaction {
+        let escapeKey = safeEscapeKey(root: root, generation: generation)
+        guard let escape = publicKey(escapeKey) else { throw KasiaError.invalidAddress }
+        let redeem = safeRedeem(safeKey: safeKey, escapeKey: escape, trusted: trusted)
+        let coins = usable(all)
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        return try KasiaTransactionBuilder.buildContractSpend(
+            coins: coins, redeem: redeem, lockingScript: KachatNames.Codec.p2shScript(redeem), arguments: Data(), tag: escapeTag, sigOps: 1,
+            lockTime: 0, sequence: 0, payload: Data(), privateKey: escapeKey
+        ) { $0 < total ? [(total - $0, trusted)] : nil }
+    }
+
+    /// Up to eight of the Safe Address's coins anywhere: the Recovery Phrase's Safe Address key (`spend`).
+    static func spendSafe(_ all: [UTXO], to destination: Data, safePrivateKey: Data, trusted: Data, root: Data, generation: Int) throws -> KaspaRpcTransaction {
+        guard let safeKey = publicKey(safePrivateKey), let escape = publicKey(safeEscapeKey(root: root, generation: generation)) else { throw KasiaError.invalidAddress }
+        let redeem = safeRedeem(safeKey: safeKey, escapeKey: escape, trusted: trusted)
+        let coins = usable(all)
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        return try KasiaTransactionBuilder.buildContractSpend(
+            coins: coins, redeem: redeem, lockingScript: KachatNames.Codec.p2shScript(redeem), arguments: Data(), tag: safeSpendTag, sigOps: 1,
+            lockTime: 0, sequence: 0, payload: Data(), privateKey: safePrivateKey
+        ) { $0 < total ? [(total - $0, destination)] : nil }
+    }
+
     /// What a spend of one of these scripts did, by its tag; nil when it isn't one of them.
     static func move(redeem: Data, tag: Data, payloadHex: String) -> ExplorerTxKind? {
+        if redeem.starts(with: Piece.safeStart), redeem.suffix(Piece.safeEnd.count) == Piece.safeEnd {
+            return tag == escapeTag ? .waitingEscaped : nil
+        }
         if redeem.starts(with: Piece.ruleStart), redeem.suffix(Piece.ruleEnd.count) == Piece.ruleEnd {
             if tag == recoverTag { return .waitingCancelled }
+            if tag == escapeTag { return .waitingEscaped }
             guard tag == spendTag else { return nil }
             return payloadHex.lowercased().hasPrefix(Data(payloadPrefix.utf8).hexString) ? .waitingHeld : .waitingAdded
         }
-        guard tag == sendTag || tag == cancelTag, redeem.starts(with: Piece.headStart), redeem.suffix(Piece.tailEnd.count) == Piece.tailEnd else { return nil }
-        return tag == sendTag ? .waitingSent : .waitingCancelled
+        guard tag == sendTag || tag == cancelTag || tag == escapeTag, redeem.starts(with: Piece.headStart),
+              redeem.suffix(Piece.tailEnd.count) == Piece.tailEnd else { return nil }
+        return tag == sendTag ? .waitingSent : tag == escapeTag ? .waitingEscaped : .waitingCancelled
     }
 
     #if DEBUG
-    static var tagsForTest: (spend: Data, recover: Data, send: Data, cancel: Data) { (spendTag, recoverTag, sendTag, cancelTag) }
+    static var tagsForTest: (spend: Data, recover: Data, send: Data, cancel: Data, escape: Data, safeSpend: Data) {
+        (spendTag, recoverTag, sendTag, cancelTag, escapeTag, safeSpendTag)
+    }
     #endif
 }

@@ -834,18 +834,26 @@ start a withdrawal but never finish one early, and can never cancel or sweep: a 
 the Recovery Phrase. The network holds all of it; no indexer or server has a part, but for an alert push. It stays quantum
 resistant after a spend: no address is used again once its key has been shown.
 
-1. **The contracts** are `contracts/vault.sil` (the vault rule) and `contracts/vault_hold.sil` (a withdrawal on hold), `silverc`
-   0.1.0. `WaitingPeriod.swift` builds both scripts (the type keeps its old name); `scripts/vault_check/compile.py` makes them again.
+**Trusted Address** (2026-12-15): picked when the vault is made, never one of the account's own addresses, and in every
+contract. With the Recovery Phrase lost, the account's words take everything there at once (*escape*), from the vault, its holds
+and the Safe Address, and nowhere else: someone with the stolen words can press it too, and only sends the Kaspa to the owner's
+own Trusted Address. Vaults from before it (testnet only) aren't read any more.
+
+1. **The contracts** are `contracts/vault.sil` (the vault rule), `contracts/vault_hold.sil` (a withdrawal on hold) and
+   `contracts/vault_safe.sil` (the Safe Address), `silverc` 0.1.0. `WaitingPeriod.swift` builds both scripts (the type keeps its old name); `scripts/vault_check/compile.py` makes them again.
    - The vault's rules are a **chain of 1,000**, each naming the script of the one after it (`next`), made from the last back. After
      the last, `next` is 35 zero bytes.
-   - The **owner** key of rule `i` for a wait of `w` seconds: HKDF-SHA256(`root`, info `vault:<w>:<i>:spend`, 32 bytes), `root`
-     being HKDF-SHA256(64-byte BIP39 seed, info `kachat-covenants-v1`).
+   - A vault is its setup `g` (0 to 31), its marker's slot `s` (0 to 31), a random number `n` (0 to 127) and its wait of `w`
+     seconds, so no two share a key. The **owner** key of its rule `i`: HKDF-SHA256(`root`, info `vault:<g>:<s>:<n>:<w>:<i>:spend`,
+     32 bytes), `root` being HKDF-SHA256(64-byte BIP39 seed, info `kachat-covenants-v1`).
    - The **Recovery Phrase** is its own 12-word BIP39 phrase (no passphrase) giving two keys: the **recovery key**
      `m/44'/111111'/0'/0/0`, which signs cancels and sweeps (the scripts hold only its BLAKE2b-256, `recoveryHash`), and the
-     **Safe Address** key `m/22'/111111'/0'/0/0`. The Safe Address is quantum resistant: P2SH of `20 <x-only> ac` (KIP-22, as K's
-     quantum addresses and KasSigner v1.1's), so its key shows only when it spends, and a recovery key a cancel revealed can only
-     push Kaspa there. K moves Kaspa out of it with the Recovery Phrase (Move from Safe Address); most Kaspa wallets can't open
-     it yet. K keeps only the two public keys. A KasSigner can stand in for both later with no new contract.
+     **Safe Address** key `m/22'/111111'/0'/0/0`. The Safe Address is P2SH of `vault_safe.sil` with that key, the account's
+     **escape key** (HKDF-SHA256(`root`, info `vault:safe-escape:<g>`, 32 bytes)) and the Trusted Address: `spend` (tag `bf4a1660`)
+     is the Safe Address key's signature, anywhere; `escape` (tag `37c3b615`) the escape key's, to the Trusted Address only, at
+     most 8 coins, one output. Both keys show only when it spends, and a recovery key a cancel revealed can only push Kaspa there.
+     K moves Kaspa out of it with the Recovery Phrase (Move from Safe Address). K keeps only the public keys.
+   - The **Trusted Address** is a script public key; each contract holds it with its version.
    - The wait is the age of the coin in DAA score, ten a second. In a hold, who it's for is the BLAKE2b-256 of their script public
      key with its version.
 
@@ -856,21 +864,37 @@ resistant after a spend: no address is used again once its key has been shown.
    - *Send* (hold): tag `151a4c95`, no signature, the input's sequence at least the wait, one input, one output: the recipient.
    - *Cancel* (hold): the recovery x-only key, its signature, tag `7668511c`, one input, one output: the Safe Address. Any time until
      it has left.
-   - None may pay the network more than 0.1 KAS. The vault script holds two signature checks (start, recover) and runs one.
+   - *Escape* (vault): the owner's signature, tag `37c3b615`. At most 8 coins, one output: the Trusted Address. *Escape* (hold):
+     the signature of the owner key of the rule that started it, tag `37c3b615`, one input, one output: the Trusted Address, any
+     time until it has left. *Escape* (Safe Address): as above.
+   - None may pay the network more than 0.1 KAS. The vault script holds three signature checks (start, recover, escape) and runs one.
 
-3. **The recovery keys come back from the words**: a `kvr:1:<hex>` self-send from the Chatting Address carries both public keys
-   (recovery, then Safe Address; 64 bytes), then each wait picked on the wheel that isn't one of the old buttons (600, 3600, 43200,
-   86400, 259200, 604800 s) as 4 bytes big-endian (at most 32), sealed with AES-GCM under HKDF-SHA256(`root`, info `vault-recovery-record`,
-   32 bytes). A new record is written whenever a new wheel wait isn't in the last one; restoring takes the newest record's keys and
-   the waits of every record with those keys, then tries the button waits and those. A wait is whole minutes, 10 minutes to 30 days.
-   K finds it in the Chatting Address's REST history. The Recovery Phrase itself is never stored or sent.
+3. **Nothing else is written on chain** (2026-12-15): the public keys and the Trusted Address stay on the phone. A wait is whole
+   minutes, 10 minutes to 30 days.
 
-4. **Alerts**: K checks every vault on opening, coming back and on the foreground beat, and warns of a withdrawal this phone didn't
+4. **Marker and data coins** (2026-12-15), so the account's words alone find every vault from the UTXO set, which every node
+   keeps. `g` is the setup's generation (0, then one more after every Start Over or reset; restore takes
+   every complete one of 32, the newest in use).
+   - *Markers*: each vault keeps a coin at slot `s` (0 to 31), a KIP-22 address (P2SH of `20 <x-only> ac`) of
+     HKDF-SHA256(`root`, info `vault:mark:<g>:<s>`, 32 bytes), of 20,000,000 sompi plus ((`n` times 65,536 plus the wait in
+     minutes) XOR a 24-bit mask, the three bytes of HKDF-SHA256(`root`, info `vault:mark-mask:<g>:<s>`)). Closing a vault
+     is only on the phone that does it: its coin stays, and nothing goes on chain. (Testnet, 2026-12-15 only: it moved to the
+     address of info `vault:closed-mark:<g>:<s>`, 1,000,000 sompi smaller. Read still, never made.)
+   - *Data*: 35 coins at KIP-22 addresses of HKDF-SHA256(`root`, info `vault:data:<g>:<j>`, 32 bytes), each 20,000,000 sompi
+     plus three bytes (big-endian) of 105: version 1, the recovery key (32), the Safe Address key (32), the Trusted Address
+     script's length and the script zero-padded to 35, the first two bytes of the SHA-256 of those 101, two zeros; XORed with
+     HKDF-SHA256(`root`, info `vault:data-stream:<g>`, 105 bytes). About 10 KAS per account.
+   - Both are paid from an address of the account that isn't its Chatting Address. The data coins go through a temporary KIP-22
+     address of HKDF-SHA256(`root`, info `vault:fund:<g>`, 32 bytes), filled by one payment, so the paying address shows one
+     ordinary send. What's left there, and every coin of a deleted vault, goes back to the account.
+   Restoring reads them, rebuilds each chain and puts each vault where its coins are.
+
+5. **Alerts**: K checks every vault on opening, coming back and on the foreground beat, and warns of a withdrawal this phone didn't
    start. With K closed, the push service sends `vault_spent` when a registered `vault_addresses` entry is spent
    (kachat-indexer docs/VAULT_SPENT_PUSH.md, open).
 
-`scripts/vault_check` runs K's transactions (`WaitingPeriodSelfTest`, `KACHAT_WAITING_OUT`) and 87 attempts of its own through
-Kaspa's own script engine: 101 of 101 as they should be (2026-12-14).
+`scripts/vault_check` runs K's transactions (`WaitingPeriodSelfTest`, `KACHAT_WAITING_OUT`) and 142 attempts of its own through
+Kaspa's own script engine: 159 of 159 as they should be (2026-12-15).
 
 ## Token Payments in a Chat (`token_payment_notice`)
 

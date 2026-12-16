@@ -8,7 +8,9 @@
 
 /* Begin PBXBuildFile section */
 		RULB00000000000000000004 /* MoneyRulesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000004 /* MoneyRulesViews.swift */; };
+		VAUB00000000000000000001 /* VaultActionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = VAUF00000000000000000001 /* VaultActionViews.swift */; };
 		RULB00000000000000000003 /* WaitingPeriodSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000003 /* WaitingPeriodSelfTest.swift */; };
+		MSND00010001000100000002 /* MultiSendSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSND00010001000000000002 /* MultiSendSelfTest.swift */; };
 		RULB00000000000000000002 /* WaitingPeriodManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000002 /* WaitingPeriodManager.swift */; };
 		VLTB00000000000000000001 /* VaultRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = VLTF00000000000000000001 /* VaultRecovery.swift */; };
 		RULB00000000000000000001 /* WaitingPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000001 /* WaitingPeriod.swift */; };
@@ -77,6 +79,7 @@
 		CSEX00010001000100000001 /* ChatService+PushAndSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSEX00010001000000000001 /* ChatService+PushAndSync.swift */; };
 		CSEX00010001000100000002 /* ChatService+UtxoProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSEX00010001000000000002 /* ChatService+UtxoProcessing.swift */; };
 		CSEX00010001000100000003 /* ChatService+Conversations.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSEX00010001000000000003 /* ChatService+Conversations.swift */; };
+		MSND00010001000100000001 /* ChatService+MultiSend.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSND00010001000000000001 /* ChatService+MultiSend.swift */; };
 		CSEX00010001000100000004 /* ChatService+Fetching.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSEX00010001000000000004 /* ChatService+Fetching.swift */; };
 		CSEX00010001000100000005 /* ChatService+Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSEX00010001000000000005 /* ChatService+Persistence.swift */; };
 		CSEX00010001000100000006 /* ChatService+Decryption.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSEX00010001000000000006 /* ChatService+Decryption.swift */; };
@@ -104,6 +107,7 @@
 		E810001B2D4C00010000000E /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810001A2D4C00010000000E /* ContactsView.swift */; };
 		E810001D2D4C00010000000F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810001C2D4C00010000000F /* SettingsView.swift */; };
 		971CB999791B2378B2363339 /* AccountKpubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8600F753040074CF282B1BB3 /* AccountKpubView.swift */; };
+		BF93135A3F91A26BAEC2ACB8 /* SeedQRView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B98276CE60DAE46DF3403CB /* SeedQRView.swift */; };
 		E81000212D4C000100000011 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000202D4C000100000011 /* Models.swift */; };
 		E81000232D4C000100000012 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000222D4C000100000012 /* MainTabView.swift */; };
 		E81000292D4C000100000015 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000282D4C000100000015 /* SettingsViewModel.swift */; };
@@ -196,6 +200,7 @@
 		PORTB72D1A36B406604A4E0A /* Base58.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF28275F65F6ECD47C84C /* Base58.swift */; };
 		PORTBBACC7CFDFABF7F4A582 /* KaspaExtendedPublicKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */; };
 		5D60560B52F0F9A6A7BA216D /* RIPEMD160.swift in Sources */ = {isa = PBXBuildFile; fileRef = A598497BD94474774B451466 /* RIPEMD160.swift */; };
+		28A55D5EE3DC16218B223CBD /* SeedQR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60C28FB2C6DBFC825832DAFB /* SeedQR.swift */; };
 		PORTBF30B8868FB2ED94FD03 /* MarketPairService.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF2E4D68B2ED86A68B5BC /* MarketPairService.swift */; };
 		PORTB948DF6A6C0A7A665B00 /* PortfolioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFBDB43F5D37ED05D74E5 /* PortfolioManager.swift */; };
 		PORTBC8F37D3322B7E034A18 /* PortfolioLedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFA9D37592F3677B6F4F7 /* PortfolioLedgerStore.swift */; };
@@ -351,7 +356,9 @@
 
 /* Begin PBXFileReference section */
 		RULF00000000000000000004 /* MoneyRulesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyRulesViews.swift; sourceTree = "<group>"; };
+		VAUF00000000000000000001 /* VaultActionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultActionViews.swift; sourceTree = "<group>"; };
 		RULF00000000000000000003 /* WaitingPeriodSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriodSelfTest.swift; sourceTree = "<group>"; };
+		MSND00010001000000000002 /* MultiSendSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiSendSelfTest.swift; sourceTree = "<group>"; };
 		RULF00000000000000000002 /* WaitingPeriodManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriodManager.swift; sourceTree = "<group>"; };
 		VLTF00000000000000000001 /* VaultRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultRecovery.swift; sourceTree = "<group>"; };
 		RULF00000000000000000001 /* WaitingPeriod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriod.swift; sourceTree = "<group>"; };
@@ -419,6 +426,7 @@
 		CSEX00010001000000000001 /* ChatService+PushAndSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+PushAndSync.swift"; sourceTree = "<group>"; };
 		CSEX00010001000000000002 /* ChatService+UtxoProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+UtxoProcessing.swift"; sourceTree = "<group>"; };
 		CSEX00010001000000000003 /* ChatService+Conversations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+Conversations.swift"; sourceTree = "<group>"; };
+		MSND00010001000000000001 /* ChatService+MultiSend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+MultiSend.swift"; sourceTree = "<group>"; };
 		CSEX00010001000000000004 /* ChatService+Fetching.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+Fetching.swift"; sourceTree = "<group>"; };
 		CSEX00010001000000000005 /* ChatService+Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+Persistence.swift"; sourceTree = "<group>"; };
 		CSEX00010001000000000006 /* ChatService+Decryption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+Decryption.swift"; sourceTree = "<group>"; };
@@ -449,6 +457,7 @@
 		E810001A2D4C00010000000E /* ContactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
 		E810001C2D4C00010000000F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		8600F753040074CF282B1BB3 /* AccountKpubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountKpubView.swift; sourceTree = "<group>"; };
+		3B98276CE60DAE46DF3403CB /* SeedQRView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedQRView.swift; sourceTree = "<group>"; };
 		NFCT0000000000000002 /* NFCCardBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCCardBackupView.swift; sourceTree = "<group>"; };
 		E81000202D4C000100000011 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		E81000222D4C000100000012 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
@@ -578,6 +587,7 @@
 		PORTF28275F65F6ECD47C84C /* Base58.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Base58.swift; sourceTree = "<group>"; };
 		PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaspaExtendedPublicKey.swift; sourceTree = "<group>"; };
 		A598497BD94474774B451466 /* RIPEMD160.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RIPEMD160.swift; sourceTree = "<group>"; };
+		60C28FB2C6DBFC825832DAFB /* SeedQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedQR.swift; sourceTree = "<group>"; };
 		PORTF2E4D68B2ED86A68B5BC /* MarketPairService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketPairService.swift; sourceTree = "<group>"; };
 		PORTFBDB43F5D37ED05D74E5 /* PortfolioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioManager.swift; sourceTree = "<group>"; };
 		PORTFA9D37592F3677B6F4F7 /* PortfolioLedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioLedgerStore.swift; sourceTree = "<group>"; };
@@ -939,6 +949,7 @@
 				CSEX00010001000000000001 /* ChatService+PushAndSync.swift */,
 				CSEX00010001000000000002 /* ChatService+UtxoProcessing.swift */,
 				CSEX00010001000000000003 /* ChatService+Conversations.swift */,
+				MSND00010001000000000001 /* ChatService+MultiSend.swift */,
 				CSEX00010001000000000004 /* ChatService+Fetching.swift */,
 				CSEX00010001000000000005 /* ChatService+Persistence.swift */,
 				CSEX00010001000000000006 /* ChatService+Decryption.swift */,
@@ -1018,12 +1029,14 @@
 				GRQF00000000000000000003 /* GiftRequestSelfTest.swift */,
 				INVF00000000000000000004 /* InviteSelfTest.swift */,
 				RULF00000000000000000003 /* WaitingPeriodSelfTest.swift */,
+				MSND00010001000000000002 /* MultiSendSelfTest.swift */,
 				MSGNF0000000000000000001 /* MessageNotification.swift */,
 				MSF0000000000000000000A2 /* MultisigTransaction.swift */,
 				MSF0000000000000000000A1 /* MultisigGroup.swift */,
 				CSTOF841595F7FAE28D5E3AB /* ByteModeQRCode.swift */,
 				PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */,
 				A598497BD94474774B451466 /* RIPEMD160.swift */,
+				60C28FB2C6DBFC825832DAFB /* SeedQR.swift */,
 				PORTF28275F65F6ECD47C84C /* Base58.swift */,
 				E810002E2D4C000100000018 /* CryptoUtils.swift */,
 				KBUY0001A00000000000001 /* EthereumCrypto.swift */,
@@ -1126,6 +1139,7 @@
 				INVF00000000000000000005 /* InviteViews.swift */,
 				GRQF00000000000000000001 /* GiftRequestViews.swift */,
 				RULF00000000000000000004 /* MoneyRulesViews.swift */,
+				VAUF00000000000000000001 /* VaultActionViews.swift */,
 				SA0001A0000000000000001 /* ManageAddressesView.swift */,
 				WV0001A0000000000000001 /* WalletView.swift */,
 			);
@@ -1137,6 +1151,7 @@
 			children = (
 				E810001C2D4C00010000000F /* SettingsView.swift */,
 				8600F753040074CF282B1BB3 /* AccountKpubView.swift */,
+				3B98276CE60DAE46DF3403CB /* SeedQRView.swift */,
 				NFCT0000000000000002 /* NFCCardBackupView.swift */,
 				OSL0001A000000000000001 /* OpenSourceLicensesView.swift */,
 			);
@@ -1682,6 +1697,7 @@
 				GRQB00000000000000000003 /* GiftRequestSelfTest.swift in Sources */,
 				INVB00000000000000000004 /* InviteSelfTest.swift in Sources */,
 				RULB00000000000000000003 /* WaitingPeriodSelfTest.swift in Sources */,
+				MSND00010001000100000002 /* MultiSendSelfTest.swift in Sources */,
 				MSB0000000000000000000A2 /* MultisigTransaction.swift in Sources */,
 				MSB0000000000000000000A1 /* MultisigGroup.swift in Sources */,
 				CSTOBB399C2177A21CFB22CD /* ByteModeQRCode.swift in Sources */,
@@ -1703,6 +1719,7 @@
 				PORTBF30B8868FB2ED94FD03 /* MarketPairService.swift in Sources */,
 				PORTBBACC7CFDFABF7F4A582 /* KaspaExtendedPublicKey.swift in Sources */,
 				5D60560B52F0F9A6A7BA216D /* RIPEMD160.swift in Sources */,
+				28A55D5EE3DC16218B223CBD /* SeedQR.swift in Sources */,
 				PORTB72D1A36B406604A4E0A /* Base58.swift in Sources */,
 				E81000012D4C000100000001 /* KaChatApp.swift in Sources */,
 				E81000032D4C000100000002 /* ContentView.swift in Sources */,
@@ -1719,6 +1736,7 @@
 				CSEX00010001000100000001 /* ChatService+PushAndSync.swift in Sources */,
 				CSEX00010001000100000002 /* ChatService+UtxoProcessing.swift in Sources */,
 				CSEX00010001000100000003 /* ChatService+Conversations.swift in Sources */,
+				MSND00010001000100000001 /* ChatService+MultiSend.swift in Sources */,
 				CSEX00010001000100000004 /* ChatService+Fetching.swift in Sources */,
 				CSEX00010001000100000005 /* ChatService+Persistence.swift in Sources */,
 				CSEX00010001000100000006 /* ChatService+Decryption.swift in Sources */,
@@ -1766,6 +1784,7 @@
 				CAMV0000000000000001 /* CameraCaptureView.swift in Sources */,
 				E810001D2D4C00010000000F /* SettingsView.swift in Sources */,
 				971CB999791B2378B2363339 /* AccountKpubView.swift in Sources */,
+				BF93135A3F91A26BAEC2ACB8 /* SeedQRView.swift in Sources */,
 				E8F100122D4C0001000000FF /* Toast.swift in Sources */,
 				E8F1AC710001000000000001 /* ActionSheet.swift in Sources */,
 				SKCM00010001000100000001 /* SendKaspaComponents.swift in Sources */,
@@ -1797,6 +1816,7 @@
 				INVB00000000000000000005 /* InviteViews.swift in Sources */,
 				GRQB00000000000000000001 /* GiftRequestViews.swift in Sources */,
 				RULB00000000000000000004 /* MoneyRulesViews.swift in Sources */,
+				VAUB00000000000000000001 /* VaultActionViews.swift in Sources */,
 				QRBV00010001000100000001 /* QuickReactionBarView.swift in Sources */,
 				ERPK00010001000100000001 /* EmojiReactionPicker.swift in Sources */,
 				E81000372D4C00010000001C /* Bech32.swift in Sources */,

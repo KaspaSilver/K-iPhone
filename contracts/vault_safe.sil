@@ -1,0 +1,33 @@
+// K: the Safe Address of the Vault (vault.sil), where a cancel or a sweep goes (owner, 2026-12-15: a contract of its own,
+// for a lost Recovery Phrase).
+//
+// `spend`: the Recovery Phrase's second key (`safeKey`, m/22'/111111'/0'/0/0) moves it anywhere, as before.
+// `escape`: a key of the account's words (`escapeKey`) moves all of it to the Trusted Address (`trusted`) only. So a lost
+// Recovery Phrase never strands what was cancelled, and the account's words alone can never take it anywhere else.
+// Neither key is shown until this is spent: the address is only the hash of this script.
+
+pragma silverscript ^0.1.0;
+
+contract VaultSafe(pubkey safeKey, pubkey escapeKey, byte[] trusted) {
+    int constant MAX_FEE = 10000000;
+    int constant MAX_COINS = 8;
+
+    entry spend(sig keySig) {
+        require(checkSig(keySig, safeKey));
+    }
+
+    entry escape(sig escapeSig) {
+        require(checkSig(escapeSig, escapeKey));
+
+        // everything, to the Trusted Address only
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](trusted));
+
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(tx.outputs[0].value >= total - MAX_FEE);
+    }
+}
