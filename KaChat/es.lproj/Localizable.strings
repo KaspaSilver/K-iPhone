@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "El Kaspa que había en esta bóveda ya no está, y K aún no encontró adónde fue. Desliza hacia abajo para actualizar e inténtalo de nuevo.";
 "Your Vaults' Backup Is Gone" = "El respaldo de tus bóvedas ya no está";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "Si restableciste tus bóvedas en otro teléfono, restablécelas aquí también. No pongas más Kaspa en ellas.";
+"That's one of this vault's own addresses. Pick an address outside it." = "Esa es una dirección de esta misma bóveda. Elige una fuera de ella.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "Una bóveda temporizada no puede enviar a una bóveda de herencia, porque esa dirección podría terminar antes de que acabe la espera. Saca primero el Kaspa y luego añádelo allí.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "Un retiro de una bóveda temporizada va en camino a esta bóveda. Espera a que llegue o cancélalo primero.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "Esta dirección de la bóveda ha terminado, así que el Kaspa enviado aquí podría reclamarse de inmediato. Abre la bóveda y toca Recibir para ver su dirección actual.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "La dirección de confianza y la de restablecimiento no pueden ser la misma. Terminar antes lo enviaría todo a la persona a quien se lo dejas.";
+"That address belongs to one of your vaults. Pick an address outside them." = "Esa dirección es de una de tus bóvedas. Elige una fuera de ellas.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Todas las direcciones que ha tenido esta bóveda, una por cada fecha de fin. Al abrir esta página se revisan todas, y el Kaspa que se encuentre vuelve a ser parte de tu bóveda. Para añadir Kaspa, usa siempre Recibir.";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Las 1.000 direcciones que puede usar esta bóveda. Al abrir esta página se revisan todas, y el Kaspa que se encuentre vuelve a ser parte de tu bóveda. Para añadir Kaspa, usa siempre Recibir.";
+"Holding Kaspa" = "Con Kaspa";
+"All Addresses" = "Todas las direcciones";
+"Vault Addresses" = "Direcciones de la bóveda";

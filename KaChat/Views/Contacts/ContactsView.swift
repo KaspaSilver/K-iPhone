@@ -1299,6 +1299,7 @@ struct WithdrawKaspaView: View {
 
     /// Too little to be given as a gift, or put under a rule.
     private var giftProblem: String? {
+        if let vaultProblem { return vaultProblem }
         let least: UInt64? = isForInvites ? InviteContracts.leastAddedSompi
             : paysOwnVault ? WaitingPeriod.minimumDepositSompi
             // what takes requests: a coin's least plus one request's fee (audit 2026-12-06 L3)
@@ -1506,9 +1507,21 @@ struct WithdrawKaspaView: View {
 
     // MARK: Step 1 - To
 
+    /// A vault's address this can't go to (owner, 2026-12-16): a Timed Vault's Kaspa to the vault itself or to an Inheritance
+    /// Vault, and anyone's to an Inheritance Vault's address whose date has passed.
+    private var vaultProblem: String? {
+        guard !isGift, hasValidRecipient else { return nil }
+        if let rule {
+            if WaitingPeriodManager.shared.isOwn(effectiveAddress, of: rule) { return WaitingPeriodManager.Failure.ownAddress.errorDescription }
+            return InheritanceManager.shared.isVaultAddress(effectiveAddress) ? WaitingPeriodManager.Failure.inheritance.errorDescription : nil
+        }
+        return InheritanceManager.shared.hasEnded(effectiveAddress) ? InheritanceManager.Failure.ended.errorDescription : nil
+    }
+
     private var recipientStep: some View {
-        SendStepScreen(title: Text(LocalizedStringKey(screenTitle)), onCancel: { close() },
-                       canContinue: hasValidRecipient, compact: inlineChat) {
+        let vaultProblem = vaultProblem
+        return SendStepScreen(title: Text(LocalizedStringKey(screenTitle)), onCancel: { close() },
+                       canContinue: hasValidRecipient && vaultProblem == nil, compact: inlineChat) {
             go(to: afterRecipient)
         } content: {
             ScrollView {
@@ -1519,7 +1532,7 @@ struct WithdrawKaspaView: View {
                         isResolving: isResolvingKNS,
                         resolvedAddress: resolvedAddress,
                         resolvedName: resolvedDomain,
-                        lookupError: knsError,
+                        lookupError: vaultProblem ?? knsError,
                         isValidAddress: isValidAddress,
                         onScan: { showQRScanner = true },
                         nameResolutions: nameResolutions,
@@ -2157,6 +2170,8 @@ struct WithdrawKaspaView: View {
                     ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants."), WaitingPeriodText.length(rule.wait)))
                 } else if isForInvites {
                     ruleNote(AppLocalization.string("It becomes invites for new people. Nobody can take it out again, and that goes for you too."))
+                } else if let note = isGift ? nil : InheritanceManager.shared.depositNote(effectiveAddress) {
+                    ruleNote(note)
                 } else if paysOwnVault {
                     ruleNote(AppLocalization.string("From then on it can only be sent from Covenants, and always waits first. That goes for you too."))
                 }
@@ -2602,6 +2617,12 @@ struct WithdrawKaspaView: View {
     private func send() {
         // one send at a time: a second swipe or activation must never build a second transaction
         guard let amountSompi, !isSending else { return }
+        // its date may have passed while the Review was up
+        if let vaultProblem {
+            Haptics.error()
+            errorMessage = vaultProblem
+            return
+        }
         // a gift only ever goes to the address made for it, from the account it was made for (audit 2026-12-08-6 M1)
         guard !isGift || gift != nil else { return }
         if isGift, giftOwner != WalletManager.shared.currentWallet?.publicAddress.lowercased() {

@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "Kaspa که در این گاوصندوق بود دیگر آنجا نیست و K هنوز پیدا نکرده کجا رفته است. برای تازه‌سازی به پایین بکشید و دوباره امتحان کنید.";
 "Your Vaults' Backup Is Gone" = "پشتیبان گاوصندوق‌های شما دیگر نیست";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "اگر گاوصندوق‌ها را روی گوشی دیگری بازنشانی کرده‌اید، اینجا هم بازنشانی کنید. دیگر Kaspa در آن‌ها نگذارید.";
+"That's one of this vault's own addresses. Pick an address outside it." = "این یکی از آدرس‌های همین گاوصندوق است. آدرسی بیرون از آن انتخاب کنید.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "گاوصندوق زمان‌دار نمی‌تواند به گاوصندوق ارث بفرستد، چون ممکن است آن آدرس پیش از تمام شدن انتظار پایان یابد. اول Kaspa را برداشت کنید، بعد آن را آنجا اضافه کنید.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "یک برداشت از گاوصندوق زمان‌دار در راه این گاوصندوق است. صبر کنید تا برسد، یا اول آن را لغو کنید.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "این آدرس گاوصندوق پایان یافته است، پس Kaspa ای که به اینجا فرستاده شود ممکن است فوراً مطالبه شود. گاوصندوق را باز کنید و برای آدرس فعلی‌اش دریافت را بزنید.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "آدرس مورد اعتماد و آدرس بازنشانی نمی‌توانند یکی باشند. پایان زودهنگام همه چیز را به کسی می‌فرستد که آن را برایش می‌گذارید.";
+"That address belongs to one of your vaults. Pick an address outside them." = "این آدرس مال یکی از گاوصندوق‌های شماست. آدرسی بیرون از آن‌ها انتخاب کنید.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "هر آدرسی که این گاوصندوق داشته، یکی برای هر تاریخ پایان. باز کردن این صفحه همه را بررسی می‌کند و هر Kaspa ای که پیدا شود دوباره بخشی از گاوصندوق شما می‌شود. برای افزودن Kaspa همیشه از دریافت استفاده کنید.";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "همهٔ 1,000 آدرسی که این گاوصندوق می‌تواند استفاده کند. باز کردن این صفحه همه را بررسی می‌کند و هر Kaspa ای که پیدا شود دوباره بخشی از گاوصندوق شما می‌شود. برای افزودن Kaspa همیشه از دریافت استفاده کنید.";
+"Holding Kaspa" = "دارای Kaspa";
+"All Addresses" = "همهٔ آدرس‌ها";
+"Vault Addresses" = "آدرس‌های گاوصندوق";

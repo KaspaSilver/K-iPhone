@@ -514,13 +514,12 @@ struct WaitingPeriod: Equatable {
         guard let amount else { return try spend(coins, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil } }
         guard all.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > amount else { throw Failure.notEnough }
         guard total > amount else { throw Failure.tooManyCoins(total) }
-        guard !isLast else { throw Failure.lastAddress }
-        // the fee is worked out on what's left before it
-        guard total - amount >= Self.minimumSompi.addingSaturated(Self.maxFeeSompi / 2) else {
+        // the fee is worked out on what's left before it; the chain's last address can leave nothing behind, only send everything
+        guard !isLast, total - amount >= Self.minimumSompi.addingSaturated(Self.maxFeeSompi / 2) else {
             let whole = try spend(coins, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil }
             // a hundredth of a Kaspa more or less than everything is everything, however little that is
             guard whole.outputs[0].value >= amount, whole.outputs[0].value - amount < min(1_000_000, max(1, amount / 10)) else {
-                throw amount < Self.minimumSompi ? Failure.tooSmall : Failure.leavesTooLittle
+                throw isLast ? Failure.lastAddress : amount < Self.minimumSompi ? Failure.tooSmall : Failure.leavesTooLittle
             }
             return whole
         }

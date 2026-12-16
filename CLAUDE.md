@@ -2226,7 +2226,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   **Every vault has its own keys** (owner, 2026-12-15, `VaultID`: its setup, its marker's slot, a random number and its wait, in
   one whole number; everything is filed by it, never by the wait). Two vaults never share a key, the same wait or not; vaults from
   before (testnet) aren't read. A phrase with its Trusted Address is a **setup** (`generation`; `VaultRecovery.setups`, one in use).
-  **Vault Options** (owner, 2026-12-16): one pill at the bottom holds Add Timed Vault, Timed Vault Details, How Timed Vaults Work and Reset (a pill, a ?
+  **Vault Options** (owner, 2026-12-16): one pill at the bottom holds Add Timed Vault, Timed Vault Details, Vault Addresses (`VaultAddressesView`, both
+  kinds: every address a vault has with what each holds, all read from a node as it opens, and anything found is the vault's again; only to look at,
+  never to deposit to), How Timed Vaults Work and Reset (a pill, a ?
   and top right buttons before); with no vault it's under Create a Timed Vault. **One list of vaults** (owner, 2026-12-16; Open and Closed pills for a day before, whose closed vaults are read back into the list).
   Several waits share one setup: the main backup (about 10 KAS) covers them all, and each vault adds only its small marker coin.
   **Delete for Good** (an empty vault's ⋮) returns that vault's marker alone: the Recovery Phrase, the Trusted Address and the main backup
@@ -2279,7 +2281,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   2026-12-14): when K opens or a new hold starts; swiped up it goes until K next opens; a tap opens Timed Vaults (`VaultsRoute`).
   The path down has red dots too: Wallet's Covenants square (`WalletSquare.dot`) and the Timed Vaults row in Covenants (`RedDot`).
   A vault's chain is 1,000 addresses, one per send (owner, 2026-12-14, `addressesLeft`): from 10 left its card warns; the last
-  must send everything (`Failure.lastAddress`); once it has sent, Add Kaspa is refused (`Deposit.usedUp`), the card reads Not
+  must send everything (`Failure.lastAddress`; a typed amount that is everything counts). A vault never sends to itself (owner, 2026-12-16, `isOwn`:
+  its own addresses and its holds' are refused at To and before the send; another Timed Vault's is fine, an Inheritance Vault's never, as its
+  date could pass before the wait does); once it has sent, Add Kaspa is refused (`Deposit.usedUp`), the card reads Not
   Quantum Protected, and Kaspa still on it is to be swept to the Safe Address.
   What follows about Waiting Period describes the same machinery.
   **After the 2026-12-16 audit** (AUDIT_2026-12-16.md; the owner approved the contract changes): what leaves a vault for good may pay 1 KAS in fees
@@ -2320,6 +2324,10 @@ Change these pieces rather than one screen, so the screens stay matched.
   - The first setup's number comes from the Reset Address's hash (`firstSetup`), so a reset and a reinstall rarely reuse a scrambling stream, with no
     history asked. Slots are picked at random, and two vaults may share one (two phones, the same words): `restore()` reads them all and merges what
     isn't on this phone.
+  - **Where Kaspa can't go** (owner, 2026-12-16): no send in K goes to an Inheritance Vault address whose date has passed (`hasEnded`: hot, Cold
+    Storage, multisig, from a Safe Address), and the Review of one says that address's own date (`depositNote`). The Reset Address is never the
+    Trusted Address, nor one of the account's vaults (`isVault`). Neither kind of vault is deleted or reset while a Timed Vault's withdrawal is on
+    its way to it (`WaitingPeriodManager.isExpected`): it would arrive where K no longer looks.
   - Ends show as local date and time (`InheritanceText.day`): 00:00 UTC is the evening before in America. The testnet limits are never believed on
     mainnet (`isValid(on:)`), and the owner's reminders never wait for what others left (a stranger could flood that look).
   - A late check-in still works until somebody claims: the owner's K never claims by itself. Reminders (30, 7 and 1 days before, and the day)

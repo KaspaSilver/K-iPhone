@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "Kaspa из этого хранилища исчезли, и K ещё не нашёл, куда они ушли. Потяните вниз, чтобы обновить, и попробуйте снова.";
 "Your Vaults' Backup Is Gone" = "Резервной копии ваших хранилищ больше нет";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "Если вы сбросили хранилища на другом телефоне, сбросьте их и здесь. Больше не кладите в них Kaspa.";
+"That's one of this vault's own addresses. Pick an address outside it." = "Это адрес самого этого хранилища. Выберите адрес вне его.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "Из хранилища с задержкой нельзя отправить в хранилище наследства: срок того адреса может закончиться раньше, чем ожидание. Сначала заберите Kaspa, а затем добавьте туда.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "Вывод из хранилища с задержкой уже направляется в это хранилище. Дождитесь его или сначала отмените.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "Срок этого адреса хранилища истёк, поэтому отправленные сюда Kaspa могут сразу забрать. Откройте хранилище и нажмите «Получить», чтобы увидеть текущий адрес.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "Доверенный адрес и адрес сброса не могут совпадать. Досрочное завершение отправило бы всё тому, кому вы это оставляете.";
+"That address belongs to one of your vaults. Pick an address outside them." = "Этот адрес принадлежит одному из ваших хранилищ. Выберите адрес вне их.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Все адреса, которые были у этого хранилища, по одному на каждую дату окончания. При открытии этой страницы проверяются все, и найденные Kaspa снова становятся частью хранилища. Чтобы добавить Kaspa, всегда используйте «Получить».";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Все 1 000 адресов, которые может использовать это хранилище. При открытии этой страницы проверяются все, и найденные Kaspa снова становятся частью хранилища. Чтобы добавить Kaspa, всегда используйте «Получить».";
+"Holding Kaspa" = "С Kaspa";
+"All Addresses" = "Все адреса";
+"Vault Addresses" = "Адреса хранилища";

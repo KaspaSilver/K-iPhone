@@ -124,6 +124,8 @@ final class WaitingPeriodManager: ObservableObject {
     private var account: String?
     /// Worked out once, off the main thread: a chain is a thousand addresses.
     private var chains: [VaultID: [WaitingPeriod]] = [:]
+    /// Each vault's own and hold scripts (`isOwn`).
+    private var ownScripts: [VaultID: Set<Data>] = [:]
     private var chainTasks: [VaultID: Task<[WaitingPeriod], Never>] = [:]
     /// The first rule of each vault whose key hasn't been shown: where Kaspa is added.
     /// How far along each vault's chain is (the rule Kaspa goes to now). Past the last rule once that one has spent.
@@ -214,6 +216,7 @@ final class WaitingPeriodManager: ObservableObject {
     private func clear() {
         chainTasks.values.forEach { $0.cancel() }
         chains = [:]
+        ownScripts = [:]
         chainTasks = [:]
         balances = [:]
         busy = []
@@ -469,6 +472,8 @@ final class WaitingPeriodManager: ObservableObject {
         var onSafe: UInt64 = 0
         /// The furthest rule any of it points to.
         var last = 0
+        /// What each address has, lowercased.
+        var at: [String: UInt64] = [:]
         var isEmpty: Bool { held == 0 && onHold == 0 && onSafe == 0 }
     }
 
@@ -494,6 +499,7 @@ final class WaitingPeriodManager: ObservableObject {
                 let real = coins.filter { place.kind == .hold ? $0.outpoint.index == 0 && $0.amount >= Self.leastHoldSompi : $0.amount >= 1_000_000 }
                 guard Self.isWorthMoving(real) else { continue }
                 let sum = real.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+                found.at[address] = sum
                 switch place.kind {
                 case .own: found.held = found.held.addingSaturated(sum)
                 case .hold: found.onHold = found.onHold.addingSaturated(sum)
@@ -541,11 +547,43 @@ final class WaitingPeriodManager: ObservableObject {
         let now = try await lookThrough(vault, owner: owner, count: whole ? .max : currentIndex(vault) + 6)
         guard now.held == 0, now.onHold == 0, !isLeaving(vault) else { throw ActionFailure.holdsKaspa }
         guard now.onSafe == 0 else { throw ActionFailure.safeHoldsKaspa }
+        guard try await !isExpected(at: { isOwn($0, of: vault) }) else { throw ActionFailure.expected }
+        guard owner == account else { throw Failure.signedOut }
         // it held some the last time, and this node says it doesn't: where it went is found first, as the node may be behind
         if (balances[vault] ?? 0) > Self.speckSompi { await refresh() }
         guard owner == account else { throw Failure.signedOut }
         guard (balances[vault] ?? 0) <= Self.speckSompi else { throw ActionFailure.holdsKaspa }
         guard !lookUp.keys.contains(where: { $0.hasPrefix("\(vault.raw):") && $0.split(separator: ":").count == 4 }) else { throw ActionFailure.notSeenLeaving }
+    }
+
+    /// Vault Addresses (owner, 2026-12-16): all 1,000 of them, in order, and where a vault is on them. Never through here to put
+    /// Kaspa in: that's `depositAddress`.
+    func addressLines(of vault: VaultID) async -> [VaultAddressLine] {
+        let rules = await chain(vault)
+        let now = isPlaceKnown(vault) ? currentIndex(vault) : nil
+        let isUsedUp = addressesLeft(vault) == 0
+        return rules.compactMap { rule in
+            guard let address = rule.address?.lowercased() else { return nil }
+            return .init(address: address, title: "#\(rule.index + 1)",
+                         state: now.map { rule.index < $0 || isUsedUp ? .used : rule.index == $0 ? .current : .unused })
+        }
+    }
+
+    /// What each holds, with what's on hold and on its Safe Addresses, as a node has it now. Anything found is the vault's again:
+    /// K goes on from the furthest, and what's on one already used moves along.
+    func addressBalances(of vault: VaultID) async throws -> (lines: [VaultAddressLine], at: [String: UInt64]) {
+        load()
+        guard let owner = account else { throw Failure.signedOut }
+        let found = try await lookThrough(vault, owner: owner)
+        var lines: [VaultAddressLine] = []
+        for rule in await chain(vault) {
+            for (address, state) in [(rule.holdAddress, VaultAddressLine.State.onHold), (rule.safeAddress, .safe)] {
+                if let address = address?.lowercased(), found.at[address] != nil { lines.append(.init(address: address, title: "#\(rule.index + 1)", state: state)) }
+            }
+        }
+        guard owner == account else { throw Failure.signedOut }
+        Task { await refresh() }
+        return (lines, found.at)
     }
 
     private func checkSetupEmpty(_ setup: Int, owner: String, whole: Bool) async throws {
@@ -566,6 +604,7 @@ final class WaitingPeriodManager: ObservableObject {
         balances[vault] = nil
         retiredSafe[vault] = nil
         chains[vault] = nil
+        ownScripts[vault] = nil
         histories[vault] = nil
         current["\(vault.raw)"] = nil
         lookUp = lookUp.filter { !$0.key.hasPrefix("\(vault.raw):") }
@@ -658,9 +697,16 @@ final class WaitingPeriodManager: ObservableObject {
     enum Failure: LocalizedError {
         case signedOut
         case gone
+        /// A withdrawal to the vault itself (owner, 2026-12-16): it would wait, pay two fees and land on an address whose key
+        /// has been shown.
+        case ownAddress
+        /// An Inheritance Vault's address has an end date of its own (owner, 2026-12-16): it could pass before the wait does.
+        case inheritance
 
         var errorDescription: String? {
             switch self {
+            case .inheritance: return AppLocalization.string("A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there.")
+            case .ownAddress: return AppLocalization.string("That's one of this vault's own addresses. Pick an address outside it.")
             case .signedOut: return AppLocalization.string("Sign in again to do this.")
             case .gone: return AppLocalization.string("It has already left, or come back.")
             }
@@ -707,11 +753,45 @@ final class WaitingPeriodManager: ObservableObject {
         return most.flatMap { group in byAddress[group.key].map { ($0, group.value, groups.count == 1) } }
     }
 
+    /// Whether an address is this vault's own, used or not, or one its withdrawals wait at: nothing is sent from it to itself.
+    /// Another vault's is fine. Read from what's made already (`source` makes it), so false before that.
+    func isOwn(_ address: String, of vault: VaultID) -> Bool {
+        guard let rules = chains[vault], let script = KaspaAddress.scriptPublicKey(from: address.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        if let known = ownScripts[vault] { return known.contains(script) }
+        let made = Set(rules.flatMap { [$0.lockingScript, $0.holdScript] })
+        ownScripts[vault] = made
+        return made.contains(script)
+    }
+
+    /// Where a withdrawal can't go: refused before anything is built.
+    private func checkRecipient(_ address: String, of vault: VaultID) throws {
+        guard !isOwn(address, of: vault) else { throw Failure.ownAddress }
+        guard !InheritanceManager.shared.isVaultAddress(address) else { throw Failure.inheritance }
+    }
+
+    /// Whether a withdrawal still on hold, or sent a moment ago, is for one of these places: a vault isn't deleted before it's in.
+    /// Throws when no node answered.
+    func isExpected(at isPlace: (String) -> Bool) async throws -> Bool {
+        load()
+        for hold in holds where hold.isKnown && isPlace(hold.to) {
+            if let end = hold.end {
+                // a node may not show it there yet
+                if end == .sent, Date().timeIntervalSince(hold.endedAt ?? .distantPast) < 120 { return true }
+                continue
+            }
+            if hold.leavesAt.timeIntervalSinceNow > -86_400 { return true }
+            // long over, and where it went was never found out: only while it's still there
+            if try await coin(of: hold) != nil { return true }
+        }
+        return false
+    }
+
     /// The transaction a send would be, and what it pays the network. `amount` nil is everything one send can carry.
     func quote(_ vault: VaultID, amount: UInt64?, to address: String) async throws -> (amount: UInt64, fee: UInt64) {
         load()
         guard let root = CovenantKeys.root() else { throw Failure.signedOut }
         guard let source = try await source(vault) else { throw WaitingPeriod.Failure.notEnough }
+        try checkRecipient(address, of: vault)
         let transaction = try source.rule.start(amount: amount, to: address, coins: source.coins, root: root)
         return (transaction.outputs[0].value, Self.fee(of: transaction, coins: source.coins))
     }
@@ -728,6 +808,7 @@ final class WaitingPeriodManager: ObservableObject {
         load()
         guard let root = CovenantKeys.root(), let owner = account else { throw Failure.signedOut }
         guard let source = try await source(vault) else { throw WaitingPeriod.Failure.notEnough }
+        try checkRecipient(address, of: vault)
         let rule = source.rule
         let coins = source.coins
         guard owner == account, let holdAddress = rule.holdAddress?.lowercased() else { throw Failure.signedOut }
@@ -2234,8 +2315,11 @@ extension WaitingPeriodManager {
         case unknownRecipient
         /// Kaspa a node showed here before is gone, and where it went isn't known: that node, or this one, is behind.
         case notSeenLeaving
+        /// A withdrawal on hold is for this vault (owner, 2026-12-16): deleted, its Kaspa would arrive where K no longer looks.
+        case expected
         var errorDescription: String? {
             switch self {
+            case .expected: return AppLocalization.string("A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first.")
             case .holdsKaspa: return AppLocalization.string("This vault holds Kaspa or has a withdrawal waiting. Move it out first.")
             case .noNode: return AppLocalization.string("No Kaspa node answered. Try again in a moment.")
             case .nothingToMove: return AppLocalization.string("There's no Kaspa here to move.")
@@ -2980,6 +3064,7 @@ extension WaitingPeriodManager {
         guard let owner = account, let keys = keys(setup), let root = CovenantKeys.root() else { throw Failure.signedOut }
         guard let key = VaultRecovery.safeKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
         guard KaspaAddress.isValidOnActiveNetwork(destination), let to = KaspaAddress.scriptPublicKey(from: destination) else { throw KasiaError.invalidAddress }
+        guard !InheritanceManager.shared.hasEnded(destination) else { throw InheritanceManager.Failure.ended }
         let places = try await safeCoins(setup)
         guard owner == account else { throw Failure.signedOut }
         guard !places.isEmpty else { throw ActionFailure.nothingToMove }

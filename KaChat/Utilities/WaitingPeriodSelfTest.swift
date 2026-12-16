@@ -178,7 +178,11 @@ enum WaitingPeriodSelfTest {
                 && (try? WaitingPeriod.escapeSafe(safeCoins, at: place, safeKey: safePublic, trusted: trusted, root: root))?.outputs.map { $0.scriptPublicKey.script } == [trusted]
             let last = chain[chain.count - 1]
             let lastOnly = (try? last.start(amount: 1_000_000_000, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)) == nil
-                && (try? last.start(amount: Optional<UInt64>.none, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)) != nil
+                && (try? last.start(amount: Optional<UInt64>.none, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)).map { most in
+                    // the amount Max fills in, typed: everything too, the same transaction
+                    (try? last.start(amount: most.outputs[0].value, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root))?.outputs.map(\.value) == most.outputs.map(\.value)
+                        && most.outputs.count == 1
+                } == true
             // what histories and the Explorer make of each
             let named = cases.allSatisfy { item in
                 let name = item["name"] as? String ?? ""

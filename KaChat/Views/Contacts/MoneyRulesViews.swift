@@ -181,6 +181,7 @@ struct WaitingPeriodsView: View {
     /// The vault whose history is open.
     @State private var opened: VaultID?
     @State private var showDetails = false
+    @State private var showAddresses = false
     /// The empty screen's way to the same choices, in the middle: its button sits under Create.
     @State private var showOptions = false
     /// What a scan for past vaults had to say.
@@ -298,6 +299,11 @@ struct WaitingPeriodsView: View {
             if let opened { VaultHistoryView(vault: opened) }
         }
         .navigationDestination(isPresented: $showDetails) { VaultDetailsView() }
+        .navigationDestination(isPresented: $showAddresses) {
+            VaultAddressesView(vaults: manager.vaults.map { vault in
+                .init(id: vault.raw, title: WaitingPeriodText.title(vault.wait), lines: { await manager.addressLines(of: vault) }, balances: { try await manager.addressBalances(of: vault) })
+            }, note: "All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive.")
+        }
         // on Wallet's stack onHubSectionLeft never fires: a route closes it (audit 2026-12-10 M4)
         .closesOnRoute { sheet = nil }
         .sheet(item: $sheet, onDismiss: { Task { await manager.run() } }) { sheet in
@@ -382,6 +388,7 @@ struct WaitingPeriodsView: View {
         var items: [FloatingActionMenu.Item] = []
         if canAdd { items.append(.init(title: "Add Timed Vault", icon: "plus") { create() }) }
         if hasDetails { items.append(.init(title: "Timed Vault Details", icon: "info.circle") { showDetails = true }) }
+        if !manager.vaults.isEmpty { items.append(.init(title: "Vault Addresses", icon: "list.number") { showAddresses = true }) }
         items.append(.init(title: "How Timed Vaults Work", icon: "questionmark.circle") { sheet = .about })
         // always there with a setup: until everything is empty it says what isn't (owner, 2026-12-16; in Details before)
         if manager.hasSetup { items.append(.init(title: "Reset Timed Vaults", icon: "arrow.counterclockwise", startsGroup: true, isDestructive: true) { sheet = .reset }) }

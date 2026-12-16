@@ -1596,7 +1596,9 @@ private struct ColdSendFlowView: View {
     }
 
     private var recipientStep: some View {
-        SendStepScreen(title: Text(screenTitle), onCancel: { dismiss() }, canContinue: hasValidRecipient) {
+        // an Inheritance Vault's address whose date has passed (owner, 2026-12-16)
+        let hasEnded = hasValidRecipient && InheritanceManager.shared.hasEnded(resolvedAddress ?? toAddress)
+        return SendStepScreen(title: Text(screenTitle), onCancel: { dismiss() }, canContinue: hasValidRecipient && !hasEnded) {
             go(to: .amount)
         } content: {
             ScrollView {
@@ -1607,7 +1609,7 @@ private struct ColdSendFlowView: View {
                         isResolving: isResolvingKNS,
                         resolvedAddress: resolvedAddress,
                         resolvedName: resolvedDomain,
-                        lookupError: knsError,
+                        lookupError: hasEnded ? InheritanceManager.Failure.ended.errorDescription : knsError,
                         isValidAddress: isValidAddress,
                         onScan: { showRecipientScanner = true },
                         nameResolutions: nameResolutions,

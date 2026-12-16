@@ -663,6 +663,167 @@ struct VaultBackupList: View {
     }
 }
 
+// MARK: - Vault Addresses (owner, 2026-12-16): every address a vault has, in case Kaspa is on one K isn't looking at
+
+struct VaultAddressLine: Identifiable {
+    enum State { case used, current, unused, onHold, safe }
+    /// Lowercased.
+    let address: String
+    let title: String
+    /// Nil: nothing to say about it.
+    let state: State?
+    var id: String { address }
+}
+
+/// One vault's addresses, or first which vault. To look at: nothing here is an address to put Kaspa in.
+struct VaultAddressesView: View {
+    struct Vault: Identifiable {
+        let id: Int
+        let title: String
+        let lines: () async -> [VaultAddressLine]
+        /// What each holds, and addresses that only show when they hold some. Throws when no node answered.
+        let balances: () async throws -> (lines: [VaultAddressLine], at: [String: UInt64])
+    }
+    /// As they were when this opened: a list that changes under it would take the open one away.
+    @State private var vaults: [Vault]
+    private let note: LocalizedStringKey
+
+    init(vaults: [Vault], note: LocalizedStringKey) {
+        _vaults = State(initialValue: vaults)
+        self.note = note
+    }
+
+    var body: some View {
+        Group {
+            if vaults.count == 1, let only = vaults.first {
+                VaultAddressList(vault: only, note: note)
+            } else {
+                List(vaults) { vault in
+                    NavigationLink { VaultAddressList(vault: vault, note: note) } label: {
+                        Text(verbatim: vault.title).font(.body.weight(.medium)).padding(.vertical, 6)
+                    }
+                }
+                .listStyle(.insetGrouped)
+            }
+        }
+        .navigationTitle("Vault Addresses")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct VaultAddressList: View {
+    let vault: VaultAddressesView.Vault
+    let note: LocalizedStringKey
+    @State private var lines: [VaultAddressLine] = []
+    /// Addresses that show only while they hold some.
+    @State private var extra: [VaultAddressLine] = []
+    @State private var held: [String: UInt64]?
+    @State private var problem: String?
+    @State private var isChecking = true
+
+    var body: some View {
+        let holding = (extra + lines).filter { held?[$0.address] != nil }
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    if isChecking {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Checking…").foregroundColor(.secondary)
+                        }
+                    } else if let problem {
+                        Text(verbatim: problem).foregroundColor(.red).fixedSize(horizontal: false, vertical: true)
+                        Button("Try Again") { Task { await check() } }.font(.subheadline.weight(.semibold))
+                    } else {
+                        Text(verbatim: WaitingPeriodText.amount(holding.reduce(UInt64(0)) { $0.addingSaturated(held?[$1.address] ?? 0) }))
+                            .font(.title2.weight(.bold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    Text(note).font(.footnote).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline)
+                .padding(.vertical, 4)
+            }
+            if !holding.isEmpty {
+                Section("Holding Kaspa") { ForEach(holding) { row($0) } }
+            }
+            Section("All Addresses") { ForEach(lines) { row($0) } }
+        }
+        .listStyle(.insetGrouped)
+        .refreshable { await check() }
+        .navigationTitle(Text(verbatim: vault.title))
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard lines.isEmpty else { return }
+            // the push lands first, as an address's page does
+            try? await Task.sleep(nanoseconds: 420_000_000)
+            lines = await vault.lines()
+            await check()
+        }
+    }
+
+    private func check() async {
+        isChecking = true
+        defer { isChecking = false }
+        do {
+            let found = try await vault.balances()
+            problem = nil
+            held = found.at
+            extra = found.lines
+            // it may have moved along
+            lines = await vault.lines()
+        } catch { problem = UserFacingError.message(for: error) }
+    }
+
+    private func row(_ line: VaultAddressLine) -> some View {
+        Button {
+            guard let url = AppSettings.load().kaspaExplorer.addressURL(for: line.address) else { return }
+            Haptics.impact(.light)
+            KaChatLinkRouter.openAnywhere(url)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(verbatim: line.title).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    if let state = line.state {
+                        Text(Self.name(state)).font(.caption.weight(.semibold)).foregroundColor(Self.color(state))
+                    }
+                    Spacer(minLength: 8)
+                    if let sompi = held?[line.address] {
+                        Text(verbatim: WaitingPeriodText.amount(sompi)).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                    }
+                }
+                Text(verbatim: line.address)
+                    .font(.caption.monospaced())
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("View in Explorer"))
+    }
+
+    private static func name(_ state: VaultAddressLine.State) -> LocalizedStringKey {
+        switch state {
+        case .used: return "Used"
+        case .current: return "Current"
+        case .unused: return "Unused"
+        case .onHold: return "On Hold"
+        case .safe: return "Safe Address"
+        }
+    }
+    private static func color(_ state: VaultAddressLine.State) -> Color {
+        switch state {
+        case .used, .onHold: return .orange
+        case .current, .safe: return .accentColor
+        case .unused: return .green
+        }
+    }
+}
+
 /// The way to it on a details screen.
 struct VaultBackupLink<Destination: View>: View {
     let detail: LocalizedStringKey

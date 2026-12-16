@@ -4437,3 +4437,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "Kaspa, die in diesem Tresor waren, sind weg, und K hat noch nicht gefunden, wohin. Zieh zum Aktualisieren nach unten und versuche es dann erneut.";
 "Your Vaults' Backup Is Gone" = "Die Sicherung deiner Tresore ist weg";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "Wenn du deine Tresore auf einem anderen Telefon zurückgesetzt hast, setze sie auch hier zurück. Lege keine weiteren Kaspa hinein.";
+"That's one of this vault's own addresses. Pick an address outside it." = "Das ist eine Adresse dieses Tresors. Wähle eine Adresse außerhalb davon.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "Ein Zeittresor kann nicht an einen Erbschaftstresor senden, weil dessen Adresse vor Ablauf der Wartezeit enden könnte. Entnimm die Kaspa zuerst und füge sie dann dort hinzu.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "Eine Auszahlung aus einem Zeittresor ist unterwegs zu diesem Tresor. Warte, bis sie ankommt, oder brich sie zuerst ab.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "Diese Tresoradresse ist abgelaufen, hierher gesendete Kaspa könnten also sofort eingefordert werden. Öffne den Tresor und tippe auf Empfangen, um seine aktuelle Adresse zu sehen.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "Die vertrauenswürdige Adresse und die Rücksetzadresse dürfen nicht gleich sein. Vorzeitig beenden würde alles an die Person senden, der du es hinterlässt.";
+"That address belongs to one of your vaults. Pick an address outside them." = "Diese Adresse gehört zu einem deiner Tresore. Wähle eine Adresse außerhalb davon.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Jede Adresse, die dieser Tresor hatte, eine für jedes Enddatum. Beim Öffnen dieser Seite werden alle geprüft, und gefundene Kaspa gehören wieder zu deinem Tresor. Nutze zum Hinzufügen von Kaspa immer Empfangen.";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Alle 1.000 Adressen, die dieser Tresor nutzen kann. Beim Öffnen dieser Seite werden alle geprüft, und gefundene Kaspa gehören wieder zu deinem Tresor. Nutze zum Hinzufügen von Kaspa immer Empfangen.";
+"Holding Kaspa" = "Mit Kaspa";
+"All Addresses" = "Alle Adressen";
+"Vault Addresses" = "Tresoradressen";

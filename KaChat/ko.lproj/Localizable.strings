@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "이 금고에 있던 Kaspa가 없어졌고, K가 아직 어디로 갔는지 찾지 못했습니다. 아래로 당겨 새로고침한 뒤 다시 시도하세요.";
 "Your Vaults' Backup Is Gone" = "금고 백업이 없어졌습니다";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "다른 휴대폰에서 금고를 초기화했다면 여기서도 초기화하세요. 금고에 Kaspa를 더 넣지 마세요.";
+"That's one of this vault's own addresses. Pick an address outside it." = "이 금고 자체의 주소입니다. 금고 밖의 주소를 고르세요.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "시간 잠금 금고에서 상속 금고로는 보낼 수 없습니다. 대기가 끝나기 전에 그 주소가 종료될 수 있기 때문입니다. 먼저 Kaspa를 꺼낸 다음 그곳에 추가하세요.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "시간 잠금 금고의 출금이 이 금고로 오고 있습니다. 도착할 때까지 기다리거나 먼저 취소하세요.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "이 금고 주소는 종료되어, 여기로 보낸 Kaspa는 바로 청구될 수 있습니다. 금고를 열고 받기를 눌러 현재 주소를 확인하세요.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "신뢰 주소와 초기화 주소는 같을 수 없습니다. 일찍 끝내기를 하면 모든 것이 물려받을 사람에게 보내집니다.";
+"That address belongs to one of your vaults. Pick an address outside them." = "그 주소는 회원님의 금고 중 하나에 속합니다. 금고 밖의 주소를 고르세요.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "이 금고가 가졌던 모든 주소로, 종료일마다 하나씩입니다. 이 페이지를 열면 모두 확인하고, 찾은 Kaspa는 다시 금고에 포함됩니다. Kaspa를 추가할 때는 항상 받기를 사용하세요.";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "이 금고가 쓸 수 있는 주소 1,000개 전부입니다. 이 페이지를 열면 모두 확인하고, 찾은 Kaspa는 다시 금고에 포함됩니다. Kaspa를 추가할 때는 항상 받기를 사용하세요.";
+"Holding Kaspa" = "Kaspa 있음";
+"All Addresses" = "모든 주소";
+"Vault Addresses" = "금고 주소";

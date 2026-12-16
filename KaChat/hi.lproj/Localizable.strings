@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "इस तिजोरी का Kaspa अब यहाँ नहीं है, और K को अभी पता नहीं चला कि वह कहाँ गया। रीफ़्रेश करने के लिए नीचे खींचें, फिर दोबारा कोशिश करें।";
 "Your Vaults' Backup Is Gone" = "आपकी तिजोरियों का बैकअप नहीं रहा";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "अगर आपने किसी दूसरे फ़ोन पर अपनी तिजोरियाँ रीसेट की हैं, तो यहाँ भी करें। इनमें और Kaspa न डालें।";
+"That's one of this vault's own addresses. Pick an address outside it." = "यह इसी तिजोरी का एक पता है। इसके बाहर का कोई पता चुनें।";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "समयबद्ध तिजोरी से विरासत तिजोरी में नहीं भेजा जा सकता, क्योंकि इंतज़ार पूरा होने से पहले ही वह पता समाप्त हो सकता है। पहले Kaspa निकालें, फिर वहाँ जोड़ें।";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "एक समयबद्ध तिजोरी से निकासी इस तिजोरी के रास्ते में है। उसके पहुँचने तक रुकें, या पहले उसे रद्द करें।";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "तिजोरी का यह पता समाप्त हो चुका है, इसलिए यहाँ भेजा गया Kaspa तुरंत दावा किया जा सकता है। तिजोरी खोलें और उसके मौजूदा पते के लिए प्राप्त करें पर टैप करें।";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "भरोसेमंद पता और रीसेट पता एक ही नहीं हो सकते। जल्दी समाप्त करने पर सब कुछ उसी व्यक्ति को चला जाएगा जिसके लिए आप इसे छोड़ रहे हैं।";
+"That address belongs to one of your vaults. Pick an address outside them." = "वह पता आपकी किसी तिजोरी का है। उनके बाहर का कोई पता चुनें।";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "इस तिजोरी के अब तक के सभी पते, हर समाप्ति तारीख के लिए एक। यह पेज खोलने पर सबकी जाँच होती है, और मिला हुआ Kaspa फिर से आपकी तिजोरी का हिस्सा बन जाता है। Kaspa जोड़ने के लिए हमेशा प्राप्त करें इस्तेमाल करें।";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "वे सभी 1,000 पते जिन्हें यह तिजोरी इस्तेमाल कर सकती है। यह पेज खोलने पर सबकी जाँच होती है, और मिला हुआ Kaspa फिर से आपकी तिजोरी का हिस्सा बन जाता है। Kaspa जोड़ने के लिए हमेशा प्राप्त करें इस्तेमाल करें।";
+"Holding Kaspa" = "Kaspa वाले";
+"All Addresses" = "सभी पते";
+"Vault Addresses" = "तिजोरी के पते";

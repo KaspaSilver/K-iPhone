@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "Kaspa yang ada di brankas ini sudah tidak ada, dan K belum menemukan ke mana perginya. Tarik ke bawah untuk menyegarkan, lalu coba lagi.";
 "Your Vaults' Backup Is Gone" = "Cadangan Brankasmu Sudah Tidak Ada";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "Jika kamu mengatur ulang brankasmu di ponsel lain, atur ulang di sini juga. Jangan menaruh Kaspa lagi di dalamnya.";
+"That's one of this vault's own addresses. Pick an address outside it." = "Itu salah satu alamat brankas ini sendiri. Pilih alamat di luarnya.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "Brankas Berwaktu tidak bisa mengirim ke Brankas Warisan, karena alamat itu bisa berakhir sebelum masa tunggu selesai. Ambil Kaspa-nya dulu, lalu tambahkan di sana.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "Penarikan dari Brankas Berwaktu sedang menuju brankas ini. Tunggu sampai tiba, atau batalkan dulu.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "Alamat brankas ini sudah berakhir, jadi Kaspa yang dikirim ke sini bisa langsung diklaim. Buka brankasnya dan ketuk Terima untuk alamatnya saat ini.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "Alamat Tepercaya dan Alamat Atur Ulang tidak boleh sama. Akhiri Lebih Awal akan mengirim semuanya ke orang yang kamu wariskan.";
+"That address belongs to one of your vaults. Pick an address outside them." = "Alamat itu milik salah satu brankasmu. Pilih alamat di luarnya.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Semua alamat yang pernah dimiliki brankas ini, satu untuk tiap tanggal akhir. Membuka halaman ini memeriksa semuanya, dan Kaspa yang ditemukan kembali menjadi bagian dari brankasmu. Untuk menambah Kaspa, selalu gunakan Terima.";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "Semua 1.000 alamat yang bisa dipakai brankas ini. Membuka halaman ini memeriksa semuanya, dan Kaspa yang ditemukan kembali menjadi bagian dari brankasmu. Untuk menambah Kaspa, selalu gunakan Terima.";
+"Holding Kaspa" = "Berisi Kaspa";
+"All Addresses" = "Semua Alamat";
+"Vault Addresses" = "Alamat Brankas";

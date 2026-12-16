@@ -4434,3 +4434,14 @@
 "Kaspa that was in this vault is gone, and K hasn't found where it went yet. Pull down to refresh, then try again." = "ה-Kaspa שהיה בכספת הזו כבר לא שם, ו-K עדיין לא מצא לאן הוא הלך. משכו למטה לרענון ונסו שוב.";
 "Your Vaults' Backup Is Gone" = "הגיבוי של הכספות שלך איננו";
 "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them." = "אם איפסתם את הכספות בטלפון אחר, אפסו אותן גם כאן. אל תכניסו לתוכן עוד Kaspa.";
+"That's one of this vault's own addresses. Pick an address outside it." = "זו אחת הכתובות של הכספת הזו עצמה. בחרו כתובת מחוצה לה.";
+"A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there." = "כספת מתוזמנת לא יכולה לשלוח לכספת ירושה, כי הכתובת הזו עלולה להסתיים לפני שההמתנה נגמרת. הוציאו קודם את ה־Kaspa, ואז הוסיפו אותו שם.";
+"A withdrawal from a Timed Vault is on its way to this vault. Wait until it arrives, or cancel it first." = "משיכה מכספת מתוזמנת בדרך לכספת הזו. חכו שתגיע, או בטלו אותה קודם.";
+"This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now." = "כתובת הכספת הזו הסתיימה, ולכן Kaspa שיישלח לכאן יכול להיתבע מיד. פתחו את הכספת והקישו על קבלה כדי לקבל את הכתובת הנוכחית.";
+"The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to." = "הכתובת המהימנה וכתובת האיפוס לא יכולות להיות זהות. סיום מוקדם ישלח הכול לאדם שלו אתם משאירים את זה.";
+"That address belongs to one of your vaults. Pick an address outside them." = "הכתובת הזו שייכת לאחת הכספות שלכם. בחרו כתובת מחוץ להן.";
+"Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "כל הכתובות שהיו לכספת הזו, אחת לכל תאריך סיום. פתיחת הדף בודקת את כולן, וכל Kaspa שנמצא חוזר להיות חלק מהכספת שלכם. כדי להוסיף Kaspa, השתמשו תמיד בקבלה.";
+"All 1,000 addresses this vault can use. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive." = "כל 1,000 הכתובות שהכספת הזו יכולה להשתמש בהן. פתיחת הדף בודקת את כולן, וכל Kaspa שנמצא חוזר להיות חלק מהכספת שלכם. כדי להוסיף Kaspa, השתמשו תמיד בקבלה.";
+"Holding Kaspa" = "מחזיקות Kaspa";
+"All Addresses" = "כל הכתובות";
+"Vault Addresses" = "כתובות הכספת";

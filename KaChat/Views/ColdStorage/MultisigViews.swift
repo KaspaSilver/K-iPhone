@@ -1552,13 +1552,15 @@ private struct MultisigSendView: View {
     }
 
     private var recipient: some View {
-        SendStepScreen(title: Text("Send from Multisig"), onCancel: { dismiss() }, canContinue: address != nil && !isResolving) { go(.amount) } content: {
+        // an Inheritance Vault's address whose date has passed (owner, 2026-12-16)
+        let hasEnded = address.map { InheritanceManager.shared.hasEnded($0) } ?? false
+        return SendStepScreen(title: Text("Send from Multisig"), onCancel: { dismiss() }, canContinue: address != nil && !isResolving && !hasEnded) { go(.amount) } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     SendStepQuestion(text: "Who are you sending to?")
                     SendRecipientCard(
                         input: $input, isResolving: isResolving, resolvedAddress: resolved?.address, resolvedName: resolved?.display,
-                        lookupError: lookupError, isValidAddress: address != nil && resolved == nil, onScan: { scanning = true },
+                        lookupError: hasEnded ? InheritanceManager.Failure.ended.errorDescription : lookupError, isValidAddress: address != nil && resolved == nil, onScan: { scanning = true },
                         nameResolutions: resolutions, selectedTLD: resolved?.tld, onSelectResolution: { resolved = $0 }, focusOnAppear: true
                     )
                 }

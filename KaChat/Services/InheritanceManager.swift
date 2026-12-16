@@ -106,6 +106,8 @@ final class InheritanceManager: ObservableObject {
     private var checkingIn: [InheritanceID: Date] = [:]
     /// Worked out once: a key from the words, and a hash for each day.
     private var contracts: [InheritanceID: Inheritance] = [:]
+    /// `learnAddresses`: each one's day, and the last day done.
+    private var everyDay: [InheritanceID: (through: Int, dayOf: [String: Int])] = [:]
     private var seals: [Int: InheritanceSeal] = [:]
     private var leftLookedAt: Date?
     /// Where the next look at vaults somebody's coins name goes on: a few at a time (audit 2026-12-16 S3).
@@ -141,6 +143,7 @@ final class InheritanceManager: ObservableObject {
     private func clear() {
         saved = Saved()
         contracts = [:]
+        everyDay = [:]
         seals = [:]
         tails = [:]
         held = [:]
@@ -245,10 +248,65 @@ final class InheritanceManager: ObservableObject {
     }
 
     /// One of this account's inheritance vault addresses: Wallet's Send leaves the Chatting Address out for it.
-    func isVaultAddress(_ text: String) -> Bool {
+    func isVaultAddress(_ text: String) -> Bool { place(of: text) != nil }
+
+    /// Its date has passed, by the phone's clock: never mind the few minutes the network's is behind.
+    func hasEnded(_ text: String) -> Bool { place(of: text).map { $0.id.clock.date($0.day) <= Date() } ?? false }
+
+    /// What the Review of a send there says: that address's own date, which a check-in since may have left behind.
+    func depositNote(_ text: String) -> String? {
+        place(of: text).map {
+            String(format: AppLocalization.string("What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address."), InheritanceText.day($0.day, $0.id.clock))
+        }
+    }
+
+    private func place(of text: String) -> (id: InheritanceID, day: Int)? {
         load()
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return vaults.contains { id in contract(id).map { contract in days(id).contains { address(contract, $0) == typed } } ?? false }
+        for id in vaults {
+            if let day = everyDay[id]?.dayOf[typed] { return (id, day) }
+            if let contract = contract(id), let day = days(id).first(where: { address(contract, $0) == typed }) { return (id, day) }
+        }
+        return nil
+    }
+
+    /// Every address a vault may have had, worked out away from the screen: one of any day is told to be its own, one from before
+    /// this phone knew it too. Of one counted in minutes (testnet), the last day's.
+    private func learnAddresses(_ id: InheritanceID, _ contract: Inheritance) async {
+        let range = id.ends
+        let first = everyDay[id].map { $0.through + 1 } ?? (id.clock == .minutes ? max(range.lowerBound, id.clock.now() - 1_440) : range.lowerBound)
+        guard first <= range.upperBound else { return }
+        let owner = account
+        let made = await Task.detached(priority: .utility) { contract.addresses(days: first...range.upperBound) }.value
+        guard owner == account, contracts[id] == contract else { return }
+        everyDay[id] = (range.upperBound, (everyDay[id]?.dayOf ?? [:]).merging(made) { $1 })
+    }
+
+    /// Vault Addresses (owner, 2026-12-16): one for each date it could have ended, the newest first.
+    func addressLines(of id: InheritanceID) async -> [VaultAddressLine] {
+        load()
+        guard let contract = contract(id) else { return [] }
+        let range = id.ends
+        let dayOf = await Task.detached(priority: .userInitiated) { contract.addresses(days: range) }.value
+        // only those it can really have been at: up to the whole limit from now, as a check-in has it
+        let known = days(id).filter { !range.contains($0) }.compactMap { day in address(contract, day).map { ($0, day) } }
+        let now = endDay(id)
+        return (dayOf.filter { $0.value <= id.clock.now() + id.limitDays }.map { ($0.key, $0.value) } + known).sorted { $0.1 > $1.1 }.map { address, day in
+            .init(address: address, title: String(format: AppLocalization.string(id.clock.isOver(day) ? "Ended %@" : "Ends %@"), InheritanceText.day(day, id.clock)),
+                  state: day == now ? .current : nil)
+        }
+    }
+
+    /// What each holds, on every date, as a node has it now. Anything found is the vault's again: Check In and End Early take it.
+    func addressBalances(of id: InheritanceID) async throws -> [String: UInt64] {
+        load()
+        guard let owner = account, let contract = contract(id) else { throw WaitingPeriodManager.Failure.signedOut }
+        let sums = Self.sums(try await scan(contract, id, known: days(id), all: true))
+        guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
+        for day in sums.keys { note(day, for: id) }
+        noteHolding(id, !sums.isEmpty)
+        if held[id] != sums { held[id] = sums }
+        return Dictionary(sums.compactMap { day, sompi in address(contract, day).map { ($0, sompi) } }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Where Kaspa goes in now: the day what's in it ends, or the whole limit from today for an empty one. Kept before it's
@@ -476,6 +534,8 @@ final class InheritanceManager: ObservableObject {
         let owner = account
         for id in vaults {
             guard let contract = contract(id) else { continue }
+            await learnAddresses(id, contract)
+            guard owner == account else { return }
             guard let found = try? await coins(contract, days: days(id)) else { continue }
             guard owner == account else { return }
             var sums = Self.sums(found)
@@ -518,6 +578,11 @@ final class InheritanceManager: ObservableObject {
         let found = Self.sums(try await scan(contract, id, known: days(id), all: true, evenSpent: true))
         guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
         guard found.isEmpty else { throw Failure.holdsKaspa }
+        // a Timed Vault's withdrawal for it, started before K refused them or by another phone (owner, 2026-12-16)
+        let range = id.ends
+        let own = Set(await Task.detached(priority: .userInitiated) { contract.addresses(days: range) }.value.keys).union(days(id).compactMap { address(contract, $0) })
+        guard try await !vaultManager.isExpected(at: { own.contains($0.lowercased()) }) else { throw WaitingPeriodManager.ActionFailure.expected }
+        guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
         noteHolding(id, false)
         guard let since = saved.holding?["\(id.raw)"] else { return }
         func hasLeft() -> Bool { moves(of: id).contains { ($0.kind == .ended || $0.kind == .claimed) && Double($0.at ?? 0) / 1000 > since - 3_600 } }
@@ -712,8 +777,16 @@ final class InheritanceManager: ObservableObject {
         case givenUp
         case returning
         case unsure
+        /// An address whose date has passed: what's sent there can be claimed at once (owner, 2026-12-16).
+        case ended
+        /// The Reset Address and the Trusted Address are one: End Early would give it all to whoever it's left to.
+        case sameAddress
+        case vaultAddress
         var errorDescription: String? {
             switch self {
+            case .ended: return AppLocalization.string("This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now.")
+            case .sameAddress: return AppLocalization.string("The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to.")
+            case .vaultAddress: return AppLocalization.string("That address belongs to one of your vaults. Pick an address outside them.")
             case .nothing: return AppLocalization.string("There's no Kaspa here to move.")
             case .upToDate(let clock): return InheritanceText.nextCheckIn(clock)
             case .notOver: return AppLocalization.string("This can't be claimed yet.")
@@ -835,6 +908,13 @@ final class InheritanceManager: ObservableObject {
         }
         plan.onEnd = { [weak self] _ in Task { await self?.run() }; return nil }
         return plan
+    }
+
+    /// An address of one of this account's vaults, of either kind: no Reset Address. A vault moves on, ends or is deleted, and the
+    /// Reset Address can't change (owner, 2026-12-16).
+    static func isVault(_ script: Data) -> Bool {
+        guard let address = KaspaAddress.address(fromScriptPublicKey: script, hrp: KachatNamesService.addressPrefix) else { return false }
+        return WaitingPeriodManager.shared.isOwnPlace(address, script: script) || shared.isVaultAddress(address)
     }
 
     /// One transaction already signed: exactly what the Review showed. `before`: kept before it goes.
@@ -973,6 +1053,8 @@ final class InheritanceManager: ObservableObject {
         if !hasSetup, setup == 0, let newReset { setup = InheritanceData.firstSetup(newReset) }
         let known = saved.setups["\(setup)"].flatMap { Data(hexString: $0) }
         guard let reset = known ?? newReset else { throw KasiaError.invalidAddress }
+        guard reset != trusted else { throw Failure.sameAddress }
+        if known == nil, Self.isVault(reset) { throw Failure.vaultAddress }
         while known == nil, setup < InheritanceData.generations - 1, saved.owedSetups.contains(setup) { setup += 1 }
         var setupData = try await readData(root, .reset(setup))
         if known == nil {

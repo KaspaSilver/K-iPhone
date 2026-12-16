@@ -13,6 +13,7 @@ struct InheritanceView: View {
     @State private var ending: InheritanceID?
     @State private var removing: InheritanceManager.Left?
     @State private var showDetails = false
+    @State private var showAddresses = false
     /// Moves with a testnet vault's minutes, so its card keeps up.
     @State private var tick = 0
     /// Check In asked of one that has its whole limit.
@@ -117,6 +118,11 @@ struct InheritanceView: View {
             }
         }
         .navigationDestination(isPresented: $showDetails) { InheritanceDetailsView() }
+        .navigationDestination(isPresented: $showAddresses) {
+            VaultAddressesView(vaults: manager.vaults.map { id in
+                .init(id: id.raw, title: InheritanceText.title(id), lines: { await manager.addressLines(of: id) }, balances: { ([], try await manager.addressBalances(of: id)) })
+            }, note: "Every address this vault has had, one for each end date. Opening this page checks them all, and any Kaspa found is part of your vault again. To add Kaspa, always use Receive.")
+        }
         .navigationDestination(isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) {
             if let opened { InheritanceHistoryView(id: opened) }
         }
@@ -198,6 +204,7 @@ struct InheritanceView: View {
         var items: [FloatingActionMenu.Item] = []
         if !InheritanceManager.isComingSoon { items.append(.init(title: "Create an Inheritance Vault", icon: "plus") { sheet = .create }) }
         if manager.hasSetup { items.append(.init(title: "Inheritance Vault Details", icon: "info.circle") { showDetails = true }) }
+        if !manager.vaults.isEmpty { items.append(.init(title: "Vault Addresses", icon: "list.number") { showAddresses = true }) }
         items.append(.init(title: "How Inheritance Vaults Work", icon: "questionmark.circle") { sheet = .about })
         // until everything is empty it says what isn't
         if manager.hasSetup { items.append(.init(title: "Reset Inheritance Vaults", icon: "arrow.counterclockwise", startsGroup: true, isDestructive: true) { sheet = .reset }) }
@@ -491,10 +498,26 @@ struct InheritanceCreateView: View {
     private var limit: Int { isTest ? InheritanceID.testMinutes : years * 12 + months }
     private var isLimitValid: Bool { isTest || (1...InheritanceID.maximumMonths).contains(limit) }
     private var trusted: (script: Data?, problem: String?) {
-        trustedText.isEmpty ? (nil, nil) : VaultRecovery.trustedScript(for: trustedText, account: account)
+        guard !trustedText.isEmpty else { return (nil, nil) }
+        let typed = VaultRecovery.trustedScript(for: trustedText, account: account)
+        // never the Reset Address too (owner, 2026-12-16)
+        let reset = isFirst ? validReset : manager.resetAddress.flatMap { KaspaAddress.scriptPublicKey(from: $0) }
+        guard let script = typed.script, script == reset else { return typed }
+        return (nil, InheritanceManager.Failure.sameAddress.errorDescription)
     }
     /// Any address will do; one of this account's own gives up what it's for, and is said to.
-    private var resetScript: Data? {
+    private var resetScript: Data? { validReset.flatMap { isResetRefused($0) ? nil : $0 } }
+    private var resetProblem: String? {
+        guard !resetText.isEmpty else { return nil }
+        guard let script = validReset else { return AppLocalization.string("That isn't a Kaspa address.") }
+        guard isResetRefused(script) else { return nil }
+        return (InheritanceManager.isVault(script) ? InheritanceManager.Failure.vaultAddress : .sameAddress).errorDescription
+    }
+    /// Who it's left to, or one of this account's vaults (owner, 2026-12-16).
+    private func isResetRefused(_ script: Data) -> Bool {
+        InheritanceManager.isVault(script) || KaspaAddress.scriptPublicKey(from: trustedText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) == script
+    }
+    private var validReset: Data? {
         let typed = resetText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return KaspaAddress.isValidOnActiveNetwork(typed) ? KaspaAddress.scriptPublicKey(from: typed) : nil
     }
@@ -592,7 +615,7 @@ struct InheritanceCreateView: View {
             SendStepQuestion(text: "Choose a Reset Address")
             explain("End Early sends everything here, and nowhere else. Best is an address this account's words can't reach, like your KasSigner's or another wallet's. It can't be changed later.")
             explain("You only choose this once: it works for all your vaults. The first check-in or early end shows it to everyone, so vaults that share it can then be linked by anyone who looks.")
-            InheritanceAddressField(text: $resetText, problem: resetText.isEmpty || resetScript != nil ? nil : AppLocalization.string("That isn't a Kaspa address."),
+            InheritanceAddressField(text: $resetText, problem: resetProblem,
                                     warning: resetIsOwn ? AppLocalization.string("This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here.") : nil)
         }
     }
