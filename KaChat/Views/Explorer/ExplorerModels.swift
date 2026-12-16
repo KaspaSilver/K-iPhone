@@ -37,6 +37,10 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
     case waitingEscaped
     /// A withdrawal put back into its vault (owner, 2026-12-16).
     case waitingBack
+    /// Inheritance vaults (owner, 2026-12-16).
+    case inheritanceCheckedIn
+    case inheritanceClaimed
+    case inheritanceEnded
     /// K's invites (`InviteContracts`): added to the shared pot, taken out of it for someone or put behind a link, opened
     /// by someone new, and back in the pot.
     case inviteAdded
@@ -71,6 +75,9 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingCancelled: return "Waiting Send Cancelled"
         case .waitingEscaped: return "Sent to Trusted Address"
         case .waitingBack: return "Put Back in Vault"
+        case .inheritanceCheckedIn: return "Inheritance Vault Check-In"
+        case .inheritanceClaimed: return "Inheritance Vault Claimed"
+        case .inheritanceEnded: return "Inheritance Vault Ended Early"
         case .inviteAdded: return "Added to the Invite Pot"
         case .inviteMade: return "Invite Made"
         case .inviteOpened: return "Invite Opened"
@@ -105,6 +112,9 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingCancelled: return "Waiting Sends Cancelled"
         case .waitingEscaped: return "Sent to Trusted Addresses"
         case .waitingBack: return "Put Back in Vaults"
+        case .inheritanceCheckedIn: return "Inheritance Vault Check-Ins"
+        case .inheritanceClaimed: return "Inheritance Vaults Claimed"
+        case .inheritanceEnded: return "Inheritance Vaults Ended Early"
         case .inviteAdded: return "Added to the Invite Pot"
         case .inviteMade: return "Invites Made"
         case .inviteOpened: return "Invites Opened"
@@ -136,6 +146,9 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingCancelled: return "xmark"
         case .waitingEscaped: return "arrow.up.forward.circle"
         case .waitingBack: return "arrow.uturn.backward"
+        case .inheritanceCheckedIn: return "checkmark.circle"
+        case .inheritanceClaimed: return "person.2.fill"
+        case .inheritanceEnded: return "arrow.uturn.backward"
         case .inviteAdded: return "plus"
         case .inviteMade, .inviteOpened: return "envelope.fill"
         case .inviteReturned: return "arrow.uturn.backward"
@@ -180,6 +193,9 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingCancelled: return "A send from a waiting period, cancelled before it left. The Kaspa stays under the waiting period."
         case .waitingEscaped: return "Kaspa taken out of a Timed Vault to the Trusted Address picked when it was made, the only place this can send it."
         case .waitingBack: return "A withdrawal from a Timed Vault, put back into it before it left."
+        case .inheritanceCheckedIn: return "The owner of an inheritance vault checked in: its end date moved on, and the Kaspa stays in it."
+        case .inheritanceClaimed: return "An inheritance vault whose end date passed, sent to the Trusted Address its owner chose."
+        case .inheritanceEnded: return "An inheritance vault its owner ended early, sent to the Reset Address they chose."
         case .inviteAdded: return "Kaspa in the shared pot K's invites come out of. Anyone can add to it; it can only ever become invites."
         case .inviteMade: return "A username's owner took invites out of the shared pot, or put one behind a link for someone new."
         case .inviteOpened: return "Someone new opened an invite, and has their first Kaspa."
@@ -718,6 +734,7 @@ struct AddressHistoryKind {
         case .giftOpened: return "history.kind.giftOpened"
         case .giftReturned: return "history.kind.giftReturned"
         case .waitingAdded, .waitingHeld, .waitingCancelled, .waitingEscaped, .waitingBack: return "Timed Vault"
+        case .inheritanceCheckedIn, .inheritanceClaimed, .inheritanceEnded: return "Inheritance Vault"
         case .inviteAdded: return "history.kind.inviteAdded"
         case .inviteMade, .inviteReturned: return "Invites"
         case .inviteOpened: return "history.kind.inviteOpened"

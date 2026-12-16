@@ -4054,10 +4054,6 @@ struct GroupChatInfoView: View {
         contactsManager.displayName(for: address)
     }
 
-    private var hiddenMemberAddresses: [String] {
-        Array(groupChatService.hiddenMemberAddresses(for: group.id))
-    }
-
     /// Header section: avatar (tappable PhotosPicker for admins), name, member count, remove-photo.
     /// Extracted from `body` so the Form's big expression stays type-checkable.
     private var groupHeaderSection: some View {
@@ -4591,12 +4587,9 @@ private struct AddGroupMembersView: View {
     /// The steps of adding, on their own half sheet (owner, 2026-11-24).
     @State private var addProgress: GroupActionProgress?
     @State private var addedAll = false
-    /// Address a typed domain resolved to (.kachat first, like everywhere else an address is
-    /// accepted), the name it resolved as, and every service's answer for "Other domains".
+    /// Address a typed username resolved to, and the name it resolved as.
     @State private var resolvedDomainAddress: String?
     @State private var resolvedDomainName: String?
-    @State private var nameResolutions: [NameResolution] = []
-    @State private var selectedTLD: NameServiceTLD?
     @State private var domainNotFound: String?
     @State private var isResolvingDomain = false
 
@@ -4623,8 +4616,6 @@ private struct AddGroupMembersView: View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         resolvedDomainAddress = nil
         resolvedDomainName = nil
-        nameResolutions = []
-        selectedTLD = nil
         domainNotFound = nil
         guard !query.isEmpty,
               !ContactsManager.shared.isValidKaspaAddress(query),
@@ -4642,7 +4633,6 @@ private struct AddGroupMembersView: View {
             await MainActor.run {
                 // The field may have moved on while the lookup was in flight.
                 guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == query else { return }
-                nameResolutions = results
                 isResolvingDomain = false
                 if let primary = NameServicesClient.primary(of: results, typed: query) {
                     selectResolution(primary)
@@ -4661,7 +4651,6 @@ private struct AddGroupMembersView: View {
         guard let address = resolution.address, KaspaAddress.isValidOnActiveNetwork(address) else { return }
         resolvedDomainAddress = address
         resolvedDomainName = resolution.display
-        selectedTLD = resolution.tld
         domainNotFound = nil
     }
 

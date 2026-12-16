@@ -11,20 +11,28 @@
 //
 // `escape` (owner, 2026-12-15) is for a lost Recovery Phrase: the owner's key takes everything to `trusted`, the Trusted
 // Address picked when the vault was made, at once, and nowhere else. Someone with the account's words can press it too,
-// and only ever sends the Kaspa to the owner's own Trusted Address.
+// and only ever sends the Kaspa to the owner's own Trusted Address. `trusted` is only a hash of it and a secret of the words'
+// (owner, 2026-12-16): a spend shows nothing anyone could match to an address; `escape` shows both.
+//
+// The last rule of a chain has its own Safe Address as `next`: someone with the account's words could otherwise move the Kaspa
+// along the whole chain and off its end (owner, 2026-12-16).
 //
 // `hold` is the script (its P2SH address) a withdrawal waits in, the same whoever it's for (owner, 2026-12-16): everything in
 // it is known from the account's words and the vault's backup, so what's on hold is found on any full node.
 
 pragma silverscript ^0.1.0;
 
-contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[37] hold, byte[] trusted) {
-    // the most a spend may leave to the miners, in sompi: without it whoever has a key could burn it all
+contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[37] hold, byte[32] trusted) {
+    // the most a spend may leave to the miners, in sompi: without it whoever has a key could burn it all. What leaves the
+    // vault for good may pay more (owner, 2026-12-16): however far the network's fees rise, the way out stays open
     int constant MAX_FEE = 10000000;
+    int constant MAX_EXIT_FEE = 100000000;
     int constant MAX_COINS = 8;
 
     entry start(sig ownerSig) {
         require(checkSig(ownerSig, owner));
+        // a later version could tie the outputs to a contract of its own, where K doesn't look
+        require(tx.version == 0);
 
         // on hold for someone, or all of it to the next rule
         byte[] first = tx.outputs[0].scriptPubKey;
@@ -49,8 +57,9 @@ contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, b
         require(blake2b(byte[](key)) == recoveryKey);
         require(checkSig(keySig, key));
 
-        // everything, to the Safe Address only
+        // everything, to the Safe Address only, and tied to no contract: anyone else's id on it, and wallets wouldn't spend it
         require(tx.outputs.length == 1);
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
         require(tx.outputs[0].scriptPubKey == byte[](safe));
 
         int total = 0;
@@ -58,21 +67,22 @@ contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, b
         for (i, 0, tx.inputs.length, MAX_COINS) {
             total = total + tx.inputs[i].value;
         }
-        require(tx.outputs[0].value >= total - MAX_FEE);
+        require(tx.outputs[0].value >= total - MAX_EXIT_FEE);
     }
 
-    entry escape(sig ownerSig) {
+    entry escape(byte[32] secret, sig ownerSig) {
         require(checkSig(ownerSig, owner));
 
         // everything, to the Trusted Address only
         require(tx.outputs.length == 1);
-        require(tx.outputs[0].scriptPubKey == byte[](trusted));
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(blake2b(byte[](secret) + tx.outputs[0].scriptPubKey) == trusted);
 
         int total = 0;
         require(tx.inputs.length <= MAX_COINS);
         for (i, 0, tx.inputs.length, MAX_COINS) {
             total = total + tx.inputs[i].value;
         }
-        require(tx.outputs[0].value >= total - MAX_FEE);
+        require(tx.outputs[0].value >= total - MAX_EXIT_FEE);
     }
 }

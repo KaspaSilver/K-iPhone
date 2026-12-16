@@ -100,7 +100,6 @@ final class PushNotificationManager: ObservableObject {
     private var lastWatchedUpdateAt: Date?
     private var lastWatchedUpdateSuccessAt: Date?
     private var lastWatchedSignature: String?
-    private var pendingWatchedSignature: String?
     private var inFlightWatchedSignature: String?
     // Backoff retry for failed watched-set updates - without it, a dropped update left the
     // indexer's group watch-list stale until an unrelated later trigger (the "some members
@@ -633,7 +632,6 @@ final class PushNotificationManager: ObservableObject {
             primaryAddress: primaryAddress
         )
         lastWatchedUpdateSuccessAt = Date()
-        pendingWatchedSignature = nil
         inFlightWatchedSignature = nil
 
         SharedDataManager.syncContactsForExtension()
@@ -808,7 +806,6 @@ final class PushNotificationManager: ObservableObject {
         }
 
         lastWatchedUpdateAt = now
-        pendingWatchedSignature = signature
         await runWatchedUpdate()
     }
 
@@ -859,7 +856,6 @@ final class PushNotificationManager: ObservableObject {
             await startUnregisterTask().value
             lastWatchedSignature = ""
             lastWatchedUpdateSuccessAt = Date()
-            pendingWatchedSignature = nil
             inFlightWatchedSignature = nil
             updateWatchedPending = false
             return
@@ -1003,7 +999,6 @@ final class PushNotificationManager: ObservableObject {
         if updateWatchedPending {
             updateWatchedPending = false
             lastWatchedUpdateAt = Date()
-            pendingWatchedSignature = nil
             let nextSignature = buildWatchedSignature()
             if nextSignature != lastWatchedSignature,
                nextSignature != inFlightWatchedSignature {
@@ -1091,7 +1086,7 @@ final class PushNotificationManager: ObservableObject {
     /// This account's gift request pot, once it has held Kaspa (`gift_request_pots`): a `gift_request` push for each
     /// request while K is closed (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
     private func collectGiftRequestPots() -> [String] {
-        GiftRequestManager.registeredPot().map { [$0] } ?? []
+        WalletOnly.isOn ? [] : GiftRequestManager.registeredPot().map { [$0] } ?? []
     }
 
     /// The vault addresses a withdrawal would be spent from (`vault_addresses`).
@@ -1964,6 +1959,7 @@ final class PushNotificationManager: ObservableObject {
     }
 
     private func collectWatchedAddresses() -> [String] {
+        guard !WalletOnly.isOn else { return [] }
         let settings = AppSettings.load()
         let eligible = ChatService.shared.pushEligibleConversationAddresses(settings: settings)
         guard eligible.count > Self.maxWatched else { return eligible }
@@ -1982,6 +1978,7 @@ final class PushNotificationManager: ObservableObject {
     /// a truncated list that DELETED the failed group's subscriptions server-side - that group then
     /// received no pushes at all until an unrelated successful update.
     private func collectWatchedGroupIds() -> [String]? {
+        guard !WalletOnly.isOn else { return [] }
         let myAddress = WalletManager.shared.currentWallet?.publicAddress
         var ids = Set<String>()
         let messages = GroupChatService.shared.groupMessages
@@ -2047,8 +2044,9 @@ final class PushNotificationManager: ObservableObject {
         return Array(kept)
     }
 
+    /// None for a wallet-only account: strangers' messages are pushed to it.
     private func collectPrimaryAddress() -> String? {
-        WalletManager.shared.currentWallet?.publicAddress
+        WalletOnly.isOn ? nil : WalletManager.shared.currentWallet?.publicAddress
     }
 
     private func buildPushAuth(

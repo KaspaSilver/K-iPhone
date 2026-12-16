@@ -16,6 +16,8 @@ struct ManageAddressesView: View {
     /// Each address's Received switch and the bell tags (publishes only when a switch changes).
     @ObservedObject private var receiveNotifier = AddressActivityNotifier.shared
     /// The cards' ⋮ panel (`PanelMenuOverlay` draws it). Held, not observed.
+    /// Whether a wallet-only account's Main Address has been used, once the chain has said.
+    @State private var mainEverUsed: Bool?
     @State private var cardMenu = PanelMenu()
     /// A pending reload after coin activity (`reloadAfterActivity`).
     @State private var activityReload: Task<Void, Never>?
@@ -229,6 +231,9 @@ struct ManageAddressesView: View {
         if let wallet = walletManager.currentWallet {
             chattingAddressRow(wallet)
                 .padding(.vertical, 6)
+                .task {
+                    if WalletOnly.isOn, mainEverUsed == nil { mainEverUsed = await ChatService.shared.spendingAddressUsedState(wallet.publicAddress) }
+                }
                 .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -288,19 +293,28 @@ struct ManageAddressesView: View {
         .padding(.vertical, 40)
     }
 
+    /// The address people chat with is always used; a wallet-only account's is like any other.
+    /// nil while the chain hasn't said.
+    private func mainAddressIsUsed(_ wallet: Wallet) -> Bool? {
+        guard WalletOnly.isOn, (wallet.balanceSompi ?? 0) == 0 else { return true }
+        return ChatService.shared.cachedSpendingAddressUsedState(wallet.publicAddress) ?? mainEverUsed
+    }
+
     /// The chatting address, first in the list, on the same card as the others: no rename.
     private func chattingAddressRow(_ wallet: Wallet) -> some View {
         ManagedAddressCard(
             name: AppLocalization.string("Chatting Address"),
             amount: Self.kasAmount(wallet.balanceSompi),
             canSend: (wallet.balanceSompi ?? 0) > 0,
-            used: .used,
+            used: mainAddressIsUsed(wallet).map { $0 ? .used : .unused } ?? .checking,
             ownsUsername: domainOwningAddresses.contains(wallet.publicAddress),
             quantum: .notProtected,
             nameAccessory: {
-                Image(systemName: "bubble.left.and.bubble.right.fill")
-                    .font(.caption)
-                    .foregroundColor(.accentColor)
+                if !WalletOnly.isOn {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                        .font(.caption)
+                        .foregroundColor(.accentColor)
+                }
             },
             detail: {
                 if let sompi = wallet.balanceSompi { KaspaFiatText(sompi: sompi) }
@@ -404,7 +418,7 @@ struct ManageAddressesView: View {
     private var accountSummary: some View {
         if let totalBalanceSompi {
             // what makes it up, under it (owner, 2026-11-28): the Chatting Address, then the rest
-            KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi, parts: [
+            KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi, parts: WalletOnly.isOn ? [] : [
                 (AppLocalization.string("Chatting"), walletManager.currentWallet?.balanceSompi),
                 (AppLocalization.string("Spending"), spendingBalanceSompi),
             ])
@@ -465,7 +479,7 @@ struct ManageAddressesView: View {
     private func moreItems(_ entry: SpendingAddressEntry) -> [FloatingActionMenu.Item] {
         var items: [FloatingActionMenu.Item] = []
         if entry.balanceSompi > 0 {
-            items.append(.init(title: "Send to Chatting Address", hint: "Moves Kaspa from this address to your Chatting Address.",
+            items.append(.init(title: WalletOnly.word("Send to Chatting Address"), hint: WalletOnly.word("Moves Kaspa from this address to your Chatting Address."),
                                icon: "arrow.up.circle", showsHint: true) {
                 sendToChattingTarget = entry
             })
@@ -2825,7 +2839,7 @@ private struct SpendingAddressVisibilityView: View {
             .navigationBarTitleDisplayMode(.inline)
             // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
             .panelQuestion("Hide All Addresses?",
-                           note: "Manage Addresses starts over with only your chatting address. Nothing is lost: bring any address back here, and its Kaspa still counts in your total.",
+                           note: WalletOnly.word("Manage Addresses starts over with only your chatting address. Nothing is lost: bring any address back here, and its Kaspa still counts in your total."),
                            isPresented: $showHideAllConfirm, choices: [
                                .init(title: "Hide All", icon: "eye.slash", isDestructive: true) { hideAll() },
                                .init(title: "Cancel", icon: "xmark"),
@@ -3113,7 +3127,7 @@ private struct AddressVisibilityChainList: View {
                     Text(verbatim: "#0")
                         .font(.subheadline.weight(.bold))
                         .monospacedDigit()
-                    Text("Chatting Address")
+                    Text(accountWord("Chatting Address"))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)

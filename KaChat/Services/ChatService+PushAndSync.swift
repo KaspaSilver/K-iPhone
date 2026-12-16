@@ -517,6 +517,15 @@ extension ChatService {
             AppLog.log("[ChatService] Configuring API...")
             await configureAPIIfNeeded()
             AppLog.log("[ChatService] API configured")
+            // a wallet-only account: the live subscription to its own addresses, and nothing of chats
+            if WalletOnly.isOn {
+                await setupUtxoSubscription()
+                guard isStillWanted() else { return }
+                suppressNotificationsUntilSynced = false
+                hasCompletedInitialSync = true
+                if !isUtxoSubscribed { self.startFallbackPolling() }
+                return
+            }
             // What was read, before anything below can add a message (Phase 2 can start a catch-up).
             await seedReadCursorsIfNeeded()
             guard isStillWanted() else { return }
@@ -620,6 +629,14 @@ extension ChatService {
                     await AppActiveGate.untilActive()
                     guard !Task.isCancelled else { break }
                 }
+                // no messages to read: the balances alone, while the subscription is down
+                if WalletOnly.isOn {
+                    if !self.isUtxoSubscriptionHealthy {
+                        _ = try? await WalletManager.shared.refreshBalance(force: true)
+                        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+                    }
+                    continue
+                }
                 // Nor the full sync while the foreground contact sweep runs (audit 2026-11-25
                 // B19): it already covers a down subscription's contacts every 30-60 s, and the
                 // two together doubled the indexer traffic. Without an indexer the sweep does
@@ -683,7 +700,7 @@ extension ChatService {
             var addressesToSubscribe = Set<String>()
             addressesToSubscribe.insert(wallet.publicAddress)
 
-            let contacts = await MainActor.run { contactsManager.activeContacts }
+            let contacts = WalletOnly.isOn ? [] : await MainActor.run { contactsManager.activeContacts }
             let contactCount = contacts.count
             for contact in contacts {
                 addressesToSubscribe.insert(contact.address)
@@ -911,6 +928,8 @@ extension ChatService {
         var addressesToSubscribe = Set<String>()
         addressesToSubscribe.insert(wallet.publicAddress)
 
+        // a wallet-only account watches its own addresses alone, as in setupUtxoSubscription (audit 2026-12-16 WO-6)
+        guard !WalletOnly.isOn else { return }
         let contactAddresses = await MainActor.run { contactsManager.activeContacts.map { $0.address } }
         for address in contactAddresses {
             addressesToSubscribe.insert(address)
@@ -961,7 +980,7 @@ extension ChatService {
         // and thrash resubscription.
         var addressesToSubscribe = Set<String>()
         addressesToSubscribe.insert(wallet.publicAddress)
-        for contact in activeContacts {
+        for contact in WalletOnly.isOn ? [] : activeContacts {
             addressesToSubscribe.insert(contact.address)
         }
         for ownAddress in AddressActivityNotifier.shared.watchedOwnAddresses() {
@@ -1179,6 +1198,8 @@ extension ChatService {
                 details = nil
             }
         }
+        // the push carries only the sealed part of a tip: the transaction's own payload says it's one (audit 2026-12-16 T2)
+        if let chainPayload = fullTx?.payload ?? details?.payload { noteTipReceived(txId: txId, payload: chainPayload) }
         if let details {
             receiver = details.receiver
             if !isOutgoing {

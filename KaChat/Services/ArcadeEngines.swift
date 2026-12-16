@@ -62,11 +62,6 @@ struct ArcadeRandom {
     }
 
     static func hex(_ seed: UInt64) -> String { String(format: "%016llx", seed) }
-
-    static func seed(fromHex text: String) -> UInt64? {
-        guard text.count == 16 else { return nil }
-        return UInt64(text, radix: 16)
-    }
 }
 
 enum ArcadeDirection: Character, CaseIterable {
@@ -184,31 +179,6 @@ struct SnakeEngine {
     var movesText: String {
         turns.map { "\($0.tick)\($0.direction.rawValue)" }.joined(separator: " ")
     }
-
-    /// Replays a stamp: the score it really reaches, or nil when the moves don't make a game.
-    static func replay(seed: UInt64, moves: String) -> (score: Int, ticks: Int)? {
-        var turns: [Int: ArcadeDirection] = [:]
-        var lastTick = -1
-        for token in moves.split(separator: " ") {
-            guard let letter = token.last, let direction = ArcadeDirection(rawValue: letter),
-                  let tick = Int(token.dropLast()), tick > lastTick else { return nil }
-            turns[tick] = direction
-            lastTick = tick
-        }
-        var game = SnakeEngine(seed: seed)
-        // a game can't take more ticks than this without its turns making it loop forever
-        let limit = 1_000_000
-        while !game.isOver, game.ticks < limit {
-            let tick = game.ticks
-            if let turn = turns[tick] {
-                guard game.canTurn(turn) else { return nil }
-                game.tick(turn: turn)
-            } else {
-                game.tick()
-            }
-        }
-        return game.isOver ? (game.score, game.ticks) : nil
-    }
 }
 
 // MARK: - 2048 (ARCADE.md §4)
@@ -314,15 +284,5 @@ struct Game2048Engine {
         let cell = empty[random.below(empty.count)]
         tiles[cell] = random.below(10) == 0 ? 4 : 2
         lastSpawn = cell
-    }
-
-    /// Replays a stamp: the score it reaches and whether it ended, or nil when a move changes
-    /// nothing (a real game never records one).
-    static func replay(seed: UInt64, moves: String) -> (score: Int, isOver: Bool)? {
-        var game = Game2048Engine(seed: seed)
-        for letter in moves {
-            guard let direction = ArcadeDirection(rawValue: letter), game.move(direction) else { return nil }
-        }
-        return (game.score, game.isOver)
     }
 }

@@ -157,7 +157,7 @@ struct TokenReceiveSheet: View {
                     if fixedHolding == nil {
                         HStack(spacing: 10) {
                             SelectablePill(title: "Fresh Address", selected: useFresh) { useFresh = true }
-                            SelectablePill(title: "Chatting Address", selected: !useFresh) { useFresh = false }
+                            SelectablePill(title: accountWord("Chatting Address"), selected: !useFresh) { useFresh = false }
                         }
                     }
                 }

@@ -1,0 +1,15 @@
+// K: one coin for each inheritance vault (inheritance.sil), at an address that follows from the vaults' `seal` and its place:
+// its amount says which vault it is. The owner finds it from their words, the one it's left to from the Trusted Address
+// (inheritance_beacon.sil). Only the backup key in the seal takes it back.
+
+pragma silverscript ^0.1.0;
+
+contract InheritanceMarker(byte[24] seal, byte[] slot) {
+    entry take(pubkey owner, pubkey backupKey, byte[] reset, sig backupSig) {
+        // only so each place has an address of its own
+        require(slot.length > 0);
+        require(checkSig(backupSig, backupKey));
+        byte[32] hidden = blake2b(byte[](backupKey));
+        require(byte[](blake2b(byte[](owner) + byte[](hidden) + reset)).slice(0, 24) == byte[](seal));
+    }
+}

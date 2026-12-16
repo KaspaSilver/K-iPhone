@@ -22,8 +22,6 @@ final class KachatNamesService: ObservableObject {
     static let shared = KachatNamesService()
 
     @Published private(set) var manifest: KachatNames.Manifest?
-    /// Where the manifest came from: "bundle" or the indexer URL.
-    @Published private(set) var manifestSource: String?
     /// The manifest describes an earlier registry: names wait for the v3 genesis manifest.
     /// The screens show "Setting up" instead of an error.
     @Published private(set) var registryUpgrading = false
@@ -147,14 +145,12 @@ final class KachatNamesService: ObservableObject {
         }
         registryUpgrading = false
         manifest = m
-        manifestSource = source
         return m
     }
 
     /// Forget the cached manifest (network switch, indexer change).
     func resetManifest() {
         manifest = nil
-        manifestSource = nil
         bundleFailure = nil
         registryUpgrading = false
     }

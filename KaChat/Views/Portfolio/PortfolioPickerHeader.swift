@@ -239,7 +239,6 @@ struct PortfolioNameSheet: View {
 /// in between that could resolve to another one.
 private struct PortfolioActionsSheet: View {
     let target: PressedPortfolio
-    let portfolios: [Portfolio]
     let formatCurrency: (Double) -> String
     let cardModel: (Portfolio) -> PortfolioCardModel
     let onRename: (UUID, String) -> Void
@@ -264,7 +263,6 @@ private struct PortfolioActionsSheet: View {
         onReorder: @escaping ([UUID]) -> Void
     ) {
         self.target = target
-        self.portfolios = portfolios
         self.formatCurrency = formatCurrency
         self.cardModel = cardModel
         self.onRename = onRename

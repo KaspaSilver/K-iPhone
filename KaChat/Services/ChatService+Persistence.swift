@@ -263,7 +263,8 @@ extension ChatService {
         // every time. That's what caused a multi-second UI freeze while actively texting. It's
         // pure computation (no actor-isolated state), so it's safe to run off the main actor via
         // `Task.detached`; only assigning the result back to `conversations` needs to happen here.
-        let quietRows = GiftRequestChat.quietSet
+        // tips are filed read: the bell and the Posts notice say them (audit 2026-12-16 T4)
+        let quietRows = GiftRequestChat.quietSet.union(KaPostTipLedger.shared.txIds)
         let merged = await Task.detached(priority: .userInitiated) {
             Self.buildMergedConversations(
                 grouped: grouped,

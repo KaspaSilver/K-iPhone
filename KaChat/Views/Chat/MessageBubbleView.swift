@@ -1201,7 +1201,9 @@ struct MessageBubbleView: View, Equatable {
         if let newline = text.lastIndex(of: "\n") {
             let last = text[text.index(after: newline)...].trimmingCharacters(in: .whitespaces)
             let words = last.split(separator: " ")
-            if words.count == 2, words[0].hasSuffix(":"), KaspaAddress.isValid(String(words[1])) {
+            // the row's own other side: a payer's memo could end in a line naming anyone (audit 2026-12-16 T11)
+            if words.count == 2, words[0].hasSuffix(":"), KaspaAddress.isValid(String(words[1])),
+               words[1].lowercased() == (message.isOutgoing ? message.receiverAddress : message.senderAddress).lowercased() {
                 counterparty = String(words[1])
                 text = String(text[..<newline])
             }

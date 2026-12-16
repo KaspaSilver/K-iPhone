@@ -29,11 +29,6 @@ struct HandledSideTxIds {
         order.removeFirst(drop)
     }
 
-    mutating func remove(_ txId: String) {
-        guard handledAt.removeValue(forKey: txId) != nil else { return }
-        order.removeAll { $0 == txId }
-    }
-
     /// Read again in `seconds`, not on the next 2 s pass: a notice whose chain read said nothing is
     /// decrypted and checked at most once a minute (audit 2026-12-10-5 L7).
     mutating func expire(_ txId: String, after seconds: TimeInterval) {
@@ -58,11 +53,6 @@ extension ChatService {
 
     func noteHandledSideTx(_ txId: String, owner: String? = nil) {
         Self.handledSideTxIds.insert(txId, owner: owner ?? WalletManager.shared.currentWallet?.publicAddress)
-    }
-
-    /// Read again next time: a notice still unverified is checked again when it's read again.
-    func forgetHandledSideTx(_ txId: String) {
-        Self.handledSideTxIds.remove(txId)
     }
 
     /// A notice whose chain read came back unknown: read again in a minute, not on every 2 s poll

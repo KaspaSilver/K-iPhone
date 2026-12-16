@@ -3,59 +3,41 @@ import SwiftUI
 struct OnboardingView: View {
     @ObservedObject private var giftLinks = KaspaGiftLinkRouter.shared
     @EnvironmentObject var walletManager: WalletManager
-    @EnvironmentObject var settingsViewModel: SettingsViewModel
     @State private var showCreateWallet = false
     @State private var isCreatingAccount = false
     @State private var createAccountError: String?
     @State private var showImportWallet = false
-    @State private var signingInAccountId: String?
-    @State private var pendingRemovalAccount: SavedAccountSummary?
-    /// The pencil's panel: Rename or Delete for one saved account (a half sheet before).
-    @State private var accountMenu = PanelMenu()
-    @State private var isRemovingAccount = false
-    @State private var signInErrorMessage: String?
-    /// A saved account this device has no keys for (tapped after an iPhone restore): the panel
-    /// that says so and leads into Enter Recovery Phrase.
-    @State private var accountNeedingKeys: SavedAccountSummary?
-    /// The saved account being renamed in its row (audit 2026-12-10-6 UI4: in place, never a pop-up).
-    @State private var pendingRenameAccount: SavedAccountSummary?
-    @State private var renameText = ""
-    @FocusState private var renameFocused: Bool
+    /// Advanced's two: with a passphrase, or the wallet alone.
+    @State private var showAdvanced = false
+    /// The saved accounts, on their own screen (owner, 2026-12-16; a list on this one before).
+    @State private var showSavedAccounts = false
     @State private var showAppSettings = false
-    /// The measured heights of the page's fixed parts, so the accounts list is given what's left
-    /// at any text size (audit 2026-12-10-3 M19: a fixed 370 pt guess put Create and Import off
-    /// screen at large Dynamic Type).
+    /// The measured heights of the page's parts: one that doesn't fit (the largest text sizes) scrolls.
     @State private var partHeights: [SignInPart: CGFloat] = [:]
-    /// A saved account's row: 64 pt at the default text size, growing with Dynamic Type.
-    @ScaledMetric(relativeTo: .subheadline) private var savedAccountRowHeight: CGFloat = 64
-
     /// Dark: the near-black of the K app icon's dark version, with its green cast, rather than the
     /// app's usual true black. Light (owner, 2026-12-10): a white with the same faint green cast.
-    private static let pageBackground = Color(UIColor { $0.userInterfaceStyle == .dark
+    static let pageBackground = Color(UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 0.027, green: 0.051, blue: 0.055, alpha: 1)
         : UIColor(red: 0.965, green: 0.984, blue: 0.980, alpha: 1) })
     /// The globe's teal (its nodes), for the glow behind the logo.
     private static let logoGlow = Color(red: 0.42, green: 0.93, blue: 0.80)
+    /// The page's buttons, the same in Light and Dark: white reads on it (6 to 1).
+    private static let buttonColor = Color(red: 0.059, green: 0.431, blue: 0.396)
     /// One step up from the page, same cast, for the account rows (white in Light).
-    private static let rowBackground = Color(UIColor { $0.userInterfaceStyle == .dark
+    static let rowBackground = Color(UIColor { $0.userInterfaceStyle == .dark
         ? UIColor(red: 0.102, green: 0.149, blue: 0.141, alpha: 1)
         : .white })
 
     var body: some View {
         NavigationStack {
-            // GeometryReader so the accounts list can be told a height that DEMONSTRABLY leaves
-            // room for Create and Import. Sizing it off five rows alone pushed them off the
-            // bottom of the screen on a short phone, and nothing here scrolls the page, so they
-            // were simply unreachable.
             GeometryReader { proxy in
                 Group {
                     if pageFits(proxy.size.height) {
-                        page(availableHeight: proxy.size.height)
+                        page
                     } else {
-                        // Even two rows don't fit beside Create and Import (the largest text
-                        // sizes): the page scrolls, so nothing is out of reach (audit 2026-12-10-3 M19).
+                        // the largest text sizes: nothing is out of reach (audit 2026-12-10-3 M19)
                         ScrollView(.vertical) {
-                            page(availableHeight: nil)
+                            page
                                 .frame(minHeight: proxy.size.height)
                         }
                     }
@@ -65,8 +47,7 @@ struct OnboardingView: View {
                     if measured != partHeights { partHeights = measured }
                 }
                 // Which build this phone runs, right where sign-in problems get reported from.
-                // An overlay inside the buttons' own 40pt bottom padding, so the height budget
-                // that keeps Create and Import on screen is untouched.
+                // An overlay inside the buttons' own 40pt bottom padding.
                 .overlay(alignment: .bottom) {
                     Text(verbatim: "K \(AppVersion.display)")
                         .font(.caption2)
@@ -80,7 +61,7 @@ struct OnboardingView: View {
                         // the icon's soft glow, centered on the logo's part of the page
                         RadialGradient(
                             colors: [Self.logoGlow.opacity(0.16), .clear],
-                            center: UnitPoint(x: 0.5, y: hasSavedAccounts ? 0.16 : 0.3),
+                            center: UnitPoint(x: 0.5, y: 0.3),
                             startRadius: 0,
                             endRadius: proxy.size.width * 0.75
                         )
@@ -115,53 +96,210 @@ struct OnboardingView: View {
                 CreateWalletView()
             }
             .navigationDestination(isPresented: $showImportWallet) {
-                ImportNameStep()
+                ImportKindStep()
             }
-            .sheet(isPresented: Binding(
-                get: { pendingRemovalAccount != nil },
-                set: { if !$0 { pendingRemovalAccount = nil } }
-            )) {
-                if let account = pendingRemovalAccount {
-                    DeleteAccountSheet(
-                        confirmSubtitle: String(format: AppLocalization.string("Deletes %@ (%@) and its local data from this device."), locale: AppLocalization.locale, account.displayAlias, account.shortPublicAddress),
-                        notBackedUp: AccountBackupStatus.shared.isPending(account.publicAddress),
-                        accountAddress: account.publicAddress
-                    ) {
-                        DeviceAuth.authenticate(reason: AppLocalization.string("Confirm deleting this account")) {
-                            removeSavedAccount(account)
-                        }
-                    }
-                }
+            .navigationDestination(isPresented: $showSavedAccounts) {
+                SavedAccountsView()
             }
             .task {
                 // Start node pool discovery early so it's ready when wallet is created/imported
                 await NodePoolService.shared.startEarlyDiscovery(network: AppSettings.load().networkType)
             }
-            // the keyboard going away (Done, return, a tap elsewhere) ends a rename in place
-            .onChange(of: renameFocused) { focused in
-                if !focused { finishAccountRename() }
+        }
+        // the app's panels, never system alerts (audit 2026-12-10-6 UI4); over the saved accounts' screen too
+        .panelNotice("Sign In Failed", Binding(
+            get: { walletManager.signInFailureMessage },
+            set: { if $0 == nil { walletManager.clearSignInFailure() } }
+        ))
+        .panelNotice("Couldn't Create Account", $createAccountError)
+        .panelQuestion("Advanced (sign-in)", note: "", isPresented: $showAdvanced, choices: [
+            .init(title: "Create with a Passphrase", hint: "An extra secret on top of your words. Without it, they open a different account.",
+                  icon: "key", showsHint: true) { showCreateWallet = true },
+            .init(title: "Create a Wallet-Only Account", hint: "Just your Kaspa and usernames. No chats, posts or anything else social.",
+                  icon: "wallet.pass", showsHint: true) { createAccount(kind: .walletOnly) },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
+    }
+
+    private var hasSavedAccounts: Bool { !walletManager.savedAccounts.isEmpty }
+
+    /// The page: the globe and tagline, then the buttons.
+    private var page: some View {
+        VStack(spacing: pageSpacing) {
+            Spacer(minLength: 0)
+            titleSection
+                .measuredHeight(.title)
+            Spacer(minLength: 0)
+            buttonsBlock
+                .measuredHeight(.buttons)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 40)
+        }
+    }
+
+    /// A little tighter with a fourth button, so a short phone shows it all.
+    private var pageSpacing: CGFloat { hasSavedAccounts ? 24 : 40 }
+
+    private func pageFits(_ availableHeight: CGFloat) -> Bool {
+        guard let title = partHeights[.title], let buttons = partHeights[.buttons] else { return true }
+        return availableHeight >= title + buttons + 3 * pageSpacing + 40
+    }
+
+    /// The K globe (the app icon's mark, `KLogo`), glowing like the icon, over the tagline: it is what the screen is.
+    private var titleSection: some View {
+        VStack(spacing: 20) {
+            Image("KLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: hasSavedAccounts ? 112 : 132, height: hasSavedAccounts ? 112 : 132)
+                .shadow(color: Self.logoGlow.opacity(0.45), radius: 28)
+                .accessibilityLabel(Text(verbatim: "K"))
+
+            Text("Digital Freedom on the Kaspa Network")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var buttonsBlock: some View {
+        VStack(spacing: 16) {
+            // first for someone who has been here: signing back in is what they came for
+            if hasSavedAccounts {
+                signInButton("Saved Accounts", icon: "person.2.fill", count: walletManager.savedAccounts.count) {
+                    showSavedAccounts = true
+                }
             }
-            // the app's panels, never system alerts (audit 2026-12-10-6 UI4)
-            .panelNotice("Sign In Failed", Binding(
-                // The manager's message too: a sign-in that reached `loadWallet` replaced this screen
-                // with the loading screen, so its own state didn't survive to say why it failed.
-                get: {
-                    guard signInErrorMessage != nil || walletManager.signInFailureMessage != nil else { return nil }
-                    // Translated: a String is shown as is (audit 2026-12-10-3 M12).
-                    return signInErrorMessage ?? walletManager.signInFailureMessage
-                        ?? AppLocalization.string("Unable to sign in to this account.")
-                },
-                set: {
-                    if $0 == nil {
-                        signInErrorMessage = nil
-                        walletManager.clearSignInFailure()
+            signInButton("Create New Account", icon: "plus.circle.fill", isBusy: isCreatingAccount) {
+                createAccount()
+            }
+            signInButton("Import Existing Account", icon: "square.and.arrow.down") {
+                showImportWallet = true
+            }
+            // asks which (owner, 2026-12-16; a small link straight to the passphrase before)
+            signInButton("Advanced (sign-in)", icon: "slider.horizontal.3") {
+                Haptics.impact(.light)
+                showAdvanced = true
+            }
+        }
+        .disabled(isCreatingAccount)
+    }
+
+    /// One of the page's full-width buttons, all in one dark teal with white text (owner, 2026-12-16).
+    private func signInButton(_ title: LocalizedStringKey, icon: String, isBusy: Bool = false, count: Int? = nil,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                if isBusy {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: icon)
+                }
+                Text(title)
+                if let count {
+                    Text(verbatim: count.formatted(.number.locale(AppLocalization.locale)))
+                        .font(.footnote.weight(.bold))
+                        .monospacedDigit()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.white.opacity(0.2)))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(Self.buttonColor)
+            .foregroundColor(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    /// A new account in one tap: 24 words, no passphrase, the next free default name. The Welcome
+    /// Guide follows, and the seed phrase comes later, through Profile's backup card.
+    private func createAccount(kind: AccountKind = .social) {
+        guard !isCreatingAccount else { return }
+        isCreatingAccount = true
+        Task {
+            do {
+                let seedPhrase = try await walletManager.generateNewWalletSeedPhrase(wordCount: 24)
+                try await walletManager.commitCreatedWalletForOnboarding(seedPhrase: seedPhrase, passphrase: "", kind: kind)
+            } catch {
+                createAccountError = UserFacingError.message(for: error)
+            }
+            isCreatingAccount = false
+        }
+    }
+
+}
+
+/// The accounts saved on this phone, behind the sign-in screen's Saved Accounts (owner, 2026-12-16; they filled that
+/// screen before): tap one to sign in, the pencil renames or deletes it.
+struct SavedAccountsView: View {
+    @EnvironmentObject var walletManager: WalletManager
+    @EnvironmentObject var settingsViewModel: SettingsViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var signingInAccountId: String?
+    @State private var pendingRemovalAccount: SavedAccountSummary?
+    /// The pencil's panel: Rename or Delete for one saved account (a half sheet before).
+    @State private var accountMenu = PanelMenu()
+    @State private var isRemovingAccount = false
+    @State private var signInErrorMessage: String?
+    /// A saved account this device has no keys for (tapped after an iPhone restore): the panel
+    /// that says so and leads into Enter Recovery Phrase.
+    @State private var accountNeedingKeys: SavedAccountSummary?
+    @State private var showImportWallet = false
+    /// The saved account being renamed in its row (audit 2026-12-10-6 UI4: in place, never a pop-up).
+    @State private var pendingRenameAccount: SavedAccountSummary?
+    @State private var renameText = ""
+    @FocusState private var renameFocused: Bool
+    /// A saved account's row: 64 pt at the default text size, growing with Dynamic Type.
+    @ScaledMetric(relativeTo: .subheadline) private var savedAccountRowHeight: CGFloat = 64
+
+    /// Signing in or removing: one at a time, since each one replaces the account in the active slot.
+    private var isAccountActionRunning: Bool { signingInAccountId != nil || isRemovingAccount }
+
+    var body: some View {
+        // A List, not a ScrollView: in one the rows' buttons won the drag, so a scroll signed you in.
+        List {
+            ForEach(walletManager.savedAccounts) { account in
+                savedAccountRow(account)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 20, bottom: 5, trailing: 20))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(OnboardingView.pageBackground.ignoresSafeArea())
+        .navigationTitle("Saved Accounts")
+        .navigationBarTitleDisplayMode(.large)
+        .navigationDestination(isPresented: $showImportWallet) {
+            ImportKindStep()
+        }
+        .sheet(isPresented: Binding(
+            get: { pendingRemovalAccount != nil },
+            set: { if !$0 { pendingRemovalAccount = nil } }
+        )) {
+            if let account = pendingRemovalAccount {
+                DeleteAccountSheet(
+                    confirmSubtitle: String(format: AppLocalization.string("Deletes %@ (%@) and its local data from this device."), locale: AppLocalization.locale, account.displayAlias, account.shortPublicAddress),
+                    notBackedUp: AccountBackupStatus.shared.isPending(account.publicAddress),
+                    accountAddress: account.publicAddress
+                ) {
+                    DeviceAuth.authenticate(reason: AppLocalization.string("Confirm deleting this account")) {
+                        removeSavedAccount(account)
                     }
                 }
-            ))
-            .panelNotice("Couldn't Create Account", $createAccountError)
+            }
         }
-        // Over the whole screen, the bar too: the pencil's panel, and the question for an
-        // account whose keys aren't on this phone (half sheets before).
+        // the last one deleted: there's nothing to pick here any more
+        .onChange(of: walletManager.savedAccounts.isEmpty) { isEmpty in
+            if isEmpty { dismiss() }
+        }
+        // the keyboard going away (Done, return, a tap elsewhere) ends a rename in place
+        .onChange(of: renameFocused) { focused in
+            if !focused { finishAccountRename() }
+        }
+        .panelNotice("Sign In Failed", $signInErrorMessage)
         .overlay { PanelMenuOverlay(menu: accountMenu) }
         .panelQuestion("12 or 24 Words Needed", note: accountNeedingKeys.map(keysNeededNote) ?? "",
                        isPresented: Binding(get: { accountNeedingKeys != nil }, set: { if !$0 { accountNeedingKeys = nil } }),
@@ -174,173 +312,6 @@ struct OnboardingView: View {
     /// Why a saved account can't sign in here: its keys stayed on the phone they were made on.
     private func keysNeededNote(_ account: SavedAccountSummary) -> String {
         String(format: AppLocalization.string("%@ is on this iPhone, but its keys are not. That happens after restoring from a backup, because keys are locked to the phone they were made on. Enter the account's 12 or 24 words to sign in. Its history on this phone is kept."), account.displayAlias)
-    }
-
-    private var hasSavedAccounts: Bool { !walletManager.savedAccounts.isEmpty }
-
-    /// The page: the globe and tagline, then the saved accounts and the buttons. `availableHeight`
-    /// nil is the scrolling page, where the accounts are a plain column.
-    private func page(availableHeight: CGFloat?) -> some View {
-        VStack(spacing: hasSavedAccounts ? 20 : 40) {
-            Spacer(minLength: 0)
-            titleSection
-                .measuredHeight(.title)
-            Spacer(minLength: 0)
-            actionButtonsSection(availableHeight: availableHeight)
-        }
-    }
-
-    /// Everything on the page but the accounts list: measured once laid out, a guess before.
-    private var heightOutsideList: CGFloat {
-        guard let title = partHeights[.title], let buttons = partHeights[.buttons] else { return 370 }
-        let header = hasSavedAccounts ? (partHeights[.header] ?? 22) + 10 + 16 : 0
-        // three gaps in the page's VStack, and the buttons' bottom padding
-        return title + buttons + header + 3 * (hasSavedAccounts ? 20 : 40) + 40
-    }
-
-    /// Whether the page fits with at least two account rows showing (or none to show).
-    private func pageFits(_ availableHeight: CGFloat) -> Bool {
-        let rows: CGFloat = hasSavedAccounts ? 2 * savedAccountRowHeight + Self.savedAccountRowSpacing : 0
-        return availableHeight >= heightOutsideList + rows
-    }
-
-    /// Creating, signing in or removing: one at a time, since each one replaces the account in
-    /// the active slot.
-    private var isAccountActionRunning: Bool {
-        isCreatingAccount || signingInAccountId != nil || isRemovingAccount
-    }
-
-    /// The K globe (the app icon's mark, `KLogo`), glowing like the icon, over the tagline. Smaller
-    /// when saved accounts share the page, so Create and Import keep their room. The tagline
-    /// stays whether or not there are accounts saved: it is what the screen is.
-    private var titleSection: some View {
-        VStack(spacing: hasSavedAccounts ? 12 : 20) {
-            Image("KLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: hasSavedAccounts ? 76 : 132, height: hasSavedAccounts ? 76 : 132)
-                .shadow(color: Self.logoGlow.opacity(0.45), radius: hasSavedAccounts ? 16 : 28)
-                .accessibilityLabel(Text(verbatim: "K"))
-
-            Text("Digital Freedom on the Kaspa Network")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-        }
-    }
-
-    private func actionButtonsSection(availableHeight: CGFloat?) -> some View {
-        VStack(spacing: 16) {
-            if hasSavedAccounts {
-                savedAccountsSection(availableHeight: availableHeight)
-            }
-            buttonsBlock
-                .measuredHeight(.buttons)
-        }
-        .padding(.horizontal, 32)
-        .padding(.bottom, 40)
-    }
-
-    private var buttonsBlock: some View {
-        VStack(spacing: 16) {
-            Button {
-                createAccount()
-            } label: {
-                HStack {
-                    if isCreatingAccount {
-                        ProgressView().tint(.black)
-                    } else {
-                        Image(systemName: "plus.circle.fill")
-                    }
-                    Text("Create New Account")
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.accentColor)
-                // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
-                .foregroundColor(.black)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-            .disabled(signingInAccountId != nil || isRemovingAccount)
-
-            Button {
-                showImportWallet = true
-            } label: {
-                HStack {
-                    Image(systemName: "square.and.arrow.down")
-                    Text("Import Existing Account")
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color(.systemGray5))
-                .foregroundColor(.primary)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-            .disabled(isAccountActionRunning)
-
-            Button {
-                showCreateWallet = true
-            } label: {
-                Text("Advanced: Create with a Passphrase")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.accentColor)
-            }
-            .disabled(isAccountActionRunning)
-        }
-    }
-
-    /// At most four rows, and never more than the page can spare - Create and Import have to
-    /// stay on screen, and nothing here scrolls the page to reach them. The fifth account is
-    /// where scrolling starts.
-    private static let visibleSavedAccountRows = 4
-    private static let savedAccountRowSpacing: CGFloat = 10
-
-    private func savedAccountsSection(availableHeight: CGFloat?) -> some View {
-        let count = walletManager.savedAccounts.count
-        let rowHeight = savedAccountRowHeight
-        let cappedRows = CGFloat(Self.visibleSavedAccountRows) * rowHeight
-            + CGFloat(Self.visibleSavedAccountRows - 1) * Self.savedAccountRowSpacing
-        // Everything else on this page, measured (`heightOutsideList`). Whatever is left after
-        // that is what the list may take, floored at two rows so it is always obviously a list.
-        let twoRows = 2 * rowHeight + Self.savedAccountRowSpacing
-        let spare = max((availableHeight ?? .infinity) - heightOutsideList, twoRows)
-        let listHeight = min(cappedRows, spare)
-        let contentHeight = CGFloat(count) * rowHeight
-            + CGFloat(max(count - 1, 0)) * Self.savedAccountRowSpacing
-        // On the scrolling page the accounts are a plain column: the page scrolls them.
-        let overflows = availableHeight != nil && contentHeight > listHeight
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Saved Accounts")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .measuredHeight(.header)
-
-            if overflows {
-                // A List, not a ScrollView. This is a column of Buttons, and in a ScrollView the
-                // buttons won the drag: scrolling did nothing and the attempt registered as a tap
-                // that signed you in. A List is a UICollectionView underneath and gets
-                // scroll-versus-tap right, which is the whole reason to reach for one here.
-                List {
-                    ForEach(walletManager.savedAccounts) { account in
-                        savedAccountRow(account)
-                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Self.savedAccountRowSpacing, trailing: 0))
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .frame(height: listHeight)
-            } else {
-                // Fits: no scroll container at all. One that cannot scroll still eats the drag.
-                VStack(spacing: Self.savedAccountRowSpacing) {
-                    ForEach(walletManager.savedAccounts) { account in
-                        savedAccountRow(account)
-                    }
-                }
-            }
-        }
     }
 
     /// Rename or Delete for one saved account, behind the pencil.
@@ -408,6 +379,7 @@ struct OnboardingView: View {
                                 .truncationMode(.middle)
                         }
                         Spacer()
+                        if WalletOnly.contains(account.publicAddress), signingInAccountId != account.id { WalletOnlyTag() }
                         if signingInAccountId == account.id {
                             ProgressView()
                         }
@@ -434,7 +406,7 @@ struct OnboardingView: View {
         .padding(.horizontal, 12)
         // at least 64 pt, taller with larger text (audit 2026-12-10-3 M19)
         .frame(minHeight: savedAccountRowHeight)
-        .background(Self.rowBackground)
+        .background(OnboardingView.rowBackground)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         // an edge, so a white row shows on the pale page in Light
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(KPalette.hairline, lineWidth: 0.8))
@@ -446,7 +418,7 @@ struct OnboardingView: View {
 
         if settingsViewModel.settings.biometricAccountLoginEnabled {
             DeviceAuth.authenticate(reason: String(format: AppLocalization.string("Unlock to sign in to %@"), account.displayAlias),
-                                    passcodeMessage: Self.signInPasscodeMessage) {
+                                    passcodeMessage: OnboardingView.signInPasscodeMessage) {
                 performSignIn(account)
             } onRefusal: { refusal in
                 // Cancelling is not a failure, and no passcode has its own alert, worded for
@@ -481,22 +453,6 @@ struct OnboardingView: View {
         }
     }
 
-    /// A new account in one tap: 24 words, no passphrase, the next free default name. The Welcome
-    /// Guide follows, and the seed phrase comes later, through Profile's backup card.
-    private func createAccount() {
-        guard !isAccountActionRunning else { return }
-        isCreatingAccount = true
-        Task {
-            do {
-                let seedPhrase = try await walletManager.generateNewWalletSeedPhrase(wordCount: 24)
-                try await walletManager.commitCreatedWalletForOnboarding(seedPhrase: seedPhrase, passphrase: "")
-            } catch {
-                createAccountError = UserFacingError.message(for: error)
-            }
-            isCreatingAccount = false
-        }
-    }
-
     private func removeSavedAccount(_ account: SavedAccountSummary) {
         guard !isAccountActionRunning else { return }
         isRemovingAccount = true
@@ -516,9 +472,9 @@ extension OnboardingView {
     static let signInPasscodeMessage = "Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security."
 }
 
-/// The sign-in page's parts measured for the accounts list's height (audit 2026-12-10-3 M19).
+/// The sign-in page's parts, measured to tell whether it fits (audit 2026-12-10-3 M19).
 private enum SignInPart: Hashable {
-    case title, header, buttons
+    case title, buttons
 }
 
 private struct SignInPartHeights: PreferenceKey {
@@ -542,7 +498,7 @@ private extension View {
 }
 
 /// The sign-in screen's notice for someone who came from a gift, invite or gift request link (owner, 2026-12-05: the
-/// tinted line could be missed): a solid card in the Create New Account button's color, with a title and what to do.
+/// tinted line could be missed): a solid card in the accent color, with a title and what to do.
 private struct LinkWaitingCard: View {
     let link: KaspaGiftLinkRouter.Link
     @State private var askName: String?

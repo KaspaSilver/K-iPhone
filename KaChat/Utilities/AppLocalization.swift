@@ -100,7 +100,8 @@ enum AppLocalization {
     /// Drop-in replacement for `NSLocalizedString(key, comment:)` that looks `key` up in the
     /// selected language's bundle instead of `Bundle.main`'s device-driven one.
     static func string(_ key: String) -> String {
-        bundle.localizedString(forKey: key, value: nil, table: nil)
+        // a wallet-only account's wording, where it has its own
+        bundle.localizedString(forKey: WalletOnly.word(key), value: nil, table: nil)
     }
 }
 

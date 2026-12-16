@@ -361,7 +361,6 @@ struct ChatDetailView: View {
     @State private var recordingEncodeToken: UUID?
     @State private var showFeeTooHigh = false
     @State private var pendingHighFeeSompi: UInt64?
-    @State private var showFeeEditor = false
     @State private var feeEditorText = ""
     /// Tap-a-reply-quote-to-jump-to-original - mirrors `GroupChatDetailView`'s
     /// identical pair. `pendingJumpToTxId` is set from inside a message
@@ -1641,7 +1640,6 @@ struct ChatDetailView: View {
             // otherwise stay stuck on screen, silently swallowing this navigation.
             activeChessGameId = nil
             showChatInfo = false
-            showFeeEditor = false
             showCamera = false
             showPaymentSheet = false
             // the memo went with the payment: never the next chat's draft (audit 2026-12-08 M9)

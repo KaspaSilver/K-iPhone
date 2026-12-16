@@ -61,6 +61,8 @@ struct MoneyRulesView: View {
     /// Kaspa Gifts asked for from a notification or a bell row (`GiftsRoute`).
     @State private var showGifts = false
     @State private var showWaiting = false
+    @State private var showInheritance = false
+    @ObservedObject private var inheritance = InheritanceManager.shared
 
     var body: some View {
         let total = manager.totalSompi
@@ -87,6 +89,13 @@ struct MoneyRulesView: View {
                             detail: total > 0 ? WaitingPeriodText.amount(total) : nil, dot: !manager.waiting.isEmpty)
                     }
                     .buttonStyle(.plain)
+                    // (owner, 2026-12-16)
+                    Button { showInheritance = true } label: {
+                        row(title: "Inheritance Vaults", systemImage: "person.2.fill",
+                            detail: inheritance.totalSompi > 0 ? WaitingPeriodText.amount(inheritance.totalSompi) : nil,
+                            dot: inheritance.needsLook)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(16)
@@ -100,11 +109,15 @@ struct MoneyRulesView: View {
         .navigationDestination(isPresented: $showWaiting) {
             WaitingPeriodsView()
         }
+        .navigationDestination(isPresented: $showInheritance) {
+            InheritanceView()
+        }
         .onAppear { takeGiftsRoute() }
         .onReceive(NotificationCenter.default.publisher(for: .openGifts)) { _ in takeGiftsRoute() }
         .task {
             gifts.load()
             await manager.run()
+            await inheritance.run()
         }
     }
 
@@ -115,8 +128,9 @@ struct MoneyRulesView: View {
             GiftsRoute.pending = false
             // already there: nothing to push; on Waiting Period: back first
             guard !showGifts else { return }
-            if showWaiting {
+            if showWaiting || showInheritance {
                 showWaiting = false
+                showInheritance = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showGifts = true }
             } else {
                 showGifts = true
@@ -166,7 +180,11 @@ struct WaitingPeriodsView: View {
     @State private var sweeping: VaultID?
     /// The vault whose history is open.
     @State private var opened: VaultID?
-    @State private var detailsOpen = false
+    @State private var showDetails = false
+    /// The empty screen's way to the same choices, in the middle: its button sits under Create.
+    @State private var showOptions = false
+    /// What a scan for past vaults had to say.
+    @State private var scanResult: String?
     @StateObject private var menu = PanelMenu()
 
     private enum Sheet: Identifiable {
@@ -192,7 +210,7 @@ struct WaitingPeriodsView: View {
         case repair
         /// Everything let go of for a new Recovery Phrase (owner, 2026-12-16).
         case reset
-        /// What a vault is, again: the bottom right's "?" (owner, 2026-12-14).
+        /// What a vault is, again: the button's How Timed Vaults Work (owner, 2026-12-14).
         case about
 
         var id: String {
@@ -221,6 +239,9 @@ struct WaitingPeriodsView: View {
             && manager.vaults.filter { $0.generation == manager.generation }.count < VaultRecovery.maxVaults
     }
 
+    /// The addresses, the backup, Reset and what's past.
+    private var hasDetails: Bool { manager.hasSetup || !manager.past.isEmpty }
+
     /// Create a Vault: the Recovery Phrase first, unless this account has one.
     private func create() {
         sheet = VaultRecovery.keys(account: WalletManager.shared.currentWallet?.publicAddress) == nil ? .recovery : .setUp
@@ -233,6 +254,7 @@ struct WaitingPeriodsView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
+                        if manager.isBackupGone { VaultBackupCard(isGone: true) { sheet = .reset } }
                         if manager.needsBackup { VaultBackupCard { sheet = .repair } }
                         let waiting = manager.waiting
                         if !waiting.isEmpty {
@@ -244,48 +266,38 @@ struct WaitingPeriodsView: View {
                     .padding(16)
                     .padding(.bottom, 96)
                 }
+                .refreshable { await manager.lookAgain() }
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if !hasVaults, !WaitingPeriodManager.isComingSoon {
-                SendContinueButton(title: "Create a Timed Vault", isEnabled: true) { create() }
-            }
-        }
-        // another vault: a pill at the bottom middle, as Wallet's Transact (owner, 2026-12-14; a + at the top right before)
-        .overlay(alignment: .bottom) {
-            if hasVaults {
-                ZStack {
-                    if canAdd { addVaultPill }
-                    // the explanation the empty screen shows, again (owner, 2026-12-14)
-                    HStack {
-                        Spacer()
-                        aboutButton
+                VStack(spacing: 2) {
+                    SendContinueButton(title: "Create a Timed Vault", isEnabled: true, secondaryTitle: hasDetails ? "Vault Options" : nil,
+                                       secondaryIcon: "slider.horizontal.3", onSecondary: { showOptions = true }) { create() }
+                    if !manager.hasSetup {
+                        VaultScanButton(isLooking: !manager.hasLooked, scan: { try await manager.scanForPast() }) { scanResult = $0 }
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 8)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
+            }
+        }
+        // everything that isn't one vault's, in one button (owner, 2026-12-16; a pill, a ? and a top right button before)
+        .overlay(alignment: .bottom) {
+            if hasVaults || (WaitingPeriodManager.isComingSoon && hasDetails) {
+                FloatingActionMenu(icon: "slider.horizontal.3", label: "Vault Options", width: 280, pillTitle: "Vault Options", items: options)
             }
         }
         .navigationTitle("Timed Vaults")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // the Safe Address and the history live behind it (owner, 2026-12-14)
-            ToolbarItem(placement: .navigationBarTrailing) {
-                // kept while Details is open: a reset there leaves neither
-                if manager.hasSetup || !manager.past.isEmpty || detailsOpen {
-                    NavigationLink { VaultDetailsView().onAppear { detailsOpen = true } } label: { Image(systemName: "info.circle") }
-                        .accessibilityLabel(Text("Timed Vault Details"))
-                }
-            }
-        }
         // left for another tab or section (Covenants is kept alive): its sheet goes, or it covered the screen a route
         // opened (audit 2026-12-07-3 L17)
         .onHubSectionLeft { sheet = nil }
         .navigationDestination(isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) {
             if let opened { VaultHistoryView(vault: opened) }
         }
-        .onAppear { detailsOpen = false }
+        .navigationDestination(isPresented: $showDetails) { VaultDetailsView() }
         // on Wallet's stack onHubSectionLeft never fires: a route closes it (audit 2026-12-10 M4)
         .closesOnRoute { sheet = nil }
         .sheet(item: $sheet, onDismiss: { Task { await manager.run() } }) { sheet in
@@ -319,6 +331,13 @@ struct WaitingPeriodsView: View {
             }
         }
         .overlay { PanelMenuOverlay(menu: menu) }
+        .panelNotice("Scan for Past Vaults", $scanResult)
+        .panelQuestion("Vault Options", note: "", isPresented: $showOptions, choices: options.map { item in
+            var item = item
+            let act = item.action
+            item.action = { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: act) }
+            return item
+        } + [.init(title: "Cancel", icon: "xmark", startsGroup: true)])
         .panelQuestion("Cancel This Send?", note: cancelling.map {
             String(format: AppLocalization.string("%1$@ never reaches %2$@. Put it back in the vault, or, if your account's words may have leaked, send it to a Safe Address with your Recovery Phrase."),
                    WaitingPeriodText.amount($0.sompi), WaitingPeriodManager.title(of: $0))
@@ -359,48 +378,14 @@ struct WaitingPeriodsView: View {
             .padding(.top, 4)
     }
 
-    private var aboutButton: some View {
-        Button {
-            Haptics.impact(.light)
-            sheet = .about
-        } label: {
-            Image(systemName: "questionmark")
-                .font(.scaled(size: 20, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 56, height: 56)
-                .background(
-                    Circle()
-                        .fill(.regularMaterial)
-                        .overlay(Circle().stroke(KPalette.hairline, lineWidth: 0.8))
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(WalletSquarePressStyle())
-        .accessibilityLabel(Text("What is a timed vault?"))
-    }
-
-    private var addVaultPill: some View {
-        Button {
-            Haptics.impact(.light)
-            create()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "plus").font(.scaled(size: 19, weight: .semibold))
-                Text("Add Timed Vault").font(.headline).lineLimit(1)
-            }
-            .foregroundColor(.accentColor)
-            .padding(.horizontal, 24)
-            .frame(minWidth: 200, minHeight: 56, maxHeight: 56)
-            .background(
-                Capsule()
-                    .fill(.regularMaterial)
-                    .overlay(Capsule().stroke(KPalette.hairline, lineWidth: 0.8))
-                    .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-            )
-            .contentShape(Capsule())
-        }
-        .buttonStyle(WalletSquarePressStyle())
+    private var options: [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        if canAdd { items.append(.init(title: "Add Timed Vault", icon: "plus") { create() }) }
+        if hasDetails { items.append(.init(title: "Timed Vault Details", icon: "info.circle") { showDetails = true }) }
+        items.append(.init(title: "How Timed Vaults Work", icon: "questionmark.circle") { sheet = .about })
+        // always there with a setup: until everything is empty it says what isn't (owner, 2026-12-16; in Details before)
+        if manager.hasSetup { items.append(.init(title: "Reset Timed Vaults", icon: "arrow.counterclockwise", startsGroup: true, isDestructive: true) { sheet = .reset }) }
+        return items
     }
 
     /// What a Timed Vault is, on one screen with no scrolling (owner, 2026-12-15): the icon shrinks, then goes, on a smaller
@@ -410,12 +395,17 @@ struct WaitingPeriodsView: View {
             introPage(icon: 104)
             introPage(icon: 64)
             introPage(icon: 0)
-            ScrollView { introPage(icon: 0) }
+            introPage(icon: 0, words: .footnote)
+            introPage(icon: 0, words: .caption)
+            introPage(icon: 0, words: .caption2)
+            ScrollView { introPage(icon: 0, words: .caption2) }
         }
     }
 
-    private func introPage(icon size: CGFloat) -> some View {
-        VStack(spacing: size > 70 ? 18 : 12) {
+    /// `words`: smaller ones for a small phone or a long language.
+    private func introPage(icon size: CGFloat, words: Font = .subheadline) -> some View {
+        let isTight = words != .subheadline
+        return VStack(spacing: size > 70 ? 18 : isTight ? 8 : 12) {
             if size > 0 {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: size * 0.42, weight: .semibold))
@@ -425,20 +415,22 @@ struct WaitingPeriodsView: View {
                     .padding(.top, size > 70 ? 12 : 4)
             }
             Text("A Timed Vault for Your Kaspa")
-                .font(.title2.weight(.bold))
+                .font(isTight ? .title3.weight(.bold) : .title2.weight(.bold))
                 .multilineTextAlignment(.center)
-            VStack(alignment: .leading, spacing: size > 70 ? 14 : 10) {
+            VStack(alignment: .leading, spacing: size > 70 ? 14 : isTight ? 5 : 10) {
                 point("hourglass", "Every withdrawal waits first, from 10 minutes to 30 days.")
                 point("key.fill", "Your 12-word Recovery Phrase can stop one, or send it right away. Keep it apart from your account's words.")
                 point("checkmark.shield.fill", "Someone with your phone or your words can't get your Kaspa out before you stop them.")
                 point("person.badge.shield.checkmark.fill", "If you lose your Recovery Phrase, everything can go to your Trusted Address.")
                 point("smallcircle.filled.circle", "About 10 KAS is kept on chain as a backup, so your account's words alone restore your vaults. It comes back when you reset.")
             }
-            .padding(16)
+            .font(words)
+            .padding(.horizontal, isTight ? 12 : 16)
+            .padding(.vertical, isTight ? 10 : 16)
             .background(sendKaspaGlass(cornerRadius: 20))
         }
         .padding(.horizontal, 20)
-        .padding(.bottom, 12)
+        .padding(.bottom, isTight ? 4 : 12)
     }
 
     private func point(_ icon: String, _ text: LocalizedStringKey) -> some View {
@@ -447,7 +439,6 @@ struct WaitingPeriodsView: View {
                 .foregroundColor(.accentColor)
                 .frame(width: 24)
             Text(text)
-                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -492,7 +483,7 @@ struct WaitingPeriodsView: View {
                     .padding(.top, 8)
             }
             if manager.isRetired(vault) {
-                if (held ?? 0) > 0 || isWaiting {
+                if (held ?? 0) > 0 || isWaiting || (manager.retiredSafe[vault] ?? 0) > 0 {
                     Button {
                         Haptics.impact(.light)
                         sheet = .escape(vault)
@@ -828,6 +819,7 @@ struct VaultDetailsView: View {
                 if let trusted = manager.trustedAddress { trustedCard(trusted) }
                 // only when a backup coin is missing and couldn't be paid for again (owner, 2026-12-15: a vault is always
                 // made with its backup, so there's nothing to say when it's there)
+                if manager.isBackupGone { VaultBackupCard(isGone: true) { sheet = .reset } }
                 if manager.needsBackup { VaultBackupCard { sheet = .repair } }
                 if manager.hasSetup || !manager.vaults.isEmpty { backupLink }
                 Text("History")
@@ -860,21 +852,6 @@ struct VaultDetailsView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        // always there with a setup (owner, 2026-12-16): until everything is empty it says what isn't
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if manager.hasSetup {
-                    Button {
-                        Haptics.impact(.light)
-                        sheet = .reset
-                    } label: {
-                        Text("Reset").fontWeight(.semibold).foregroundColor(.red)
-                    }
-                    .tint(.red)
-                    .accessibilityLabel(Text("Reset Timed Vaults"))
-                }
-            }
-        }
         .closesOnRoute { sheet = nil }
         .sheet(item: $sheet, onDismiss: { Task { await manager.run() } }) { sheet in
             switch sheet {
@@ -894,25 +871,7 @@ struct VaultDetailsView: View {
 
     /// The Kaspa kept on chain for the vaults, and its addresses.
     private var backupLink: some View {
-        NavigationLink { VaultBackupView() } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "externaldrive.fill.badge.checkmark").foregroundColor(.accentColor)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Vault Backup").font(.headline).foregroundColor(.primary)
-                    Text("Your Kaspa kept on chain so your words restore your vaults, and its addresses.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.forward").font(.caption).foregroundColor(.secondary)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(sendKaspaGlass(cornerRadius: 20))
-        }
-        .buttonStyle(.plain)
+        VaultBackupLink(detail: "Your Kaspa kept on chain so your words restore your vaults, and its addresses.") { VaultBackupView() }
     }
 
     private func action(_ make: @escaping () async throws -> VaultPlan, then: @escaping (Bool) -> Void = { _ in }) -> some View {
@@ -1197,7 +1156,7 @@ struct WaitingPeriodSetUpView: View {
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     VaultPayerList(payers: payers.filter { $0.balanceSompi >= WaitingPeriodManager.markerPayerSompi }, isLoaded: loadedPayers,
-                                   needs: "You need around 1 %@ in an address that is not your Chatting Address.", payerIndex: $payerIndex)
+                                   needs: WalletOnly.word("You need around 1 %@ in an address that is not your Chatting Address."), payerIndex: $payerIndex)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -1212,8 +1171,10 @@ struct WaitingPeriodSetUpView: View {
         // the balances, again every 10 s while it's up, so Kaspa sent to one shows
         .task {
             while !Task.isCancelled {
-                payers = await manager.backupPayers()
-                loadedPayers = true
+                if !loadedPayers || UIApplication.shared.applicationState == .active {
+                    payers = await manager.backupPayers()
+                    loadedPayers = true
+                }
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }
@@ -1359,7 +1320,7 @@ struct WaitingPeriodReceiveView: View {
                     while !Task.isCancelled {
                         try? await Task.sleep(nanoseconds: 8_000_000_000)
                         guard !Task.isCancelled else { return }
-                        await manager.refresh()
+                        if UIApplication.shared.applicationState == .active { await manager.refresh() }
                     }
                 }
             } else if deposit == nil {
@@ -1367,6 +1328,7 @@ struct WaitingPeriodReceiveView: View {
             } else {
                 StepChoiceSheet(title: "Timed Vault", question: deposit == .unreachable ? "Couldn't reach the network. Try again in a moment."
                                 : deposit == .usedUp ? "This vault is used up. Make a new Timed Vault for more Kaspa."
+                                : deposit == .notBackedUp ? "Part of your vaults' backup isn't on chain, so your account's words alone wouldn't bring them all back."
                                 : "Sign in again to do this.") { EmptyView() }
             }
         }
@@ -1455,6 +1417,9 @@ struct VaultRecoverySetupView: View {
     @State private var changingPayer = false
     @State private var payerBefore: Int?
     @State private var isSending = false
+    /// What the paying address must hold: less what a try that stopped left on chain (audit 2026-12-16 VA-4).
+    @State private var needs = WaitingPeriodManager.backupMostSompi
+    @State private var showScreenshotWarning = false
 
     var body: some View {
         ZStack {
@@ -1478,6 +1443,17 @@ struct VaultRecoverySetupView: View {
         // only Cancel closes it (owner, 2026-12-15): a swipe down lost the words being written down
         .interactiveDismissDisabled()
         .idleSendSheet(busy: isSending)
+        // one that stopped halfway isn't taken back while it's being gone on with
+        .onAppear { WaitingPeriodManager.shared.isSettingUp = true }
+        .onDisappear { WaitingPeriodManager.shared.isSettingUp = false }
+        // iOS can't stop a screenshot, only say so afterwards, as the account's backup steps do (audit 2026-12-16 S7)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+            if made != nil, !showSeedQR, !choosingPayer, !checking, !choosingTrusted, reviewing == nil { showScreenshotWarning = true }
+        }
+        .panelNotice("Delete That Screenshot", Binding(
+            get: { showScreenshotWarning ? "A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead." : nil },
+            set: { if $0 == nil { showScreenshotWarning = false } }
+        ))
     }
 
     /// Another address to pay the backup, from its Review: Continue works the Review out again, Back leaves it as it was.
@@ -1617,20 +1593,22 @@ struct VaultRecoverySetupView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(Array(made.words.enumerated()), id: \.offset) { index, word in
-                    HStack(spacing: 8) {
-                        Text(verbatim: "\(index + 1)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundColor(.secondary)
-                            .frame(width: 22, alignment: .trailing)
-                        Text(verbatim: word)
-                            .font(.body.monospaced().weight(.semibold))
-                        Spacer(minLength: 0)
+            SecureView {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(Array(made.words.enumerated()), id: \.offset) { index, word in
+                        HStack(spacing: 8) {
+                            Text(verbatim: "\(index + 1)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundColor(.secondary)
+                                .frame(width: 22, alignment: .trailing)
+                            Text(verbatim: word)
+                                .font(.body.monospaced().weight(.semibold))
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 12)
+                        .background(sendKaspaGlass(cornerRadius: 12))
                     }
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 12)
-                    .background(sendKaspaGlass(cornerRadius: 12))
                 }
             }
             .privacySensitive()
@@ -1703,15 +1681,16 @@ struct VaultRecoverySetupView: View {
 
     private var canPay: Bool {
         guard let payerIndex, let payer = payers.first(where: { $0.index == payerIndex }) else { return false }
-        return payer.balanceSompi >= WaitingPeriodManager.backupMostSompi
+        return payer.balanceSompi >= needs
     }
 
     private func loadPayers() async {
+        needs = await WaitingPeriodManager.shared.backupNeeds()
         payers = await WaitingPeriodManager.shared.backupPayers()
         loadedPayers = true
         // the fullest that can pay, to start with
         if payerIndex == nil || !payers.contains(where: { $0.index == payerIndex }) {
-            payerIndex = payers.first(where: { $0.balanceSompi >= WaitingPeriodManager.backupMostSompi })?.index ?? payers.first?.index
+            payerIndex = payers.first(where: { $0.balanceSompi >= needs })?.index ?? payers.first?.index
         }
     }
 
@@ -1723,12 +1702,12 @@ struct VaultRecoverySetupView: View {
                 .font(.body.weight(.medium))
                 .foregroundColor(.primary)
                 .fixedSize(horizontal: false, vertical: true)
-            VaultPayerList(payers: payers.filter { $0.balanceSompi >= WaitingPeriodManager.backupMostSompi }, isLoaded: loadedPayers, needs: nil, payerIndex: $payerIndex)
+            VaultPayerList(payers: payers.filter { $0.balanceSompi >= needs }, isLoaded: loadedPayers, needs: nil, payerIndex: $payerIndex)
         }
         // the balances, again every 10 s while it's up, so Kaspa sent here shows
         .task {
             while !Task.isCancelled {
-                await loadPayers()
+                if !loadedPayers || UIApplication.shared.applicationState == .active { await loadPayers() }
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }
@@ -1749,6 +1728,7 @@ struct RecoveryPhraseEntryView: View {
     @State private var failure: String?
     /// A SeedQR of the phrase, scanned from KasSigner (owner, 2026-12-15).
     @State private var showScanner = false
+    @State private var showScreenshotWarning = false
 
     private var words: [String] { slots.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
     private var allValid: Bool { words.count == VaultRecovery.wordCount && words.allSatisfy { BIP39.shared.isValidWord($0) } }
@@ -1781,7 +1761,7 @@ struct RecoveryPhraseEntryView: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundColor(allValid ? .green : .secondary)
                 }
-                SeedPhraseKeyboardView(words: $slots, wordCount: VaultRecovery.wordCount)
+                SecureView { SeedPhraseKeyboardView(words: $slots, wordCount: VaultRecovery.wordCount) }
                     .privacySensitive()
                 if let failure {
                     Text(verbatim: failure)
@@ -1798,6 +1778,13 @@ struct RecoveryPhraseEntryView: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .interactiveDismissDisabled(working)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
+            if !words.isEmpty { showScreenshotWarning = true }
+        }
+        .panelNotice("Delete That Screenshot", Binding(
+            get: { showScreenshotWarning ? "A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead." : nil },
+            set: { if $0 == nil { showScreenshotWarning = false } }
+        ))
         .fullScreenCover(isPresented: $showScanner) {
             SeedQRScannerView { scanned in
                 // a Recovery Phrase is 12 words: a 24-word code is an account's, not this

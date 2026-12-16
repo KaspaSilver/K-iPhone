@@ -483,7 +483,8 @@ final class KasPriceModel: ObservableObject {
     private var refreshing = false
 
     private func refresh() {
-        guard !refreshing, retryTask == nil else { return }
+        // a retry asleep doesn't hold it up: opening an amount screen asks at once (audit 2026-12-16 N9)
+        guard !refreshing else { return }
         refreshing = true
         let currency = currentCurrency
         Task { [weak self] in

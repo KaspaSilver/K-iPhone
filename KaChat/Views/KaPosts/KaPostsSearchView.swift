@@ -369,11 +369,6 @@ struct KaPostsSearchView: View {
             scanned.append(contentsOf: batch.items)
             cursor = batch.cursor
             hasMore = batch.hasMore
-            // Warm the names for whoever just arrived, so People rows are not a wall of
-            // shortened addresses. Bounded and debounced inside KNSService.
-            let addresses = Array(Set(batch.items.map(\.posterAddress).filter { !$0.isEmpty }))
-            if !addresses.isEmpty {
-            }
         } catch {
             loadFailed = true
         }

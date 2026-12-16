@@ -1756,8 +1756,6 @@ struct PublicChatVoiceNote: Equatable {
     /// The lowest-index part present: where the one bubble sits, and whose time it shows.
     let anchor: PublicChatMessage
 
-    var isComplete: Bool { parts.count == count }
-
     /// The note's status: any failed part fails it, then any part still sending keeps it
     /// sending, then any part not confirmed shows that.
     var deliveryStatus: PublicChatMessage.DeliveryStatus {
@@ -2085,8 +2083,6 @@ struct VoicePartCluster<Message: VoicePartMessage> {
     let anchor: Message
     /// Every message of the group, the hidden duplicates of an index included.
     let allTxIds: Set<String>
-
-    var isComplete: Bool { parts.count == count }
 
     /// Sending / Sent / Failed for the whole note: any failed part fails it, then any part still
     /// pending keeps it sending, then any unconfirmed part shows that.
@@ -2631,7 +2627,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     case profile
     /// Settings, behind Profile's gear at the top right (owner, 2026-12-03; its own tab before).
     case settings
-    /// Kaspa Hub (back 2026-11-20): the grid of every tab that isn't in the dock. Always in the dock.
+    /// Kaspa Hub (back 2026-11-20): a page with a card per section that isn't on the dock (`KaspaHubHomePage`).
     case hub
     /// Portfolio (back 2026-11-21, from KaPay): watched addresses and what they're worth. Opened from
     /// the Wallet tab only (owner, 2026-12-02): not a Kaspa Hub section (`insideTabs`).
@@ -2657,6 +2653,8 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// Covenants (owner, 2026-12-07; a Wallet square before): rules for your Kaspa that the network itself keeps,
     /// Kaspa Gifts first.
     case covenants
+    /// Every notification, as a tab: a wallet-only account's dock (owner, 2026-12-16). Behind Profile's bell otherwise.
+    case notifications
 
     var id: String { rawValue }
 
@@ -2681,6 +2679,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .explorer: return "Explorer"
         case .kasshi: return "Kasshi"
         case .covenants: return "Covenants"
+        case .notifications: return "Notifications"
         }
     }
 
@@ -2705,6 +2704,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .explorer: return "cube.transparent"
         case .kasshi: return "play.rectangle.fill"
         case .covenants: return "checkmark.seal"
+        case .notifications: return "bell"
         }
     }
 
@@ -2726,6 +2726,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .explorer: return 24
         case .kasshi: return 26
         case .covenants: return 28
+        case .notifications: return 30
         }
     }
 
@@ -2737,6 +2738,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// Covenants is a Wallet square again (owner, 2026-12-10; a Kaspa Hub section from 2026-12-07).
     static let insideTabs: [AppTab: AppTab] = [
         .portfolio: .wallet, .coldStorage: .wallet, .covenants: .wallet, .addressBook: .chats, .settings: .profile,
+        .notifications: .profile,
     ]
     /// Where a screen lives: its dock tab (itself, when it is one), else Kaspa Hub.
     var home: AppTab { Self.insideTabs[self] ?? (Self.defaultDock.contains(self) ? self : .hub) }

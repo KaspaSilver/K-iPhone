@@ -4,7 +4,7 @@ import UIKit
 import UserNotifications
 
 struct MainTabView: View {
-    @State private var selectedTab = 1
+    @State private var selectedTab = WalletOnly.isOn ? AppTab.wallet.tag : AppTab.chats.tag
     /// A local Core Data store failed to open (see `CoreDataStoreLoader.reportFailure`).
     @State private var storeLoadFailure: String?
 
@@ -19,8 +19,6 @@ struct MainTabView: View {
     /// Debounces the off-chat-tab discovery pause/resume so rapid tab-flipping can't thrash it.
     @State private var tabWorkTask: Task<Void, Never>?
     @State private var showWelcomeGuide = false
-    /// The dock tab you were on before a Hub section opened: where its close (Kasshi's X) goes back.
-    @State private var tabBeforeHub = AppTab.chats.tag
     /// A Hub section opened (a link, Wallet's Your Usernames) while Kaspa Hub is off the dock
     /// (every section switched off): it shows full screen, closed with its X.
     @State private var sectionWithoutHub: AppTab?
@@ -52,7 +50,7 @@ struct MainTabView: View {
                         // one Label whose image varies (no structural if): conditional tab item
                         // content churns the tab bar's identity
                         Label {
-                            Text(LocalizedStringKey(tab.label))
+                            Text(LocalizedStringKey(WalletOnly.isOn ? tab.walletOnlyDockLabel : tab.label))
                         } icon: {
                             if tab == .hub, let logo = KaspaDockIcon.image {
                                 logo
@@ -64,9 +62,12 @@ struct MainTabView: View {
                                     backupOwed: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress),
                                     selected: selectedTab == tab.tag,
                                     dark: colorScheme == .dark))
-                            } else if tab == .kachatNames {
-                                // the ".kachat" wordmark, small enough to sit between the tabs
-                                Image(uiImage: KachatTabIcon.image(side: 24, fontScale: 0.42))
+                            } else if tab == .settings {
+                                // a wallet-only account's: where the backup is asked for, as Profile's
+                                Image(uiImage: DockDotIcon.image(
+                                    DockDotIcon.symbol("gearshape.fill", selected: selectedTab == tab.tag, dark: colorScheme == .dark),
+                                    dot: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress) ? .systemYellow : nil,
+                                    dark: colorScheme == .dark, key: "settings-\(selectedTab == tab.tag)"))
                             } else {
                                 Image(systemName: tab.icon)
                             }
@@ -113,7 +114,7 @@ struct MainTabView: View {
             installHubTabInterceptor()
             if !dock.contains(where: { $0.tag == selectedTab }) {
                 // Kaspa Hub left the dock (every section off): Chats
-                let landing: AppTab = .chats
+                let landing: AppTab = WalletOnly.isOn ? .wallet : .chats
                 selectedTab = landing.tag
                 KaPostsDockRouter.shared.selectedTab = landing
             }
@@ -169,7 +170,9 @@ struct MainTabView: View {
         .onChange(of: showWelcomeGuide) { up in
             // a Received notification tapped during the guide (audit 2026-12-08-2 L26)
             if !up { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { takeOwnAddressRoute() } }
+            if !up { askForNotificationsWhenWalletOnly() }
         }
+        .task { askForNotificationsWhenWalletOnly() }
         .fullScreenCover(isPresented: $showWelcomeGuide) {
             WelcomeGuideView(
                 onFinished: {
@@ -243,7 +246,7 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openAllNotifications)) { _ in
             // the bell stays if it's up: it's where this goes (audit 2026-12-07 L16)
             closePostsScreens(keepingBell: true)
-            show(.profile)
+            showNotifications()
         }
         .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { _ in
             PendingTabRoute.pending = nil
@@ -277,7 +280,8 @@ struct MainTabView: View {
         let interceptor = HubTabInterceptor.shared
         interceptor.hubIndex = { layout.dock.firstIndex(of: .hub) }
         interceptor.onHubTap = { _ = hubTapped() }
-        interceptor.profileIndex = { layout.dock.firstIndex(of: .profile) }
+        // a wallet-only account holds Settings for its accounts
+        interceptor.profileIndex = { layout.dock.firstIndex(of: .profile) ?? layout.dock.firstIndex(of: .settings) }
         for delay in [0.0, 0.3, 1.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { interceptor.install() }
         }
@@ -302,7 +306,6 @@ struct MainTabView: View {
         }
         if selectedTab != AppTab.hub.tag {
             HubRouter.shared.forgetIfStale()
-            tabBeforeHub = selectedTab
             handleTabSelectionChange(AppTab.hub.tag)
             return true
         }
@@ -320,6 +323,19 @@ struct MainTabView: View {
     }
 
     private func show(_ tab: AppTab) { show(tab, asTap: true) }
+
+    /// Once the Welcome Guide is done; Chats asks on a social account.
+    private func askForNotificationsWhenWalletOnly() {
+        guard WalletOnly.isOn, !showWelcomeGuide, !WelcomeGuideView.isOnboardingRunPending, !walletManager.justCreatedNewWallet else { return }
+        NotificationPermissionPrompt.askIfNeeded(settingsViewModel)
+    }
+
+    /// Every notification: Profile, which opens its bell, or a wallet-only account's own tab.
+    private func showNotifications() {
+        guard WalletOnly.isOn else { return show(.profile) }
+        NotificationsRoute.pending = false
+        show(.notifications)
+    }
 
     /// `KasshiRoute.open`: Kasshi as a Hub section (or full screen with Kaspa Hub off the dock), as a link, never a tap.
     private func openKasshiLink() {
@@ -356,7 +372,17 @@ struct MainTabView: View {
 
     /// Puts `tab` on screen: its dock slot, or Kaspa Hub with it open there. `asTap`: on the tab already
     /// showing it does what tapping it again does (Chats closes back to its list).
-    private func show(_ tab: AppTab, asTap: Bool) {
+    private func show(_ asked: AppTab, asTap: Bool) {
+        var tab = asked
+        if WalletOnly.isOn {
+            guard let there = asked.onWalletOnly else {
+                // a link or a notification to something social: said, and whatever waited for it is dropped
+                PendingRoutes.clearForSignOut()
+                AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
+                return
+            }
+            tab = there
+        }
         // Posts switched off: nothing opens it, a cold-start push or a link included, and a
         // target left waiting for it is dropped (audit 2026-11-28 M2)
         if tab == .kaposts, !KaPostsFeature.isEnabled {
@@ -367,7 +393,7 @@ struct MainTabView: View {
         // screen routed to (audit 2026-12-08-3 M8, M9)
         NotificationCenter.default.post(name: .routeClosesTabSheets, object: nil)
         RouteTick.count &+= 1
-        if let home = AppTab.insideTabs[tab] {
+        if let home = AppTab.insideTabs[tab], !layout.dock.contains(tab) {
             // inside Wallet or Chats (owner, 2026-12-02): that tab, with it pushed
             InsideTabRoute.pending = tab
             show(home)
@@ -406,7 +432,6 @@ struct MainTabView: View {
             return
         }
         if selectedTab != AppTab.hub.tag {
-            tabBeforeHub = selectedTab
             handleTabSelectionChange(AppTab.hub.tag)
         }
         HubRouter.shared.open(tab)
@@ -485,7 +510,9 @@ struct MainTabView: View {
 
     /// Chats wants live traffic: its dock slot (it's always on the dock, never a Kaspa Hub section).
     @MainActor private static func chatsOnScreen(tab: Int) -> Bool {
-        tab == AppTab.chats.tag
+        // a wallet-only account's is Wallet: its balances have the same fallback when the live subscription is down (audit
+        // 2026-12-16 WO-5)
+        tab == (WalletOnly.isOn ? AppTab.wallet.tag : AppTab.chats.tag)
     }
 
     /// `chatsOnScreen` for the tab showing now, for screens outside this view (the in-app
@@ -553,7 +580,7 @@ struct MainTabView: View {
             return
         }
         if NotificationsRoute.pending {
-            show(.profile)
+            showNotifications()
             return
         }
         if GroupChatService.shared.pendingGroupNavigation != nil ||

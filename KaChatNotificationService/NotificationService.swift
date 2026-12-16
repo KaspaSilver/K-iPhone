@@ -387,7 +387,10 @@ class NotificationService: UNNotificationServiceExtension {
             } else if !content.title.isEmpty || !content.body.isEmpty {
                 // A tip stays a Posts notice, opening the post (owner, 2026-12-14: never the tipper's chat, so being
                 // tipped starts no chat): its post is only filed, so the tip's payment isn't a chat row either.
-                if kind == "tip" { recordKaPostsTip(request: request, userInfo: userInfo) }
+                if kind == "tip" {
+                    recordKaPostsTip(request: request, userInfo: userInfo)
+                    quietUnlessFirst(content, tipTxId: (userInfo["tx_id"] as? String) ?? request.identifier)
+                }
                 // The product is "KaPost" (the server still titles it "KaPosts"), and the person
                 // is named as K names them, not by a short address.
                 content.title = "KaPost"
@@ -695,16 +698,19 @@ class NotificationService: UNNotificationServiceExtension {
                                       contentHandler: contentHandler)
             }
             if let postId = Self.knownTipPost(txId: txId) {
-                applyTipAsPostsNotice(content, userInfo: userInfo, postId: postId, senderAddress: senderAddress)
+                applyTipAsPostsNotice(content, userInfo: userInfo, txId: txId, postId: postId, senderAddress: senderAddress)
                 finish()
                 return
             }
             // The push's own payload, when it carries one, answers without a request
             // (audit 2026-11-25 B18).
-            if let pushed = userInfo["payload"] as? String, !pushed.isEmpty {
+            // Only a whole payload does: the push service sends just the sealed part, which never says it's a tip (audit
+            // 2026-12-16 T2).
+            if let pushed = (userInfo["payload"] as? String)?.lowercased(),
+               ["6b636861743a", "636970685f6d73673a", "kchat:", "ciph_msg:"].contains(where: pushed.hasPrefix) {
                 if let postId = Self.tipPostId(payloadHex: pushed) {
                     Self.recordTip(txId: txId, postId: postId)
-                    applyTipAsPostsNotice(content, userInfo: userInfo, postId: postId, senderAddress: senderAddress)
+                    applyTipAsPostsNotice(content, userInfo: userInfo, txId: txId, postId: postId, senderAddress: senderAddress)
                 }
                 finish()
                 return
@@ -716,7 +722,7 @@ class NotificationService: UNNotificationServiceExtension {
                 guard let self else { return }
                 if let payloadHex, let postId = Self.tipPostId(payloadHex: payloadHex) {
                     Self.recordTip(txId: txId, postId: postId)
-                    self.applyTipAsPostsNotice(content, userInfo: userInfo, postId: postId, senderAddress: senderAddress)
+                    self.applyTipAsPostsNotice(content, userInfo: userInfo, txId: txId, postId: postId, senderAddress: senderAddress)
                 }
                 finish()
             }
@@ -803,19 +809,32 @@ class NotificationService: UNNotificationServiceExtension {
         } else {
             content.body = localizedPushString("Received a tip", comment: "Push body for a KaPost tip, amount unknown")
         }
-        if pushSeenBefore {
+    }
+
+    /// A tip comes as two pushes, its payment's and the post's, in either order: the first of them that can sound does, the other is
+    /// quiet. By the tip itself, not by whether a push was seen before: one the chat's own switch had silenced, or an earlier tip on
+    /// the same post, left both quiet (audit 2026-12-16 T3).
+    private func quietUnlessFirst(_ content: UNMutableNotificationContent, tipTxId: String) {
+        guard content.sound != nil, let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return }
+        let key = "push_tips_rung_v1", id = tipTxId.lowercased(), now = Date().timeIntervalSince1970
+        var rung = ((defaults.dictionary(forKey: key) as? [String: Double]) ?? [:]).filter { now - $0.value < Self.pushArrivalsWindow }
+        if rung[id] != nil {
             content.sound = nil
             content.badge = nil
             content.interruptionLevel = .passive
+            return
         }
+        rung[id] = now
+        defaults.set(rung, forKey: key)
     }
 
     /// A tip's payment push as a Posts notice (owner, 2026-12-14): "KaPost", "Received a tip: 0.2 KAS", in Posts' thread,
     /// opening the tipped post. Never the tipper's chat: being tipped starts no chat. The tipper is named only for K's own
     /// push server, as a payment's sender is.
     private func applyTipAsPostsNotice(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any],
-                                       postId: String, senderAddress: String) {
+                                       txId: String, postId: String, senderAddress: String) {
         applyTipWording(content, userInfo: userInfo)
+        quietUnlessFirst(content, tipTxId: txId)
         content.title = "KaPost"
         content.subtitle = Self.pushServerIsBuiltIn ? (knownName(of: senderAddress) ?? "") : ""
         content.threadIdentifier = "kaposts"

@@ -1801,7 +1801,7 @@ extension KaPostsAPIClient {
 /// Posts can't be turned off (owner, 2026-12-03; it could from 2026-11-28), so this is always true:
 /// `DockLayout.hiddenSet` never holds Posts. The paths that asked still ask, and refuse if it were off.
 enum KaPostsFeature {
-    nonisolated static var isEnabled: Bool { !DockLayout.isHidden(.kaposts) }
+    nonisolated static var isEnabled: Bool { !DockLayout.isHidden(.kaposts) && !WalletOnly.isOn }
 }
 
 /// While the app is active this polls the indexer's notification stream on the shared foreground

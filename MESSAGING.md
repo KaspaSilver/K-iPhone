@@ -875,18 +875,31 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
    - *Hurry* (hold, Speed Up): `head`, the rule's recovery x-only key, its signature, tag `3d12c82f`: the same with no wait.
    - *Cancel* (hold): the rule's recovery x-only key, its signature, tag `7668511c`, one input, one output: its Safe Address.
    - *Back* (hold, Put Back in Vault): the rule's owner signature, tag `f967d589`, one input, one output: `next`.
-   - *Escape* (vault): the owner's signature, tag `37c3b615`. At most 8 coins, one output: the Trusted Address. *Escape* (hold):
-     the signature of the owner key of the rule that started it, tag `37c3b615`, one input, one output: the Trusted Address, any
+   - *Escape* (vault): the secret and the owner's signature, tag `5c364751`. At most 8 coins, one output: the Trusted Address. *Escape* (hold):
+     the secret and the signature of the owner key of the rule that started it, tag `5c364751`, one input, one output: the Trusted Address, any
      time until it has left. *Escape* (Safe Address): as above.
-   - None may pay the network more than 0.1 KAS. The vault script holds three signature checks, the hold's four,
+   - Start, move, back, send and hurry may pay the network 0.1 KAS at most; what leaves for good (recover, cancel, the three escapes) 1 KAS
+     (2026-12-16), so a rise in fees can't shut the way out. K pays the node's own rate for these. The vault script holds three signature checks, the hold's four,
      and one runs.
+
+   - *The Trusted Address is hidden* (2026-12-16): each contract holds only BLAKE2b-256 of a 32-byte secret and the Trusted Address's script
+     (its version first). The secret is HKDF-SHA256(`root`, info `vault:trusted:<vault seed>:<rule index>`), another for every rule, and
+     an escape shows it: `secret`, then the signature.
+   - *Versions* (2026-12-16): start, move and back take version 0 only (a later one could tie the outputs to a contract of its own).
+     Send and hurry take version 0, or one output: otherwise one output could pay a hold and, say, a name bought from its
+     recipient at once. The ways out (recover, cancel, escape) take any version. Every payout has no covenant
+     id (`OpOutputCovenantId` is zero): whoever pushes a later version through could otherwise tie it to one, and wallets wouldn't spend it.
+   - *The last rule's* `next` is its own Safe Address (2026-12-16), so the words can't walk a vault off its end.
 
 3. **Nothing else is written on chain** (2026-12-15): the public keys and the Trusted Address stay on the phone. A wait is whole
    minutes, 10 minutes to 30 days.
 
 4. **Marker and data coins** (2026-12-15), so the account's words alone find every vault from the UTXO set, which every node
    keeps. `g` is the setup's generation (0, then one more after every reset; restore takes
-   every complete one of 32, the newest in use).
+   every complete one of 32, the newest in use). With nothing on the phone to say which was the last, K starts at a random one
+   from 8 to 23, so no stream is used twice.
+   - **Key names** (2026-12-16): every info below, and every one of `inherit:`, has `mainnet:` in front of it on mainnet (`testnet2:` on testnet-10,
+     its number up with every change of the contracts), so the same words never use one key or stream on both.
    - *Markers*: each vault keeps a coin at slot `s` (0 to 31), a KIP-22 address (P2SH of `20 <x-only> ac`) of
      HKDF-SHA256(`root`, info `vault:mark:<g>:<s>`, 32 bytes), of 20,000,000 sompi plus ((`n` times 65,536 plus the wait in
      minutes) XOR a 24-bit mask, the three bytes of HKDF-SHA256(`root`, info `vault:mark-mask:<g>:<s>`)). (Testnet, 2026-12-15 only: a
@@ -894,7 +907,7 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
      address of info `vault:closed-mark:<g>:<s>`, 1,000,000 sompi smaller. Read still, never made.)
    - *Data*: 35 coins at KIP-22 addresses of HKDF-SHA256(`root`, info `vault:data:<g>:<j>`, 32 bytes), each 20,000,000 sompi
      plus three bytes (big-endian) of 105: version 3 (1 and 2 were testnet's before), the recovery key (32), the Safe Address key (32), the Trusted Address
-     script's length and the script zero-padded to 35, the first two bytes of the SHA-256 of those 101, two zeros; XORed with
+     script's length and the script zero-padded to 35, the first four bytes of the SHA-256 of those 101; XORed with
      HKDF-SHA256(`root`, info `vault:data-stream:<g>`, 105 bytes). About 10 KAS per account.
    - Both are paid from an address of the account that isn't its Chatting Address. The data coins go through a temporary KIP-22
      address of HKDF-SHA256(`root`, info `vault:fund:<g>`, 32 bytes), filled by one payment, so the paying address shows one
@@ -906,8 +919,58 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
    start. With K closed, the push service sends `vault_spent` when a registered `vault_addresses` entry is spent
    (kachat-indexer docs/VAULT_SPENT_PUSH.md, open).
 
-`scripts/vault_check` runs K's transactions (`WaitingPeriodSelfTest`, `KACHAT_WAITING_OUT`) and 176 attempts of its own through
-Kaspa's own script engine: 197 of 197 as they should be (2026-12-16).
+`scripts/vault_check` runs K's transactions (`WaitingPeriodSelfTest`, `KACHAT_WAITING_OUT`) and 204 attempts of its own through
+Kaspa's own script engine: 228 of 228 as they should be (2026-12-16, after the audit).
+
+## Covenants: Inheritance Vaults
+
+Since 2026-12-16 (K 5.6, testnet first), Wallet > Covenants > Inheritance Vaults: Kaspa that stays put until a date, which its owner moves on by
+checking in, and which goes to a Trusted Address if they stop. Its owner finds it from the account's words, the one it's left to from the Trusted
+Address, both from any full node's UTXO set alone: no server, no history, nothing handed over.
+
+1. **The contract** is `contracts/inheritance.sil` (`silverc` 0.1.0): `startDay`, `which` (3 bytes), `seal` (24), `limitDays`, the Trusted Address
+   (script public keys have their version first) and `unit`, the milliseconds in one of `day`'s steps: 86,400,000. It starts `6b 08 <day, 8 bytes little-endian> 03 <which>`, and only `day` ever changes: whole days
+   since 1970 (UTC). Every spend is transaction version 0, sig op count 1 on every input, sequence 0; arguments, then `04 <tag>`, then the script
+   pushed. At most 8 coins. A check-in and an end may pay the network 1 KAS at most, a claim (which anyone can push) 0.1. A check-in takes version 0
+   only; a claim version 0, or one output, so one output never pays it and another contract at once. What a claim or an end pays has no covenant id.
+   - `seal` is the first 24 bytes of `blake2b(owner key | blake2b(backup key) | Reset Address)`, keys X-only. *Shown to a vault*: the owner key,
+     `blake2b(backup key)`, the Reset Address.
+   - *Check in*: `today`, what's shown, the owner's signature, tag `64102af3`, lock time at least `today` at 00:00 UTC in milliseconds. One output:
+     the same contract with `day` = `today + limitDays`, which must be later than before. Coins of different days can go into one.
+   - *Claim*: tag `26aa3fc0`, no signature, lock time at least `day` at 00:00 UTC. The output at the input's own place pays the Trusted Address,
+     so anyone can push it through beside coins of their own.
+   - *End*: what's shown, the owner's signature, tag `1980f71c`, one output: the Reset Address. Any time.
+2. **Keys and places**, all HKDF-SHA256 of `root` (Covenants: Vault), 32 bytes, infos starting `inherit:3:`. A setup `g` (0 to 31) is one Reset
+   Address for all of its vaults. A vault is its setup, its slot `s` (0 to 31), its own Trusted Address and `which`: the limit in months `m` (7 bits,
+   1 to 120), the day it was made `d` minus 20,788 (13) and a random number (4), big-endian. Its place is `p = 32g + s`: its owner key is
+   `<p>:owner`, its backup key `<p>:backup`, so every vault has a seal of its own. `limitDays` is `m` times 30.436875 rounded up, and one more.
+   Testnet has two to try it out with: `m` 126 counts in minutes (`unit` 60,000, every day here a minute, `limitDays` 8), and `m` 127 is one day
+   (`limitDays` 2, and K puts Kaspa in to end tomorrow, so a check-in can follow at once).
+   - *Addresses kept for the owner*: 12 coins each at KIP-22 addresses of `<name>:<j>`, 20,000,000 sompi plus three bytes (big-endian) each of 36:
+     the address (33 bytes: 0 P2PK and its key, 1 P2SH and its hash, 2 or 3 an ECDSA key) and the first three bytes of the SHA-256 of `03` and
+     those 33; XORed with `<name>:stream` (36 bytes). `<name>` is `reset:<g>`, or `trusted:<p << 24 | which>`.
+   - *Beacon*, for the one it's left to: `contracts/inheritance_beacon.sil`, whose only value is the Trusted Address, so its address follows from
+     that alone. Two transactions of four outputs each (0 to 3) leave `seal` there, 45,000,000 sompi plus three bytes (little-endian) a coin.
+   - *Marker*: `contracts/inheritance_marker.sil` of `seal` and the byte `20`: 20,000,000 sompi plus `which`.
+   - Beacon and marker give their coins back to the backup key only: owner key, backup key, Reset Address, signature, tag `433e8698`. The
+     beacon's eight go together, in order.
+   - Each vault's coins are paid through a temporary address of its own, KIP-22 of `fund:<p>`, in this order: the setup's Reset Address coins (its
+     first vault only), marker, Trusted Address, beacon. Taken back the other way round, so the words can always take back whatever is there.
+     Reset Address coins sent again later go through `fund-reset:<g>`, never through a vault's.
+   - An account's first setup is the first byte of the SHA-256 of its Reset Address's script, modulo 16; after a reset, the next number. A client
+     looks at all 32, so it never has to know which. A vault takes any free slot whose marker address holds no coin. Two phones may still make one
+     each in the same slot: read every vault the marker address names.
+3. **Finding one**: the owner reads each setup's Reset Address, works out the 32 seals from it, reads their markers, then each one's Trusted
+   Address. The one it's left to reads the beacon of each of their own addresses (K: the account's, its Cold Storage's, and any looked up by hand),
+   takes every pair of its transactions for a seal, and reads that seal's marker. Anyone can leave coins at either, so a vault is believed only once
+   it's found holding Kaspa. Then both try each day from `d + limitDays - 1` to the limit from tomorrow. So whoever knows a Trusted Address can see
+   what's left to it, and nothing of its owner's other vaults from the beacon or from what funded it. Two links remain: a check-in, an early end or
+   taking the backup back shows the Reset Address, which all of a setup's vaults share; and vaults paid for, or filled, from the same address can be
+   followed back to it. The end is 00:00 UTC at the start of `day`: show it as the reader's local date and time. `m` 126 and 127 are never believed
+   on mainnet.
+
+`scripts/inheritance_check` runs K's transactions (`InheritanceSelfTest`, `KACHAT_INHERIT_OUT`) and 133 attempts of its own through Kaspa's own script
+engine: 152 of 152 as they should be (2026-12-16, after the audit).
 
 ## Token Payments in a Chat (`token_payment_notice`)
 

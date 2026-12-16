@@ -1140,7 +1140,8 @@ enum GiftLinkWatch {
             if !(await openOpenersChat(txId: txId, opener: nil, account: account, tries: 1, stayingAt: here)) { fallback() }
             return
         }
-        if await openOpenersChat(txId: txId, opener: opener, account: account, tries: 30, stayingAt: here) { return }
+        // a wallet-only account has no chat with the opener to wait for (audit 2026-12-16 WO-9)
+        if !WalletOnly.isOn, await openOpenersChat(txId: txId, opener: opener, account: account, tries: 30, stayingAt: here) { return }
         guard WalletManager.shared.currentWallet?.publicAddress == account, Place.now == here else { return }
         fallback()
     }

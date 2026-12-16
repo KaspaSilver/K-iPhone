@@ -25,11 +25,6 @@ struct AddContactView: View {
     @State private var resolvedAddress: String?
     @State private var resolvedDomain: String?
     @State private var knsError: String?
-    /// What the typed name points to on every name service (.kachat first), and which one the
-    /// chat will use - the priority answer until a different one is picked under "Other domains".
-    @State private var nameResolutions: [NameResolution] = []
-    @State private var selectedResolutionTLD: NameServiceTLD?
-    /// The resolved address's KNS profile, once fetched - the preview card's source.
     @State private var showQRScanner = false
     @State private var showAddressBookPicker = false
 
@@ -66,9 +61,6 @@ struct AddContactView: View {
         var resolvedAddress: String?
         var resolvedDomain: String?
         var knsError: String?
-        /// Every service's answer for the typed name, and the one in use (`OtherDomainsDropdown`).
-        var nameResolutions: [NameResolution] = []
-        var selectedTLD: NameServiceTLD?
 
         var trimmedText: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
         var looksLikeDomain: Bool { NameServicesClient.looksLikeName(trimmedText) }
@@ -381,8 +373,6 @@ struct AddContactView: View {
         knsError = nil
         error = nil
         isResolvingKNS = false
-        nameResolutions = []
-        selectedResolutionTLD = nil
 
         guard !trimmed.isEmpty else {
             isValidAddress = false
@@ -418,7 +408,6 @@ struct AddContactView: View {
             let results = await NameServicesClient.shared.resolveEverywhere(typed)
             await MainActor.run {
                 guard addressInput.trimmingCharacters(in: .whitespacesAndNewlines) == typed else { return }
-                nameResolutions = results
                 isResolvingKNS = false
                 if let primary = NameServicesClient.primary(of: results, typed: typed) {
                     applyResolution(primary)
@@ -435,7 +424,6 @@ struct AddContactView: View {
 
     private func applyResolution(_ resolution: NameResolution) {
         guard let address = resolution.address else { return }
-        selectedResolutionTLD = resolution.tld
         resolvedAddress = address
         resolvedDomain = resolution.display
         knsError = nil
@@ -781,8 +769,6 @@ struct AddContactView: View {
         groupAddressEntries[index].resolvedDomain = nil
         groupAddressEntries[index].knsError = nil
         groupAddressEntries[index].isResolvingKNS = false
-        groupAddressEntries[index].nameResolutions = []
-        groupAddressEntries[index].selectedTLD = nil
 
         guard !trimmed.isEmpty, NameServicesClient.looksLikeName(trimmed) else { return }
 
@@ -798,12 +784,10 @@ struct AddContactView: View {
             await MainActor.run {
                 guard let i = groupAddressEntries.firstIndex(where: { $0.id == id }),
                       groupAddressEntries[i].trimmedText == trimmed else { return }
-                groupAddressEntries[i].nameResolutions = results
                 groupAddressEntries[i].isResolvingKNS = false
                 if let resolution = NameServicesClient.primary(of: results, typed: trimmed), let address = resolution.address {
                     groupAddressEntries[i].resolvedAddress = address
                     groupAddressEntries[i].resolvedDomain = resolution.display
-                    groupAddressEntries[i].selectedTLD = resolution.tld
                 } else {
                     groupAddressEntries[i].knsError = NameServicesClient.notFoundMessage(typed: trimmed, results: results)
                 }

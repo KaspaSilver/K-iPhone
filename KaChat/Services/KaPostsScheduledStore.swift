@@ -599,6 +599,8 @@ final class KaPostsScheduledStore: ObservableObject {
     /// indexer (the one last call); any that fail stay owed, and owed cancels are the only Posts
     /// indexer calls made while Posts is off (`sendDueLocally`, `refreshFromServer`).
     func purgeForPostsOff() async {
+        // a wallet-only account has no Posts, but what its words scheduled as a social one still goes out
+        guard !WalletOnly.isOn else { return }
         guard let wallet = loadedWallet, stillLoaded(wallet) else { return }
         if !entries.isEmpty {
             let cancelsKey = pendingCancelsKey

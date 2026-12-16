@@ -64,6 +64,8 @@ same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with 
   once a read of its names says so) then Find People to Talk To (no public chat joined), each with Don't Show Again (per
   account), at most once a day, never over a sheet, and never in the launch the Welcome Guide ran in (a gift may be waiting:
   `StarterTips.heldThisLaunch`). Debug: `KACHAT_SHOW_TIPS=1`.
+- **Usernames for sale** (owner, 2026-12-16) are cheapest first, in the row and on See All, which can turn it round (`PriceOrder`); every page of
+  the indexer's is read. Prices and amounts there are grouped (`KaspaUnit.groupedAmount`).
 - **Welcome Guide** restyled (glow, progress dots, `GuideHero`, `guideCard`); no step scrolls but Language and Currency (`fitted`
   shrinks the icon first); the fee step is three cards (the last with the Kaspa logo); its How Your Address Works follow-up is gone.
   No Welcome to K step: the guide opens on Choose Your Language.
@@ -79,7 +81,26 @@ same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with 
   Short of room for full squares (a banner up), the price card drops its chart line first (`TrendCard.showsLine`). Pull to
   refresh still scans. Claim Testnet Kaspa is in Transact on testnet (`TestnetFaucet`, faucet-tn10.kaspa.stream), not a card;
   off for a day after a claim, saying when it's back.
+- **A screen that slides in is complete before it slides** (owner, 2026-12-16, Receive: its address and QR code landed mid-slide and the icons drifted in
+  by themselves). Work out what it shows on the screen before (`ReceiveSwitcherSheet.prepare`, `ReceiveQRCache`), and put `.movesAsOne()` before its
+  `.transition`.
 - Hub blurbs: Usernames "Claim, buy and sell usernames.", Websites "Kaspa based websites." (no ".kachat").
+
+**Wallet-only accounts (owner, 2026-12-16).** An account is social (everything) or **wallet only** (`AccountKind`, `WalletOnly` in
+Services/AccountKind.swift; saved per account, `kachat_wallet_only_accounts`). Sign-in's Advanced (a full button, its string key `Advanced (sign-in)`)
+asks Create with a Passphrase or Create a Wallet-Only Account; Import asks which kind first (`ImportKindStep`), so the same words can be either, and
+importing them again changes it. Saved accounts show a Wallet Only tag. The sign-in screen lists no accounts: its first button is Saved Accounts
+with their number (owner, 2026-12-16), opening them on a screen of their own (`SavedAccountsView`). On a wallet-only account:
+- The dock is Usernames, Contacts, Wallet, Notifications and Settings (`AppTab.walletOnlyDock`; `AppTab.notifications` is Profile's bell as a tab); no Profile, Kaspa Hub, chats, posts, rooms, games or websites. A route
+  or link to one says so (`AppTab.onWalletOnly`, `MainTabView.show`, `KaChatLinkRouter.open`). Settings has what Profile had: the backup
+  banner and dot, Log Out, the accounts panel when held.
+- **No Chatting Address**: its first address is the **Main Address**, an address like the others. Texts are swapped in one place
+  (`WalletOnly.word`, inside `AppLocalization.string`; `accountWord("…")` for `Text`): a new text that says Chatting Address gets its pair there.
+- The top bar is everything it holds (`TotalKaspa`, fed by the Wallet tab), never the fund button.
+- Nothing social runs: `GroupChatService`, `PublicChatService` and the Posts stores are given no wallet, `addMessageToConversation` files nothing,
+  the sync, sweep, inbox scan and contacts' subscription are off, `KaPostsFeature.isEnabled` is false, and push registers no chats and no primary
+  address (strangers' messages are pushed to it), the Main Address being among its Received KAS ones. A new social service checks `WalletOnly.isOn`.
+- Its words' chats aren't touched: imported again as a social account, they come back. Posts they scheduled still go out.
 
 **Section names (owner, 2026-11-26):** the chats tab is **Chats** (dock, title), KaPost is **Posts**
 (Hub tile, title) and KaPlay is **Arcade** (Hub tile, title, the chess invite
@@ -97,7 +118,7 @@ the dock's left side, like iMessage's + (`KaspaHubMenu`: about the first three d
 to half the screen tall, every section in a scrollable list with its badge, in the order set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28: hold and drag
 to reorder there, saved with Save; its panel is the action buttons' look since 2026-12-02, never the system's glass, `DockLayout.setHubOrder`, `kachat_hub_order_v1`; alphabetical by
 the name shown until reordered); a tap outside closes
-it). A tap that only opens or closes the menu is caught on the tab bar before the bar sees it, so the dock's glass doesn't move (owner, 2026-11-27; iOS 26's glass swell sits on the window and starts on touch-down, so the window's "FlexInteraction" recognizers are off for a touch it takes, `holdGlassStill`, 2026-12-06); any other Hub tap is caught in UIKit's `shouldSelect` / `shouldSelectTab` (`HubTabInterceptor`, MainTabView.swift), so nothing flashes. Held, or pressed and slid up, Kaspa Hub brings up the menu whatever a tap would do, and the
+it). A tap that only opens or closes the menu is caught on the tab bar before the bar sees it, so the dock's glass doesn't move (owner, 2026-11-27; iOS 26's glass swell sits on the window and starts on touch-down, so the window's "FlexInteraction" recognizers are off for a touch it takes, 2026-12-06); any other Hub tap is caught in UIKit's `shouldSelect` / `shouldSelectTab` (`HubTabInterceptor`, MainTabView.swift), so nothing flashes. Held, or pressed and slid up, Kaspa Hub brings up the menu whatever a tap would do, and the
 finger slides to a section and lets go (owner, 2026-12-02; the recognizer is `DockHoldRecognizer`, Profile's alone since 2026-12-10). A section picked opens as a Hub section, the normal way: the dock in view with Kaspa Hub lit
 (`MainTabView.openHubSection`). The section you last picked is what Kaspa Hub then shows (owner,
 2026-11-27, `MainTabView.hubTapped`): from another tab, tapping Kaspa Hub goes straight back to
@@ -105,8 +126,7 @@ it as you left it; tapping Kaspa Hub while in it brings up the menu to pick anot
 picked yet (or the menu up) the tap opens (or closes) the menu. It's remembered for a minute
 away (owner, 2026-11-27, `HubRouter.rememberFor`): after more than a minute on other tabs, the
 section is forgotten (`forgetIfStale`, its kept-alive screens with it) and the first tap on
-Kaspa Hub is the menu again, the glass not moving. Closing a section (Kasshi's X) goes back to the tab you came from
-(`tabBeforeHub`), never the grid. Hub links and `MainTabView.show` open the section the same way;
+Kaspa Hub is the menu again, the glass not moving. Closing a section (Kasshi's X) shows Kaspa Hub's page. Hub links and `MainTabView.show` open the section the same way;
 Kaspa Hub on KaPost's dock copy opens the menu. There is no Hub grid (removed 2026-11-27 with
 `HubPresentation.asMenu`, and its hold sheet's Copy Link with it): `KaspaHubView`
 (`Views/Ecosystem/KaspaHubView.swift`) only draws the open section full screen, and the sections
@@ -327,7 +347,7 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   page for the keyboard itself. SwiftUI resizing it too made Trestly's page jump on every tap in
   Stripe's fields, so Paste, AutoFill and texted codes failed (2026-11-26).
 - `.kachat` social avatars are looked up only for you, your contacts and chats, profiles you
-  opened, and the person a send goes to (its Review's To row, `SendRecipientIdentity`, owner 2026-12-01: picture or the default avatar, username when there is one) (`KachatSocialImageResolver.mayLookUp`), except inside Posts, where any author's may be
+  opened, and the person a send goes to (its Review's To row, `SendReviewParty`, owner 2026-12-01: picture or the default avatar, username when there is one) (`KachatSocialImageResolver.mayLookUp`), except inside Posts, where any author's may be
   (owner, 2026-11-30, as K Android build 13: `\.avatarLooksUpAnyone`, set on KaPostsView, the
   follow lists and the Posts notifications; platforms see the viewer's IP, accepted). Outside
   Posts a saved answer still shows; only new lookups are gated. Identity lookups are batched
@@ -421,7 +441,7 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
     Manage Addresses sorts: unused first, newest first, then used.
   - Each card has the quantum tag, Used / Unused, Copy, Send, Receive and Rename, and Tap to View
     History. A regular address's top right is a Hide button (eye with a slash,
-    `ManagedAddressCard(moreIsHide:)`) that hides it at once; there's no Send to Chatting Address
+    on `ManagedAddressCard`) that hides it at once; there's no Send to Chatting Address
     in Cold Storage (owner, 2026-11-27). A quantum address keeps the ⋮ for Hide, Edit Address
     Number and Stop Watching.
   - Swipe left to hide. An address holding Kaspa never hides.
@@ -774,7 +794,7 @@ an address to my list if I explicitly added one"):
   Value Over Time): a row of buttons, every range in view (owner, 2026-12-09, `PortfolioRangePicker`).
 
 **Rules from the third 2026-12-08 audit (fixed 2026-12-08, AUDIT_2026-12-08-3.md):**
-- A fee said yes to isn't asked about again at Send (`acceptedTextFeeSompi`); "Use It" from Send sends. Ask before the
+- A fee said yes to isn't asked about again at Send (`acceptedTextScale`); "Use It" from Send sends. Ask before the
   composer is cleared.
 - 1:1 sends queue at once: anything awaited (balance check, the speed's price) runs inside the queued operation, so texts
   go out in the order sent. A speed is priced in `sendMessageInternal(feeScale:)` from the transaction it builds; retries
@@ -982,7 +1002,7 @@ an address to my list if I explicitly added one"):
 - Receive (`ReceiveSwitcherSheet`): with no spending keys, only the Chatting Address. The fresh
   address is resolved once per sheet and revealed only after 1 s on screen or a copy. One screen
   when it fits, else it scrolls (QR at least 160 pt).
-- Tips From follows a quantum source's change slot (`followQuantumChange`). Only money sends mark
+- Tips From follows a quantum source's change slot (`KaPostsTipSourceStore.followChange`). Only money sends mark
   an unknown outcome (`submitTransaction(marksUnknownOutcome:)`). Max leads with that coin. A
   quantum send counts coinbase coins left behind.
 - Scheduled posts: a lost cancel answer is checked against the indexer, and a post the indexer
@@ -1030,7 +1050,7 @@ an address to my list if I explicitly added one"):
 **Rules from the 2026-11-29 audit (K Desktop's and K Android's findings, AUDIT_2026-11-29.md):**
 - A fresh regular address is never handed out twice: anything that shows one takes it through
   `holdFreshRegularIndex(for:)` (card buy, kUSDT Receive, Trestly, swap payout) and releases it if
-  unused; waiting, handed-out and Receive-pointer slots are skipped (`isFreshRegularIndexTaken`).
+  unused; waiting, handed-out and Receive-pointer slots are skipped (`isFreshIndexTaken`).
   Swap pays to exactly the address it previewed.
 - An unknown balance is "--", never 0 or part of a sum, and is never cached as 0.
 - Posts off cancels the undo countdowns and the outage probe; nothing asks the Posts indexer.
@@ -1720,7 +1740,7 @@ The 2026-11-27 smoothness audit (AUDIT_SMOOTHNESS_2026-11-27.md):
 - Chats: list rows are value rows (`ConversationRowContent`, `.equatable()`, observing nothing),
   `allEntries` is memoized and the list watches `IdentityChangeTicker`. `identitiesChanged` pings
   ContactsManager and AddressBookManager once per burst, a second in. Back from a chat, the trim
-  and refresh wait 0.45 s, and Private / Public Chats fade (`.id(listPage)`). `PayloadSniff` skips
+  and refresh wait 0.45 s, and Private / Public Chats fade (`.id(listFilter)`). `PayloadSniff` skips
   every chess and reply decode whose bytes can't match. A far jump to the newest lands near the
   bottom first (`landNearBottomIfFar`). Room rows take their translation state as values.
 - Posts: Following and Feed/Popular each keep their own posts, paging and pill (`stashedFeeds`,
@@ -1849,9 +1869,9 @@ These match KaPay (ported 2026-11-01); keep them matched with KaPay's copy.
 Create New Account makes an account in one tap: 24 words, no passphrase, the next free default
 name (`WalletManager.nextDefaultAccountName`: My Account, My Account 2 and on), then the Welcome
 Guide as before (`commitCreatedWalletForOnboarding` arms it; since 2026-11-26 nothing holds the
-sync during the guide, for creates or imports, and no progress screen follows it). "Advanced: Create with
-a Passphrase" (`CreateWalletView`) is the only other way: also 24 words, through
-`PassphraseOptionView`, whose entry screen shows the chatting address and its balance as you type.
+sync during the guide, for creates or imports, and no progress screen follows it). Under Advanced are the
+other two: Create with a Passphrase (`CreateWalletView`: also 24 words, through `PassphraseOptionView`, whose entry screen
+shows the chatting address and its balance as you type) and Create a Wallet-Only Account (see "Wallet-only accounts").
 Import still takes 12 or 24 words.
 
 Creating never shows the seed phrase: an account made here is owed a backup
@@ -2174,7 +2194,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   script address of `m/22'/111111'/0'/0/0`'s key; K keeps only the public keys and the Trusted Address, on this phone) cancels them or sweeps the vault, and only to the Safe Address; Move from Safe Address
   spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
   `contracts/vault.sil`, `vault_hold.sil`, `vault_safe.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
-  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (197 of 197 on 2026-12-16; it
+  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (228 of 228 on 2026-12-16; it
   builds with gift_request_check's Cargo.lock, a dependency was yanked).
   **Trusted Address** (owner, 2026-12-15): the vault's setup ends with Choose a Trusted Address (never this account's own,
   `VaultRecovery.trustedScript`; a pill for a fresh one of its own was tried and dropped the same day: whoever has the account's
@@ -2183,7 +2203,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   **I Lost My Recovery Phrase** (`planEscape`): the account's words send the vault, its holds and the Safe
   Address (now a contract: the phrase's key anywhere, the account's escape key to the Trusted Address only) to the Trusted
   Address at once, then the reset.
-  **Reset** (owner, 2026-12-16, `VaultResetView`, `planReset`): a red Reset at Timed Vault Details' top right, always there with a setup. It lists
+  **Reset** (owner, 2026-12-16, `VaultResetView`, `planReset`): Reset Timed Vaults, red, in Vault Options, always there with a setup. It lists
   every vault of the setup and the Safe Address with what each still holds, read again every 10 s, and goes on only once nothing
   holds Kaspa or is waiting to leave; its Review deletes the vaults for good and brings the whole backup back, then the new Recovery Phrase,
   Trusted Address and vault are set up right there. Nothing ever asks for a reset but I Lost My Recovery Phrase's end. Its red warning (these
@@ -2206,7 +2226,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   **Every vault has its own keys** (owner, 2026-12-15, `VaultID`: its setup, its marker's slot, a random number and its wait, in
   one whole number; everything is filed by it, never by the wait). Two vaults never share a key, the same wait or not; vaults from
   before (testnet) aren't read. A phrase with its Trusted Address is a **setup** (`generation`; `VaultRecovery.setups`, one in use).
-  **One list of vaults** (owner, 2026-12-16; Open and Closed pills for a day before, whose closed vaults are read back into the list).
+  **Vault Options** (owner, 2026-12-16): one pill at the bottom holds Add Timed Vault, Timed Vault Details, How Timed Vaults Work and Reset (a pill, a ?
+  and top right buttons before); with no vault it's under Create a Timed Vault. **One list of vaults** (owner, 2026-12-16; Open and Closed pills for a day before, whose closed vaults are read back into the list).
   Several waits share one setup: the main backup (about 10 KAS) covers them all, and each vault adds only its small marker coin.
   **Delete for Good** (an empty vault's ⋮) returns that vault's marker alone: the Recovery Phrase, the Trusted Address and the main backup
   stay, with the last vault gone too; only Reset gives them back. An older build's Start Over left its setup's vaults behind;
@@ -2261,13 +2282,61 @@ Change these pieces rather than one screen, so the screens stay matched.
   must send everything (`Failure.lastAddress`); once it has sent, Add Kaspa is refused (`Deposit.usedUp`), the card reads Not
   Quantum Protected, and Kaspa still on it is to be swept to the Safe Address.
   What follows about Waiting Period describes the same machinery.
+  **After the 2026-12-16 audit** (AUDIT_2026-12-16.md; the owner approved the contract changes): what leaves a vault for good may pay 1 KAS in fees
+  (`maxExitFeeSompi`) at the node's own rate (`urgentRate`); the Trusted Address is in the contracts only as a hash with a secret of the words'
+  (`trustedSecret`); the last rule leads to its own Safe Address (`isLast`); key names start `mainnet:` or `testnet2:` (`CovenantKeys.name`; raise
+  testnet's number, and the saved keys' `_v4_`, with every change of the contracts). **Specks** (0.05 KAS or less on an address, `isWorthMoving`) count as
+  nothing and never stop a plan: anyone can send one. An empty read never forgets a vault that held Kaspa. A setup is saved before its first payment
+  and finished or given back; vaults other phones made are added from their markers. Never give back a backup that can't be read.
+- **Inheritance Vaults** (owner, 2026-12-16, the name too; Wallet > Covenants; **testnet only** until the owner says mainnet, `InheritanceManager.isComingSoon`): a vault that
+  goes to a **Trusted Address** if its owner stops checking in. No second key: Check In starts the limit again (1 month to 10 years), End Early
+  sends everything to the **Reset Address**, and nothing else can ever move it. `Inheritance.swift` (the contract, its seal, backup and beacon),
+  `InheritanceManager.swift`, `InheritanceViews.swift`; `contracts/inheritance*.sil`; MESSAGING.md "Covenants: Inheritance Vaults". **No server and no
+  history may have a part in it**: everything is found on any full node. **Check any change** with `InheritanceSelfTest`
+  (`KACHAT_INHERIT_OUT`; run scripts/inheritance_check/compile.py first) and `scripts/inheritance_check` (152 of 152 on 2026-12-16).
+  - **The end is a date (a UTC day), never an age in blocks**: limits are years, and a faster block rate would bring a count of blocks forward.
+    Testnet also offers a vault of five minutes, to go through everything, claim and all (`InheritanceID.testMinutes`, owner 2026-12-16): never on
+    mainnet. The same contract counts it in minutes (`unit`, `InheritanceClock`; a "day" in the code is one of either); its limit is 8, as the
+    network's clock is about 2 minutes behind (`lag`). One day (`testDay`) was offered for a few hours before: still read, not made.
+    `limitDays` and the day grid can never change: a vault's address depends on its day, and it's found by trying each day since it was made.
+  - A vault's address changes with every check-in, so Receive works it out each time (`depositAddress`); all that's in one ends the same day.
+  - **Nothing outside the Kaspa network** (owner, 2026-12-16: the inheritance code, handed to whoever it was for, was built and removed the same
+    day). Whoever it's left to has only the Trusted Address: K looks at the **beacon** of every address of the account, Cold Storage's too
+    (`InheritanceBeacon`, an address made from the Trusted Address alone), and lists what it finds under Left to You, with Claim once it's over.
+    Look Up a Trusted Address, the search icon at the top right, is for one in another wallet. Anyone who knows the address can see the vault; setup says so.
+  - Nothing sends it by itself when its owner is gone: no node keeps a transaction for later. Any K can push it, only to the Trusted Address.
+  - Coins at a beacon or a marker can be anyone's: believe one only when its vault holds Kaspa (`find`, `restore`).
+  - A tap on a card opens that vault's history (`InheritanceHistoryView`, `readHistory`: every day's address it has been at, from the REST API, only to
+    show it); Details > History has every vault's, deleted ones' too (`Saved.moves`, kept on the phone).
+  - Vault Backup in its details says what each part on chain is for (`InheritanceBackupView`, on Timed Vaults' `VaultBackupList`).
+  - **An empty list isn't "none" until a node said so** (2026-12-16: an account deleted and imported again showed no vaults for an hour): `VaultLook` starts
+    over at every sign-in, no keys or no answer is never "none", and no first vault is made (Timed Vaults' `planBackup` too) before looking on chain:
+    taken for a try given up, the backup of vaults not found yet would be sent back. Never loosen that. Both empty screens have Scan for Past Vaults
+    (owner, 2026-12-16, `VaultScanButton`, its spinner also K's own look) and fit with no scrolling: the icon, then the words, shrink (`introPage`).
+  - **Each vault is paid for from an address of its own** (owner, 2026-12-16, `InheritanceData.fund`): an heir can't follow theirs to the others. The
+    first one's also pays for the Reset Address's coins; ones that go missing are re-sent from the setup's own (`resetFundKey`), and Back Up Again
+    repairs one part per Review. Never pay for two vaults from one funding address. What still links vaults: the shared Reset Address, public after a
+    check-in, an early end or a delete, and the same payer (the payer step says so).
+  - The first setup's number comes from the Reset Address's hash (`firstSetup`), so a reset and a reinstall rarely reuse a scrambling stream, with no
+    history asked. Slots are picked at random, and two vaults may share one (two phones, the same words): `restore()` reads them all and merges what
+    isn't on this phone.
+  - Ends show as local date and time (`InheritanceText.day`): 00:00 UTC is the evening before in America. The testnet limits are never believed on
+    mainnet (`isValid(on:)`), and the owner's reminders never wait for what others left (a stranger could flood that look).
+  - A late check-in still works until somebody claims: the owner's K never claims by itself. Reminders (30, 7 and 1 days before, and the day)
+    stay through Log Out.
+  - **Every vault has its own Trusted Address; one Reset Address works for all** (owner, 2026-12-16; one of each for all before that day): and its own
+    keys and seal (`InheritanceID.place`), so whoever one is left to sees nothing of the others. Making one asks who pays, who it's for, the Reset
+    Address (the first time only), the limit, then one Review (`planCreate`). Its backup is 12 coins for the owner, 8 for the Trusted Address and a
+    marker (about 8 KAS, back when it's deleted); the Reset Address's 12 (about 3 KAS) come back with Reset (in Vault Options, the one pill at the
+    bottom, as Timed Vaults'), only with every vault empty. The order coins go out in can't change: whatever it stops at can be taken back
+    (`payments`, `settleUnfinished`, `settleReturns`).
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
   `WaitingPeriodManager.isComingSoon`: nothing new goes under a waiting period, and Covenants lists only Kaspa Gifts (Waiting Period shows again once it's out, or while it holds Kaspa). Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
   send or take it out, and it keeps running: never drop that. What follows is how it works once it's out.
 - **Covenants** (owner, 2026-12-04; called Money Rules for an hour, which the code names still say): a Kaspa Hub section (owner, 2026-12-07; a Wallet square before, and Wallet's other four squares are two across since) holding rules for your Kaspa that the network itself keeps, a row for each kind
   (`MoneyRulesView`, Views/Contacts/MoneyRulesViews.swift). The first is **Waiting Period** (`WaitingPeriodsView`): every send from it waits 10 minutes to a week and can be cancelled
   until it leaves. **No indexer may have a part in it**, as with gifts.
-  `WaitingPeriod` (the scripts, byte for byte what silverc makes of `contracts/waiting_period*.sil`, and its three transactions), `WaitingPeriodManager` (what each rule holds, sends on
+  `WaitingPeriod` (the scripts, byte for byte what silverc makes of `contracts/vault*.sil`, and its three transactions), `WaitingPeriodManager` (what each rule holds, sends on
   hold, `run()` on every activation, on the beat and in the background task: it lets through the ones whose wait is over by the node's DAA score). Adding Kaspa is Send Kaspa to
   the rule's address (`WithdrawKaspaView(recipientIsFixed:)`); sending from it is Send Kaspa with `rule:` (no From, no fee to pick, ends "On Hold"). Take Out is a send to a fresh
   quantum address of your own (never the Chatting Address, owner 2026-12-15), waiting like any other. **Quantum resistant after every send** (owner, 2026-12-04): a wait is a chain of 1,000 addresses, each naming the next, and what isn't sent, or
@@ -2276,7 +2345,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   `WaitingPeriod.choices` (add, never change or drop), `chainLength` and the key names can never change.
   K has to be open to push a send through, so a local notification says when (thread `money-rules`, opens Wallet > Covenants). A send found that this phone didn't start
   warns. It can't protect from someone with the seed, and its screen says so.
-  **Check any change to the scripts or their spends** with `WaitingPeriodSelfTest` and `scripts/waiting_period_check` (Kaspa's own script engine; it signs as a thief with the key).
+  **Check any change to the scripts or their spends** with `WaitingPeriodSelfTest` and `scripts/vault_check` (Kaspa's own script engine; it signs as a thief with the key).
   Debug builds launched with `KACHAT_FAKE_WAITING=1` show 100 KAS that isn't there under two rules and send nothing.
 
 ### Swap

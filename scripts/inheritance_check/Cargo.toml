@@ -1,5 +1,5 @@
 [package]
-name = "waiting_period_check"
+name = "inheritance_check"
 version = "0.1.0"
 edition = "2021"
 publish = false

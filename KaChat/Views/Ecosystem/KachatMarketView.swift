@@ -57,15 +57,6 @@ struct KachatMarketView: View {
 
         var id: String { rawValue }
 
-        var icon: String {
-            switch self {
-            case .market: return "tag"
-            case .available: return "checkmark.seal"
-            case .expired: return "hourglass"
-            case .activity: return "clock.arrow.circlepath"
-            }
-        }
-
         var title: String {
             switch self {
             case .market: return "Marketplace"
@@ -822,8 +813,6 @@ struct KachatOfferSheet: View {
     private enum Expiry: String, CaseIterable, Hashable {
         // up to 7 days, the app's cap on offers (KachatNamesActions.maxOfferDays)
         case oneDay, threeDays, sevenDays
-
-        var title: LocalizedStringKey { LocalizedStringKey(key) }
 
         /// The localization key.
         var key: String {

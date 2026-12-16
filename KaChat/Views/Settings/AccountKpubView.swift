@@ -137,7 +137,7 @@ struct AccountKpubView: View {
 
     private func blurb(_ branch: WalletManager.AccountKpubBranch) -> LocalizedStringKey {
         switch branch {
-        case .chatting: return "The account other wallets open with your words. It holds your Chatting Address."
+        case .chatting: return accountWord("The account other wallets open with your words. It holds your Chatting Address.")
         case .addresses: return "Your regular addresses in Manage Addresses."
         }
     }

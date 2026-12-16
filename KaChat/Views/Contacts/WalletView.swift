@@ -41,6 +41,8 @@ struct WalletView: View {
     @State private var showCovenants = false
     /// Timed Vaults, pushed straight from the on-hold banner (owner, 2026-12-14).
     @State private var showVaults = false
+    /// A reminder to check in, or that one left to them ended (`InheritanceRoute`).
+    @State private var showInheritance = false
     /// Manage Addresses for Kaspa from a route (`ManageAddressesRoute`); Assets opens it too.
     @State private var showKaspaAddresses = false
     /// Buy's sheet (`BuyStartSheet`, owner 2026-12-01): the card purchases, going on in the sheet.
@@ -153,15 +155,15 @@ struct WalletView: View {
             .navigationDestination(isPresented: $showCovenants) {
                 MoneyRulesView()
             }
+            .navigationDestination(isPresented: $showInheritance) {
+                InheritanceView()
+            }
             .navigationDestination(isPresented: $showVaults) {
                 WaitingPeriodsView()
             }
             .navigationDestination(isPresented: $showKaspaAddresses) {
                 ManageAddressesView()
             }
-            // Gift Requests is Profile's Referral Link, never pushed on Wallet: an old bell row's route is only cleared
-            // here (audit 2026-12-10-4 L6)
-            .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in GiftRequestRoute.pending = false }
             .navigationDestination(isPresented: Binding(get: { openToken != nil }, set: { if !$0 { openToken = nil } })) {
                 if let openToken { TokenManageView(token: openToken) }
             }
@@ -171,6 +173,7 @@ struct WalletView: View {
             .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in
                 takeInsideRoute()
                 takeVaultsRoute()
+                takeInheritanceRoute()
                 takeManageAddressesRoute()
             }
             // a route elsewhere: Wallet's sheets don't stay over the screen it opens (audit 2026-12-08-3 M8)
@@ -201,9 +204,8 @@ struct WalletView: View {
                 takeTokenRoute()
                 takeInsideRoute()
                 takeVaultsRoute()
+                takeInheritanceRoute()
                 takeManageAddressesRoute()
-                // Gift Requests aren't on Wallet any more: a pending route to them is dropped (audit 2026-12-10-4 L6)
-                GiftRequestRoute.pending = false
                 priceModel.refreshIfStale()
                 // Decided before the tap, so Receive opens on a code rather than a spinner.
                 Task { await warmReceiveAddress() }
@@ -289,7 +291,7 @@ struct WalletView: View {
 
     /// The chatting balance, as the other tabs show it; at 0, the fund button.
     private var balanceToolbarView: some View {
-        FundOrBalance(balanceSompi: walletManager.currentWallet?.balanceSompi) { chattingBalance }
+        FundOrBalance(balanceSompi: walletManager.currentWallet?.balanceSompi, isMasked: privacy.valuesHidden) { chattingBalance }
     }
 
     private var chattingBalance: some View {
@@ -319,6 +321,7 @@ struct WalletView: View {
         guard TokenRoute.pending != nil else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard let id = TokenRoute.pending else { return }
+            guard roomFor("token", { takeTokenRoute() }) else { return }
             TokenRoute.pending = nil
             // whatever else was pushed here makes room (audit 2026-12-03 L9)
             let wasPushed = clearPushed()
@@ -334,12 +337,16 @@ struct WalletView: View {
     /// Whatever was pushed here makes room for what a route opens (audit 2026-12-05-2 L9: every flag, so two
     /// destinations are never on at once). True when something was.
     private func clearPushed() -> Bool {
-        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || openToken != nil || showKaspaAddresses
+        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || openToken != nil || showKaspaAddresses || showInheritance
+            || showVaults || showCovenants
         showKaspaAddresses = false
+        showVaults = false
+        showCovenants = false
         showAssets = false
         showPriceChart = false
         showPortfolio = false
         showColdStorage = false
+        showInheritance = false
         openToken = nil
         return was
     }
@@ -350,6 +357,7 @@ struct WalletView: View {
         guard VaultsRoute.pending else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard VaultsRoute.pending else { return }
+            guard roomFor("takeVaultsRoute", { takeVaultsRoute() }) else { return }
             VaultsRoute.pending = false
             guard !showVaults else { return }
             showAssets = false
@@ -359,7 +367,23 @@ struct WalletView: View {
             showColdStorage = false
             showCovenants = false
             showKaspaAddresses = false
+            showInheritance = false
             showVaults = true
+        }
+    }
+
+    /// Inheritance, whatever else was pushed here making room.
+    private func takeInheritanceRoute() {
+        guard InheritanceRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard InheritanceRoute.pending else { return }
+            guard roomFor("takeInheritanceRoute", { takeInheritanceRoute() }) else { return }
+            InheritanceRoute.pending = false
+            guard !showInheritance else { return }
+            let wasPushed = clearPushed() || showVaults || showCovenants
+            showVaults = false
+            showCovenants = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + (wasPushed ? 0.5 : 0)) { showInheritance = true }
         }
     }
 
@@ -368,6 +392,7 @@ struct WalletView: View {
         guard ManageAddressesRoute.pending else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard ManageAddressesRoute.pending else { return }
+            guard roomFor("takeManageAddressesRoute", { takeManageAddressesRoute() }) else { return }
             ManageAddressesRoute.pending = false
             guard !showKaspaAddresses else { return }
             let wasPushed = clearPushed() || showVaults || showCovenants
@@ -382,14 +407,26 @@ struct WalletView: View {
         guard let asked = InsideTabRoute.pending, asked.home == .wallet else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard let tab = InsideTabRoute.pending, tab.home == .wallet else { return }
+            guard roomFor("inside", { takeInsideRoute() }) else { return }
             InsideTabRoute.pending = nil
-            showAssets = false
-            showPriceChart = false
-            openToken = nil
-            showPortfolio = tab == .portfolio
-            showColdStorage = tab == .coldStorage
-            showCovenants = tab == .covenants
+            let isUp = (tab == .portfolio && showPortfolio) || (tab == .coldStorage && showColdStorage) || (tab == .covenants && showCovenants)
+            guard !isUp else { return }
+            // one at a time: a pop and a push in the same moment can both be dropped, and two screens could stay pushed
+            // (audit 2026-12-16 N7)
+            let wasPushed = clearPushed()
+            DispatchQueue.main.asyncAfter(deadline: .now() + (wasPushed ? 0.5 : 0)) {
+                showPortfolio = tab == .portfolio
+                showColdStorage = tab == .coldStorage
+                showCovenants = tab == .covenants
+            }
         }
+    }
+
+    /// Whether what's pushed here may go. Not while a sheet on it can't be closed (a vault being paid for): the route runs once it can.
+    private func roomFor(_ key: String, _ again: @escaping @MainActor () -> Void) -> Bool {
+        guard !TabSheets.canClose else { return true }
+        TabSheets.whenFree("wallet.\(key)", again)
+        return false
     }
 
     // MARK: - Actions
@@ -551,6 +588,7 @@ struct WalletView: View {
            walletManager.currentWallet?.publicAddress == account {
             // an empty answer from the REST API alone is unknown ("--"), never part of the sum as 0 (audit 2026-12-08-5 L28)
             spendingTotalSompi = read.fromRest && read.utxos.isEmpty ? nil : read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            TotalKaspa.shared.noteOthers(spendingTotalSompi, account: account)
         }
     }
 
@@ -1009,10 +1047,11 @@ private struct ColdStorageCountText: View {
 private struct CovenantsHeldText: View {
     @ObservedObject private var gifts = KaspaGiftManager.shared
     @ObservedObject private var waiting = WaitingPeriodManager.shared
+    @ObservedObject private var inheritance = InheritanceManager.shared
     @ObservedObject private var privacy = WalletPrivacy.shared
 
     var body: some View {
-        let (held, overflow) = gifts.lockedSompi.addingReportingOverflow(waiting.totalSompi)
+        let (held, overflow) = gifts.lockedSompi.addingReportingOverflow(waiting.totalSompi.addingSaturated(inheritance.totalSompi))
         Text(verbatim: privacy.valuesHidden ? PortfolioFormat.masked : "\(KaspaUnit.plain(overflow ? UInt64.max : held)) \(KaspaUnit.symbol)")
             .monospacedDigit()
             .lineLimit(1)
@@ -1042,32 +1081,63 @@ private struct ReceiveSwitcherSheet: View {
     @State private var receivesGift = false
     /// Kaspa, tapped: which address it goes to, the Chatting Address or a fresh quantum-resistant one (owner, 2026-12-14).
     @State private var choosingKaspaAddress = false
+    /// Which way the next change slides.
+    @State private var forward = true
+    /// The Kaspa page's address, worked out while the choice shows, so its page slides in complete.
+    @State private var readySlot: (index: Int, address: String)?
 
     var body: some View {
         ZStack {
             if receivesGift {
-                KaspaGiftReceiveView().transition(.move(edge: .trailing))
+                KaspaGiftReceiveView().movesAsOne().transition(slide)
             } else if let page {
-                addresses(page).transition(.move(edge: .trailing))
+                addresses(page).movesAsOne().transition(slide)
             } else if choosingKaspaAddress {
-                kaspaAddressChoice.transition(.move(edge: .trailing))
+                kaspaAddressChoice.movesAsOne().transition(slide)
             } else {
-                choice.transition(.move(edge: .leading))
+                choice.movesAsOne().transition(slide)
+                    .task { await prepare() }
             }
         }
         .onAppear(perform: checkKeys)
+    }
+
+    private var slide: AnyTransition {
+        .asymmetric(insertion: .move(edge: forward ? .trailing : .leading), removal: .move(edge: forward ? .leading : .trailing))
+    }
+
+    /// As Send's steps: the leaving screen is drawn with the new direction before it slides out.
+    private func go(forward: Bool, _ change: @escaping () -> Void) {
+        self.forward = forward
+        DispatchQueue.main.async {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { change() }
+        }
+    }
+
+    /// The addresses and their QR codes, ready before any is asked for: one landing while its page slid in made the page
+    /// come together in pieces (owner, 2026-12-16). Nothing is handed out by this.
+    private func prepare() async {
+        let account = walletManager.currentWallet?.publicAddress
+        await ReceiveQRCache.prepare(account)
+        await ReceiveQRCache.prepare(ReceiveAddressWarmCache.address(for: account))
+        let slot = await walletManager.freshQuantumReceiveSlot()
+        guard !Task.isCancelled, walletManager.currentWallet?.publicAddress == account else { return }
+        await ReceiveQRCache.prepare(slot?.address)
+        readySlot = slot
     }
 
     private var choice: some View {
         StepChoiceSheet(title: "Receive", question: "What do you want to receive?") {
             ActionSheetRow(
                 title: "Kaspa",
-                subtitle: "Your Chatting Address, or a fresh quantum-resistant address.",
+                subtitle: WalletOnly.word("Your Chatting Address, or a fresh quantum-resistant address."),
                 systemImage: "lock.shield",
                 customIcon: Image("KaspaLogo")
             ) {
+                // a wallet-only account has no Chatting Address to choose
+                if WalletOnly.isOn { return pick(.kaspa) }
                 Haptics.selection()
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choosingKaspaAddress = true }
+                go(forward: true) { choosingKaspaAddress = true }
             }
             ActionSheetRow(
                 title: "kUSDT",
@@ -1082,7 +1152,7 @@ private struct ReceiveSwitcherSheet: View {
                 systemImage: "gift.fill"
             ) {
                 Haptics.selection()
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { receivesGift = true }
+                go(forward: true) { receivesGift = true }
             }
         }
     }
@@ -1090,7 +1160,7 @@ private struct ReceiveSwitcherSheet: View {
     /// Receive > Kaspa: the Chatting Address or a fresh quantum-resistant address, then its QR (owner, 2026-12-14).
     private var kaspaAddressChoice: some View {
         StepChoiceSheet(title: "Receive", question: "Where should your Kaspa land?", onBack: {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choosingKaspaAddress = false }
+            go(forward: false) { choosingKaspaAddress = false }
         }) {
             ActionSheetRow(
                 title: "Chatting Address",
@@ -1107,14 +1177,17 @@ private struct ReceiveSwitcherSheet: View {
 
     private func pick(_ next: Page) {
         Haptics.selection()
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { page = next }
+        go(forward: true) { page = next }
     }
 
     private func addresses(_ page: Page) -> some View {
         VStack(spacing: 0) {
             // no Back when there's nothing to choose (no spending keys here)
             SendStepHeader(titleText: Text("Receive"), onBack: keysAvailable == false ? nil : {
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { self.page = nil }
+                // worked out again: the one just shown may have been paid meanwhile (audit 2026-12-16 WO-8)
+                readySlot = nil
+                Task { await prepare() }
+                go(forward: false) { self.page = nil }
             })
             Group {
                 switch page {
@@ -1122,7 +1195,7 @@ private struct ReceiveSwitcherSheet: View {
                     if let wallet = walletManager.currentWallet {
                         ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
                     }
-                case .kaspa: FreshReceivePage(quantum: true)
+                case .kaspa: FreshReceivePage(quantum: true, ready: readySlot)
                 case .kusdt: FreshReceivePage(quantum: false)
                 }
             }
@@ -1170,8 +1243,19 @@ private struct FreshReceivePage: View {
     @State private var address: String?
     /// The Kaspa page's slot: the one shown is the one handed out (`handOutQuantumReceive`).
     @State private var quantumSlot: (index: Int, address: String)?
-    @State private var resolving = true
+    @State private var resolving: Bool
+    @State private var checked = false
     @State private var revealed = false
+
+    /// `ready`: the Kaspa page's address when it's already worked out, on screen from the first frame. The kUSDT page has
+    /// the one the Wallet tab warmed.
+    init(quantum: Bool, ready: (index: Int, address: String)? = nil) {
+        self.quantum = quantum
+        let known = quantum ? ready?.address : ReceiveAddressWarmCache.address(for: WalletManager.shared.currentWallet?.publicAddress)
+        _quantumSlot = State(initialValue: quantum ? ready : nil)
+        _address = State(initialValue: known)
+        _resolving = State(initialValue: known == nil)
+    }
 
     /// How long the fresh address is on screen before it counts as handed out.
     private static let revealAfterNanoseconds: UInt64 = 1_000_000_000
@@ -1229,7 +1313,9 @@ private struct FreshReceivePage: View {
     /// The address, once for the page, nothing revealed. The regular one starts from the one the Wallet tab warmed;
     /// it changes only if that went stale (a QR must not change under a pointed camera for any lesser reason).
     private func resolve() async {
-        guard address == nil else { resolving = false; return }
+        // the warmed regular one is still checked, once
+        guard address == nil || (!quantum && !checked) else { resolving = false; return }
+        checked = true
         let account = walletManager.currentWallet?.publicAddress
         if quantum {
             let resolved = await walletManager.freshQuantumReceiveSlot()

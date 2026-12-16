@@ -321,7 +321,10 @@ extension ChatService {
         // Invites nobody opened go back to the shared pot.
         Task { @MainActor in await InviteManager.shared.run() }
         // Covenants: sends on hold whose time is over leave.
-        Task { @MainActor in await WaitingPeriodManager.shared.run() }
+        Task { @MainActor in
+            await WaitingPeriodManager.shared.run()
+            await InheritanceManager.shared.run()
+        }
         AppLog.log("[ChatService] Foreground contact sweep started (%.0fs beat, cap %d)",
                    ForegroundBeat.interval, foregroundSweepMaxContacts)
         foregroundSweepTask = Task { @MainActor [weak self] in
@@ -378,7 +381,7 @@ extension ChatService {
                     }
                 }
                 // someone asking through this account's referral link joins Chats (owner, 2026-12-06)
-                GiftRequestManager.shared.checkWhileOpen()
+                if !WalletOnly.isOn { GiftRequestManager.shared.checkWhileOpen() }
                 for _ in 0..<beatsBetweenSweeps {
                     await ForegroundBeat.sleepUntilNextBeat(offset: 2.2)
                     if Task.isCancelled { return }
@@ -405,7 +408,7 @@ extension ChatService {
     /// rest of the pass is abandoned so an unreachable indexer costs one request per sweep, not
     /// one per contact), `.skipped` when gating kept it from doing any work.
     private func runForegroundContactSweep(includeInbox: Bool = true) async -> ForegroundSweepOutcome {
-        guard UIApplication.shared.applicationState == .active,
+        guard !WalletOnly.isOn, UIApplication.shared.applicationState == .active,
               isConfigured,
               apiClient.hasIndexer,
               hasCompletedInitialSync,
@@ -643,6 +646,7 @@ extension ChatService {
     }
 
     func fetchNewMessages(forActiveOnly activeAddress: String? = nil) async {
+        guard !WalletOnly.isOn else { return }
         guard let wallet = WalletManager.shared.currentWallet else {
             AppLog.log("%@", "[ChatService] Skipping fetch - no wallet")
             return
@@ -3427,7 +3431,7 @@ extension ChatService {
             clearNoInputRetryState(for: activePendingTxId)
             saveMessages()
             // a tip goes to Your Address, never the chat with the poster (owner, 2026-12-14)
-            if tip != nil, tipPayload != nil { moveSentTipToOwnChat(txId: txId, contactAddress: contact.address) }
+            if tip != nil, tipPayload != nil { moveSentTipToOwnChat(txId: txId, pendingTxId: activePendingTxId, contactAddress: contact.address) }
             if !fromChattingAddress {
                 // a spend reveals the key for good: the shield comes off (KIP-22)
                 if let spendingIndex = sourceSpendingIndex, WalletManager.isQuantumIndex(spendingIndex) {
@@ -3461,7 +3465,7 @@ extension ChatService {
                 saveMessages()
                 if let tip {
                     KaPostTipLedger.shared.record(txId: acceptedTxId, postId: tip.postId)
-                    moveSentTipToOwnChat(txId: acceptedTxId, contactAddress: contact.address)
+                    moveSentTipToOwnChat(txId: acceptedTxId, pendingTxId: activePendingTxId, contactAddress: contact.address)
                 }
                 if !fromChattingAddress, let spendingIndex = sourceSpendingIndex, WalletManager.isQuantumIndex(spendingIndex) {
                     WalletManager.shared.markQuantumAddressSpent(sourceAddress, owner: wallet.publicAddress)
@@ -5505,7 +5509,7 @@ extension ChatService {
     /// time would go unseen: their address isn't subscribed to. Until it's back, every block from
     /// the node is checked for a first-contact message tagged for this wallet.
     func refreshInboxBlockScan() async {
-        let wallet = await apiClient.isIndexerDown ? WalletManager.shared.currentWallet?.publicAddress : nil
+        let wallet = await apiClient.isIndexerDown && !WalletOnly.isOn ? WalletManager.shared.currentWallet?.publicAddress : nil
         guard wallet != inboxBlockScanWallet else { return }
         if let handler = inboxBlockScanHandlerId {
             BlockScanRegistry.shared.remove(handler)
@@ -6560,6 +6564,9 @@ final class KaPostTipLedger: ObservableObject {
         return loaded
     }
     private var notTipSaveScheduled = false
+
+    /// Every payment known to be a tip, lowercased.
+    var txIds: Set<String> { Set(tips.keys) }
 
     /// The tipped post's txid, when this payment is a known tip.
     func postId(for txId: String) -> String? {

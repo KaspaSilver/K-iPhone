@@ -81,8 +81,6 @@ final class AddressActivityNotifier: ObservableObject {
     /// Which multisig wallet each of its addresses belongs to.
     private var multisigWalletOf: [String: UUID] = [:]
     private var coldNotifySet: Set<String> = []
-    /// The account each cold address belongs to, for the notification's wording.
-    private var coldAccountLabels: [String: String] = [:]
     private var coldDeriveTask: Task<Void, Never>?
     /// Each account's Receive Notifications as last seen, to tell a switch turned on from an
     /// account loading. Turned on, its addresses' baselines are taken as they stand: they aren't
@@ -882,7 +880,6 @@ final class AddressActivityNotifier: ObservableObject {
             coldFingerprint = ""
             coldOwnSet = []
             coldNotifySet = []
-            coldAccountLabels = [:]
             return
         }
         let network = AppSettings.load().networkType
@@ -927,7 +924,6 @@ final class AddressActivityNotifier: ObservableObject {
             // never the last wallet's addresses meanwhile
             coldOwnSet = []
             coldNotifySet = []
-            coldAccountLabels = [:]
             coldNotifyFlags = [:]
             coldAbsorbPending = []
         }
@@ -941,7 +937,6 @@ final class AddressActivityNotifier: ObservableObject {
             let watchedBefore = coldNotifySet
             coldOwnSet = []
             coldNotifySet = []
-            coldAccountLabels = [:]
             coldDeriveTask = nil
             multisigWalletOf = [:]
             if !watchedBefore.isEmpty {
@@ -960,7 +955,6 @@ final class AddressActivityNotifier: ObservableObject {
             var own = Set<String>()
             var notify = Set<String>()
             var absorb = Set<String>()
-            var labels: [String: String] = [:]
             var walletOf: [String: UUID] = [:]
             for account in accounts {
                 let derived = await ColdStorageAddressCache.shared.addressesInBackground(
@@ -975,7 +969,6 @@ final class AddressActivityNotifier: ObservableObject {
                 }
                 for (index, address) in derived + quantum {
                     own.insert(address)
-                    labels[address] = account.label
                     if account.notifyOnReceive, !hidden.contains(Int(index)) {
                         notify.insert(address)
                         if switchedOn.contains(account.id) { absorb.insert(address) }
@@ -991,7 +984,6 @@ final class AddressActivityNotifier: ObservableObject {
                 for (place, address) in derived {
                     own.insert(address)
                     walletOf[address] = wallet.id
-                    labels[address] = wallet.label
                     // any cosigner's receive addresses, a few past the last one seen; change never rings
                     if wallet.notifyOnReceive, place.chain == MultisigPlace.receive, wallet.notifies(place) {
                         notify.insert(address)
@@ -1004,7 +996,6 @@ final class AddressActivityNotifier: ObservableObject {
             self.coldOwnSet = own
             self.multisigWalletOf = walletOf
             self.coldNotifySet = notify
-            self.coldAccountLabels = labels
             self.coldDeriveTask = nil
             self.coldAbsorbPending.subtract(switchedOn)
             if !absorb.isEmpty { Task { await self.refreshBaselines(for: absorb, wallet: wallet) } }
@@ -1026,6 +1017,8 @@ final class AddressActivityNotifier: ObservableObject {
         var set = Set<String>()
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
         set.formUnion(coldNotifySet)
+        // no chat push tells of its Main Address
+        if WalletOnly.isOn, let main = cachedWalletAddress { set.insert(main) }
         let all = withoutMuted(set)
         guard all.count > Self.maxPushWatched, let wallet = cachedWalletAddress else { return all }
         // The push service keeps the first 200 it's given, so K picks them: what holds Kaspa, then each kind's
@@ -1069,7 +1062,8 @@ final class AddressActivityNotifier: ObservableObject {
 
     /// A transaction with no payload: plain KAS, not a KaChat chat payment, message or handshake.
     private static func isPlainTransfer(_ tx: KaspaFullTransactionResponse) -> Bool {
-        (tx.payload ?? "").isEmpty
+        // a wallet-only account has no chat to tell it: every payment is news
+        (tx.payload ?? "").isEmpty || WalletOnly.isOn
     }
 
     /// The newest block time (ms) the chatting address's catch-up has already looked at, per

@@ -1,9 +1,83 @@
 import SwiftUI
 
-/// Import Account's first screen: the account's name, local to this device - the same screen as
+/// Import Account's first question (owner, 2026-12-16): what these words become on this phone, everything or the wallet alone.
+struct ImportKindStep: View {
+    @State private var kind: AccountKind?
+    @State private var showNameStep = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("What kind of account?")
+                        .font(.title2.weight(.bold))
+                    Text("Either way, your words open the same Kaspa. To change it later, import them again.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    choice(.social, icon: "bubble.left.and.bubble.right.fill", title: "Social Account", detail: "Everything in K: chats, posts, public chats, games and your wallet.")
+                    choice(.walletOnly, icon: "wallet.pass.fill", title: "Wallet-Only Account", detail: "Just your Kaspa and usernames. No chats, posts or anything else social.")
+                }
+
+                CreateWalletNextButton(title: "Next", enabled: kind != nil) { showNameStep = true }
+            }
+            .padding()
+        }
+        .navigationTitle("Import Account")
+        .navigationBarTitleDisplayMode(.large)
+        .navigationDestination(isPresented: $showNameStep) { ImportNameStep(kind: kind ?? .social) }
+    }
+
+    private func choice(_ value: AccountKind, icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        let chosen = kind == value
+        return Button {
+            Haptics.selection()
+            kind = value
+        } label: {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundColor(.accentColor)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.body.weight(.semibold)).foregroundColor(.primary)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle").foregroundColor(.accentColor)
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(chosen ? 0.14 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor.opacity(chosen ? 1 : 0.4), lineWidth: 1.5))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// On a saved account that's the wallet alone.
+struct WalletOnlyTag: View {
+    var body: some View {
+        Text("Wallet Only")
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(.accentColor)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+            .fixedSize()
+    }
+}
+
+/// Import Account's second screen: the account's name, local to this device - the same screen as
 /// Create Account's first step. Then the seed length (`ImportLengthStep`), the words
 /// (`ImportWalletView`), and the passphrase step, which finds the wallet those words belong to.
 struct ImportNameStep: View {
+    var kind: AccountKind = .social
     /// Starts empty on purpose: the name is the user's choice.
     @State private var alias = ""
     @State private var showLengthStep = false
@@ -15,7 +89,7 @@ struct ImportNameStep: View {
             .navigationTitle("Import Account")
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(isPresented: $showLengthStep) {
-                ImportLengthStep(alias: alias.trimmingCharacters(in: .whitespacesAndNewlines))
+                ImportLengthStep(alias: alias.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind)
             }
             .navigationDestination(isPresented: $showNFCCardRestore) {
                 #if KACHAT_NFC && canImport(CoreNFC) && !targetEnvironment(macCatalyst) // NFC is out of 5.5.1 (owner, 2026-12-15, App Review 2.1)
@@ -43,6 +117,7 @@ struct ImportNameStep: View {
 /// Import Account: how many words the seed phrase being imported has.
 struct ImportLengthStep: View {
     let alias: String
+    var kind: AccountKind = .social
     /// No length is selected until the user picks one.
     @State private var wordCount: Int?
     @State private var showWords = false
@@ -68,7 +143,7 @@ struct ImportLengthStep: View {
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(isPresented: $showWords) {
             if let wordCount {
-                ImportWalletView(alias: alias, wordCount: wordCount)
+                ImportWalletView(alias: alias, wordCount: wordCount, kind: kind)
             }
         }
     }
@@ -80,6 +155,8 @@ struct ImportWalletView: View {
 
     /// The account's name, from `ImportNameStep`.
     var alias: String = "Imported Account"
+    /// From `ImportKindStep`.
+    var kind: AccountKind = .social
 
     /// From `ImportLengthStep`; a pasted phrase of the other length switches it.
     @State private var seedWordCount: Int
@@ -92,8 +169,9 @@ struct ImportWalletView: View {
     /// Scan a SeedQR from KasSigner (owner, 2026-12-15).
     @State private var showSeedQRScanner = false
 
-    init(alias: String = "Imported Account", wordCount: Int = 24) {
+    init(alias: String = "Imported Account", wordCount: Int = 24, kind: AccountKind = .social) {
         self.alias = alias
+        self.kind = kind
         _seedWordCount = State(initialValue: wordCount == 12 ? 12 : 24)
     }
 
@@ -257,7 +335,8 @@ struct ImportWalletView: View {
                 alias: alias,
                 passphrase: passphrase,
                 chattingAddressIndex: importChoice.index,
-                family: importChoice.family
+                family: importChoice.family,
+                kind: kind
             )
         } catch {
             walletManager.justCreatedNewWallet = false

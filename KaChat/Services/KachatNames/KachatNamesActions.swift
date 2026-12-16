@@ -166,10 +166,10 @@ final class KachatNamesActions: ObservableObject {
                 return AppLocalization.string("The names indexer didn't send this name's paid period. Pull to refresh and try again.")
             case .priceChanged(let price):
                 return String(format: AppLocalization.string("The price changed to %@ since you confirmed. Nothing was sent. Check the new price and confirm again."),
-                              KaspaUnit.amount(price))
+                              KaspaUnit.groupedAmount(price))
             case .feeChanged(let fee):
                 return String(format: AppLocalization.string("The network fee went up to %@ since you confirmed. Nothing was sent. Check the new fee and confirm again."),
-                              KaspaUnit.amount(fee))
+                              KaspaUnit.groupedAmount(fee))
             case .registrationNotOpen(let opens):
                 return String(format: AppLocalization.string("Names are moving to the new registry. New names can be claimed from %@."),
                               KachatNamesActions.dayString(opens))

@@ -24,9 +24,6 @@ extension KachatNames {
             if nowMs < clampedSum(expiresAt, graceMs) { return .grace }
             return .lapsed
         }
-
-        /// A name in grace still resolves to its owner; only a lapsed one doesn't.
-        var resolves: Bool { self != .lapsed }
     }
 
     static func nowMs() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -562,7 +559,6 @@ extension KachatNames {
         /// The platform said there is no such account (Discord: "Unknown Invite"), rather than an
         /// account with nothing set. nil for every other answer.
         var notFound: Bool?
-        var isEmpty: Bool { avatar == nil && banner == nil && bio == nil }
     }
 
     struct Identity: Codable, Equatable {

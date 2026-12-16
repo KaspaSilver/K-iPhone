@@ -131,7 +131,8 @@ final class SharedDataManager {
     static func syncContactsForExtension() {
         let ownAddress = WalletManager.shared.currentWallet?.publicAddress.lowercased()
         let acceptedChats = acceptedChatAddresses()
-        let contacts = ContactsManager.shared.contacts.map { contact in
+        // none to share to or name a chat by on a wallet-only account
+        let contacts = (WalletOnly.isOn ? [] : ContactsManager.shared.contacts).map { contact in
             SharedContact(
                 address: contact.address,
                 // Who they are in the app: a name you gave them (chat or Address Book), else their
@@ -514,17 +515,6 @@ final class SharedDataManager {
     /// Clear all pending messages
     static func clearPendingMessages() {
         sharedDefaults?.removeObject(forKey: Keys.pendingMessages)
-    }
-
-    /// Replace pending messages list (used for retry persistence)
-    static func setPendingMessages(_ pending: [SharedPendingMessage]) {
-        if pending.isEmpty {
-            clearPendingMessages()
-            return
-        }
-        if let data = try? JSONEncoder().encode(pending) {
-            sharedDefaults?.set(data, forKey: Keys.pendingMessages)
-        }
     }
 
     /// Remove a specific pending message by txId: only that entry, from the list as it is now (audit 2026-12-10-4 L2)

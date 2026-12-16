@@ -36,8 +36,6 @@ final class ContactsManager: ObservableObject {
         }
         contactsByAddress = index
     }
-    @Published var isLoading = false
-    @Published var error: KasiaError?
     @Published private(set) var contactBalances: [String: UInt64] = [:]
 
     private let userDefaults = UserDefaults.standard

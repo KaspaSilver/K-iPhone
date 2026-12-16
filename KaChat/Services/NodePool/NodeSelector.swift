@@ -5,7 +5,6 @@ actor NodeSelector {
     // MARK: - Dependencies
 
     private let registry: NodeRegistry
-    private let epochMonitor: NetworkEpochMonitor
 
     // MARK: - State
 
@@ -22,9 +21,8 @@ actor NodeSelector {
 
     // MARK: - Initialization
 
-    init(registry: NodeRegistry, epochMonitor: NetworkEpochMonitor) {
+    init(registry: NodeRegistry) {
         self.registry = registry
-        self.epochMonitor = epochMonitor
     }
 
     // MARK: - Node Selection

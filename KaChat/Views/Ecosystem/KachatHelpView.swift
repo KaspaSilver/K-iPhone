@@ -191,7 +191,7 @@ private struct KachatPricingPage: View {
                      text: AppLocalization.string("The price goes to the miners - K takes nothing."))
                 info(icon: "lock", title: "Locked, not spent",
                      text: String(format: AppLocalization.string("%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name."),
-                                  KaspaUnit.amount(lockedSompi)))
+                                  KaspaUnit.groupedAmount(lockedSompi)))
                 info(icon: "calendar", title: "Paying ahead",
                      text: String(format: AppLocalization.string("You can pay for up to %@ at a time."), KachatLive.periods(maxPeriods)))
                 info(icon: "cart", title: "Buying and selling",
@@ -230,13 +230,13 @@ private struct KachatPricingPage: View {
                     Text(Self.lengthTitles[tier])
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(verbatim: KaspaUnit.amount(registerPrices[tier]))
+                    Text(verbatim: KaspaUnit.groupedAmount(registerPrices[tier]))
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(width: 92, alignment: .trailing)
-                    Text(verbatim: KaspaUnit.amount(renewPrices[tier]))
+                    Text(verbatim: KaspaUnit.groupedAmount(renewPrices[tier]))
                         .font(.subheadline)
                         .monospacedDigit()
                         .lineLimit(1)

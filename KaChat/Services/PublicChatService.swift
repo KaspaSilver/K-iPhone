@@ -145,7 +145,6 @@ final class PublicChatService: ObservableObject {
     @Published private(set) var editsByChannel: [String: [String: MessageEditSnapshot]] = [:]
     /// The room message whose text the composer is editing (the user's own) - see `sendPublicChatEdit`.
     @Published var editingMessage: PublicChatMessage?
-    @Published var lastSendError: KasiaError?
     @Published var replyingTo: PublicChatMessage?
     /// Room edits whose send failed, by channel then target txId: the text, for Retry. The row
     /// itself goes back to what it read before, since that text never reached the chain.
@@ -3530,7 +3529,6 @@ final class PublicChatService: ObservableObject {
             pendingSendsThisRun.remove(pendingId)
             store.markMessageUnconfirmed(pendingId: pendingId, txId: unknown.txId)
             loadMessages(for: channel)
-            lastSendError = KasiaError.networkError(SendOutcomeUnknownError.message)
             // Kept as itself: a caller must be able to tell "may have gone through" from a
             // failure (a bot stamp offers no Retry for it - a second stamp of the same game).
             throw unknown
@@ -3554,12 +3552,8 @@ final class PublicChatService: ObservableObject {
         // No send is working on it any more, so its Retry may start one - in the store of the
         // account it was sent as, even if another account is open by now.
         markSendFailed(pendingId, walletAddress: walletAddress, channel: channel)
-        // Surface a humanized message (never kaspad's raw "orphan is disallowed" text) - this is
-        // what the composer's "Failed to send" toast renders, possibly while the user is already
-        // typing their next message.
-        let surfaced = KasiaError.networkError(Self.friendlySendErrorMessage(for: error))
-        lastSendError = surfaced
-        throw surfaced
+        // A humanized message (never kaspad's raw "orphan is disallowed" text) for whoever shows it.
+        throw KasiaError.networkError(Self.friendlySendErrorMessage(for: error))
     }
 
     private func schedulePublicChatRetry(

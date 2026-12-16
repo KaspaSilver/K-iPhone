@@ -104,6 +104,12 @@ private enum KaChatShortcutHelpers {
         }
     }
 
+    /// A wallet-only account has no chats to send in, and said it had sent (audit 2026-12-16 WO-3).
+    @MainActor
+    static func requireChats() throws {
+        if WalletOnly.isOn { throw ShortcutIntentError(key: "This account is wallet only, so it can't open that.") }
+    }
+
     static func parseSompi(from kasText: String) throws -> UInt64 {
         let trimmed = kasText.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
@@ -298,6 +304,7 @@ struct SendKaChatMessageIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await ShortcutAccountReady.wait()  // M16
+        try KaChatShortcutHelpers.requireChats()
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
             throw ShortcutIntentError(key: "Message is empty")
@@ -347,6 +354,7 @@ struct SendKaChatPaymentIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await ShortcutAccountReady.wait()  // M16
+        try KaChatShortcutHelpers.requireChats()
         let amountSompi = try KaChatShortcutHelpers.parseSompi(from: amountKAS)
 
         // Match in-app guard from ChatDetailView.
@@ -415,6 +423,7 @@ struct SendKaChatAudioIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await ShortcutAccountReady.wait()  // M16
+        try KaChatShortcutHelpers.requireChats()
         let target = try KaChatShortcutHelpers.resolveContact(from: contact)
 
         let data = audioFile.data

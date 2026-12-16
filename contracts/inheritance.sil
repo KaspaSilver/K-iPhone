@@ -1,0 +1,79 @@
+// K: Inheritance (Wallet > Covenants; owner, 2026-12-16). Kaspa that stays put until a date, and goes to someone else if its
+// owner stops checking in.
+//
+// `day` is when it ends, in whole days since 1970 (UTC): a date, never an age in blocks. A limit here is years, and the
+// network may make blocks faster in that time, which would bring an age counted in blocks forward.
+//
+// - `checkIn`: the owner's key moves the date on, to `limitDays` from `today`. `today` can't be later than the network's own
+//   time, so the date is never further off than the limit, and it only ever moves later. Everything goes back into this same
+//   contract with the new date; nothing can leave.
+// - `claim`: once `day` has come, to `trusted`, the Trusted Address, and nowhere else. No key: anyone can push it through,
+//   with coins of their own beside it (each pays the output at its own place), and keep what's under MAX_FEE.
+// - `end`: the owner's key sends everything to `reset`, the Reset Address, at any time, and nowhere else.
+//
+// The owner's key and the Reset Address are only here as a hash (`seal`), and shown when one is used: the one it's left to
+// finds a vault from their own address alone (inheritance_beacon.sil), and 24 bytes are all that has to be left for them.
+// `vault` says which of the owner's vaults it is: its limit, the day it was made and a small number.
+//
+// So the account's words (stolen, or worked out by a quantum computer from a check-in) can never take it: only put the date
+// off as the owner would, or send it to the owner's own Reset Address.
+//
+// Everything but `day` is fixed when the vault is made, and the date is always a whole day: whoever knows those fixed values
+// finds the Kaspa on any full node by trying each day's address.
+
+pragma silverscript ^0.1.0;
+
+// `unit` is how long one of `day`'s steps is, in milliseconds: 86,400,000, a day. Testnet also has vaults of a few minutes, to
+// try everything out, whose steps are 60,000.
+contract Inheritance(int startDay, byte[3] which, byte[24] seal, int limitDays, byte[] trusted, int unit) {
+    int constant MAX_FEE = 10000000;
+    // the owner's own may pay more (owner, 2026-12-16): a limit is years, and the network's fees may rise far in that time
+    int constant MAX_OWNER_FEE = 100000000;
+    int constant MAX_COINS = 8;
+
+    int day = startDay;
+    byte[3] vault = which;
+
+    entry checkIn(int today, pubkey owner, byte[32] backupKey, byte[] reset, sig ownerSig) {
+        require(byte[](blake2b(byte[](owner) + byte[](backupKey) + reset)).slice(0, 24) == byte[](seal));
+        require(checkSig(ownerSig, owner));
+        // a later version could tie the output to a contract of its own, where K doesn't look
+        require(tx.version == 0);
+        require(tx.time >= temporal(today * unit));
+        int until = today + limitDays;
+        require(until > day);
+        require(tx.outputs.length == 1);
+        validateOutputState(0, State { day: until, vault: vault });
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(tx.outputs[0].value >= total - MAX_OWNER_FEE);
+    }
+
+    entry claim() {
+        require(tx.time >= temporal(day * unit));
+        // one output never pays this and another contract at once: that takes a later version and more than one output
+        require(tx.version == 0 || tx.outputs.length == 1);
+        int at = this.activeInputIndex;
+        // and tied to no contract: whoever pushes it could put an id on it, and wallets wouldn't spend it
+        require(OpOutputCovenantId(at) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(tx.outputs[at].scriptPubKey == byte[](trusted));
+        require(tx.outputs[at].value >= tx.inputs[at].value - MAX_FEE);
+    }
+
+    entry end(pubkey owner, byte[32] backupKey, byte[] reset, sig ownerSig) {
+        require(byte[](blake2b(byte[](owner) + byte[](backupKey) + reset)).slice(0, 24) == byte[](seal));
+        require(checkSig(ownerSig, owner));
+        require(tx.outputs.length == 1);
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(tx.outputs[0].scriptPubKey == reset);
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(tx.outputs[0].value >= total - MAX_OWNER_FEE);
+    }
+}

@@ -23,17 +23,6 @@ enum ExplorerChartMetric: String, CaseIterable, Hashable {
         }
     }
 
-    /// The tile's icon: an SF Symbol, or "KaspaLogo" for the logo.
-    var icon: String {
-        switch self {
-        case .hashrate: return "bolt.fill"
-        case .price: return "KaspaLogo"
-        case .blockReward: return "hammer.fill"
-        case .marketCap: return "chart.bar.fill"
-        case .networkFees: return SystemSymbol.name("gauge.with.dots.needle.33percent", else: "gauge")
-        }
-    }
-
     /// What the number is, under the chart.
     var explanation: LocalizedStringKey {
         switch self {

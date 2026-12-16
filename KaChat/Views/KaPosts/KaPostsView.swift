@@ -257,7 +257,6 @@ struct KaPostsView: View {
     // second): observing the stores redrew the whole KaPost screen, all three feeds, once per
     // name or picture landing while the feed scrolled (2026-11-25 smoothness sweep).
     @ObservedObject private var identityTicker = IdentityChangeTicker.shared
-    private var kachatRegistry: KachatNamesRegistry { .shared }
     private enum FeedTab: CaseIterable {
         case following
         case feed
@@ -12736,10 +12735,6 @@ struct KaPostEngagementView: View {
             }
             entries = [.likes: likes, .dislikes: dislikes, .reposts: reposts, .quotes: quotes]
             page.apply(batch)
-            // Batched KNS resolution for the appended actors.
-            let addresses = Array(Set(batch.items.compactMap { KaPostsAPIClient.kaspaAddress(fromPubkey: $0.actorPubkey) }))
-            if !addresses.isEmpty {
-            }
         } catch {
             guard page.epoch == epoch else { return }
             page.isLoading = false
@@ -13023,9 +13018,6 @@ struct KaPostsFollowListView: View {
             entries = serverRows + localOnlyEntries(excluding: Set(serverRows.map(\.address)))
             page.apply(batch)
             isLoading = false
-            let addresses = Array(Set(batch.items.map(\.address).filter { !$0.isEmpty }))
-            if !addresses.isEmpty {
-            }
         } catch {
             guard page.epoch == epoch else { return }
             page.isLoading = false
@@ -13058,6 +13050,8 @@ struct KaPostsFollowListView: View {
 /// Shown only behind Profile's bell (`AllNotificationsView`): the wallet's notifications mixed in
 /// by time, as a sheet with a large title and Done - no gear, no back arrow, no KaPosts status bar.
 struct KaPostsNotificationsView: View {
+    /// A wallet-only account's dock tab, with the other tabs' title and balance; Profile's bell's sheet otherwise.
+    var inDock = false
     /// A follower's User Info, up over the bell (owner, 2026-12-02): nothing closes first, and
     /// closing it is back to the list.
     @State private var followerInfo: FollowerInfo?
@@ -13166,7 +13160,6 @@ struct KaPostsNotificationsView: View {
 
     @State private var items: [Item] = []
     @State private var isLoading = true
-    @State private var loadFailed = false
     /// Endless-scroll state for the notification stream (cursor-paginated by the indexer).
     @State private var page = KaPostsPageState()
 
@@ -13214,17 +13207,31 @@ struct KaPostsNotificationsView: View {
 
     private var notificationsBody: some View {
         NavigationStack {
-            listContent
+            Group {
+                if inDock {
+                    VStack(spacing: 0) {
+                        PinnedListHeader(title: "Notifications")
+                        listContent
+                    }
+                } else {
+                    listContent
+                }
+            }
                 .navigationTitle("Notifications")
-                .navigationBarTitleDisplayMode(.large)
+                .navigationBarTitleDisplayMode(inDock ? .inline : .large)
                 .toolbar {
+                    if inDock {
+                        ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
+                    }
                     // Clear All, top left (owner, 2026-11-28); rows also swipe left to delete.
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Clear All") { showClearAllConfirm = true }
                             .disabled(rows(visibleItems).isEmpty)
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                    if !inDock {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { dismiss() }
+                        }
                     }
                 }
         }
@@ -13505,7 +13512,7 @@ struct KaPostsNotificationsView: View {
                 .foregroundColor(.secondary)
             Text("Nothing yet")
                 .font(.headline)
-            Text("When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here.")
+            Text(accountWord("When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here."))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -13550,7 +13557,7 @@ struct KaPostsNotificationsView: View {
         let cursor = reset ? nil : page.cursor
         page.isLoading = true
         page.errorMessage = nil
-        if reset { isLoading = true; loadFailed = false }
+        if reset { isLoading = true }
         do {
             let myAddress = WalletManager.shared.currentWallet?.publicAddress
             // Muted/blocked actors and your own actions are dropped client-side, so a server
@@ -13646,19 +13653,11 @@ struct KaPostsNotificationsView: View {
             // Past Clear All everything is hidden: stop paging through history that can't show.
             if oldestSeenTimestamp <= removedFromBell.clearedThrough { page.hasMore = false }
             isLoading = false
-            // Batched KNS resolution for the appended actors (the per-row task only covers
-            // cache misses; this also refreshes stale entries).
-            let addresses = Array(Set(batch.items.map(\.actorAddress).filter { !$0.isEmpty }))
-            if !addresses.isEmpty {
-            }
         } catch {
             guard page.epoch == epoch else { return }
             page.isLoading = false
             page.errorMessage = UserFacingError.message(for: error)
             isLoading = false
-            // A failed page-append leaves the loaded notifications on screen; only a failed
-            // first load counts as an outright failure.
-            if reset { loadFailed = true }
             AppLog.log("[KaPosts] Notifications load failed: %@", error.localizedDescription)
         }
     }

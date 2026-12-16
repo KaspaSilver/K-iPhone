@@ -12,9 +12,6 @@ enum NameServiceTLD: String, CaseIterable, Identifiable {
     /// ".kachat" - the display suffix.
     var suffix: String { ".\(rawValue)" }
 
-    /// Who runs it, for empty states.
-    var serviceName: String { "KaChat Names" }
-
     /// Whether the app can read this service on the current network.
     var isLive: Bool { KachatNamesService.isLaunched }
 }

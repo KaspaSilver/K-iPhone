@@ -1281,9 +1281,21 @@ struct KasiaTransactionBuilder {
     static func buildContractSpend(coins: [UTXO], redeem: Data, lockingScript: Data, arguments: Data, tag: Data, sigOps: UInt8,
                                    lockTime: UInt64, sequence: UInt64, payload: Data, privateKey: Data?,
                                    outputs: (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
-        guard !coins.isEmpty else { throw KasiaError.networkError("No coins to spend") }
+        try buildContractSpend(coins: coins.map { ($0, redeem, lockingScript) }, arguments: arguments, tag: tag, sigOps: sigOps, lockTime: lockTime,
+                               sequence: sequence, payload: payload, privateKey: privateKey, outputs: outputs)
+    }
+
+    /// The same for coins of several contracts that take the same arguments, each with its own script: an inheritance vault's,
+    /// whose script changes with the day it ends (`Inheritance`).
+    static func buildContractSpend(coins pieces: [(coin: UTXO, redeem: Data, lockingScript: Data)], arguments: Data, tag: Data, sigOps: UInt8,
+                                   lockTime: UInt64, sequence: UInt64, payload: Data, privateKey: Data?,
+                                   outputs: (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
+        guard !pieces.isEmpty else { throw KasiaError.networkError("No coins to spend") }
+        let coins = pieces.map(\.coin)
         // any length: the network took the 520-byte limit on one piece of a script away with covenants
-        let tail = Data([UInt8(tag.count)]) + tag + KachatNames.Codec.pushData(redeem)
+        // no tag: a key behind its hash (KIP-22), not a contract
+        let entry = tag.isEmpty ? Data() : Data([UInt8(tag.count)]) + tag
+        let tails = pieces.map { entry + KachatNames.Codec.pushData($0.redeem) }
         func transaction(_ outputs: [(value: UInt64, script: Data)], scripts: [Data]) -> KaspaRpcTransaction {
             KaspaRpcTransaction(
                 version: 0,
@@ -1296,20 +1308,20 @@ struct KasiaTransactionBuilder {
         }
         let tooSmall = KasiaError.networkError("Amount is too small to cover the network fee")
         guard let free = outputs(0) else { throw tooSmall }
-        let sized = transaction(free, scripts: coins.map { _ in arguments + (privateKey == nil ? Data() : Data(repeating: 0, count: 66)) + tail })
+        let sized = transaction(free, scripts: tails.map { arguments + (privateKey == nil ? Data() : Data(repeating: 0, count: 66)) + $0 })
         let fee = KaspaFeePolicy.minimumStandardFee(
             computeMass: computeComputeMass(version: 0, inputs: sized.inputs, outputs: sized.outputs, payload: payload),
             estimatedTransactionBytes: estimateTransactionByteCount(version: 0, inputs: sized.inputs, outputs: sized.outputs, payload: payload)
         )
         guard let paid = outputs(fee), fitsStorageMass(inputAmounts: coins.map(\.amount), outputAmounts: paid.map(\.value)) else { throw tooSmall }
-        guard let privateKey else { return transaction(paid, scripts: coins.map { _ in arguments + tail }) }
+        guard let privateKey else { return transaction(paid, scripts: tails.map { arguments + $0 }) }
         let unsigned = transaction(paid, scripts: coins.map { _ in Data() })
         let key = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKey)
-        let scripts = try coins.enumerated().map { index, coin -> Data in
-            var sighash = [UInt8](try computeSighash(transaction: unsigned, inputIndex: index, utxoScriptPubKey: lockingScript, utxoAmount: coin.amount))
+        let scripts = try pieces.enumerated().map { index, piece -> Data in
+            var sighash = [UInt8](try computeSighash(transaction: unsigned, inputIndex: index, utxoScriptPubKey: piece.lockingScript, utxoAmount: piece.coin.amount))
             let signature = try key.signature(message: &sighash, auxiliaryRand: nil)
             for at in sighash.indices { sighash[at] = 0 }
-            return arguments + Data([0x41]) + Data(signature.bytes) + Data([0x01]) + tail
+            return arguments + Data([0x41]) + Data(signature.bytes) + Data([0x01]) + tails[index]
         }
         return transaction(paid, scripts: scripts)
     }

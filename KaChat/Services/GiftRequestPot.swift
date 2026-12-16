@@ -717,7 +717,6 @@ final class GiftRequestManager: ObservableObject {
     /// What the pot holds; nil until the node has said.
     @Published private(set) var potSompi: UInt64?
     @Published private(set) var isTaking = false
-    @Published private(set) var isRefreshing = false
     @Published private(set) var isTakingOut = false
 
     private var account: String?
@@ -820,8 +819,7 @@ final class GiftRequestManager: ObservableObject {
         potSompi = nil
         isTaking = false
         refreshingFor = nil
-        // the next account starts clean: no spinner, no rebuild held, its own first check (audit 2026-12-07 L9)
-        isRefreshing = false
+        // the next account starts clean: no rebuild held, its own first check (audit 2026-12-07 L9)
         isTakingOut = false
         isMerging = false
         lastBackgroundCheck = nil
@@ -1001,12 +999,8 @@ final class GiftRequestManager: ObservableObject {
         }
         if !force, let lastRefresh, Date().timeIntervalSince(lastRefresh) < 30 { return }
         refreshingFor = owner
-        isRefreshing = true
         defer {
-            if refreshingFor == owner {
-                refreshingFor = nil
-                isRefreshing = false
-            }
+            if refreshingFor == owner { refreshingFor = nil }
         }
         // the REST API alone is no read of the pot: nothing it says is stored (audit 2026-12-08-4 L7)
         if let sourced = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]), !sourced.fromRest, owner == account {
@@ -1352,12 +1346,6 @@ final class GiftRequestManager: ObservableObject {
         save()
     }
 
-    func delete(_ id: String) {
-        requests.removeAll { $0.id == id }
-        if deletedSet.insert(id).inserted { deleted.append(id) }
-        save()
-    }
-
     /// Everything in the pot to the Chatting Address, 40 coins a transaction (audit 2026-12-05-2 L3): the link stops
     /// taking requests. What's left is read again after, never assumed.
     func takeOut() async throws {
@@ -1675,6 +1663,7 @@ enum GiftRequestChat {
     /// Requests, as a request does). `id` is the opening's transaction, or a stable hash of it.
     /// `quiet`: read, with no banner (the opener's own note: they just did it, audit 2026-12-07-2 L2).
     static func postNote(id: String, with address: String, text: String, icon: String, at: Date, accepted: Bool, quiet: Bool = false) {
+        guard !WalletOnly.isOn else { return }
         load()
         guard let account = loadedFor, !ids.contains(id.lowercased()) else { return }
         notes[id.lowercased()] = icon

@@ -170,15 +170,6 @@ enum KaspaAddressType: UInt8 {
     case pubKey = 0        // P2PK - Pay to Public Key (prefix: q)
     case pubKeyECDSA = 1   // P2PK ECDSA (prefix: q)
     case scriptHash = 8    // P2SH - Pay to Script Hash (prefix: p)
-
-    var prefix: Character {
-        switch self {
-        case .pubKey, .pubKeyECDSA:
-            return "q"
-        case .scriptHash:
-            return "p"
-        }
-    }
 }
 
 // MARK: - Kaspa Address

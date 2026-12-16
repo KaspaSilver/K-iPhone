@@ -116,7 +116,6 @@ struct AnimatedQRDisplayView: View {
 /// goes back to the prompt and fills again. Unlike QRScannerView, which fires once on the
 /// first decode, this keeps scanning until every frame has been seen.
 struct MultiFrameQRScannerView: View {
-    let isComplete: (Data) -> Bool
     let onComplete: (Data) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -130,7 +129,6 @@ struct MultiFrameQRScannerView: View {
     private let accumulators: [QrFrameChunker.Accumulator]
 
     init(formats: [UInt8] = [QrFrameChunker.V11.formatKspt], isComplete: @escaping (Data) -> Bool, onComplete: @escaping (Data) -> Void) {
-        self.isComplete = isComplete
         self.onComplete = onComplete
         self.accumulators = formats.map { QrFrameChunker.Accumulator(v11Format: $0, isComplete: isComplete) }
     }

@@ -78,7 +78,7 @@ enum KachatLive {
     /// The receipt's line for a registration: how much stays locked with the name.
     @MainActor static var lockedNote: String? {
         guard let p = params else { return nil }
-        return String(format: AppLocalization.string("%@ is locked with this name. It comes back to you when you release it."), KaspaUnit.amount(p.bond + p.gapValue))
+        return String(format: AppLocalization.string("%@ is locked with this name. It comes back to you when you release it."), KaspaUnit.groupedAmount(p.bond + p.gapValue))
     }
 
     /// Whether a period is a year (mainnet), not a short test clock (testnet's 24 hours).
@@ -414,7 +414,8 @@ final class KachatHubModel: ObservableObject {
         var activity = self.activity
         var loadError: String?
         do {
-            listings = try await registry.listings()
+            // cheapest first everywhere (owner, 2026-12-16)
+            listings = try await registry.listings().sorted { $0.price != $1.price ? $0.price < $1.price : $0.display < $1.display }
             lapsed = try await registry.lapsed()
             grace = (try? await registry.inGrace()) ?? grace
             // the chatting address and every used address of this wallet (IOS-085)
@@ -556,7 +557,7 @@ struct KachatLiveSearchResult: View {
             if KachatLive.isMine(n.owner) {
                 Text("Yours").font(.caption).foregroundColor(.secondary)
             } else if n.isListed {
-                Text("Taken · for sale at \(KaspaUnit.amount(n.price))").font(.caption).foregroundColor(.secondary)
+                Text("Taken · for sale at \(KaspaUnit.groupedAmount(n.price))").font(.caption).foregroundColor(.secondary)
             } else {
                 Text("Taken").font(.caption).foregroundColor(.secondary)
             }
@@ -1045,15 +1046,25 @@ struct KachatRegistrationCard: View {
 
 struct KachatLiveMarketPage: View {
     @ObservedObject var model: KachatHubModel
+    /// Cheapest first to start with, as the row it was opened from (owner, 2026-12-16).
+    @State private var order = PriceOrder.lowToHigh
+
+    private enum PriceOrder: String, CaseIterable {
+        case lowToHigh = "Price: Low to High", highToLow = "Price: High to Low"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             KachatLiveSectionHeader(title: "For sale", detail: nil)
+            if model.listings.count > 1 {
+                CycleCapsuleButton(options: PriceOrder.allCases, selection: $order, title: \.rawValue, hint: "Changes the order")
+                    .padding(.horizontal, 16)
+            }
             if model.listings.isEmpty {
                 KachatLiveEmpty(text: model.loaded ? "No names are listed right now." : nil)
             } else {
                 KachatNameGrid {
-                    ForEach(model.listings) { KachatListingTile(info: $0) }
+                    ForEach(order == .lowToHigh ? model.listings : model.listings.reversed()) { KachatListingTile(info: $0) }
                 }
             }
         }
@@ -1069,7 +1080,7 @@ struct KachatListingTile: View {
     var body: some View {
         NavigationLink { KachatListingDetailView(info: info) } label: {
             KachatNameTile(name: info.name) {
-                Text(verbatim: KaspaUnit.amount(info.price))
+                Text(verbatim: KaspaUnit.groupedAmount(info.price))
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
@@ -1162,7 +1173,7 @@ struct KachatGraceTile: View {
                     }
                 }
                 if let price = KachatLive.price(info.name) {
-                    Text(verbatim: KaspaUnit.amount(price))
+                    Text(verbatim: KaspaUnit.groupedAmount(price))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
@@ -1215,7 +1226,7 @@ struct KachatLapsedTile: View {
         KachatNameTile(name: info.name) {
             // what claiming it costs: the price for its length
             if let price = KachatLive.price(info.name) {
-                Text(verbatim: KaspaUnit.amount(price))
+                Text(verbatim: KaspaUnit.groupedAmount(price))
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
@@ -1350,7 +1361,7 @@ struct KachatEventRow: View {
             }
             Spacer(minLength: 8)
             if let price = event.price {
-                Text(verbatim: KaspaUnit.amount(price)).font(.subheadline)
+                Text(verbatim: KaspaUnit.groupedAmount(price)).font(.subheadline)
             } else if let years = event.years {
                 Text(verbatim: "+\(years)").font(.subheadline).foregroundColor(.secondary)
             }
@@ -1380,14 +1391,14 @@ struct KachatOfferAction: Identifiable {
             KachatTxSheet(
                 title: "Withdraw Offer", confirmTitle: "Withdraw",
                 authReason: KachatLive.authReason, doneTitle: "Offer withdrawn",
-                rows: [.init(title: "Offer", value: KaspaUnit.amount(offer.amount))],
+                rows: [.init(title: "Offer", value: KaspaUnit.groupedAmount(offer.amount))],
                 operation: .withdraw(offer), operationKey: offer.id, onDone: onDone, embedded: embedded
             )
         case .refund:
             KachatTxSheet(
                 title: "Refund Offer", confirmTitle: "Refund",
                 authReason: KachatLive.authReason, doneTitle: "Offer refunded",
-                rows: [.init(title: "Offer", value: KaspaUnit.amount(offer.amount))],
+                rows: [.init(title: "Offer", value: KaspaUnit.groupedAmount(offer.amount))],
                 operation: .refund(offer), operationKey: offer.id, onDone: onDone, embedded: embedded
             )
         case .accept:
@@ -1396,7 +1407,7 @@ struct KachatOfferAction: Identifiable {
                     title: "Accept Offer", confirmTitle: "Accept and Transfer",
                     authReason: KachatLive.authReason, doneTitle: "Offer accepted",
                     warning: "The name goes to the buyer and the offer's amount comes to you, in one transaction. This can't be undone.",
-                    rows: [.init(title: "Name", value: n.display), .init(title: "Offer", value: KaspaUnit.amount(offer.amount)),
+                    rows: [.init(title: "Name", value: n.display), .init(title: "Offer", value: KaspaUnit.groupedAmount(offer.amount)),
                            .init(title: "Buyer", value: KachatNamesRegistry.address(of: offer.buyer).map(KachatNamesRegistry.shortAddress) ?? "")],
                     operation: .accept(offer, name: n), operationKey: offer.id, onDone: onDone, embedded: embedded
                 )
@@ -1406,7 +1417,7 @@ struct KachatOfferAction: Identifiable {
                 title: "Decline Offer", confirmTitle: "Decline",
                 authReason: KachatLive.authReason, doneTitle: "Offer declined",
                 footer: "The offer goes back to the buyer. Its network fee comes out of the offer, so declining costs you nothing.",
-                rows: [.init(title: "Offer", value: KaspaUnit.amount(offer.amount)),
+                rows: [.init(title: "Offer", value: KaspaUnit.groupedAmount(offer.amount)),
                        .init(title: "Buyer", value: KachatNamesRegistry.address(of: offer.buyer).map(KachatNamesRegistry.shortAddress) ?? "")],
                 operation: .decline(offer), operationKey: "decline-\(offer.id)", onDone: onDone, embedded: embedded
             )
@@ -1484,7 +1495,7 @@ struct KachatOfferTile: View {
                 Spacer(minLength: 0)
                 Image(systemName: "hand.raised.fill")
                     .foregroundColor(.accentColor)
-                Text(verbatim: KaspaUnit.amount(state.offer.amount))
+                Text(verbatim: KaspaUnit.groupedAmount(state.offer.amount))
                     .font(.headline.weight(.bold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
@@ -1547,7 +1558,7 @@ struct KachatOfferDetailSheet: View {
                         Image(systemName: "hand.raised.fill")
                             .font(.title2)
                             .foregroundColor(.accentColor)
-                        Text(verbatim: KaspaUnit.amount(state.offer.amount))
+                        Text(verbatim: KaspaUnit.groupedAmount(state.offer.amount))
                             .font(.largeTitle.weight(.bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
@@ -1974,7 +1985,7 @@ struct KachatTxSheet<Inputs: View>: View {
                         }
                         if let plan, plan.priceFee > 0 {
                             if !rows.isEmpty { Divider() }
-                            LabeledRow(title: "Price (to miners)", value: KaspaUnit.amount(plan.priceFee))
+                            LabeledRow(title: "Price (to miners)", value: KaspaUnit.groupedAmount(plan.priceFee))
                         }
                     }
                 }
@@ -1993,7 +2004,7 @@ struct KachatTxSheet<Inputs: View>: View {
                     isEditingFee: $isEditingFee,
                     customFeeText: $customFeeText,
                     isEstimatingFee: building,
-                    feeText: plan.map { KaspaUnit.amount($0.networkFee) },
+                    feeText: plan.map { KaspaUnit.groupedAmount($0.networkFee) },
                     onStartEditing: {},
                     onCommit: {},
                     showsCoinControl: false,
@@ -2013,7 +2024,7 @@ struct KachatTxSheet<Inputs: View>: View {
                         }
                         if let balance = fromChatting ? WalletManager.shared.currentWallet?.balanceSompi : payerBalance {
                             SendInfoPill {
-                                Text("Balance after: \(KaspaUnit.amount(UInt64(max(0, Int64(balance) + change))))")
+                                Text("Balance after: \(KaspaUnit.groupedAmount(UInt64(max(0, Int64(balance) + change))))")
                             }
                         } else {
                             SendInfoPill {
@@ -2305,7 +2316,7 @@ struct KachatClaimSheet: View {
                                 KachatYearsText(years: y)
                                 Spacer()
                                 if let price = price(years: Int64(y)) {
-                                    Text(verbatim: KaspaUnit.amount(price))
+                                    Text(verbatim: KaspaUnit.groupedAmount(price))
                                         .foregroundColor(.secondary)
                                 }
                                 Image(systemName: "chevron.forward")
@@ -2405,16 +2416,16 @@ struct KachatClaimSheet: View {
                     Divider()
                     if let q = quote {
                         // the first period at the registration price, any further one at the renewal price
-                        LabeledRow(title: "Price (to miners)", value: KaspaUnit.amount(q.price))
-                        LabeledRow(title: "Bond (returned on release)", value: KaspaUnit.amount(q.bond))
-                        LabeledRow(title: "Registry deposit (returned on release)", value: KaspaUnit.amount(q.gapDeposit))
-                        LabeledRow(title: "Commit (returned at registration)", value: KaspaUnit.amount(q.commit))
-                        LabeledRow(title: "Network fees", value: KaspaUnit.amount(q.networkFee))
+                        LabeledRow(title: "Price (to miners)", value: KaspaUnit.groupedAmount(q.price))
+                        LabeledRow(title: "Bond (returned on release)", value: KaspaUnit.groupedAmount(q.bond))
+                        LabeledRow(title: "Registry deposit (returned on release)", value: KaspaUnit.groupedAmount(q.gapDeposit))
+                        LabeledRow(title: "Commit (returned at registration)", value: KaspaUnit.groupedAmount(q.commit))
+                        LabeledRow(title: "Network fees", value: KaspaUnit.groupedAmount(q.networkFee))
                         Divider()
-                        LabeledRow(title: "Total", value: KaspaUnit.amount(q.total), bold: true)
+                        LabeledRow(title: "Total", value: KaspaUnit.groupedAmount(q.total), bold: true)
                         // the bond and the deposit stay with the name: said once, as one amount
                         Label {
-                            Text(verbatim: String(format: AppLocalization.string("%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name."), KaspaUnit.amount(q.bond + q.gapDeposit)))
+                            Text(verbatim: String(format: AppLocalization.string("%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name."), KaspaUnit.groupedAmount(q.bond + q.gapDeposit)))
                         } icon: { Image(systemName: "lock.fill") }
                             .font(.footnote.weight(.semibold))
                             .foregroundColor(.accentColor)
@@ -2439,7 +2450,7 @@ struct KachatClaimSheet: View {
                     isEditingFee: $isEditingFee,
                     customFeeText: $customFeeText,
                     isEstimatingFee: quote == nil && quoteError == nil && notOpen == nil,
-                    feeText: quote.map { KaspaUnit.amount($0.networkFee) },
+                    feeText: quote.map { KaspaUnit.groupedAmount($0.networkFee) },
                     onStartEditing: {},
                     onCommit: {},
                     showsCoinControl: false,
@@ -2453,7 +2464,7 @@ struct KachatClaimSheet: View {
 
                 if let q = quote {
                     HStack(spacing: 8) {
-                        SendInfoPill { Text("Available: \(KaspaUnit.amount(q.spendable))") }
+                        SendInfoPill { Text("Available: \(KaspaUnit.groupedAmount(q.spendable))") }
                         Spacer(minLength: 0)
                     }
                     if q.combinesCoins, q.affordable {
@@ -2770,7 +2781,7 @@ struct KachatLiveNameDetail: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     if forSale {
-                        Text(verbatim: KaspaUnit.amount(info.price)).font(.title3.weight(.bold))
+                        Text(verbatim: KaspaUnit.groupedAmount(info.price)).font(.title3.weight(.bold))
                     }
                 }
                 Spacer()
@@ -3068,7 +3079,7 @@ struct KachatLiveNameDetail: View {
             KachatTxSheet(
                 title: "Delist", confirmTitle: "Delist",
                 authReason: KachatLive.authReason, doneTitle: "Delisted",
-                rows: [.init(title: "Name", value: info.display), .init(title: "Listed at", value: KaspaUnit.amount(info.price))],
+                rows: [.init(title: "Name", value: info.display), .init(title: "Listed at", value: KaspaUnit.groupedAmount(info.price))],
                 operation: .list(info, price: 0), operationKey: "delist-\(info.outpoint.index)-\(KachatNames.hex(info.outpoint.txid))"
             )
         case .transfer: KachatTransferSheet(info: info)
@@ -3152,7 +3163,7 @@ struct KachatLiveBuySheet: View {
             title: "Buy Name", confirmTitle: "Confirm Purchase",
             authReason: KachatLive.authReason, doneTitle: "Name bought",
             footer: soon ? "Less than \(KachatLive.duration(soonMs)) is left before this name expires. You'd have to renew it soon." : "The payment reaches the seller and the name reaches you in the same transaction - both happen, or neither does.",
-            rows: [.init(title: "Name", value: info.display), .init(title: "Price (to the seller)", value: KaspaUnit.amount(info.price)),
+            rows: [.init(title: "Name", value: info.display), .init(title: "Price (to the seller)", value: KaspaUnit.groupedAmount(info.price)),
                    .init(title: "Expires", value: KachatLive.day(info.expiresAt))],
             operation: .buy(info), operationKey: "buy-\(KachatNames.hex(info.outpoint.txid))",
             swipeUp: KachatSwipeUp(bar: "Swipe up to Buy", labels: .buy, recipient: info.display)
@@ -3241,7 +3252,7 @@ struct KachatLiveOfferSheet: View {
                     fiatAmountState: fiatAmountState,
                     onAmountChange: { amountText = $0 },
                     showsMax: false,
-                    footnote: info.isListed ? "\(AppLocalization.string("Listed at")) \(KaspaUnit.amount(info.price))" : nil,
+                    footnote: info.isListed ? "\(AppLocalization.string("Listed at")) \(KaspaUnit.groupedAmount(info.price))" : nil,
                     onMax: {}
                 )
             }
@@ -3269,9 +3280,9 @@ struct KachatLiveOfferSheet: View {
 
     private var rows: [KachatTxRow] {
         var r: [KachatTxRow] = [.init(title: "Name", value: KachatNameLabel.display(name))]
-        if info.isListed { r.append(.init(title: "Listed at", value: KaspaUnit.amount(info.price))) }
+        if info.isListed { r.append(.init(title: "Listed at", value: KaspaUnit.groupedAmount(info.price))) }
         r.append(.init(title: "Expires", value: KachatLive.day(info.expiresAt)))
-        if let amount { r.append(.init(title: "Offer", value: KaspaUnit.amount(amount))) }
+        if let amount { r.append(.init(title: "Offer", value: KaspaUnit.groupedAmount(amount))) }
         if refundAfter != nil {
             r.append(.init(title: "Refundable after", value: cappedByExpiry
                 ? KachatLive.day(info.expiresAt - 600_000)
@@ -3320,7 +3331,7 @@ struct KachatExtendSheet: View {
             footer: footer,
             rows: [
                 .init(title: "Name", value: info.display),
-                .init(title: KachatLive.pricePerPeriodTitle, value: KaspaUnit.amount(perYear)),
+                .init(title: KachatLive.pricePerPeriodTitle, value: KaspaUnit.groupedAmount(perYear)),
                 .init(title: "Expires", value: KachatLive.day(info.expiresAt)),
                 .init(title: "New expiry", value: KachatLive.day(info.expiresAt + years * periodMs))
             ],
@@ -3393,7 +3404,7 @@ struct KachatRenewSheet: View {
                                 Image(systemName: years == y ? "checkmark.circle.fill" : "circle")
                                 KachatYearsText(years: y)
                                 Spacer()
-                                Text(verbatim: KaspaUnit.amount(perYear * UInt64(y)))
+                                Text(verbatim: KaspaUnit.groupedAmount(perYear * UInt64(y)))
                             }
                             .font(.body.weight(.semibold))
                             .padding()
@@ -3431,7 +3442,7 @@ private struct KachatRenewReview: View {
             footer: "A renewal starts the next period at the current expiry, not from today, so a name that expired a while ago gets less time. The price goes to the miners.",
             rows: [
                 .init(title: "Name", value: info.display),
-                .init(title: KachatLive.pricePerPeriodTitle, value: KaspaUnit.amount(perYear)),
+                .init(title: KachatLive.pricePerPeriodTitle, value: KaspaUnit.groupedAmount(perYear)),
                 .init(title: "New period", value: "\(KachatLive.day(info.expiresAt)) – \(KachatLive.day(info.expiresAt + years * periodMs))")
             ],
             operation: .renew(info, years: years), operationKey: "renew-\(years)",
@@ -3465,7 +3476,7 @@ struct KachatListSheet: View {
                 fiatAmountState: fiatAmountState,
                 onAmountChange: { priceText = $0 },
                 showsMax: false,
-                footnote: info.isListed ? "\(AppLocalization.string("Listed at")) \(KaspaUnit.amount(info.price))" : nil,
+                footnote: info.isListed ? "\(AppLocalization.string("Listed at")) \(KaspaUnit.groupedAmount(info.price))" : nil,
                 onMax: {}
             )
         }
@@ -3473,8 +3484,8 @@ struct KachatListSheet: View {
 
     private var rows: [KachatTxRow] {
         var r: [KachatTxRow] = [.init(title: "Name", value: info.display)]
-        if info.isListed { r.append(.init(title: "Listed at", value: KaspaUnit.amount(info.price))) }
-        if let price { r.append(.init(title: info.isListed ? "New price" : "Price", value: KaspaUnit.amount(price))) }
+        if info.isListed { r.append(.init(title: "Listed at", value: KaspaUnit.groupedAmount(info.price))) }
+        if let price { r.append(.init(title: info.isListed ? "New price" : "Price", value: KaspaUnit.groupedAmount(price))) }
         return r
     }
 }
@@ -3856,10 +3867,10 @@ struct KachatProfileSaveSheet: View {
                 }
                 Section {
                     if let fee {
-                        LabeledRow(title: "Network fee", value: KaspaUnit.amount(fee))
+                        LabeledRow(title: "Network fee", value: KaspaUnit.groupedAmount(fee))
                         if let balance = WalletManager.shared.currentWallet?.balanceSompi {
-                            LabeledRow(title: "Chatting address balance", value: KaspaUnit.amount(balance))
-                            LabeledRow(title: "Balance after", value: KaspaUnit.amount(balance > fee ? balance - fee : 0), bold: true)
+                            LabeledRow(title: accountWord("Chatting address balance"), value: KaspaUnit.groupedAmount(balance))
+                            LabeledRow(title: "Balance after", value: KaspaUnit.groupedAmount(balance > fee ? balance - fee : 0), bold: true)
                         }
                     } else if quoteError == nil {
                         HStack { Text("Network fee"); Spacer(); ProgressView() }
@@ -3878,7 +3889,7 @@ struct KachatProfileSaveSheet: View {
                             }
                         }
                     } else if privacySeen {
-                        Text("Saved on chain from your chatting address to itself.")
+                        Text(accountWord("Saved on chain from your chatting address to itself."))
                     } else {
                         Text("Profiles are public and on chain: anyone can read them, and earlier versions stay readable after you change them.")
                     }

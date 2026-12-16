@@ -47,7 +47,6 @@ enum ConnectionState: Equatable {
     case disconnected
     case connecting
     case connected
-    case reconnecting
 }
 
 // MARK: - Circuit Breaker
@@ -403,9 +402,6 @@ actor GRPCStreamConnection {
     /// How long a timed-out request keeps its type's slot, waiting for the node's late answer.
     private let lateResponseGrace: TimeInterval = 5
 
-    /// Connection timestamp
-    private var connectedAt: Date?
-
     /// Bumped on every (re)connect attempt and every `disconnect()`, so it also tells a gRPC
     /// callback whether the stream it came from is still the current one. A gRPC stream's
     /// server-side notification subscriptions (notifyUtxosChanged / notifyBlockAdded) die with the stream - they are
@@ -546,7 +542,6 @@ actor GRPCStreamConnection {
             // The breaker and reconnectAttempts are left alone until the node really answers
             // (handleResponse): a connection that opens says nothing about a stream it refuses.
             state = .connected
-            connectedAt = Date()
             lastActivityAt = Date()
 
             // Suppress noisy connection logs
@@ -700,7 +695,6 @@ actor GRPCStreamConnection {
         guard state == .connected else { return }
         AppLog.log("[GRPCStream] Socket closed on %@: %@", endpoint.logLabel, error?.localizedDescription ?? "closed")
         state = .disconnected
-        connectedAt = nil
         closeSocket()
         failRequestsOfClosedTransport()
         scheduleAutoReconnect()
@@ -750,7 +744,6 @@ actor GRPCStreamConnection {
         // Marked disconnected; the pending requests are failed below, since no answer can
         // come on a stream that is gone.
         state = .disconnected
-        connectedAt = nil
         stream = nil
 
         // ClientConnection (unlike `stream`, the bidi RPC layered on top of it) is a
@@ -848,7 +841,6 @@ actor GRPCStreamConnection {
         // Before the first await, so a stream close landing during it can't look like an
         // unexpected drop and schedule a reconnect. The new generation ends any connect under way.
         state = .disconnected
-        connectedAt = nil
         reconnectAttempts = 0
         connectionGeneration += 1
 
@@ -1211,7 +1203,6 @@ actor GRPCStreamConnection {
     /// Mark connection as disconnected and clean up stream resources
     private func markDisconnected() {
         state = .disconnected
-        connectedAt = nil
 
         // Clean up stale stream
         stream?.sendEnd(promise: nil)

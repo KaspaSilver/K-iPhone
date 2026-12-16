@@ -3178,7 +3178,9 @@ extension ChatService {
 
     /// A tip just sent: its row leaves the chat with the poster for Your Address (owner, 2026-12-14), and that chat goes too
     /// when the tip was all it held and nobody saved them as a contact.
-    func moveSentTipToOwnChat(txId: String, contactAddress: String) {
+    /// `pendingTxId`: the row as it was first saved. Left on disk, it came back as "Sending", then Failed, in the poster's
+    /// chat (audit 2026-12-16 T1).
+    func moveSentTipToOwnChat(txId: String, pendingTxId: String, contactAddress: String) {
         guard let me = WalletManager.shared.currentWallet?.publicAddress,
               contactAddress.lowercased() != me.lowercased(),
               KaPostTipLedger.shared.postId(for: txId) != nil,
@@ -3187,8 +3189,10 @@ extension ChatService {
         conversations[index].messages.removeAll { $0.txId == txId }
         markConversationDirty(contactAddress)
         messageStore.deleteMessage(txId: txId)
+        if pendingTxId != txId { messageStore.deleteMessage(txId: pendingTxId) }
         addMessageToConversation(Self.tipRowForOwnChat(row, otherAddress: contactAddress), contactAddress: me, quiet: true)
-        if conversations[index].messages.isEmpty,
+        // only once the stored chats are in: before, a chat with history looks empty (audit 2026-12-16 T10)
+        if conversations[index].messages.isEmpty, conversationsHydratedFor.map(isActiveWallet) == true,
            (contactsManager.getContact(byAddress: contactAddress) ?? conversations[index].contact).isAutoAdded {
             conversations.remove(at: index)
             Task { await messageStore.deleteConversation(contactAddress: contactAddress) }
@@ -3198,6 +3202,8 @@ extension ChatService {
 
     @discardableResult
     func addMessageToConversation(_ message: ChatMessage, contactAddress: String, local: Bool = false, quiet: Bool = false) -> Bool {
+        // a wallet-only account has no chats: nothing is filed, and nothing rings
+        guard !WalletOnly.isOn else { return false }
         // A Posts tip, received or sent, is never a row in a chat with the other person (owner, 2026-12-14): it's filed in
         // Your Address (your own chat), its card naming who it's from or to, so a tip never starts a chat. Known by its
         // payload (`noteTipReceived`), the push extension's filing, or the send (`moveSentTipToOwnChat`). Quiet: the bell

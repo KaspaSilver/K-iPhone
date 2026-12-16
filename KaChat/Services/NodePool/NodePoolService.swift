@@ -32,7 +32,6 @@ final class NodePoolService: ObservableObject {
     // Connection status (for UI)
     @Published private(set) var lastPingLatencyMs: Int?
     @Published private(set) var isRefreshing = false
-    @Published private(set) var connectionError: String?
 
     /// True when the pattern of failures says gRPC node connections are blocked wholesale on
     /// this network (censorship/DPI, corporate firewall): the device is online, zero nodes are
@@ -124,7 +123,7 @@ final class NodePoolService: ObservableObject {
         self.registry = NodeRegistry()
         self.epochMonitor = NetworkEpochMonitor.shared
         self.connectionPool = GRPCConnectionPool()
-        self.selector = NodeSelector(registry: registry, epochMonitor: epochMonitor)
+        self.selector = NodeSelector(registry: registry)
 
         setupBindings()
     }
@@ -1881,9 +1880,10 @@ final class NodePoolService: ObservableObject {
     private static func allowsPublicFallback(pinned address: String) -> Bool {
         let pinned = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if pinned.isEmpty { return true }
-        guard let key = Endpoint(url: pinned)?.key,
-              let defaultKey = Endpoint(url: AppSettings.defaultTrustedNodeAddress)?.key else {
-            return pinned.lowercased() == AppSettings.defaultTrustedNodeAddress.lowercased()
+        // this network's own default: testnet's counted as a node of the user's own (audit 2026-12-16 N5)
+        let standard = AppSettings.defaultNodeAddress(for: AppSettings.activeNetwork)
+        guard let key = Endpoint(url: pinned)?.key, let defaultKey = Endpoint(url: standard)?.key else {
+            return pinned.lowercased() == standard.lowercased()
         }
         return key.lowercased() == defaultKey.lowercased()
     }
@@ -2219,7 +2219,6 @@ final class NodePoolService: ObservableObject {
         await updatePoolStats()
         if activeCount > 0 {
             AppLog.log("[NodePool] Connect: already have %d active nodes", activeCount)
-            connectionError = nil
             return
         }
 
@@ -2236,11 +2235,8 @@ final class NodePoolService: ObservableObject {
         }
 
         if activeCount == 0 {
-            connectionError = "No active nodes available"
             throw KasiaError.networkError("No active nodes available")
         }
-
-        connectionError = nil
     }
 
     /// Disconnect (for compatibility)

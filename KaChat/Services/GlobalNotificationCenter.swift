@@ -416,17 +416,41 @@ struct AllNotificationsBadge {
 /// follows, tips...) and the wallet's (Kaspa and kUSDT received), newest first, no switch between
 /// them. A sheet from Profile's bell: no back arrow and no settings gear; swipe down or Done closes it.
 struct AllNotificationsView: View {
+    /// A wallet-only account's tab: no Done, and what comes in while it's on screen is seen.
+    var inDock = false
+
     var body: some View {
-        KaPostsNotificationsView()
+        KaPostsNotificationsView(inDock: inDock)
             // seeing the list is seeing them, both kinds
             .onAppear {
                 KaPostsNotificationCenter.shared.markAllSeen()
                 GlobalNotificationCenter.shared.markAllSeen()
             }
+            .background { if inDock { SeenWhileShown() } }
     }
 }
 
-/// The bell itself: top right on Profile, with a red count while anything is unseen.
+/// Marks notifications seen as they come in with their tab on screen.
+private struct SeenWhileShown: View {
+    @ObservedObject private var center = GlobalNotificationCenter.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isShown = false
+
+    var body: some View {
+        Color.clear
+            .onAppear { isShown = true }
+            .onDisappear { isShown = false }
+            .onChange(of: center.unreadCount) { _ in mark() }
+            .onChange(of: scenePhase) { _ in mark() }
+    }
+
+    private func mark() {
+        guard isShown, scenePhase == .active, center.unreadCount > 0 else { return }
+        center.markAllSeen()
+    }
+}
+
+/// The bell itself: top left on Profile, with a red count while anything is unseen.
 struct AllNotificationsBell: View {
     let action: () -> Void
     @ObservedObject private var kaPostsCenter = KaPostsNotificationCenter.shared

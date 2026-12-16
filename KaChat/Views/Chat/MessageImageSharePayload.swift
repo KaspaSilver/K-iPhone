@@ -4,13 +4,11 @@ import UniformTypeIdentifiers
 struct MessageImageSharePayload {
     let data: Data
     let fileName: String
-    let contentType: UTType
 
     init(data: Data, fileName: String, mimeType: String) {
         let normalizedMimeType = mimeType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let resolvedContentType = Self.contentType(for: normalizedMimeType, fileName: fileName)
         self.data = data
-        self.contentType = resolvedContentType
         self.fileName = Self.normalizedFileName(
             fileName,
             mimeType: normalizedMimeType,

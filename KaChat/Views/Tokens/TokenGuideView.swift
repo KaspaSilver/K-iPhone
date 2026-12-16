@@ -24,7 +24,7 @@ struct TokenGuideView: View {
                 card(icon: "dollarsign.circle", title: "What It Is",
                      detail: "kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT.")
                 card(icon: "wallet.pass", title: "Where It Lives",
-                     detail: "Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name.")
+                     detail: accountWord("Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name."))
                 card(icon: "circle.hexagongrid", title: "1.5 KAS in Every Coin",
                      detail: "Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it.")
                 card(icon: "arrow.up.circle", title: "Sending kUSDT",

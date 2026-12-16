@@ -513,7 +513,7 @@ struct SwapView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
         } else if swapService.saleFromAnotherWallet {
-            Text("Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address.")
+            Text(accountWord("Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address."))
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1723,7 +1723,7 @@ struct BuyKaspaSheet: View {
             if let onReceive {
                 ActionSheetRow(
                     title: "Receive Kaspa",
-                    subtitle: "Show your Chatting Address's QR code to be paid, or copy the address.",
+                    subtitle: WalletOnly.word("Show your Chatting Address's QR code to be paid, or copy the address."),
                     systemImage: "qrcode"
                 ) { onReceive() }
             }
@@ -2921,7 +2921,7 @@ private struct SwapDestinationStep: View {
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("A new address that has never been used, so this purchase stays apart from your username and chats.")
+                        Text(accountWord("A new address that has never been used, so this purchase stays apart from your username and chats."))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

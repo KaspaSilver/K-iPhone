@@ -94,10 +94,6 @@ struct PhotoQualitySheet: View {
     let onChoose: (PhotoTier) -> Void
     let onCancel: () -> Void
 
-    /// The first frame's height; the sheet then measures itself (`fittedSheetDetent`), so larger
-    /// text and longer languages never clip Cancel (audit 2026-12-01 L30).
-    static let height: CGFloat = 330
-
     var body: some View {
         VStack(spacing: 12) {
             Text(title)

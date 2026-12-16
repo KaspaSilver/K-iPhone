@@ -96,7 +96,6 @@ enum BuyKaspaStatus {
 
 /// The flow, full screen from the Wallet tab: the address step, the page, then Swap.
 struct BuyKaspaView: View {
-    let resume: CardBuy?
     /// Buy kUSDT > Debit Card (owner, 2026-11-29): only kUSDT is bought, so the flow ends when
     /// it arrives, with Done instead of Swap to Kaspa.
     var kusdtOnly = false
@@ -134,7 +133,6 @@ struct BuyKaspaView: View {
             _picked = State(initialValue: TrestlyTarget(label: AppLocalization.string("Chatting Address"),
                                                         address: chatting, spendingIndex: nil))
         }
-        self.resume = resume
         _step = State(initialValue: resume.map { .page($0.target, session: $0.session) } ?? .address)
     }
 
@@ -249,7 +247,7 @@ struct BuyKaspaView: View {
                         addressCard(title: fresh.map {
                             String(format: AppLocalization.string("Address #%lld"), WalletManager.addressNumber(forIndex: $0.index))
                         } ?? AppLocalization.string("Fresh Address"), address: fresh?.address,
-                                    note: "A new address that has never been used, so this purchase stays apart from your username and chats.")
+                                    note: accountWord("A new address that has never been used, so this purchase stays apart from your username and chats."))
                     } else {
                         // regular addresses only (kUSDT can't be on a quantum one)
                         OwnAddressList(selected: picked?.address, excludeQuantum: true) { source in

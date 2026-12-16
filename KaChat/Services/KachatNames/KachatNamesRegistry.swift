@@ -802,9 +802,19 @@ final class KachatNamesRegistry: ObservableObject {
         try await prepare()
         let grace = graceMs
         if case .indexer(let base) = source,
-           let j = try await fromIndexer(KachatNames.IndexerAPI.ListingsJSON.self, base, "/market/listings?sort=recent") {
-            // an expired name's old listing is not for sale, whatever the indexer kept
-            return j.listings.compactMap { $0.info(keyOf: Self.keyOf) }.filter { $0.status(graceMs: grace) == .active }
+           let first = try await fromIndexer(KachatNames.IndexerAPI.ListingsJSON.self, base, "/market/listings?sort=price_asc&length=200") {
+            // every page, up to 1,000 names: only the newest page was read, so the cheapest could be missing (owner, 2026-12-16)
+            var found = first.listings
+            var next = first.next
+            for _ in 0..<4 {
+                guard let cursor = next?.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+                      let page = try? await fromIndexer(KachatNames.IndexerAPI.ListingsJSON.self, base, "/market/listings?sort=price_asc&length=200&cursor=\(cursor)") else { break }
+                found += page.listings
+                next = page.next
+            }
+            // an expired name's old listing is not for sale, whatever the indexer kept; one sold or added between two pages isn't twice
+            var seen = Set<String>()
+            return found.compactMap { $0.info(keyOf: Self.keyOf) }.filter { $0.status(graceMs: grace) == .active && seen.insert($0.display).inserted }
         }
         return try readChainState().names.map(KachatNames.RegistryState.info)
             .filter { $0.isListed && $0.status(graceMs: grace) == .active }
@@ -2456,7 +2466,7 @@ final class KachatNamesNotifier {
         // a different wallet signed in meanwhile: this answer isn't its
         guard KachatNamesActions.shared.myAddress == wallet else { return }
         await KachatNameReminders.schedule(for: owned, params: p, wallet: wallet, chattingKey: me,
-                                           pushCoversChatting: PushNotificationManager.shared.isRegistered)
+                                           pushCoversChatting: PushNotificationManager.shared.isRegistered && !WalletOnly.isOn)
 
         var old: Snapshot? = UserDefaults.standard.data(forKey: key(wallet)).flatMap { try? JSONDecoder().decode(Snapshot.self, from: $0) }
         // Name rows reach the Profile bell since 2026-11-27; before, the bell refused them. Once
@@ -2529,7 +2539,7 @@ final class KachatNamesNotifier {
             switch last.op {
             case "sale":
                 post("sold-\(last.txId)", name, S("%@ sold", display),
-                     last.price.map { S("%@ KAS was paid to you.", KaspaUnit.plain($0)) } ?? AppLocalization.string("Your listing was bought."))
+                     last.price.map { S("%@ KAS was paid to you.", KaspaAmountEntry.grouped(KaspaUnit.plain($0))) } ?? AppLocalization.string("Your listing was bought."))
             case "offer_accepted", "offer_accept":
                 post("sold-\(last.txId)", name, S("%@ sold", display), AppLocalization.string("You accepted an offer for it."))
             case "reclaim":
@@ -2553,7 +2563,7 @@ final class KachatNamesNotifier {
         for o in offersOnMine {
             new.offersOnMine.insert(o.id)
             guard old?.offersOnMine.contains(o.id) != true, let name = o.name else { continue }
-            post("offer-\(o.id)", name, S("New offer on %@", KachatNameLabel.display(name)), S("%@ KAS offered for it.", KaspaUnit.plain(o.amount)))
+            post("offer-\(o.id)", name, S("New offer on %@", KachatNameLabel.display(name)), S("%@ KAS offered for it.", KaspaAmountEntry.grouped(KaspaUnit.plain(o.amount))))
         }
 
         // Your offers: accepted, or back with you.

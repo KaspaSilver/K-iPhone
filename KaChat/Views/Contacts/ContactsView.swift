@@ -321,7 +321,7 @@ struct ChattingAddressManageView: View {
                 AddressDomainsTab(address: address)
             }
         }
-        .navigationTitle("Chatting Address")
+        .navigationTitle(accountWord("Chatting Address"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
@@ -330,7 +330,7 @@ struct ChattingAddressManageView: View {
         }
         .overlay { PanelMenuOverlay(menu: optionsMenu) }
         .sheet(isPresented: $showPublicKeySheet) {
-            AddressPublicKeyView(address: address, note: "This is the public half of your chatting address. It identifies you and cannot spend anything.")
+            AddressPublicKeyView(address: address, note: accountWord("This is the public half of your chatting address. It identifies you and cannot spend anything."))
         }
         // Send and Receive are on Manage Addresses' card (owner, 2026-11-26); only a page opened
         // from a notification, with no card behind it, keeps them.
@@ -792,7 +792,7 @@ private struct ChattingAddressPrivateKeyView: View {
                 Spacer()
             }
             .padding()
-            .navigationTitle("Chatting Address")
+            .navigationTitle(accountWord("Chatting Address"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -985,7 +985,7 @@ struct WithdrawKaspaView: View {
     var isCompoundMode: Bool = false
     /// Pre-fills the recipient (Address Book > Send KAS); it stays editable.
     var prefillAddress: String? = nil
-    /// What the pre-filled address is called, when nothing else names it (Donate to K).
+    /// What the pre-filled address is called, when nothing else names it (a vault, the Shared Pot).
     var prefillName: String? = nil
     /// Someone's payment request (a tapped or pasted link): its address is locked in, its amount
     /// and memo filled in. A request pasted into the recipient field does the same.
@@ -1452,7 +1452,8 @@ struct WithdrawKaspaView: View {
                     }
                     // A request to a chatting address goes out as a chat payment (see `send`),
                     // its memo encrypted inside: priced as that, not as a plain transfer.
-                    if let request, request.toChattingAddress, request.address.lowercased() == recipient.lowercased() {
+                    // (a wallet-only account has no chats: a plain send, audit 2026-12-16 WO-2)
+                    if let request, request.toChattingAddress, !WalletOnly.isOn, request.address.lowercased() == recipient.lowercased() {
                         let contact = await contactsManager.getContact(byAddress: recipient) ?? Contact(address: recipient)
                         return try await chatService.estimatePaymentFee(to: contact, amountSompi: amountSompi, note: request.memo, sourceSpendingIndex: index, manualUtxos: coins, extraFeeSompi: extra)
                     }
@@ -1867,13 +1868,14 @@ struct WithdrawKaspaView: View {
         SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
                        onBack: backStep(from: .from).map { back in { go(to: back) } },
                        onCancel: { close() },
-                       canContinue: !((choosingFrom || excludesChatting) && source == .chatting) && !quantumPaysItself, compact: inlineChat) {
+                       canContinue: !((choosingFrom && !WalletOnly.isOn || excludesChatting) && source == .chatting) && !quantumPaysItself, compact: inlineChat) {
             go(to: .amount)
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SendStepQuestion(text: "Where are you sending from?")
-                    if !excludesChatting {
+                    // a wallet-only account has addresses, and no one of them apart
+                    if !excludesChatting, !WalletOnly.isOn {
                         HStack(spacing: 10) {
                             SelectablePill(title: "Chatting Address", selected: !choosingFrom) {
                                 choosingFrom = false
@@ -1889,11 +1891,11 @@ struct WithdrawKaspaView: View {
                             .font(.footnote)
                             .foregroundColor(.orange)
                     }
-                    if choosingFrom || excludesChatting {
+                    if choosingFrom || excludesChatting || WalletOnly.isOn {
                         Text("Pick which of your addresses the Kaspa leaves from.")
                             .font(.footnote)
                             .foregroundColor(.secondary)
-                        OwnAddressList(selected: source == .chatting ? nil : source.address, excludeChatting: excludesChatting) { picked in
+                        OwnAddressList(selected: source == .chatting && !(WalletOnly.isOn && !excludesChatting) ? nil : source.address, excludeChatting: excludesChatting) { picked in
                             source = picked
                             // the chatting address picked from the list: back on its own pill
                             if picked == .chatting { choosingFrom = false }
@@ -2399,7 +2401,8 @@ struct WithdrawKaspaView: View {
     private var paysOwnVault: Bool {
         guard rule == nil, !isGift else { return false }
         // a fixed one from the first frame, before it's in the field: the Chatting Address is never offered, not for a moment
-        return WaitingPeriodManager.shared.isVaultAddress(recipientIsFixed ? prefillAddress ?? effectiveAddress : effectiveAddress)
+        let address = recipientIsFixed ? prefillAddress ?? effectiveAddress : effectiveAddress
+        return WaitingPeriodManager.shared.isVaultAddress(address) || InheritanceManager.shared.isVaultAddress(address)
     }
 
     private var quantumPaysItself: Bool {
@@ -2482,6 +2485,8 @@ struct WithdrawKaspaView: View {
         let picked = picks
         let request = UUID()
         maxRequest = request
+        // an Any Amount request to a chatting address goes out as a chat payment: Max is priced as one (audit 2026-12-16 MON-4)
+        let chatRequest = activeRequest.flatMap { $0.toChattingAddress && spendingIndex == nil && !WalletOnly.isOn && $0.address.lowercased() == recipient.lowercased() ? $0 : nil }
         if let rule {
             Task {
                 do {
@@ -2503,6 +2508,10 @@ struct WithdrawKaspaView: View {
                         let plan = try await chatService.planMultiSend(from: picked, to: recipient, amountSompi: nil, extraFeeSompi: extra)
                         return (plan.amount, plan.isCapped)
                     }
+                    if let chatRequest {
+                        let payee = await contactsManager.getContact(byAddress: recipient) ?? Contact(address: recipient)
+                        return try await chatService.estimateMaxPaymentAmount(to: payee, note: chatRequest.memo, sourceSpendingIndex: spendingIndex, manualUtxos: coins, extraFeeSompi: extra)
+                    }
                     if let index = spendingIndex {
                         return try await chatService.estimateMaxSpendingAddressAmount(index: index, toAddress: recipient, manualUtxos: coins, extraFeeSompi: extra)
                     }
@@ -2516,6 +2525,9 @@ struct WithdrawKaspaView: View {
                     let base: SendFeeEstimate
                     if isMulti {
                         base = try await chatService.planMultiSend(from: picked, to: recipient, amountSompi: provisional.amountSompi).estimate
+                    } else if let chatRequest {
+                        let payee = await contactsManager.getContact(byAddress: recipient) ?? Contact(address: recipient)
+                        base = try await chatService.estimatePaymentFee(to: payee, amountSompi: provisional.amountSompi, note: chatRequest.memo, sourceSpendingIndex: spendingIndex, manualUtxos: coins)
                     } else if let index = spendingIndex {
                         base = try await chatService.estimateSpendingAddressWithdrawalFee(index: index, toAddress: recipient, amountSompi: provisional.amountSompi, manualUtxos: coins)
                     } else {
@@ -2731,7 +2743,7 @@ struct WithdrawKaspaView: View {
                 let txId: String
                 if isMulti {
                     txId = try await chatService.sendMulti(from: picked, to: recipient, amountSompi: amountSompi, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee)
-                } else if let request, request.toChattingAddress, request.address.lowercased() == recipient.lowercased(),
+                } else if let request, request.toChattingAddress, !WalletOnly.isOn, request.address.lowercased() == recipient.lowercased(),
                    let contact = (try? contactsManager.addContact(address: recipient, alias: "", isAutoAdded: true))
                     ?? contactsManager.getContact(byAddress: recipient) {
                     // A chatting address: a chat payment, the memo encrypted to them inside it -

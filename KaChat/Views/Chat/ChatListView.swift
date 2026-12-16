@@ -502,7 +502,7 @@ struct ChatListView: View {
             listOnScreen = true
             // on the next turn, once the tab switch that brought the list up has settled
             DispatchQueue.main.async { checkPendingNavigation() }
-            requestNotificationPermissionIfNeeded()
+            NotificationPermissionPrompt.askIfNeeded(settingsViewModel)
             // Back from a chat: its fully loaded history can go now, once the pop has finished
             // (audit 2026-11-27 C4: the trim's publish and the list rebuild ran during the slide).
             // The paging is kept, so rows past the first page don't vanish mid-slide. The first
@@ -1394,7 +1394,6 @@ struct ChatListView: View {
         /// Groups and rooms drawn from the last launch, by id, with the unread count they had.
         var cached: [String: Int] = [:]
         var count: Int { groups.count + rooms.count + threadIds.count }
-        var isEmpty: Bool { count == 0 }
     }
 
     private func resolvedPins() -> Pins {
@@ -2455,31 +2454,6 @@ struct ChatListView: View {
         DispatchQueue.main.async {
             loadedConversationCount = min(totalCount, loadedConversationCount + conversationPageSize)
             isPaginatingConversations = false
-        }
-    }
-
-    /// Request notification permission if not yet requested
-    private func requestNotificationPermissionIfNeeded() {
-        // Skip if already requested
-        guard !settingsViewModel.settings.notificationPermissionRequested else { return }
-
-        // Mark as requested (will save even if user doesn't respond)
-        settingsViewModel.settings.notificationPermissionRequested = true
-        settingsViewModel.saveSettings()
-
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
-            DispatchQueue.main.async {
-                if !granted {
-                    // User denied - disable notifications in settings
-                    settingsViewModel.settings.notificationsEnabled = false
-                    settingsViewModel.saveSettings()
-                    AppLog.log("[ChatListView] Notification permission denied by user")
-                } else {
-                    AppLog.log("[ChatListView] Notification permission granted")
-                }
-                // Push registration has been waiting on this answer, whichever it was.
-                PushNotificationManager.shared.permissionPromptFinished()
-            }
         }
     }
 }
@@ -3907,4 +3881,28 @@ private struct CoveredListFreeze<Content: View>: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool { !lhs.isShown && !rhs.isShown && lhs.revision == rhs.revision }
 
     var body: some View { content() }
+}
+
+/// iOS's notification question, once per phone: asked by Chats, and by a wallet-only account's tabs, which have no Chats
+/// (audit 2026-12-16 WO-1: it was never asked there, so nothing about a vault or a payment could show).
+@MainActor
+enum NotificationPermissionPrompt {
+    static func askIfNeeded(_ settingsViewModel: SettingsViewModel) {
+        guard !settingsViewModel.settings.notificationPermissionRequested else { return }
+        // Mark as requested (will save even if user doesn't respond)
+        settingsViewModel.settings.notificationPermissionRequested = true
+        settingsViewModel.saveSettings()
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            DispatchQueue.main.async {
+                if !granted {
+                    // User denied - disable notifications in settings
+                    settingsViewModel.settings.notificationsEnabled = false
+                    settingsViewModel.saveSettings()
+                }
+                AppLog.log("[Notifications] Permission %@", granted ? "granted" : "denied")
+                // Push registration has been waiting on this answer, whichever it was.
+                PushNotificationManager.shared.permissionPromptFinished()
+            }
+        }
+    }
 }

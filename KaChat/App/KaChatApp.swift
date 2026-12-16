@@ -47,6 +47,7 @@ struct KaChatApp: App {
         InviteSelfTest.runIfAsked()
         GiftRequestSelfTest.runIfAsked()
         WaitingPeriodSelfTest.runIfAsked()
+        InheritanceSelfTest.runIfAsked()
         MultiSendSelfTest.runIfAsked()
         #endif
         // Warm up audio session and crypto on background thread to avoid first-interaction lag
@@ -461,6 +462,12 @@ struct KaChatApp: App {
         // the whole queue also covers shares from earlier failed app-open attempts.
         let shares = SharedDataManager.getOutboundShares().sorted { $0.createdAtMs < $1.createdAtMs }
         guard !shares.isEmpty else { return }
+        // a wallet-only account has no chats: said, never taken for sent (audit 2026-12-16 WO-3)
+        if WalletOnly.isOn {
+            shares.forEach { SharedDataManager.removeOutboundShare(id: $0.id) }
+            AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
+            return
+        }
 
         for share in shares {
             let cleanedText = share.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -908,6 +915,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                     kind: KaPostsBannerLedger.kind(pushKind: userInfo["kaposts_kind"] as? String, body: body)
                 )
                 if !KaPostsBannerLedger.claim(key) { return [] }
+                // a tip's payment push is the same notice, under the same id (audit 2026-12-16 T3)
+                if (userInfo["kaposts_kind"] as? String) == "tip", !InAppBanner.claim(notification.request.identifier) { return [] }
             }
         } else if threadId.hasPrefix("broadcast:") {
             // No banner for the room you are reading.
@@ -1268,6 +1277,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
         // A send on hold that can leave, or one nobody started here: Wallet > Covenants (pending first, so a
         // cold start opens it once the tabs mount).
+        // an inheritance vault about to end, or one that can be claimed
+        if threadIdentifier == InheritanceManager.threadId {
+            InheritanceRoute.open()
+            completionHandler()
+            return
+        }
         if threadIdentifier == WaitingPeriodManager.threadId {
             Covenants.open()
             completionHandler()
@@ -1517,13 +1532,6 @@ enum TokenRoute {
     static var pending: String?
 }
 
-/// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
-/// the tab opens it once it shows.
-/// Gift Requests asked for (a request's notification) before Wallet was there to open it.
-enum GiftRequestRoute {
-    static var pending = false
-}
-
 /// Kaspa Gifts asked for (a gift or invite opened): Wallet > Covenants > Kaspa Gifts, opened once Covenants shows
 /// (audit 2026-12-07-2 L14: it was pushed on Wallet, which no longer links to it).
 enum GiftsRoute {
@@ -1688,6 +1696,8 @@ enum Covenants {
     }
 }
 
+/// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
+/// the tab opens it once it shows.
 enum InsideTabRoute {
     static var pending: AppTab?
 }
@@ -1815,7 +1825,6 @@ enum PendingRoutes {
         KaPostsDeepLink.clearPending()
         NotificationsRoute.pending = false
         GiftsRoute.pending = false
-        GiftRequestRoute.pending = false
         InvitesRoute.pending = false
         InsideTabRoute.pending = nil
         GiftLinkWatch.stopFollowing()
@@ -2127,6 +2136,14 @@ enum KaChatLinkRouter {
 
     @MainActor
     static func open(_ link: KaChatInternalLink, fromChat: Bool = false) {
+        // a wallet-only account opens what's about money, and says so for the rest (signed out, the link waits as ever)
+        if WalletOnly.isOn, WalletManager.shared.currentWallet != nil {
+            switch link {
+            case .profile, .kaPost, .publicChatRoom, .giftAsk: return refuseOnWalletOnly()
+            case .hubSection(let tab) where tab.onWalletOnly == nil: return refuseOnWalletOnly()
+            default: break
+            }
+        }
         switch link {
         case .profile(let address):
             openProfile(address: address)
@@ -2150,6 +2167,11 @@ enum KaChatLinkRouter {
         case .giftAsk(let link):
             KaspaGiftLinkRouter.shared.pending = .ask(link)
         }
+    }
+
+    @MainActor
+    private static func refuseOnWalletOnly() {
+        AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
     }
 
     /// A payment request, from a chat or anywhere else, is paid right here (since 2026-11-21: KaPay
@@ -2180,6 +2202,7 @@ enum KaChatLinkRouter {
     /// takes. Your own address has no chat with itself, so it shows your User Info instead.
     @MainActor
     static func openChat(address: String) {
+        guard !WalletOnly.isOn else { return refuseOnWalletOnly() }
         let normalized = address.lowercased()
         guard KaspaAddress.isValidOnActiveNetwork(normalized) else { return }
         guard normalized != WalletManager.shared.currentWallet?.publicAddress.lowercased() else {
@@ -2390,8 +2413,6 @@ extension Notification.Name {
     static let openChat = Notification.Name("openChat")
     /// A wallet receipt was tapped: the Wallet tab.
     static let openProfile = Notification.Name("openProfile")
-    /// Wallet > Gift Requests (`GiftRequestRoute`).
-    static let openGiftRequests = Notification.Name("openGiftRequests")
     /// Wallet > Covenants > Kaspa Gifts (`GiftsRoute`).
     static let openGifts = Notification.Name("openGifts")
     static let openInvites = Notification.Name("openInvites")

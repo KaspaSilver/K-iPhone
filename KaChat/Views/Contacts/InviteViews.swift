@@ -545,7 +545,10 @@ struct InviteOpenView: View {
                 let isBusy = isBusy || isOpening
                 SendContinueButton(title: isBusy ? "Opening…" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) }, action: open)
             } else if isOurs {
-                if onDone != nil {
+                if WalletOnly.isOn {
+                    // no chats to say it in
+                    SendContinueButton(title: "Done", isEnabled: true) { onDone != nil ? close(leftUnopened: false) : dismiss() }
+                } else if onDone != nil {
                     // in the guide: a chat can't open over it, so Say Hi opens it once the guide is done (audit 2026-12-05-2 M14)
                     SendContinueButton(title: "Done", isEnabled: true, secondaryTitle: "Say Hi", secondaryIcon: "bubble.left.fill",
                                        onSecondary: {

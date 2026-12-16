@@ -290,7 +290,7 @@ struct CreatePaymentRequestView: View {
                             .foregroundColor(.secondary)
                     }
                     Text(payeeAddress == chattingAddress
-                         ? "The payment lands in your chat with whoever pays, with the memo."
+                         ? accountWord("The payment lands in your chat with whoever pays, with the memo.")
                          : "The memo shows to whoever pays, but doesn't travel with the payment.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -314,7 +314,7 @@ struct CreatePaymentRequestView: View {
                     .buttonStyle(.plain)
                     .disabled(!canMake || isWorking)
 
-                    Text("Anyone who opens it in K gets Send Kaspa with this filled in, and sees it was made by your chatting address (signed with its key).")
+                    Text(accountWord("Anyone who opens it in K gets Send Kaspa with this filled in, and sees it was made by your chatting address (signed with its key)."))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
@@ -683,13 +683,13 @@ struct OwnPaymentRequestView: View {
                     .padding(.top, 8)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(request.toChattingAddress ? "Paid to your chatting address" : "Paid to your spending address")
+                        Text(request.toChattingAddress ? accountWord("Paid to your chatting address") : "Paid to your spending address")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.accentColor)
                             .textCase(.uppercase)
                         AddressResolutionCard(address: request.address)
                         Text(request.toChattingAddress
-                             ? "The payment lands in your chat with whoever pays, with the memo."
+                             ? accountWord("The payment lands in your chat with whoever pays, with the memo.")
                              : "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment.")
                             .font(.footnote)
                             .foregroundColor(.secondary)

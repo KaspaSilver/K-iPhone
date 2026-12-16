@@ -963,6 +963,12 @@ final class ColdStorageManager: ObservableObject {
         saveUtxoLabels(labels, address: address)
     }
 
+    /// An account's first 300 addresses, or as many as it has, off the main thread (`InheritanceManager` looks for what's left
+    /// to one: an address given to somebody was often never used, so K added again wouldn't list it; audit 2026-12-16 I9).
+    func addressList(of account: ColdStorageAccount, network: NetworkType) async -> [String] {
+        await ColdStorageAddressCache.shared.addressesInBackground(kpub: account.kpubString, network: network, indices: 0..<UInt32(max(299, account.maxAddressIndex) + 1), stopOnFailure: false).map(\.1)
+    }
+
     func loadUtxoLabels(address: String) -> [String: String] {
         guard let data = UserDefaults.standard.data(forKey: utxoLabelsKey(for: address)),
               let decoded = try? JSONDecoder().decode([String: String].self, from: data) else {

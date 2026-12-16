@@ -1,0 +1,38 @@
+// K: what tells the one an inheritance vault is left to that it's there (inheritance.sil; owner, 2026-12-16: on the Kaspa
+// network itself, nothing handed over).
+//
+// The only thing in this script is the Trusted Address, so whoever has that address knows this one's, on any full node. Eight
+// coins are left on it, three bytes in each one's amount: the vaults' `seal`, from which their own addresses follow. They come
+// in two transactions of four outputs, in order.
+//
+// `take` gives them back to who left them, and nobody else: all eight at once, read back from their own amounts, and whoever
+// takes them shows what the seal is the hash of and signs with the backup key in it. Four coins of one transaction are twelve
+// bytes of it, so nobody can make a seal of their own that fits somebody else's coins. No coins of anyone's can stop it: each
+// pair of transactions stands alone.
+
+pragma silverscript ^0.1.0;
+
+contract InheritanceBeacon(byte[] trusted) {
+    int constant PARTS = 8;
+    // what a part holds beside its three bytes, in sompi
+    int constant BASE = 45000000;
+
+    entry take(pubkey owner, pubkey backupKey, byte[] reset, sig backupSig) {
+        require(checkSig(backupSig, backupKey));
+        require(trusted.length > 0);
+        byte[] said = byte[](0x);
+        for (i, 0, PARTS, PARTS) {
+            require(tx.inputs[i].scriptPubKey == this.activeScriptPubKey);
+            int part = tx.inputs[i].value - BASE;
+            require(part >= 0);
+            require(part < 16777216);
+            said = said + byte[]((part + 16777216) as byte[4]).slice(0, 3);
+        }
+        for (i, 1, 4, 3) {
+            require(tx.inputs[i].outpointTxId == tx.inputs[0].outpointTxId);
+            require(tx.inputs[i + 4].outpointTxId == tx.inputs[4].outpointTxId);
+        }
+        byte[32] hidden = blake2b(byte[](backupKey));
+        require(byte[](blake2b(byte[](owner) + byte[](hidden) + reset)).slice(0, 24) == said);
+    }
+}

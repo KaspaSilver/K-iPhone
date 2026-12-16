@@ -22,10 +22,13 @@ final class VaultRun: ObservableObject {
     @Published private(set) var error: String?
     /// What else to say once it's over.
     @Published private(set) var outcome: String?
+    /// One got no answer: it may have gone.
+    @Published private(set) var isUnsure = false
 
     func reset(_ plan: VaultPlan) {
         states = Array(repeating: .waiting, count: plan.steps.count)
         error = nil
+        isUnsure = false
     }
 
     func state(_ index: Int) -> State { states.indices.contains(index) ? states[index] : .waiting }
@@ -37,6 +40,14 @@ final class VaultRun: ObservableObject {
         let manager = WaitingPeriodManager.shared
         manager.beginAction()
         Task {
+            // a lock or a moment away halfway leaves payments half made (audit 2026-12-16 VA-4)
+            let background = MediaPartsBackgroundTask(name: "vault-action")
+            let idleBefore = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+            defer {
+                UIApplication.shared.isIdleTimerDisabled = idleBefore
+                background.end()
+            }
             do { try await plan.recheck?() } catch {
                 self.error = UserFacingError.message(for: error)
                 manager.endAction()
@@ -44,17 +55,20 @@ final class VaultRun: ObservableObject {
                 return
             }
             var sent = 0
-            if plan.steps.isEmpty { plan.onFirst?() }
+            // before anything goes, so what stops halfway is known
+            plan.onFirst?()
+            if plan.steps.isEmpty { plan.afterFirst?() }
             for (index, step) in plan.steps.enumerated() {
                 states[index] = .working
                 do {
                     try await SendFailureSimulation.failIfEnabled()
                     let txId = try await step.send()
                     states[index] = .sent(txId)
-                    if sent == 0 { plan.onFirst?() }
+                    if sent == 0 { plan.afterFirst?() }
                     sent += 1
                 } catch {
                     let message = error is SendOutcomeUnknownError ? SendOutcomeUnknownError.message : UserFacingError.message(for: error)
+                    if error is SendOutcomeUnknownError { isUnsure = true }
                     states[index] = .failed(message)
                     self.error = message
                     if plan.isChained { break }
@@ -91,6 +105,8 @@ struct VaultActionView: View {
     @State private var isPlanning = false
     /// Something may have gone out: the payer stays, so a payment whose answer was lost is never made twice from two addresses.
     @State private var tried = false
+    /// One of the account's addresses paid, or may have: Back would let another pay a second time (audit 2026-12-16 VA-16).
+    @State private var payerTried = false
     @ObservedObject private var priceModel = KasPriceModel.shared
 
     var body: some View {
@@ -99,7 +115,7 @@ struct VaultActionView: View {
                 review(plan)
             } else {
                 VStack(spacing: 0) {
-                    SendStepHeader(titleText: Text("Review"), onBack: onBack, onCancel: onCancel)
+                    SendStepHeader(titleText: Text("Review"), onBack: payerTried ? nil : onBack, onCancel: onCancel)
                     VStack(spacing: 14) {
                         if let problem {
                             Image(systemName: "exclamationmark.triangle.fill").font(.title).foregroundColor(.orange)
@@ -149,7 +165,7 @@ struct VaultActionView: View {
         SwipeUpToSendScrollView(
             screenTitle: "Review",
             onCancel: onCancel,
-            onBack: onBack,
+            onBack: payerTried ? nil : onBack,
             title: plan.steps.isEmpty ? "Swipe up to Confirm" : "Swipe up to Send",
             isBusy: run.isBusy,
             isEnabled: !isPlanning && problem == nil,
@@ -164,7 +180,11 @@ struct VaultActionView: View {
             // a try that failed is worked out again: what did go isn't sent twice
             onReturn: { Task { await work() } },
             onDone: { onDone(plan, run.allSent) },
-            action: { tried = true; run.start(plan) }
+            action: {
+                tried = true
+                if plan.fromCanChange { payerTried = true }
+                run.start(plan)
+            }
         ) {
             VStack(spacing: 18) {
                 VStack(spacing: 6) {
@@ -218,7 +238,8 @@ struct VaultActionView: View {
                         }
                         if let through = plan.through {
                             Divider()
-                            party("Through", .init(name: AppLocalization.string("A temporary address made from your account's words"), address: through, icon: "arrow.triangle.branch"))
+                            party("Through", .init(name: AppLocalization.string("A temporary address made from your account's words"), address: through, icon: "arrow.triangle.branch",
+                                                   detail: AppLocalization.string("Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault.")))
                         }
                         Divider()
                         row("Network Fee", amount(plan.fee))
@@ -266,7 +287,8 @@ struct VaultActionView: View {
     private func outcome(_ plan: VaultPlan) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if !plan.steps.isEmpty { VaultStepsList(plan: plan, run: run) }
-            if !run.allSent {
+            // with no answer, what went isn't known: its line says so (audit 2026-12-16 VA-15)
+            if !run.allSent, !run.isUnsure {
                 Text("Some transactions didn't go out. What didn't go is still where it was.")
                     .font(.footnote)
                     .foregroundColor(.orange)
@@ -318,6 +340,12 @@ struct VaultActionView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let address = party.address { SendReviewAddress(address: address) }
+                if let detail = party.detail {
+                    Text(verbatim: detail)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -491,8 +519,31 @@ struct VaultPhraseActionView: View {
 /// The vault backup (owner, 2026-12-15): the Kaspa kept on chain so the account's words restore the vaults, what each coin is
 /// for, and every address it's on, opening in the explorer.
 struct VaultBackupView: View {
-    @ObservedObject private var manager = WaitingPeriodManager.shared
-    @State private var entries: [WaitingPeriodManager.BackupEntry]?
+    var body: some View {
+        VaultBackupList(note: "This is your Kaspa, paid when you made your vaults. It lets your account's words alone restore them on any phone. A vault's coin comes back when you delete that vault, and the rest when you reset.") {
+            await WaitingPeriodManager.shared.backupEntries()?.map { entry in
+                .init(id: entry.id, icon: entry.vault == nil ? "key.fill" : "lock.shield.fill",
+                      title: entry.vault.map { WaitingPeriodText.title($0.wait) } ?? AppLocalization.string("Recovery Phrase and Trusted Address"),
+                      detail: entry.vault == nil ? "Only their public part, scrambled with your account's words." : nil, coins: entry.coins)
+            }
+        }
+    }
+}
+
+/// What a kind of vault keeps on chain: how much in all, what each part is for, and its addresses (Timed and Inheritance Vaults').
+struct VaultBackupList: View {
+    struct Line: Identifiable {
+        let id: String
+        let icon: String
+        let title: String
+        let detail: LocalizedStringKey?
+        let coins: [(address: String, sompi: UInt64)]
+        var sompi: UInt64 { coins.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) } }
+    }
+    let note: LocalizedStringKey
+    /// Nil when no node answered.
+    let read: () async -> [Line]?
+    @State private var entries: [Line]?
     @State private var failed = false
     @State private var opened: Set<String> = []
 
@@ -507,7 +558,7 @@ struct VaultBackupView: View {
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
-                        Text("This is your Kaspa, paid when you made your vaults. It lets your account's words alone restore them on any phone. A vault's coin comes back when you delete that vault, and the rest when you reset.")
+                        Text(note)
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -547,22 +598,20 @@ struct VaultBackupView: View {
 
     private func load() async {
         failed = false
-        if let read = await manager.backupEntries() { entries = read } else { failed = entries == nil }
+        if let found = await read() { entries = found } else { failed = entries == nil }
     }
 
-    private func card(_ entry: WaitingPeriodManager.BackupEntry) -> some View {
+    private func card(_ entry: Line) -> some View {
         let isOpen = entry.coins.count == 1 || opened.contains(entry.id)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: entry.vault == nil ? "key.fill" : "lock.shield.fill")
+                Image(systemName: entry.icon)
                     .foregroundColor(.accentColor)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 3) {
-                    if let vault = entry.vault {
-                        Text(verbatim: WaitingPeriodText.title(vault.wait)).font(.headline)
-                    } else {
-                        Text("Recovery Phrase and Trusted Address").font(.headline).fixedSize(horizontal: false, vertical: true)
-                        Text("Only their public part, scrambled with your account's words.")
+                    Text(verbatim: entry.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    if let detail = entry.detail {
+                        Text(detail)
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -614,8 +663,38 @@ struct VaultBackupView: View {
     }
 }
 
+/// The way to it on a details screen.
+struct VaultBackupLink<Destination: View>: View {
+    let detail: LocalizedStringKey
+    @ViewBuilder let destination: () -> Destination
+
+    var body: some View {
+        NavigationLink(destination: destination) {
+            HStack(spacing: 12) {
+                Image(systemName: "externaldrive.fill.badge.checkmark").foregroundColor(.accentColor)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Vault Backup").font(.headline).foregroundColor(.primary)
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.forward").font(.caption).foregroundColor(.secondary)
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(sendKaspaGlass(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Part of the backup isn't on chain (`needsBackup`): said, with a way to send it again, never paid for by itself.
 struct VaultBackupCard: View {
+    /// None of it is there any more: reset on another phone, or spent. Its button resets here too (audit 2026-12-16 VA-3).
+    var isGone = false
     let onTap: () -> Void
 
     var body: some View {
@@ -624,12 +703,13 @@ struct VaultBackupCard: View {
                 .foregroundColor(.orange)
                 .font(.title3)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Not Restorable Yet").font(.headline)
-                Text("Part of your vaults' backup isn't on chain, so your account's words alone wouldn't bring them all back.")
+                Text(isGone ? "Your Vaults' Backup Is Gone" : "Not Restorable Yet").font(.headline)
+                Text(isGone ? "If you reset your vaults on another phone, reset them here too. Don't put more Kaspa in them."
+                     : "Part of your vaults' backup isn't on chain, so your account's words alone wouldn't bring them all back.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Back Up Again") {
+                Button(isGone ? "Reset Timed Vaults" : "Back Up Again") {
                     Haptics.impact(.light)
                     onTap()
                 }
@@ -710,7 +790,7 @@ struct VaultResetView: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(sendKaspaGlass(cornerRadius: 18))
-                    warning
+                    VaultLossWarning(showsTick: isClear, understands: $understands)
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
@@ -731,47 +811,6 @@ struct VaultResetView: View {
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }
-    }
-
-    /// What it costs, impossible to miss, and a yes to it (owner, 2026-12-16).
-    private var warning: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.red).frame(width: 24)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("You Can't Recover These Vaults After This").font(.headline)
-                    Text("K and your account's words can't find them again. Kaspa sent to one of their addresses later can be lost for good.")
-                        .font(.subheadline)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            if isClear {
-                Divider()
-                Button {
-                    Haptics.impact(.light)
-                    understands.toggle()
-                } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: understands ? "checkmark.square.fill" : "square")
-                            .font(.title3)
-                            .foregroundColor(understands ? .red : .secondary)
-                            .frame(width: 24)
-                        Text("I understand that I can't recover these vaults.")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.primary)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(understands ? .isSelected : [])
-            }
-        }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.red.opacity(0.14)))
     }
 
     private func row(_ place: WaitingPeriodManager.ResetPlace) -> some View {
@@ -834,5 +873,102 @@ struct VaultResetView: View {
                 .padding(.bottom, 8)
         }
         .background(Color(.systemBackground).ignoresSafeArea())
+    }
+}
+
+/// What a reset costs, impossible to miss, and a yes to it (owner, 2026-12-16): Timed Vaults' and Inheritance's.
+struct VaultLossWarning: View {
+    /// Only once everything is empty.
+    let showsTick: Bool
+    @Binding var understands: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.red).frame(width: 24)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("You Can't Recover These Vaults After This").font(.headline)
+                    Text("K and your account's words can't find them again. Kaspa sent to one of their addresses later can be lost for good.")
+                        .font(.subheadline)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            if showsTick {
+                Divider()
+                Button {
+                    Haptics.impact(.light)
+                    understands.toggle()
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: understands ? "checkmark.square.fill" : "square")
+                            .font(.title3)
+                            .foregroundColor(understands ? .red : .secondary)
+                            .frame(width: 24)
+                        Text("I understand that I can't recover these vaults.")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(understands ? .isSelected : [])
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color.red.opacity(0.14)))
+    }
+}
+
+/// Scan for Past Vaults (owner, 2026-12-16), under Create: the account's vaults looked for on chain now. Found, they're simply
+/// there; else it says so. `isLooking`: K is at it by itself, as it does on a phone with none.
+struct VaultScanButton: View {
+    let isLooking: Bool
+    let scan: () async throws -> Bool
+    let onResult: (String) -> Void
+    @State private var isScanning = false
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            isScanning = true
+            Task {
+                defer { isScanning = false }
+                do {
+                    if try await scan() { Haptics.success() } else { onResult(AppLocalization.string("This account has no past vaults on the Kaspa network.")) }
+                } catch { onResult(UserFacingError.message(for: error)) }
+            }
+        } label: {
+            VaultSecondaryLabel(title: isScanning || isLooking ? "Scanning…" : "Scan for Past Vaults", icon: isScanning || isLooking ? nil : "arrow.clockwise")
+        }
+        .buttonStyle(.plain)
+        .disabled(isScanning)
+    }
+}
+
+/// A quieter button under the main one.
+struct VaultSecondaryLabel: View {
+    let title: LocalizedStringKey
+    /// Nil: a spinner.
+    let icon: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon { Image(systemName: icon) } else { ProgressView() }
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .font(.headline)
+        .foregroundColor(.accentColor)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 50)
+        .background(Capsule().fill(.regularMaterial))
+        .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+        .contentShape(Capsule())
     }
 }

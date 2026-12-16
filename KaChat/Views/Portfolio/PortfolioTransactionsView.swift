@@ -599,10 +599,7 @@ private struct AddPortfolioAddressSheet: View {
     @State private var isResolvingKNS = false
     @State private var resolvedAddress: String?
     @State private var resolvedDomain: String?
-    /// Every service's answer for a typed name and the one in use (`OtherDomainsDropdown`).
-    @State private var nameResolutions: [NameResolution] = []
     @State private var notFoundText = ""
-    @State private var selectedTLD: NameServiceTLD?
     @State private var knsNotFound = false
 
     private var trimmedInput: String {
@@ -676,7 +673,7 @@ private struct AddPortfolioAddressSheet: View {
                                 Haptics.selection()
                                 addressText = chattingAddress
                             } label: {
-                                Label("Use My Chatting Address", systemImage: "bubble.left.and.bubble.right")
+                                Label(accountWord("Use My Chatting Address"), systemImage: "bubble.left.and.bubble.right")
                             }
                         }
                     } footer: {
@@ -766,8 +763,6 @@ private struct AddPortfolioAddressSheet: View {
         resolvedDomain = nil
         knsNotFound = false
         isResolvingKNS = false
-        nameResolutions = []
-        selectedTLD = nil
 
         guard !trimmed.isEmpty else { return }
         if trimmed.hasPrefix("kaspa:") || trimmed.hasPrefix("kaspatest:") { return }
@@ -794,11 +789,9 @@ private struct AddPortfolioAddressSheet: View {
                 // Input may have moved on while the lookup was in flight — a stale answer
                 // must not overwrite the state for what's in the field now.
                 guard addressText.trimmingCharacters(in: .whitespacesAndNewlines) == domain else { return }
-                nameResolutions = results
                 if let resolution, let address = resolution.address {
                     resolvedAddress = address
                     resolvedDomain = resolution.display
-                    selectedTLD = resolution.tld
                     knsNotFound = false
                 } else {
                     resolvedAddress = nil

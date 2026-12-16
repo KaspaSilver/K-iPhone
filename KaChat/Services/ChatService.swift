@@ -9,22 +9,6 @@ enum RpcConnectionStatus {
     case connected      // UTXO subscription confirmed (green)
     case connecting     // Connection is being established (orange)
     case disconnected   // Not connected (red)
-
-    var color: String {
-        switch self {
-        case .connected: return "green"
-        case .connecting: return "orange"
-        case .disconnected: return "red"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .connected: return "Connected"
-        case .connecting: return "Connecting"
-        case .disconnected: return "Disconnected"
-        }
-    }
 }
 
 enum CatchUpSyncTrigger: String {
@@ -75,7 +59,6 @@ final class ChatService: ObservableObject {
         }
     }
     @Published var isLoading = false
-    @Published var error: KasiaError?
     @Published var declinedContacts: Set<String> = []
     /// Message Requests state per wallet (`ChatRequestState`), loaded on first use - see the
     /// Message Requests section of ChatService+Conversations.swift.
@@ -222,7 +205,6 @@ final class ChatService: ObservableObject {
         case queued
         case submitting
         case submitted
-        case failed
     }
 
     struct OutgoingTxAttempt {

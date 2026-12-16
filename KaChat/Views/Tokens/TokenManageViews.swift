@@ -294,7 +294,7 @@ struct TokenManageView: View {
             ownsUsername: false,
             quantum: nil,
             nameAccessory: {
-                if holding.isChatting {
+                if holding.isChatting, !WalletOnly.isOn {
                     Image(systemName: "bubble.left.and.bubble.right.fill")
                         .font(.caption)
                         .foregroundColor(.accentColor)
@@ -341,7 +341,7 @@ struct TokenManageView: View {
         var items: [FloatingActionMenu.Item] = []
         // as Kaspa's Manage Addresses: this address's kUSDT, the Chatting Address filled in
         if !holding.isChatting, holding.units > 0 {
-            items.append(.init(title: "Send to Chatting Address", hint: "Moves kUSDT from this address to your Chatting Address.",
+            items.append(.init(title: WalletOnly.word("Send to Chatting Address"), hint: WalletOnly.word("Moves kUSDT from this address to your Chatting Address."),
                                icon: "arrow.up.circle", showsHint: true) {
                 sendToChattingTarget = holding
             })
@@ -618,7 +618,7 @@ struct TokenAddressVisibilityView: View {
                     Text(verbatim: "#0")
                         .font(.subheadline.weight(.bold))
                         .monospacedDigit()
-                    Text("Chatting Address")
+                    Text(accountWord("Chatting Address"))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)

@@ -11,9 +11,6 @@ struct PublicChatChannelView: View {
 
     @EnvironmentObject var publicChatService: PublicChatService
     @EnvironmentObject var contactsManager: ContactsManager
-    /// Not observed: the room only ever calls into it (opening a 1:1 chat). As an
-    /// @EnvironmentObject every 1:1 sync, fetch state and conversation publish re-rendered it.
-    private var chatService: ChatService { ChatService.shared }
     @EnvironmentObject var walletManager: WalletManager
     /// The funding card's Buy Kaspa flow is open: the card stays until it closes.
     @ObservedObject private var buyKaspaFlow = BuyKaspaFlowPresence.shared

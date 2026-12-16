@@ -48,7 +48,6 @@ private final class AppSettingsCache: @unchecked Sendable {
     /// Bumped by `invalidate`, so a load that read the defaults before a save can't store its old copy
     /// after the save cleared the cache (audit 2026-12-10-4 M2).
     private var generation = 0
-    func get() -> AppSettings? { lock.lock(); defer { lock.unlock() }; return cached }
     /// The cached copy, or the generation a fresh read must still match when it stores its result.
     func getOrGeneration() -> (AppSettings?, Int) {
         lock.lock(); defer { lock.unlock() }

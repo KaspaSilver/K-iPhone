@@ -138,7 +138,10 @@ struct ChattingAddressCandidate: Identifiable, Equatable {
 final class WalletManager: ObservableObject {
     static let shared = WalletManager()
 
-    @Published var currentWallet: Wallet?
+    @Published var currentWallet: Wallet? {
+        // which kind of account it is, known before anything hears of it
+        willSet { WalletOnly.activate(newValue?.publicAddress) }
+    }
     @Published var isLoading = true
     /// True while `switchToSavedAccount` runs: it logs out, then signs in, and between the two
     /// the sign-in screen flashed up for a moment (owner, 2026-11-25: "it should be a seamless
@@ -149,7 +152,6 @@ final class WalletManager: ObservableObject {
     /// When `refreshBalance` last finished for which address, so the half-dozen callers that
     /// fire together on a tab switch share one network round trip.
     private var lastBalanceRefresh: (address: String, at: Date, total: UInt64)?
-    @Published private(set) var hasStoredWallet = false
     /// The stored wallet whose keys this device does not hold - see `WalletRecoveryView`. Set
     /// only when both the private key and the seed were looked up and found absent, never on
     /// a lookup that merely failed.
@@ -221,7 +223,6 @@ final class WalletManager: ObservableObject {
         ChatListSnapshotStore.removePlaintextSnapshots()
         LaunchTrace.mark("UserDefaults trimmed")
         savedAccounts = loadSavedAccountsFromStorage()
-        hasStoredWallet = !savedAccounts.isEmpty
         // a Secure Enclave decrypt on the launch path, for a log line only (audit 2026-12-10-4 H1)
         #if DEBUG
         logPrivateKeyStorageStatus()
@@ -385,11 +386,11 @@ final class WalletManager: ObservableObject {
                 // Switch MessageStore to this wallet's store
                 await MessageStore.shared.setCurrentWallet(canonicalWallet.publicAddress)
                 LaunchTrace.mark("loadWallet: services switched")
-                GroupChatService.shared.setCurrentWallet(canonicalWallet.publicAddress)
-                PublicChatService.shared.setCurrentWallet(canonicalWallet.publicAddress)
+                GroupChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
+                PublicChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
                 setPortfolioAndColdStorageWallet(canonicalWallet.publicAddress)
-                KaPostsFollowStore.shared.setCurrentWallet(canonicalWallet.publicAddress)
-                KaPostsModerationStore.shared.setCurrentWallet(canonicalWallet.publicAddress)
+                KaPostsFollowStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
+                KaPostsModerationStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
                 // Discover group invites for THIS account right away - switching accounts in-app
                 // does not fire a scenePhase .active, so without this a group you were added to
                 // under this account would not appear until the app was backgrounded/foregrounded.
@@ -406,7 +407,6 @@ final class WalletManager: ObservableObject {
             }
 
             // No stored wallet - clear logout state and return to onboarding.
-            hasStoredWallet = !savedAccounts.isEmpty
             isLoggedOut = false
             currentWallet = nil
             UserDefaults.standard.removeObject(forKey: logoutFlagKey)
@@ -449,12 +449,12 @@ final class WalletManager: ObservableObject {
     /// BIP39 passphrase, derives keys and persists. Import and create both funnel through
     /// `importWallet`, so account setup is identical afterwards. Pass "" for no passphrase.
     @discardableResult
-    func commitCreatedWallet(seedPhrase: SeedPhrase, passphrase: String, alias: String) async throws -> Wallet {
+    func commitCreatedWallet(seedPhrase: SeedPhrase, passphrase: String, alias: String, kind: AccountKind = .social) async throws -> Wallet {
         let sp = SeedPhrase(words: seedPhrase.words, passphrase: passphrase.isEmpty ? nil : passphrase)
         // Nobody has seen these words yet: the backup banner stays until they're backed up.
         // Marked inside the import, before the keys are saved, so an app killed mid-create
         // can't leave an account that is never owed its backup.
-        let wallet = try await importWallet(from: sp, alias: alias, owesBackup: true)
+        let wallet = try await importWallet(from: sp, alias: alias, owesBackup: true, kind: kind)
         // new words: no gift or invite of theirs to look for, on either network (audit 2026-12-10-5 L3)
         for variant in Self.accountAddressVariants(wallet.publicAddress) {
             UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(variant))
@@ -468,10 +468,10 @@ final class WalletManager: ObservableObject {
     /// mount MainTabView - whose onAppear consumes this one-shot flag - before control returns
     /// here. The sync isn't held for the guide (owner, 2026-11-26): a new address has nothing on
     /// chain, so its first sync is quick, and it sets up live updates and push from the start.
-    func commitCreatedWalletForOnboarding(seedPhrase: SeedPhrase, passphrase: String) async throws {
+    func commitCreatedWalletForOnboarding(seedPhrase: SeedPhrase, passphrase: String, kind: AccountKind = .social) async throws {
         justCreatedNewWallet = true
         do {
-            _ = try await commitCreatedWallet(seedPhrase: seedPhrase, passphrase: passphrase, alias: nextDefaultAccountName())
+            _ = try await commitCreatedWallet(seedPhrase: seedPhrase, passphrase: passphrase, alias: nextDefaultAccountName(), kind: kind)
         } catch {
             justCreatedNewWallet = false
             throw error
@@ -499,9 +499,10 @@ final class WalletManager: ObservableObject {
     ///   (found by import's auto-detect, `findImportAccounts`). `.kaspaStandard` for every
     ///   create and for imports of KaChat/KasWare/Kaspium/Core CLI/OKX/Ledger seeds.
     ///   Persisted per derived address, exactly like the chatting index.
+    /// - Parameter kind: what the account is from now on (nil: as it was; a chatting-address switch).
     /// - Parameter owesBackup: a brand-new account made here (`commitCreatedWallet`): it is
     ///   marked as owing its backup before anything is saved.
-    func importWallet(from seedPhrase: SeedPhrase, alias: String = "My Account", chattingAddressIndex: Int = 0, family: WalletSourceFamily = .kaspaStandard, owesBackup: Bool = false) async throws -> Wallet {
+    func importWallet(from seedPhrase: SeedPhrase, alias: String = "My Account", chattingAddressIndex: Int = 0, family: WalletSourceFamily = .kaspaStandard, owesBackup: Bool = false, kind: AccountKind? = nil) async throws -> Wallet {
         // Validate BIP39 checksum to catch typos in seed phrases
         guard bip39.validateMnemonic(seedPhrase.phrase) else {
             throw KasiaError.invalidSeedPhrase
@@ -569,6 +570,7 @@ final class WalletManager: ObservableObject {
         }
         // The keys are on this phone now: a recovery screen left from before must not come back.
         walletNeedingKeyRecovery = nil
+        if let kind { WalletOnly.set(kind, for: publicAddress) }
 
         var updated = wallet
         if let cached = loadCachedBalance(for: wallet.publicAddress) {
@@ -584,11 +586,11 @@ final class WalletManager: ObservableObject {
         // Switch MessageStore to this wallet's store FIRST
         // This must happen before resetForNewWallet() to avoid clearing the wrong store
         await MessageStore.shared.setCurrentWallet(wallet.publicAddress)
-        GroupChatService.shared.setCurrentWallet(wallet.publicAddress)
-        PublicChatService.shared.setCurrentWallet(wallet.publicAddress)
+        GroupChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
+        PublicChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
         setPortfolioAndColdStorageWallet(wallet.publicAddress)
-        KaPostsFollowStore.shared.setCurrentWallet(wallet.publicAddress)
-        KaPostsModerationStore.shared.setCurrentWallet(wallet.publicAddress)
+        KaPostsFollowStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
+        KaPostsModerationStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
         // Discover group invites for this newly-activated account immediately (see the same
         // call in loadWallet) - an in-app account activation does not fire scenePhase .active.
         Task { await GroupChatService.shared.performCatchUpSync() }
@@ -635,7 +637,7 @@ final class WalletManager: ObservableObject {
     /// - Parameter passphrase: optional BIP39 passphrase the account was created with. Must match
     ///   exactly to restore the same account; a different (or empty) passphrase silently derives a
     ///   different, empty account. Pass "" for none.
-    func importWallet(from phrase: String, alias: String = "My Account", passphrase: String = "", chattingAddressIndex: Int = 0, family: WalletSourceFamily = .kaspaStandard) async throws -> Wallet {
+    func importWallet(from phrase: String, alias: String = "My Account", passphrase: String = "", chattingAddressIndex: Int = 0, family: WalletSourceFamily = .kaspaStandard, kind: AccountKind? = nil) async throws -> Wallet {
         // Debug: count words
         let words = phrase.lowercased()
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -645,7 +647,7 @@ final class WalletManager: ObservableObject {
         guard let seedPhrase = SeedPhrase(phrase: phrase, passphrase: passphrase.isEmpty ? nil : passphrase) else {
             throw KasiaError.seedPhraseParsingFailed(wordCount: words.count)
         }
-        let wallet = try await importWallet(from: seedPhrase, alias: alias, chattingAddressIndex: chattingAddressIndex, family: family)
+        let wallet = try await importWallet(from: seedPhrase, alias: alias, chattingAddressIndex: chattingAddressIndex, family: family, kind: kind)
         // whoever typed the words has them
         AccountBackupStatus.shared.markConfirmed(wallet.publicAddress)
         // A restored seed finds its spending addresses by itself - legacy and quantum, the same
@@ -864,12 +866,13 @@ final class WalletManager: ObservableObject {
                 } else {
                     // removing the other account's room file closed the rooms' store: this
                     // account's opens again
-                    PublicChatService.shared.setCurrentWallet(currentWallet?.publicAddress)
+                    PublicChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : currentWallet?.publicAddress)
                 }
                 AccountBackupStatus.shared.forget(account.publicAddress)
                 if let cached = cachedPrivateKey, Self.isSameAccount(cached.address, account.publicAddress) {
                     cachedPrivateKey = nil
                 }
+                for address in addressesHoldingLocalData(ofAccount: account.publicAddress) { WalletOnly.set(.social, for: address) }
                 removeDerivationRecords(forAccount: account.publicAddress)
                 removeSavedAccountFromStorage(account)
                 return
@@ -922,10 +925,13 @@ final class WalletManager: ObservableObject {
             return
         }
 
+        let itsAddresses = addressesHoldingLocalData(ofAccount: account.publicAddress)
         AccountBackupStatus.shared.forget(account.publicAddress)
         removeDerivationRecords(forAccount: account.publicAddress)
         removeSavedAccountFromStorage(account)
         currentWallet = nil
+        // only now: forgotten earlier, its tabs turned social under the delete (audit 2026-12-16 WO-7)
+        for address in itsAddresses { WalletOnly.set(.social, for: address) }
         cachedPrivateKey = nil
         lastBalanceRefresh = nil
         isLoggedOut = false
@@ -1028,9 +1034,12 @@ final class WalletManager: ObservableObject {
                 Self.resetCovenants()
                 WaitingPeriodManager.removeAllData(forWalletAddress: variant)
                 VaultRecovery.removeAllData(forWalletAddress: variant)
+                InheritanceManager.removeAllData(forWalletAddress: variant)
                 PortfolioLedgerStore.clearAllLocalData(walletAddress: variant.lowercased())
                 // Scheduled KaPosts: their signed transactions and text, and their reminders.
                 KaPostsScheduledStore.shared.removeAll(forWallet: variant)
+                // the saved answers of the Posts indexer (audit 2026-12-16 DC-1)
+                KaPostsPageCache.removeAll()
                 // .kachat: the claims in progress (`pending-<wallet>.json`), owned-name and
                 // market keys, the names notifier's record, its own profile copy.
                 KachatNamesActions.removeAllLocalData(forWallet: variant, addresses: spendingAddresses)
@@ -1505,7 +1514,6 @@ final class WalletManager: ObservableObject {
             savedAccounts.insert(summary, at: 0)
             persistSavedAccountsToStorage()
         }
-        hasStoredWallet = !savedAccounts.isEmpty
     }
 
     /// Renames a saved account entry (Onboarding's saved-accounts list). If this account
@@ -1553,7 +1561,6 @@ final class WalletManager: ObservableObject {
 
     private func removeSavedAccountFromStorage(_ account: SavedAccountSummary) {
         savedAccounts.removeAll { Self.isSameAccount($0.publicAddress, account.publicAddress) }
-        hasStoredWallet = !savedAccounts.isEmpty
         // entries this build can't read stay saved (audit 2026-12-10-3 M1)
         if savedAccounts.isEmpty && unreadableSavedAccounts.isEmpty {
             UserDefaults.standard.removeObject(forKey: savedAccountsKey)
@@ -1585,6 +1592,7 @@ final class WalletManager: ObservableObject {
         // the card buy's Ethereum address is the account's too (audit 2026-12-10)
         EthereumAccount.reset()
         WaitingPeriodManager.shared.reset()
+        InheritanceManager.shared.reset()
         KaspaGiftManager.shared.reset()
         InviteManager.shared.reset()
         GiftRequestManager.shared.reset()
@@ -1602,7 +1610,7 @@ final class WalletManager: ObservableObject {
         let center = UNUserNotificationCenter.current()
         center.removeAllDeliveredNotifications()
         // and a send on hold, which still leaves only once K is open (audit 2026-12-04 M2)
-        let keptPrefixes = ["kachat-reminder-", WaitingPeriodManager.reminderPrefix]
+        let keptPrefixes = ["kachat-reminder-", WaitingPeriodManager.reminderPrefix, InheritanceManager.reminderPrefix]
         center.getPendingNotificationRequests { requests in
             let ids = requests.map(\.identifier).filter { id in !keptPrefixes.contains { id.hasPrefix($0) } }
             guard !ids.isEmpty else { return }
@@ -2459,7 +2467,8 @@ final class WalletManager: ObservableObject {
         // source family (a Kaspanet Web seed keeps scanning/deriving on the 972 branch).
         let family = currentWalletSourceFamily
 
-        _ = try await importWallet(from: seedPhrase, alias: alias, chattingAddressIndex: index, family: family)
+        _ = try await importWallet(from: seedPhrase, alias: alias, chattingAddressIndex: index, family: family,
+                                   kind: previousAddress.map { WalletOnly.contains($0) ? .walletOnly : .social })
 
         // The old identity's saved-account entry and snapshot are stale the moment the switch
         // lands - the account IS the same seed, now living at the new address. Without this the
@@ -2467,7 +2476,6 @@ final class WalletManager: ObservableObject {
         if let previousAddress, let newAddress = currentWallet?.publicAddress, previousAddress != newAddress {
             AccountBackupStatus.shared.moveStatus(from: previousAddress, to: newAddress)
             savedAccounts.removeAll { $0.publicAddress == previousAddress }
-            hasStoredWallet = !savedAccounts.isEmpty
             persistSavedAccountsToStorage()
             movePreviousChattingAddresses(from: previousAddress, to: newAddress)
             GiftLinkWatch.moveOwners(from: previousAddress, to: newAddress)

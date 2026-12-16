@@ -92,6 +92,16 @@ extension ChatService {
                   String(txId.prefix(12)), addedDesc, removedDesc)
         }
 
+        // a wallet-only account: its addresses' news, and nothing of chats
+        if WalletOnly.isOn {
+            AddressActivityNotifier.shared.postUtxoActivityEvent(parsed: parsed, removedByTxId: removedByTxId)
+            AddressActivityNotifier.shared.handleLiveUtxoAdditions(parsed: parsed, removedByTxId: removedByTxId)
+            if (parsed.added + parsed.removed).contains(where: { $0.address == nil || $0.address == myAddress }) {
+                _ = try? await WalletManager.shared.refreshBalance(force: true)
+            }
+            return
+        }
+
         // Precompute txs that have both our output and a contact output but no spend info yet.
         var ambiguousDirectionTxIds = Set<String>()
         for (txId, addedAddresses) in addedByTxId {

@@ -82,7 +82,12 @@ enum VaultRecovery {
             return (nil, AppLocalization.string("That isn't a Kaspa address."))
         }
         let manager = WalletManager.shared
-        if WalletManager.accountAddressVariants(account).contains(where: { $0.lowercased() == typed }) || manager.isOwnHotAddress(typed) {
+        // the chatting addresses used before this one, and the vaults' own, are the words' too (audit 2026-12-16 S9)
+        let variants = WalletManager.accountAddressVariants(account)
+        let earlier = variants.flatMap { UserDefaults.standard.stringArray(forKey: "kachat_previous_chatting_addresses_\($0)") ?? [] }
+            .flatMap { WalletManager.accountAddressVariants($0) }
+        if (variants + earlier).contains(where: { $0.lowercased() == typed }) || manager.isOwnHotAddress(typed)
+            || WaitingPeriodManager.shared.isOwnPlace(typed, script: script) || InheritanceManager.shared.isVaultAddress(typed) {
             return (nil, AppLocalization.string("That's one of this account's addresses. Pick one this account's words can't reach, like your KasSigner's."))
         }
         return (script, nil)
@@ -91,15 +96,18 @@ enum VaultRecovery {
     // MARK: This account's
 
     /// Setups of contracts before 2026-12-16 (testnet only), never read: theirs aren't in K any more.
-    private static func oldKeys(_ account: String) -> [String] { ["kachat_vault_recovery_v3_", "kachat_vault_setups_v1_"].map { $0 + account.lowercased() } }
-    private static func setupsKey(_ account: String) -> String { "kachat_vault_setups_v2_\(account.lowercased())" }
-    private static func generationKey(_ account: String) -> String { "kachat_vault_generation_\(account.lowercased())" }
+    private static func oldKeys(_ account: String) -> [String] { ["kachat_vault_recovery_v3_", "kachat_vault_setups_v1_", "kachat_vault_setups_v2_", "kachat_vault_generation_"].map { $0 + account.lowercased() } }
+    private static func setupsKey(_ account: String) -> String { "kachat_vault_setups_v4_\(account.lowercased())" }
+    private static func generationKey(_ account: String) -> String { "kachat_vault_generation_v4_\(account.lowercased())" }
 
     /// The setup in use: 0 for the first.
     static func generation(account: String) -> Int { UserDefaults.standard.integer(forKey: generationKey(account)) }
+    /// One past the last when every setup was used: never the last again, whose coins are still coming back (audit 2026-12-16 VA-11).
     static func setGeneration(_ value: Int, account: String) {
-        UserDefaults.standard.set(min(max(0, value), VaultData.generations - 1), forKey: generationKey(account))
+        UserDefaults.standard.set(min(max(0, value), VaultData.generations), forKey: generationKey(account))
     }
+    /// Whether this phone knows how far the account's setups had got.
+    static func hasGeneration(account: String) -> Bool { UserDefaults.standard.object(forKey: generationKey(account)) != nil }
 
     private static func parse(_ saved: String) -> Keys? {
         guard let data = Data(hexString: saved), data.count > 64 else { return nil }

@@ -266,6 +266,12 @@ struct DeleteAccountSheet: View {
 
                 if accountAddress != nil {
                     totalBalanceCard
+                    if let covenantsNote {
+                        Text(verbatim: covenantsNote)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.orange)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
                 if notBackedUp, let onBackUp {
@@ -304,6 +310,20 @@ struct DeleteAccountSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task(id: accountAddress) { await readBalance() }
+    }
+
+    /// The total above is the account's addresses: Kaspa in vaults and gifts isn't on them, and read as 0 KAS (audit
+    /// 2026-12-16 MON-2). Signed out, only that it has vaults is known.
+    private var covenantsNote: String? {
+        guard let accountAddress else { return nil }
+        guard WalletManager.shared.currentWallet.map({ WalletManager.isSameAccount($0.publicAddress, accountAddress) }) == true else {
+            return !VaultRecovery.setups(account: accountAddress).isEmpty || InheritanceManager.hasSavedVaults(forWalletAddress: accountAddress)
+                ? AppLocalization.string("This account has vaults. Kaspa in them isn't counted here: sign in to see it.") : nil
+        }
+        let held = WaitingPeriodManager.shared.totalSompi.addingSaturated(InheritanceManager.shared.totalSompi)
+            .addingSaturated(KaspaGiftManager.shared.lockedSompi)
+        guard held > 0 else { return nil }
+        return String(format: AppLocalization.string("Not counted here: %@ in Covenants."), locale: AppLocalization.locale, KaspaUnit.amount(held))
     }
 
     /// "Total Balance": what the account's chatting address and every spending address this phone derived for it hold.
@@ -2303,7 +2323,7 @@ struct StarterTipsPresenter: ViewModifier {
     }
 
     private func schedule(held: Bool) {
-        guard !held, !StarterTips.heldThisLaunch, task == nil else { return }
+        guard !held, !StarterTips.heldThisLaunch, !WalletOnly.isOn, task == nil else { return }
         // neither tip can come (shown today, turned off or settled): no task at all (B4). With no account loaded yet the
         // task looks again once it is.
         if WalletManager.shared.currentWallet != nil, !StarterTips.username.isDue(), !StarterTips.publicChats.isDue() { return }

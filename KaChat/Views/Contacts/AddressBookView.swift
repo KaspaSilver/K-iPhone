@@ -356,7 +356,7 @@ struct AddressBookEntryDetail: View {
                             Label("Send KAS", systemImage: "paperplane")
                         }
                         .disabled(walletManager.currentWallet == nil || otherNetwork != nil)
-                        if !isOwnAddress {
+                        if !isOwnAddress, !WalletOnly.isOn {
                             Button {
                                 openChat(with: entry.address)
                             } label: {
@@ -461,11 +461,9 @@ struct AddressBookEntryEditor: View {
     /// nil: keep what is saved; .some(image): use this photo; .some(nil): remove the photo.
     @State private var pendingPhoto: UIImage?? = nil
     @State private var pendingPhotoData: Data?
-    /// A typed domain: what it resolved to (.kachat first) and every service's answer.
+    /// What a typed username resolved to.
     @State private var resolvedAddress: String?
     @State private var resolvedName: String?
-    @State private var nameResolutions: [NameResolution] = []
-    @State private var selectedTLD: NameServiceTLD?
     @State private var isResolving = false
     @State private var lookupError: String?
     /// The address's own .kachat name, in full ("alice.kachat"), once looked up.
@@ -686,8 +684,6 @@ struct AddressBookEntryEditor: View {
         let typed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         resolvedAddress = nil
         resolvedName = nil
-        nameResolutions = []
-        selectedTLD = nil
         lookupError = nil
         isResolving = false
         guard !typed.isEmpty, NameServicesClient.looksLikeName(typed) else { return }
@@ -697,7 +693,6 @@ struct AddressBookEntryEditor: View {
             guard addressInput.trimmingCharacters(in: .whitespacesAndNewlines) == typed else { return }
             let results = await NameServicesClient.shared.resolveEverywhere(typed)
             guard addressInput.trimmingCharacters(in: .whitespacesAndNewlines) == typed else { return }
-            nameResolutions = results
             isResolving = false
             if let primary = NameServicesClient.primary(of: results, typed: typed) {
                 selectResolution(primary)
@@ -713,7 +708,6 @@ struct AddressBookEntryEditor: View {
         guard let address = resolution.address, KaspaAddress.isValidOnActiveNetwork(address) else { return }
         resolvedAddress = address
         resolvedName = resolution.display
-        selectedTLD = resolution.tld
         lookupError = nil
         // The name stays as typed: "Use Their Domain Name" offers the domain.
     }

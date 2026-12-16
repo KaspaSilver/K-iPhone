@@ -853,7 +853,7 @@ final class TokenWallet: ObservableObject {
                     // On the Chatting Address it may be a contact's Send Dollars whose chat notice
                     // comes a little after the coin: wait for it (up to `noticeWait`), so the
                     // chat's "Sent you 1.00 kUSDT" is the only ping (owner, 2026-11-22).
-                    if !filedByChat, holdingID == "chatting" {
+                    if !filedByChat, holdingID == "chatting", !WalletOnly.isOn {
                         let firstSeen = awaitingNotice[key] ?? Date()
                         awaitingNotice[key] = firstSeen
                         if Date().timeIntervalSince(firstSeen) < Self.noticeWait {

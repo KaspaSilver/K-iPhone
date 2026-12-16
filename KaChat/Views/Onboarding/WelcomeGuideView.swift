@@ -72,7 +72,16 @@ struct WelcomeGuideView: View {
     }
 
     /// The steps this run shows: the gift's only with a link.
-    private var order: [Step] { Step.allCases.filter { $0 != .gift || giftLink != nil } }
+    /// A wallet-only account's has nothing about messages or the address to chat from.
+    private var order: [Step] {
+        Step.allCases.filter { ($0 != .gift || giftLink != nil) && (!WalletOnly.isOn || $0.rawValue <= Step.gift.rawValue) }
+    }
+
+    /// The step after this one, or the end.
+    private func goOn(from current: Step) {
+        guard let at = order.firstIndex(of: current), at + 1 < order.count else { return finishGuide() }
+        withAnimation(.easeInOut(duration: 0.2)) { step = order[at + 1] }
+    }
 
     /// One step back.
     private func goBack() {
@@ -88,6 +97,8 @@ struct WelcomeGuideView: View {
     private func takeGiftLink(_ incoming: KaspaGiftLinkRouter.Link?? = nil) {
         guard isOnboardingRun, giftLink == nil, step.rawValue <= Step.currency.rawValue,
               let link = incoming ?? KaspaGiftLinkRouter.shared.pending else { return }
+        // asking for one is a chat: said once the guide is done (`KaspaGiftLinkPresenter`)
+        if WalletOnly.isOn, case .ask = link { return }
         giftLink = link
         // on the next turn: cleared inside `$pending`'s own send, the link was stored right after and showed again once
         // the guide was done (audit 2026-12-06 L14)
@@ -144,7 +155,7 @@ struct WelcomeGuideView: View {
             if let giftLink {
                 GiftOrInviteView(link: giftLink) { leftUnopened in
                     giftLeftUnopened = leftUnopened
-                    withAnimation(.easeInOut(duration: 0.2)) { step = .fees }
+                    goOn(from: .gift)
                 }
             }
 
@@ -342,7 +353,7 @@ struct WelcomeGuideView: View {
                 .padding(.vertical, 4)
             }
 
-            guideBottomBar { step = giftLink == nil ? .fees : .gift }
+            guideBottomBar(title: order.last == .currency ? "Finish" : "Next") { goOn(from: .currency) }
         }
     }
 

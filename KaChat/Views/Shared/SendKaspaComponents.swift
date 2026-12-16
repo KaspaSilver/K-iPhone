@@ -2396,12 +2396,12 @@ struct OwnAddressList: View {
         LazyVStack(alignment: .leading, spacing: 8) {
             if let picks { picksBar(picks) }
             if !excludeChatting, let chatting = WalletManager.shared.currentWallet, picks == nil || (chatting.balanceSompi ?? 0) > 0 {
-                sectionTitle("Chatting Address")
+                sectionTitle(WalletOnly.isOn ? "Addresses" : "Chatting Address")
                 row(title: AppLocalization.string("Chatting Address"), address: chatting.publicAddress,
                     balance: chatting.balanceSompi) { .chatting }
             }
             // no heading over nothing, when none of them holds Kaspa
-            if !onlyFunded || entries?.isEmpty != true {
+            if !WalletOnly.isOn, !onlyFunded || entries?.isEmpty != true {
                 sectionTitle("Spending Addresses")
                     .padding(.top, 8)
             }

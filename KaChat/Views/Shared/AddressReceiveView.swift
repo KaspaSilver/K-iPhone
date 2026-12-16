@@ -49,6 +49,37 @@ extension View {
     }
 }
 
+/// The QR codes drawn lately, so a receive screen that slides in has its own from the first frame.
+@MainActor
+enum ReceiveQRCache {
+    private static var images: [(address: String, image: UIImage)] = []
+
+    static func image(for address: String) -> UIImage? { images.first { $0.address == address }?.image }
+
+    static func store(_ image: UIImage, for address: String) {
+        images.removeAll { $0.address == address }
+        images.insert((address, image), at: 0)
+        if images.count > 6 { images.removeLast() }
+    }
+
+    /// Draws `address`'s code ahead, off the main thread.
+    static func prepare(_ address: String?) async {
+        guard let address, !address.isEmpty, image(for: address) == nil else { return }
+        if let drawn = await Task.detached(priority: .userInitiated, operation: {
+            AddressReceiveView<EmptyView, EmptyView>.qrImage(for: address)
+        }).value { store(drawn, for: address) }
+    }
+}
+
+extension View {
+    /// A screen that slides in moves as one piece: what lands on it meanwhile (an address, its QR code) rides along,
+    /// where each icon and text would otherwise travel to its place by itself.
+    @ViewBuilder
+    func movesAsOne() -> some View {
+        if #available(iOS 17.0, *) { geometryGroup() } else { transformEffect(.identity) }
+    }
+}
+
 /// Every receive screen in KaChat, as in KaPay (owner's design, 2026-11-19, from kUSDT's): the coin's icon and
 /// "Receive …", optional choices (Fresh / Chatting), the address's name, its QR on a white card,
 /// the whole address, what it means for privacy, then what may be sent to it. A tap anywhere copies
@@ -100,9 +131,9 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
             TokenWallet.shared.noteReceiveAddressShown(address)
             // drawn off the main thread, so the sheet slides up without a hitch
             let text = address
-            let image = await Task.detached(priority: .userInitiated) { Self.qrImage(for: text) }.value
+            await ReceiveQRCache.prepare(text)
             guard !Task.isCancelled, text == address else { return }
-            qrImage = image
+            qrImage = ReceiveQRCache.image(for: text)
             // a second on screen: handed out, so Receive never gives it to someone else later, hidden or not (audit
             // 2026-12-08-3 M14). In this task, which closing the QR or switching address cancels: a glance doesn't use it
             // up (2026-12-08-5 M7)
@@ -149,7 +180,7 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
                 }
 
                 Group {
-                    if let qrImage, !address.isEmpty {
+                    if let qrImage = ReceiveQRCache.image(for: address) ?? qrImage, !address.isEmpty {
                         Image(uiImage: qrImage)
                             .interpolation(.none)
                             .resizable()

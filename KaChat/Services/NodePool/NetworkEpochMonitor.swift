@@ -24,7 +24,6 @@ final class NetworkEpochMonitor: ObservableObject {
     private var monitor: NWPathMonitor?
     private let queue = DispatchQueue(label: "com.kachat.network.epoch.monitor")
     private var currentPath: NWPath?
-    private var lastPathChangeTime: Date?
 
     // Callbacks for epoch changes
     private var epochChangeCallbacks: [(Int) -> Void] = []
@@ -74,7 +73,6 @@ final class NetworkEpochMonitor: ObservableObject {
         if isSignificantChange {
             // Bump epoch
             epochId += 1
-            lastPathChangeTime = Date()
 
             AppLog.log("[NetworkEpoch] Path changed significantly - new epoch: %d", epochId)
             AppLog.log("[NetworkEpoch] Status: %@, Expensive: %@, Constrained: %@",

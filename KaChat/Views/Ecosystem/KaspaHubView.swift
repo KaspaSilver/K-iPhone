@@ -91,8 +91,16 @@ final class DockLayout: ObservableObject {
     }
 
     /// Every section switched off: Kaspa Hub leaves the dock.
+    /// A wallet-only account has its own three (owner, 2026-12-16).
     private static func dock(_ dock: [AppTab], hub: [AppTab], hidden: Set<AppTab>) -> [AppTab] {
-        dock.filter { $0 != .hub || hub.contains { !hidden.contains($0) } }
+        if WalletOnly.isOn { return AppTab.walletOnlyDock }
+        return dock.filter { $0 != .hub || hub.contains { !hidden.contains($0) } }
+    }
+
+    /// Another kind of account signed in: its dock.
+    func accountKindChanged() {
+        let newDock = Self.dock(AppTab.defaultDock, hub: hub, hidden: hidden)
+        if newDock != dock { dock = newDock }
     }
 
     /// Settings > Appearance > Kaspa Hub's Save: every section's switch at once, so the dock
@@ -215,7 +223,16 @@ struct AppTabContent: View {
                 .environmentObject(PublicChatService.shared)
         case .hub:
             KaspaHubView()
-        case .addressBook, .settings, .portfolio, .coldStorage, .covenants:
+        case .settings:
+            // on a wallet-only account's dock; behind Profile's gear otherwise
+            SettingsView()
+        case .addressBook:
+            // on a wallet-only account's dock; inside Chats otherwise
+            AddressBookView()
+        case .notifications:
+            // the same: Profile's bell otherwise
+            AllNotificationsView(inDock: true)
+        case .portfolio, .coldStorage, .covenants:
             // inside a dock tab (`AppTab.insideTabs`): `show` sends them home, and they're neither in the dock nor in
             // Kaspa Hub, so they never come here (audit 2026-12-10-2 L16)
             EmptyView()

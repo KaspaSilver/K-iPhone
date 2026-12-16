@@ -100,13 +100,6 @@ extension ChatService {
         "kachat_unsent_payment_notices.\(owner.lowercased())"
     }
 
-    /// Delete Account: the kept notices and the copy set aside unreadable (audit 2026-12-10-5 L3).
-    static func removeUnsentNotices(forWallet address: String) {
-        let key = unsentNoticesKey(owner: address)
-        UserDefaults.standard.removeObject(forKey: key)
-        UserDefaults.standard.removeObject(forKey: key + "_unreadable")
-    }
-
     private var unsentNotices: [UnsentPaymentNotice] {
         guard let key = unsentNoticesKey else { return [] }
         return Self.readUnsentNotices(key: key).items

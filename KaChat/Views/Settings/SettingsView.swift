@@ -58,6 +58,8 @@ struct SettingsView: View {
     @AppStorage(MessageStore.syncTroubleKey) private var syncTroubleActive = false
     /// Help's Welcome Guide, replayed over Settings.
     @State private var showWelcomeGuideReplay = false
+    /// A wallet-only account has no Profile: its bell and Log Out are here.
+    @State private var showLogOutConfirm = false
 
     var body: some View {
         if embedded {
@@ -76,6 +78,7 @@ struct SettingsView: View {
                     .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
                         WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
                     }
+                if WalletOnly.isOn { AccountBackupBanner() }
                 Form {
                     // Seven, most used first (owner, 2026-12-02; fourteen in alphabetical order before).
                     // An option goes in one of these, not in a row of its own here.
@@ -85,8 +88,10 @@ struct SettingsView: View {
                     settingsCategoryRow("Notifications", icon: "bell.badge", tint: .accentColor) {
                         NotificationsHubPage()
                     }
-                    settingsCategoryRow("Chats & Posts", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
-                        chatsPage
+                    if !WalletOnly.isOn {
+                        settingsCategoryRow("Chats & Posts", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
+                            chatsPage
+                        }
                     }
                     settingsCategoryRow("Appearance", icon: "paintbrush.pointed", tint: .accentColor) {
                         customizationPage
@@ -99,6 +104,16 @@ struct SettingsView: View {
                     }
                     settingsCategoryRow("Help & About", icon: "questionmark.circle", tint: .accentColor) {
                         HelpAndAboutPage(onWelcomeGuide: { showWelcomeGuideReplay = true })
+                    }
+                    if WalletOnly.isOn {
+                        Section {
+                            Button {
+                                Haptics.impact(.light)
+                                showLogOutConfirm = true
+                            } label: {
+                                Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right").foregroundColor(.red)
+                            }
+                        }
                     }
                     // the app's version, under everything (owner, 2026-12-14)
                     Section {
@@ -118,13 +133,20 @@ struct SettingsView: View {
             .toast(message: toastMessage, style: toastStyle)
             .toolbar {
                 // beside the back arrow's side when pushed
-                ToolbarItem(placement: embedded ? .navigationBarTrailing : .navigationBarLeading) {
+                ToolbarItem(placement: embedded || WalletOnly.isOn ? .navigationBarTrailing : .navigationBarLeading) {
                     ConnectionStatusIndicator()
                 }
                 ToolbarItem(placement: .principal) {
                     balanceToolbarView
                 }
             }
+            .panelQuestion("Log Out", note: WalletOnly.word("Signs out of this account. Wallet and message data stay on this device."),
+                           isPresented: $showLogOutConfirm, choices: [
+                               .init(title: "Log Out", icon: "rectangle.portrait.and.arrow.right", isDestructive: true) {
+                                   Task { await WalletManager.shared.logout() }
+                               },
+                               .init(title: "Cancel", hint: "Leave everything as it is.", icon: "xmark"),
+                           ])
             .sheet(isPresented: $showSeedPhrase) {
                 SeedPhraseView()
             }
@@ -223,6 +245,7 @@ struct SettingsView: View {
 
                     // Moved here from Chats: it decides whether a number is drawn on the
                     // composer, which is a display preference, not a chat behaviour.
+                    if !WalletOnly.isOn {
                     Toggle("Show Fee Estimate", isOn: $settingsViewModel.settings.showFeeEstimate)
                         .onChange(of: settingsViewModel.settings.showFeeEstimate) { _ in
                             settingsViewModel.saveSettings()
@@ -234,9 +257,11 @@ struct SettingsView: View {
                         .onChange(of: showProfileBadge) { _ in
                             AppTabBadge.syncDockBadges(dockTabs: DockLayout.shared.dock)
                         }
+                    }
 
                 }
 
+                if !WalletOnly.isOn {
                 // Which sections Kaspa Hub's page shows, and their order (owner, 2026-11-28; audit 2026-12-10-5 L7)
                 Section {
                     NavigationLink {
@@ -254,6 +279,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text("Choose what Kaspa Hub shows.")
+                }
                 }
 
         }
@@ -360,6 +386,7 @@ struct WhoCanMessageView: View {
     /// into its own screen.
     private var storagePage: some View {
         Form {
+            if !WalletOnly.isOn {
             Section {
                 Picker("Message retention", selection: $settingsViewModel.settings.messageRetention) {
                     ForEach(MessageRetention.allCases, id: \.self) { option in
@@ -378,6 +405,7 @@ struct WhoCanMessageView: View {
             } header: {
                 Text("On This Device")
             }
+            }
 
             Section {
                 settingsCategoryRow("Cache & Photos", icon: "photo.stack", tint: .accentColor) {
@@ -385,7 +413,7 @@ struct WhoCanMessageView: View {
                 }
             }
 
-            chatHistorySection
+            if !WalletOnly.isOn { chatHistorySection }
 
             // Nextcloud is the only cloud the app talks to: messages live on this device and in
             // the encrypted archive on the user's own server, nowhere else.
@@ -398,7 +426,7 @@ struct WhoCanMessageView: View {
             }
 
             // for when messages are missing: it asks first
-            Section { wipeAndResyncRow }
+            if !WalletOnly.isOn { Section { wipeAndResyncRow } }
         }
         // the wipe asks in the app's panel, over the whole page (a half sheet before)
         .panelQuestion("Wipe and re-sync incoming messages?",
@@ -1602,7 +1630,7 @@ struct WalletNotificationSection: View {
                 Toggle(isOn: $activityNotifier.spendingReceiveNotificationsEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notify on receive")
-                        Text("When a spending address receives Kaspa from someone else.")
+                        Text(accountWord("When a spending address receives Kaspa from someone else."))
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
@@ -1975,7 +2003,8 @@ struct SeedPhraseView: View {
                             }
                         }
                         .padding(.top)
-                        .sheet(isPresented: $showSeedQR) {
+                        // the words hide once it closes, not under it: it closed itself while being scanned (audit 2026-12-16 N6)
+                        .sheet(isPresented: $showSeedQR, onDismiss: { isRevealed = false }) {
                             SeedQRView(words: seedPhrase.words,
                                        hasPassphrase: !(seedPhrase.passphrase ?? "").isEmpty)
                         }
@@ -1985,7 +2014,7 @@ struct SeedPhraseView: View {
                             let token = UUID()
                             revealToken = token
                             DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
-                                if revealToken == token {
+                                if revealToken == token, !showSeedQR {
                                     isRevealed = false
                                 }
                             }
@@ -2186,7 +2215,7 @@ struct ConnectionSettingsView: View {
         } footer: {
             // KaPlay had its own Chess card for the arena's indexer; here the arena is a public
             // room, and every room follows this indexer (`AppSettings.publicChatIndexerURL`).
-            Text("Posts, Public Chats and Chess are read from this indexer too.")
+            if !WalletOnly.isOn { Text("Posts, Public Chats and Chess are read from this indexer too.") }
         }
 
         Section {
@@ -3058,10 +3087,15 @@ struct BalanceToolbarLabel: View {
 /// otherwise swap it out and close the deposit screen or Purchase Complete with it.
 struct FundOrBalance<Balance: View>: View {
     let balanceSompi: UInt64?
+    /// Wallet's eye, for a wallet-only account's total.
+    var isMasked = false
     @ViewBuilder let balance: () -> Balance
     @ObservedObject private var buyFlow = BuyKaspaFlowPresence.shared
     var body: some View {
-        if balanceSompi == 0 || buyFlow.isOpen {
+        if WalletOnly.isOn {
+            // everything the account holds, and nothing to fund (owner, 2026-12-16)
+            TotalKaspaLabel(isMasked: isMasked)
+        } else if balanceSompi == 0 || buyFlow.isOpen {
             FundChattingAddressButton()
         } else {
             // a tap copies the Chatting Address, on every screen that shows the balance, and a toast says what was copied
@@ -4274,7 +4308,7 @@ struct NextcloudSettingsView: View {
                 } header: {
                     Text("Contact Backup")
                 } footer: {
-                    Text("Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase.")
+                    Text(accountWord("Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase."))
                 }
 
                 Section {

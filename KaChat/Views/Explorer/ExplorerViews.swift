@@ -206,7 +206,7 @@ struct ExplorerView: View {
                         HStack(spacing: 12) {
                             ExplorerOwnAvatar(size: 34)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Chatting Address")
+                                Text(accountWord("Chatting Address"))
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundColor(.primary)
                                 ExplorerMonoText(own, middle: true)
@@ -1372,7 +1372,7 @@ struct ExplorerAddressView: View {
                 Text(verbatim: "@\(name)")
                     .font(.title3.weight(.bold))
             } else if isYou {
-                Text("Your Chatting Address")
+                Text(accountWord("Your Chatting Address"))
                     .font(.title3.weight(.bold))
             }
             // two even lines, never hyphenated

@@ -16,6 +16,42 @@ use std::process::Command;
 
 const KAS: u64 = 100_000_000;
 const MAX_FEE: u64 = 10_000_000;
+/// What leaves the vault for good may pay this much.
+const MAX_EXIT_FEE: u64 = 100_000_000;
+/// The secret beside the Trusted Address in its hash.
+const SECRET: [u8; 32] = [0x5a; 32];
+
+thread_local! {
+    /// The version of the transactions tried: 0, but where a later one is.
+    static VERSION: std::cell::Cell<u16> = const { std::cell::Cell::new(0) };
+    /// Whether the first output is tied to a contract of its own, as whoever pushes a later version through could.
+    static BOUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn bound<T>(work: impl FnOnce() -> T) -> T {
+    BOUND.set(true);
+    let out = at_version(1, work);
+    BOUND.set(false);
+    out
+}
+
+/// A new id on the first output, the way the network makes one, so nothing but the contract can refuse it.
+fn tie(tx: &mut Transaction) {
+    if !BOUND.get() { return }
+    let id = kaspa_consensus_core::hashing::covenant_id::covenant_id(tx.inputs[0].previous_outpoint, std::iter::once((0u32, &tx.outputs[0])));
+    tx.outputs[0].covenant = Some(CovenantBinding { authorizing_input: 0, covenant_id: id });
+}
+
+fn at_version<T>(version: u16, work: impl FnOnce() -> T) -> T {
+    VERSION.set(version);
+    let out = work();
+    VERSION.set(0);
+    out
+}
+
+fn trusted_hash(script: &[u8]) -> [u8; 32] {
+    blake(&[&SECRET[..], &versioned(script)].concat())
+}
 /// One day, in DAA score.
 const WAIT: u64 = 864_000;
 
@@ -130,6 +166,8 @@ enum Entry {
     /// The vault or the hold: everything to the Trusted Address, by the owner's key (a lost Recovery Phrase). On the Safe
     /// Address, by the account's escape key.
     Escape,
+    /// The same with another secret.
+    EscapeWith([u8; 32]),
     /// The Safe Address: anywhere, by the Recovery Phrase's safe key.
     SafeSpend,
 }
@@ -171,7 +209,8 @@ fn attempt_from(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u
         .collect();
     let entries: Vec<UtxoEntry> =
         coins.iter().map(|c| UtxoEntry::new(c.amount, ScriptPublicKey::from_vec(0, c.script.clone()), 1, false, None)).collect();
-    let mut tx = Transaction::new(0, inputs, outputs, 0, Default::default(), 0, vec![]);
+    let mut tx = Transaction::new(VERSION.get(), inputs, outputs, 0, Default::default(), 0, vec![]);
+    tie(&mut tx);
     let unsigned = tx.clone();
     let populated = PopulatedTransaction::new(&unsigned, entries.clone());
     let reused = SigHashReusedValuesUnsync::new();
@@ -187,7 +226,8 @@ fn attempt_from(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u
             Entry::Hurry(proof) => [push(proof), push(&xonly), push(&signature), push(&tags.hurry), push(redeem)].concat(),
             Entry::Back => [push(&signature), push(&tags.back), push(redeem)].concat(),
             Entry::Cancel => [push(&xonly), push(&signature), push(&tags.cancel), push(redeem)].concat(),
-            Entry::Escape => [push(&signature), push(&tags.escape), push(redeem)].concat(),
+            Entry::Escape => [push(&SECRET), push(&signature), push(&tags.escape), push(redeem)].concat(),
+            Entry::EscapeWith(secret) => [push(secret), push(&signature), push(&tags.escape), push(redeem)].concat(),
             Entry::SafeSpend => [push(&signature), push(&tags.safe_spend), push(redeem)].concat(),
         };
     }
@@ -251,7 +291,7 @@ fn main() {
         "vault_safe.sil",
         "VaultSafe",
         json!([bytes_arg(&safe_key.x_only_public_key().0.serialize()), bytes_arg(&escape_key.x_only_public_key().0.serialize()),
-               bytes_arg(&versioned(&trusted))]),
+               bytes_arg(&trusted_hash(&trusted))]),
     );
     let safe = p2sh(&safe_redeem);
     let recovery_own = pay_to_key(&recovery_x);
@@ -263,7 +303,7 @@ fn main() {
         "vault_hold.sil",
         "VaultHold",
         json!([bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), { "kind": "int", "value": WAIT },
-               bytes_arg(&owner_x), bytes_arg(&versioned(&trusted)), bytes_arg(&versioned(&next))]),
+               bytes_arg(&owner_x), bytes_arg(&trusted_hash(&trusted)), bytes_arg(&versioned(&next))]),
     );
     let hold = p2sh(&hold_redeem);
     let (rule, rule_tags) = compile(
@@ -272,7 +312,7 @@ fn main() {
         "vault.sil",
         "Vault",
         json!([bytes_arg(&owner_x), bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), bytes_arg(&versioned(&next)),
-               bytes_arg(&versioned(&hold)), bytes_arg(&versioned(&trusted))]),
+               bytes_arg(&versioned(&hold)), bytes_arg(&trusted_hash(&trusted))]),
     );
     let tag = |tags: &Value, name: &str| hex::decode(tags[name].as_str().unwrap()).unwrap();
     let tags = Tags {
@@ -425,7 +465,7 @@ fn main() {
     // the recovery key on the vault: everything to the Safe Address, at any time
     let r = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, Entry::Recover, &rule, coins, outputs);
     check("recover, everything to the Safe Address", true, r(&recovery, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
-    check("recover, the most fee", true, r(&recovery, &[coin(100)], &[(100 * KAS - MAX_FEE, safe.clone())]));
+    check("recover, the most fee", true, r(&recovery, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE, safe.clone())]));
     for n in 2..=8 {
         let coins: Vec<Coin> = (0..n).map(|_| coin(10)).collect();
         check(&format!("recover, {n} coins"), true, r(&recovery, &coins, &[(10 * n * KAS - fee, safe.clone())]));
@@ -439,7 +479,7 @@ fn main() {
     // whose own key is another, hidden behind a hash
     check("recover, to the recovery key's own address", false, r(&recovery, &[coin(100)], &[(100 * KAS - fee, recovery_own.clone())]));
     check("recover, part to the thief", false, r(&recovery, &[coin(100)], &[(60 * KAS, safe.clone()), (40 * KAS - fee, thief_spk.clone())]));
-    check("recover, burned as a fee", false, r(&recovery, &[coin(100)], &[(100 * KAS - MAX_FEE - 1, safe.clone())]));
+    check("recover, burned as a fee", false, r(&recovery, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE - 1, safe.clone())]));
     check("recover, two coins, one burned", false, r(&recovery, &[coin(50), coin(50)], &[(50 * KAS - fee, safe.clone())]));
     // someone else's key that hashes differently but signs: still refused
     let wrong_key = attempt(&tags, &stranger, Entry::Recover, &rule, &[coin(100)], &[(100 * KAS - fee, safe.clone())]);
@@ -527,7 +567,7 @@ fn main() {
     check("cancel, to the recovery key's own address", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, recovery_own.clone())]));
     check("cancel, the Safe Address's own key", false, h(&safe_key, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
     check("cancel, to the one it was for", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
-    check("cancel, burned as a fee", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - MAX_FEE - 1, safe.clone())]));
+    check("cancel, burned as a fee", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE - 1, safe.clone())]));
     check("cancel, part to the thief", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(1 * KAS, safe.clone()), (29 * KAS - fee, thief_spk.clone())]));
     check("cancel, two coming back as one", false, h(&recovery, Entry::Cancel, &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
     // the hold's other entry with the vault's tag, and the vault's with the hold's: nothing passes
@@ -540,7 +580,7 @@ fn main() {
     // Address.
     let e = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, Entry::Escape, &rule, coins, outputs);
     check("escape, everything to the Trusted Address", true, e(&owner, &[coin(100)], &[(100 * KAS - fee, trusted.clone())]));
-    check("escape, the most fee", true, e(&owner, &[coin(100)], &[(100 * KAS - MAX_FEE, trusted.clone())]));
+    check("escape, the most fee", true, e(&owner, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE, trusted.clone())]));
     for n in 2..=8 {
         let coins: Vec<Coin> = (0..n).map(|_| coin(10)).collect();
         check(&format!("escape, {n} coins"), true, e(&owner, &coins, &[(10 * n * KAS - fee, trusted.clone())]));
@@ -551,7 +591,7 @@ fn main() {
     check("escape, to the Safe Address", false, e(&owner, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
     check("escape, to the next rule", false, e(&owner, &[coin(100)], &[(100 * KAS - fee, next.clone())]));
     check("escape, part to the thief", false, e(&owner, &[coin(100)], &[(60 * KAS, trusted.clone()), (40 * KAS - fee, thief_spk.clone())]));
-    check("escape, burned as a fee", false, e(&owner, &[coin(100)], &[(100 * KAS - MAX_FEE - 1, trusted.clone())]));
+    check("escape, burned as a fee", false, e(&owner, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE - 1, trusted.clone())]));
     check("escape, two coins, one burned", false, e(&owner, &[coin(50), coin(50)], &[(50 * KAS - fee, trusted.clone())]));
     check("escape, the recovery key", false, e(&recovery, &[coin(100)], &[(100 * KAS - fee, trusted.clone())]));
     check("escape, the thief's key", false, e(&thief, &[coin(100)], &[(100 * KAS - fee, trusted.clone())]));
@@ -564,7 +604,7 @@ fn main() {
     check("hold escape, to the thief", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, thief_spk.clone())]));
     check("hold escape, to the one it was for", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
     check("hold escape, to the Safe Address", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
-    check("hold escape, burned as a fee", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - MAX_FEE - 1, trusted.clone())]));
+    check("hold escape, burned as a fee", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE - 1, trusted.clone())]));
     check("hold escape, part to the thief", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(1 * KAS, trusted.clone()), (29 * KAS - fee, thief_spk.clone())]));
     check("hold escape, two coming out as one", false, h(&owner, Entry::Escape, &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, trusted.clone())]));
     check("hold escape, the recovery key", false, h(&recovery, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, trusted.clone())]));
@@ -588,10 +628,41 @@ fn main() {
     check("safe escape, 9 coins", false, sa(&escape_key, Entry::Escape, &nine_safe, &[(90 * KAS - fee, trusted.clone())]));
     check("safe escape, to the thief", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, thief_spk.clone())]));
     check("safe escape, part to the thief", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(10 * KAS, trusted.clone()), (40 * KAS - fee, thief_spk.clone())]));
-    check("safe escape, burned as a fee", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - MAX_FEE - 1, trusted.clone())]));
+    check("safe escape, burned as a fee", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - MAX_EXIT_FEE - 1, trusted.clone())]));
     check("safe escape, the owner's key", false, sa(&owner, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
     check("safe escape, the thief's key", false, sa(&thief, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
     check("safe escape, the safe key itself", false, sa(&safe_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
+
+    // what was added on 2026-12-16
+    check("hold escape, the most fee", true, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE, trusted.clone())]));
+    check("safe escape, the most fee", true, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - MAX_EXIT_FEE, trusted.clone())]));
+    check("cancel, the most fee", true, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE, safe.clone())]));
+    check("start, an exit's fee", false, s(&owner, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE, next.clone())]));
+    check("back, an exit's fee", false, ba(&owner, &[(30 * KAS - MAX_EXIT_FEE, next.clone())]));
+    check("send, an exit's fee", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - MAX_EXIT_FEE, friend.clone())]));
+    let wrong = [0x5b; 32];
+    check("escape, another secret", false, attempt(&tags, &owner, Entry::EscapeWith(wrong), &rule, &[coin(100)], &[(100 * KAS - fee, trusted.clone())]));
+    check("hold escape, another secret", false, h(&owner, Entry::EscapeWith(wrong), &[held(30, 0)], &[(30 * KAS - fee, trusted.clone())]));
+    check("safe escape, another secret", false, sa(&escape_key, Entry::EscapeWith(wrong), &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
+    check("a later version: start", false, at_version(1, || s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, next.clone())])));
+    check("a later version: moved", false, at_version(1, || s(&owner, &[coin(100)], &[(100 * KAS - fee, next.clone())])));
+    check("a later version: back", false, at_version(1, || ba(&owner, &[(30 * KAS - fee, next.clone())])));
+    check("a later version: send beside another output", false, at_version(1, || h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone()), (1, thief_spk.clone())])));
+    check("a later version: send alone", true, at_version(1, || h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())])));
+    check("a later version: speed up beside another output", false, at_version(1, || hu(&recovery, &[(30 * KAS - fee, friend.clone()), (1, thief_spk.clone())])));
+    check("tied to a contract: send", false, bound(|| h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())])));
+    check("tied to a contract: speed up", false, bound(|| hu(&recovery, &[(30 * KAS - fee, friend.clone())])));
+    check("tied to a contract: start", false, bound(|| s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, next.clone())])));
+    check("tied to a contract: back", false, bound(|| ba(&owner, &[(30 * KAS - fee, next.clone())])));
+    check("tied to a contract: recover", false, bound(|| r(&recovery, &[coin(100)], &[(100 * KAS - fee, safe.clone())])));
+    check("tied to a contract: cancel", false, bound(|| h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())])));
+    check("tied to a contract: escape", false, bound(|| e(&owner, &[coin(100)], &[(100 * KAS - fee, trusted.clone())])));
+    check("tied to a contract: hold escape", false, bound(|| h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, trusted.clone())])));
+    check("tied to a contract: safe escape", false, bound(|| sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())])));
+    check("a later version: recover", true, at_version(1, || r(&recovery, &[coin(100)], &[(100 * KAS - fee, safe.clone())])));
+    check("a later version: cancel", true, at_version(1, || h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())])));
+    check("a later version: escape", true, at_version(1, || e(&owner, &[coin(100)], &[(100 * KAS - fee, trusted.clone())])));
+    check("a later version: hold escape", true, at_version(1, || h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, trusted.clone())])));
 
     println!("{} of {count} as they should be", count - failed);
     std::process::exit(if failed == 0 { 0 } else { 1 });

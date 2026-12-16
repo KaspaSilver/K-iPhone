@@ -1,4 +1,5 @@
 #if DEBUG
+import CryptoKit
 import Foundation
 import P256K
 
@@ -19,10 +20,11 @@ enum WaitingPeriodSelfTest {
             let placeholderSafe = Data([0xaa, 0x20]) + Data(repeating: 0x66, count: 32) + Data([0x87])
             // compile.py's Trusted Address: a key's address, 0x77...
             let placeholderTrusted = Data([0x20]) + Data(repeating: 0x77, count: 32) + Data([0xac])
+            let placeholderSecret = Data(repeating: 0x44, count: 32)
             for wait in WaitingPeriod.choices + WaitingPeriod.testWaits {
                 // compile.py's values
                 let rule = WaitingPeriod(vault: VaultID(generation: 0, slot: 0, nonce: 0, wait: wait), index: 0, owner: Data(repeating: 0x22, count: 32), recoveryHash: Data(repeating: 0x55, count: 32),
-                                         safe: placeholderSafe, next: Data(repeating: 0x33, count: 35), trusted: placeholderTrusted)
+                                         safe: placeholderSafe, next: Data(repeating: 0x33, count: 35), trusted: placeholderTrusted, trustedSecret: placeholderSecret)
                 guard let made = compiled["\(wait)"] else { continue }
                 let scripts = made["rule"] == rule.redeem.hexString && made["hold"] == rule.holdRedeem.hexString
                 let entries = ["start", "recover", "send", "hurry", "cancel", "escape", "back"].allSatisfy { made[$0] != nil && made[$0] == tags[$0]?.hexString }
@@ -31,7 +33,7 @@ enum WaitingPeriodSelfTest {
             // the Safe Address's contract, with compile.py's keys
             let safeMatches = compiled["safe"].map {
                 $0["script"] == WaitingPeriod.safeRedeem(safeKey: Data(repeating: 0x99, count: 32), escapeKey: Data(repeating: 0x88, count: 32),
-                                                         trusted: placeholderTrusted).hexString
+                                                         trustedHash: WaitingPeriod.trustedHash(placeholderTrusted, secret: placeholderSecret)).hexString
                     && $0["spend"] == tags["safeSpend"]?.hexString && $0["escape"] == tags["escape"]?.hexString
             } ?? false
             let root = CovenantKeys.root(seed: Data(repeating: 0x07, count: 64))
@@ -108,6 +110,29 @@ enum WaitingPeriodSelfTest {
             add("moved on, eight coins", try rule.move(coins, root: root), coins)
             add("escape, eight coins to the Trusted Address", try rule.escape(coins, root: root), coins)
             add("escape, one coin", try rule.escape([coins[2]], root: root), [coins[2]])
+            // in a rush, up to the most the contracts let a spend pay (audit 2026-12-16 VA-8)
+            let held = coin(50, 30, rule.holdScript)
+            let dear = [try rule.cancel(held, recoveryKey: recoveryKey, feeRate: 1_000_000), try rule.recover(coins, recoveryKey: recoveryKey, feeRate: 1_000_000)]
+            add("cancel, at the most it can pay", dear[0], [held])
+            add("sweep, at the most it can pay", dear[1], coins)
+            let fees = dear[0].outputs[0].value == held.amount - WaitingPeriod.maxExitFeeSompi
+                && (try? rule.back(held, root: root, feeRate: 1_000_000))?.outputs[0].value == held.amount - WaitingPeriod.maxFeeSompi
+                && WaitingPeriod.priced(2_000_000, feeRate: 200, moving: 10_000_000_000) == 4_000_000
+                && WaitingPeriod.priced(2_000_000, feeRate: 50, moving: 10_000_000_000) == 2_000_000
+                && WaitingPeriod.priced(200_000, feeRate: 100_000, moving: 20_000_000) == 2_000_000
+                && WaitingPeriod.priced(200_000, feeRate: .nan, moving: 20_000_000) == 200_000
+            // a speck anyone can send beside the rest: no transaction can move it alone, and it never stops the others (VA-1)
+            let speck = UTXO(address: "", outpoint: .init(transactionId: String(repeating: "ee", count: 32), index: 0), amount: 1_200_000,
+                             scriptPublicKey: rule.lockingScript, blockDaaScore: 1, isCoinbase: false)
+            let beside = WaitingPeriodManager.split([coins[0], speck])
+            let specks = (try? rule.recover([speck], recoveryKey: recoveryKey)) == nil && WaitingPeriodManager.split([speck]).isEmpty
+                && WaitingPeriodManager.split(Array(coins.prefix(8)) + [speck]).map(\.count) == [8]
+                && beside.map(\.count) == [2] && beside.allSatisfy { (try? rule.recover($0, recoveryKey: recoveryKey)) != nil && (try? rule.escape($0, root: root)) != nil }
+            add("sweep, a speck beside a coin", try rule.recover(beside[0], recoveryKey: recoveryKey), beside[0])
+            // a vault's keys have names of their own on mainnet, gifts' and invites' don't change (MON-1)
+            let names = CovenantKeys.name("vault:x", mainnet: true) == "mainnet:vault:x" && CovenantKeys.name("inherit:x", mainnet: true) == "mainnet:inherit:x"
+                && ["vault:x", "inherit:x"].allSatisfy { CovenantKeys.name($0, mainnet: false) == "testnet2:\($0)" }
+                && ["gift:1", "gift-testnet:1", "invite:keeper", "invite:link:a", "kachat-covenants-v1"].allSatisfy { CovenantKeys.name($0, mainnet: true) == $0 }
             // the Safe Address: the Recovery Phrase's key anywhere, the account's escape key to the Trusted Address only
             let safeLocking = rule.safe
             let safeCoins = (40...42).map { coin($0, 10, safeLocking) }
@@ -210,10 +235,33 @@ enum WaitingPeriodSelfTest {
                     && zip(amounts, next).filter { $0 == $1 }.count < 3
             } && Set(dataAddresses).count == VaultData.coins && Set(dataAddresses).isDisjoint(with: Set(markerPlaces))
                 && Set(dataAddresses).isDisjoint(with: Set(nextData))
+            // a stranger's coins at a data address, older than K's own, never hide what they say; one K never wrote says nothing; a
+            // later version is told from one that can't be read (audit 2026-12-16 V1, VA-6)
+            let own = VaultData.encode(keys, root: root, generation: 0) ?? []
+            var crowded = own.map { [$0] }
+            for index in [0, 9, 34] where crowded.indices.contains(index) { crowded[index] = [VaultData.base + 5, VaultData.base + 77, own[index]] }
+            var lost = crowded
+            lost[9] = [VaultData.base + 5]
+            func plain(_ version: UInt8) -> Data {
+                var bytes = Data([version]) + keys.recovery + keys.safe + Data([UInt8(keys.trusted.count)]) + keys.trusted + Data(repeating: 0, count: 35 - keys.trusted.count)
+                bytes += Data(SHA256.hash(data: bytes)).prefix(4)
+                return bytes
+            }
+            let change = zip([UInt8](plain(VaultData.version)), [UInt8](plain(VaultData.version + 1))).map { $0 ^ $1 }
+            let later = own.indices.map { index -> [UInt64] in
+                let high = UInt64(change[3 * index]) << 16
+                let middle = UInt64(change[3 * index + 1]) << 8
+                return [VaultData.base + ((own[index] - VaultData.base) ^ (high | middle | UInt64(change[3 * index + 2])))]
+            }
+            let readings = VaultData.read(own.map { [$0] }, root: root, generation: 0) == .keys(keys)
+                && VaultData.read(crowded, root: root, generation: 0) == .keys(keys)
+                && VaultData.read(lost, root: root, generation: 0) == .unreadable
+                && VaultData.read(Array(crowded.dropLast()) + [[]], root: root, generation: 0) == .incomplete
+                && VaultData.read(later, root: root, generation: 0) == .newer
             let out: [String: Any] = ["cases": cases]
             try JSONSerialization.data(withJSONObject: out, options: .prettyPrinted).write(to: URL(fileURLWithPath: path))
             AppLog.log("%@", "VAULT scripts \(matches) of \(WaitingPeriod.choices.count + WaitingPeriod.testWaits.count) safe \(safeMatches) chain \(isChain) separate \(separate) in \(String(format: "%.2f", took)) s "
-                + "last \(lastOnly) refusals \(refusals) toSafe \(toSafe) cycles \(cycles) proves \(proves) named \(named) markers \(markers) data \(dataCoins) cases \(cases.count) written \(path)")
+                + "last \(lastOnly) refusals \(refusals) toSafe \(toSafe) cycles \(cycles) proves \(proves) named \(named) markers \(markers) data \(dataCoins) fees \(fees) specks \(specks) names \(names) readings \(readings) cases \(cases.count) written \(path)")
         } catch {
             AppLog.log("%@", "VAULT failed \(error)")
         }

@@ -77,7 +77,8 @@ final class CacheManager: ObservableObject {
         case .profiles:
             // the avatar and banner images, and the profile records and lookups (KachatProfileCache)
             return [cachesRoot?.appendingPathComponent("KNSProfileImages", isDirectory: true),
-                    cachesRoot?.appendingPathComponent("KachatProfiles", isDirectory: true)].compactMap { $0 }
+                    cachesRoot?.appendingPathComponent("KachatProfiles", isDirectory: true),
+                    cachesRoot?.appendingPathComponent("KaPostsPages", isDirectory: true)].compactMap { $0 }
         case .webResponses:
             return []
         case .temporaryFiles:

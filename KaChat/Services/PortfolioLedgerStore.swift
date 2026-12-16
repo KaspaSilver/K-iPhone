@@ -73,13 +73,6 @@ enum PortfolioLedgerStore {
         try? data.write(to: url, options: .atomic)
     }
 
-    /// Reads a file. Only for an account not held in memory, and one held is never dropped (`clearAllLocalData` holds it
-    /// empty), so no write or removal is queued for it: no `ioQueue.sync` on the main thread (audit 2026-12-10-2 L15).
-    private static func readFile(_ url: URL?) -> Data? {
-        guard let url else { return nil }
-        return try? Data(contentsOf: url)
-    }
-
     private enum FileRead { case data(Data), missing, unreadable }
 
     /// A file that isn't there (nothing saved yet) told apart from one there that can't be read right now (audit

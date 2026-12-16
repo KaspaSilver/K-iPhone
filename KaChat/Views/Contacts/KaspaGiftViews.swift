@@ -974,6 +974,12 @@ struct KaspaGiftLinkPresenter: ViewModifier {
         // account made from the link is where it opens (it took it from the guide, which then skipped its step)
         guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
               let link = router.pending else { return }
+        // asking for a gift is a chat with whoever it's asked of
+        if WalletOnly.isOn, case .ask = link {
+            router.pending = nil
+            AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
+            return
+        }
         // a post, profile or search over the tabs would sit on top of it (audit 2026-12-04 M11)
         KaPostsDeepLink.routeOut()
         // whatever is closing has gone by then. The link stays pending until it's shown (audit 2026-12-06 M14).

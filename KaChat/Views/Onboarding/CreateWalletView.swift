@@ -116,7 +116,7 @@ struct SeedPhraseExplainerPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 section("The short version",
-                        "Your 12 or 24 words are ordinary words that work as the master key to your account. Your wallet, your chatting address and your messages all come from them.")
+                        accountWord("Your 12 or 24 words are ordinary words that work as the master key to your account. Your wallet, your chatting address and your messages all come from them."))
                 section("Anyone with it can take everything",
                         "Anyone who has these words can take everything in your account. If you lose them and lose this device, nobody can get your account back, not even K.")
                 section("How to keep it safe",

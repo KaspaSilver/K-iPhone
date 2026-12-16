@@ -231,7 +231,7 @@ struct PortfolioView: View {
                 if fees.count == 0 {
                     Text(verbatim: "—")
                         .font(.scaled(size: 20, weight: .bold))
-                    Text("Add your chatting address with + to count the network fees it has paid.")
+                    Text(accountWord("Add your chatting address with + to count the network fees it has paid."))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

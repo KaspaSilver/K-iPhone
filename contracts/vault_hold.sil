@@ -13,16 +13,25 @@
 // everything waits as before. `escape` (a lost Recovery Phrase): the same key, to the Trusted Address.
 //
 // Someone with the account's words can start, put back and escape, and never get anything out early; the recovery key
-// alone can't start one. The recovery key is this rule's own, and known only by its hash until it's used.
+// alone can't start one. `trusted` is a hash, as in the rule.
+//
+// One output must never pay a hold and another contract at once (a name bought from whoever it's for): that takes a later
+// version of transaction and more than one output, so `send` and `hurry` take only one of the two (owner, 2026-12-16). And what
+// it pays is tied to no contract: a later version lets whoever pushes it through put an id on it, and wallets wouldn't spend it.
+// The recovery key is this rule's own, and known only by its hash until it's used.
 
 pragma silverscript ^0.1.0;
 
-contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[] trusted, byte[37] next) {
+contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[32] trusted, byte[37] next) {
     int constant MAX_FEE = 10000000;
+    // what leaves for good, as in the rule
+    int constant MAX_EXIT_FEE = 100000000;
 
     entry send(byte[] head) {
         require(this.ageDaa >= wait);
+        require(tx.version == 0 || tx.outputs.length == 1);
         int at = this.activeInputIndex;
+        require(OpOutputCovenantId(at) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
         byte[] started = head + byte[](0x6b76743a323a686f6c643a) + tx.outputs[at].scriptPubKey;
         require(blake2bWithKey(started, byte[]("TransactionID")) == tx.inputs[at].outpointTxId);
         require(tx.outputs[at].value >= tx.inputs[at].value - MAX_FEE);
@@ -31,7 +40,9 @@ contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, by
     entry hurry(byte[] head, pubkey key, sig keySig) {
         require(blake2b(byte[](key)) == recoveryKey);
         require(checkSig(keySig, key));
+        require(tx.version == 0 || tx.outputs.length == 1);
         int at = this.activeInputIndex;
+        require(OpOutputCovenantId(at) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
         byte[] started = head + byte[](0x6b76743a323a686f6c643a) + tx.outputs[at].scriptPubKey;
         require(blake2bWithKey(started, byte[]("TransactionID")) == tx.inputs[at].outpointTxId);
         require(tx.outputs[at].value >= tx.inputs[at].value - MAX_FEE);
@@ -42,20 +53,23 @@ contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, by
         require(checkSig(keySig, key));
         require(tx.inputs.length == 1);
         require(tx.outputs.length == 1);
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
         require(tx.outputs[0].scriptPubKey == byte[](safe));
-        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_EXIT_FEE);
     }
 
-    entry escape(sig ownerSig) {
+    entry escape(byte[32] secret, sig ownerSig) {
         require(checkSig(ownerSig, owner));
         require(tx.inputs.length == 1);
         require(tx.outputs.length == 1);
-        require(tx.outputs[0].scriptPubKey == byte[](trusted));
-        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(blake2b(byte[](secret) + tx.outputs[0].scriptPubKey) == trusted);
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_EXIT_FEE);
     }
 
     entry back(sig ownerSig) {
         require(checkSig(ownerSig, owner));
+        require(tx.version == 0);
         require(tx.inputs.length == 1);
         require(tx.outputs.length == 1);
         require(tx.outputs[0].scriptPubKey == byte[](next));
