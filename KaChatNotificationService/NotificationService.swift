@@ -977,13 +977,14 @@ class NotificationService: UNNotificationServiceExtension {
     /// quantum-protected address.
     private func describeOwnChange(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any]) {
         // Every Received push reads as K's own notice does (owner, 2026-12-10): "Received 50 KAS on kaspa:qq…", the address
-        // it landed on, nothing under it (the service sends "Funds received" with the address and the amount apart).
+        // it landed on, nothing else (the service sends "Funds received" with the address and the amount apart). The sentence is
+        // the body, with no title: iOS draws a title on one line, which cut the address off (owner, 2026-12-18); the body wraps.
         if let amount = userInfo["amount_kas"] as? String, !amount.isEmpty,
            let landed = userInfo["address"] as? String, !landed.isEmpty {
             let short = landed.count > 20 ? landed.prefix(14) + "..." + landed.suffix(6) : Substring(landed)
-            content.title = String(format: localizedPushString("Received %@ on %@", comment: ""), "\(amount) KAS", String(short))
+            content.title = ""
             content.subtitle = ""
-            content.body = ""
+            content.body = String(format: localizedPushString("Received %@ on %@", comment: ""), "\(amount) KAS", String(short))
         }
         guard let txId = (userInfo["tx_id"] as? String)?.lowercased(),
               let address = (userInfo["address"] as? String)?.lowercased(),

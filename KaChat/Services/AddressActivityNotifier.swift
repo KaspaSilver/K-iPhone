@@ -749,9 +749,11 @@ final class AddressActivityNotifier: ObservableObject {
 
         let content = UNMutableNotificationContent()
         // "Received 50 KAS on kaspa:qq…" (owner, 2026-12-10): the address it landed on, no "Chatting address" label, which
-        // read like where it came from
-        content.title = String(format: AppLocalization.string("Received %@ on %@"), locale: AppLocalization.locale,
-                               "\(Self.formatKas(total)) \(KaspaUnit.symbol)", place(of: hits.map { $0.address }))
+        // read like where it came from. In the body, not the title: iOS draws a title on one line, so the address was cut off
+        // (owner, 2026-12-18); the body wraps.
+        let sentence = String(format: AppLocalization.string("Received %@ on %@"), locale: AppLocalization.locale,
+                              "\(Self.formatKas(total)) \(KaspaUnit.symbol)", place(of: hits.map { $0.address }))
+        content.body = sentence
         content.threadIdentifier = Self.notificationThreadIdentifier
         // The tap opens the history of the address that got the Kaspa - with several, the one
         // that got the most (the body names them all).
@@ -783,7 +785,7 @@ final class AddressActivityNotifier: ObservableObject {
         // Also list it in the Profile notifications bell.
         // Written now, not in a later Task: an account switch in between filed it under the new
         // account (audit 2026-12-01-3 N9). The bell's entry opens the same address's history.
-        GlobalNotificationCenter.shared.record(id: "wallet-\(dedupeKey)", source: .wallet, title: content.title, body: content.body, timestamp: happenedAtMs ?? Int64(Date().timeIntervalSince1970 * 1000), targetId: opensAddress ? opened : nil)
+        GlobalNotificationCenter.shared.record(id: "wallet-\(dedupeKey)", source: .wallet, title: sentence, body: "", timestamp: happenedAtMs ?? Int64(Date().timeIntervalSince1970 * 1000), targetId: opensAddress ? opened : nil)
     }
 
     private func postBalanceIncreasedNotification(address: String, delta: UInt64) {
