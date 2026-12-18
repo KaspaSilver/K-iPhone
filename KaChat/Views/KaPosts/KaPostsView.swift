@@ -11194,30 +11194,39 @@ private struct KaPostComposerView: View {
     /// it - the one place in the composer where your own words could be hidden.
     @ViewBuilder
     private var threadAppendButton: some View {
-        if threadingEnabled, !trimmed.isEmpty {
+        // with Poll and Schedule shown, it's on their row (owner, 2026-12-18)
+        if threadPillShown, !extrasRowShown {
             HStack {
                 Spacer()
-                Button {
-                    threadSegments.append(trimmed)
-                    text = ""
-                    isFocused = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus")
-                            .font(.subheadline.weight(.bold))
-                        Text("Add to thread")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .foregroundColor(.accentColor)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                }
-                .buttonStyle(.plain)
+                threadAppendPill
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
         }
+    }
+
+    private var threadPillShown: Bool { threadingEnabled && !trimmed.isEmpty }
+
+    private var threadAppendPill: some View {
+        Button {
+            threadSegments.append(trimmed)
+            text = ""
+            isFocused = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .font(.subheadline.weight(.bold))
+                Text("Add to thread")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundColor(.accentColor)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
     }
 
     /// Live network-fee estimate while typing (Settings > Show Fee Estimate), matching the chat
@@ -11554,42 +11563,26 @@ private struct KaPostComposerView: View {
         KaPostCharacterMeter(count: KaPostsView.postLength(text))
     }
 
-    /// Poll and Schedule, as chips under the editor - only on a fresh post.
+    private var extrasRowShown: Bool { extrasAvailable || editingScheduled }
+
+    /// Poll and Schedule, as chips under the editor - only on a fresh post. Add to thread joins them on
+    /// the right (owner, 2026-12-18: all on one row), and drops to a row above only when they can't fit.
     @ViewBuilder
     private var extrasRow: some View {
-        if extrasAvailable || editingScheduled {
-            HStack(spacing: 10) {
-                if !editingScheduled {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        pollEnabled.toggle()
-                        if pollEnabled { scheduledAt = nil }
+        if extrasRowShown {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    extrasChips
+                    Spacer(minLength: 0)
+                    if threadPillShown { threadAppendPill }
+                }
+                VStack(alignment: .trailing, spacing: 8) {
+                    if threadPillShown { threadAppendPill }
+                    HStack(spacing: 10) {
+                        extrasChips
+                        Spacer(minLength: 0)
                     }
-                } label: {
-                    Label(pollEnabled ? LocalizedStringKey("Remove poll") : LocalizedStringKey("Poll"), systemImage: "chart.bar")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(pollEnabled ? .black : .accentColor) // (audit 2026-12-10-6 UI3)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(pollEnabled ? Color.accentColor : Color.accentColor.opacity(0.15)))
                 }
-                .buttonStyle(.plain)
-                }
-                Button {
-                    pickerDate = scheduledAt ?? Date().addingTimeInterval(3600)
-                    showSchedulePicker = true
-                } label: {
-                    Label(scheduledAt == nil ? LocalizedStringKey("Schedule") : LocalizedStringKey("Reschedule"), systemImage: "clock")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(scheduledAt == nil ? .accentColor : .black) // (audit 2026-12-10-6 UI3)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Capsule().fill(scheduledAt == nil ? Color.accentColor.opacity(0.15) : Color.accentColor))
-                }
-                .buttonStyle(.plain)
-                .disabled(pollEnabled)
-                .opacity(pollEnabled ? 0.4 : 1)
-                Spacer()
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)
@@ -11631,6 +11624,44 @@ private struct KaPostComposerView: View {
                 .presentationDragIndicator(.visible)
             }
         }
+    }
+
+    @ViewBuilder
+    private var extrasChips: some View {
+        if !editingScheduled {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    pollEnabled.toggle()
+                    if pollEnabled { scheduledAt = nil }
+                }
+            } label: {
+                Label(pollEnabled ? LocalizedStringKey("Remove poll") : LocalizedStringKey("Poll"), systemImage: "chart.bar")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundColor(pollEnabled ? .black : .accentColor) // (audit 2026-12-10-6 UI3)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(pollEnabled ? Color.accentColor : Color.accentColor.opacity(0.15)))
+                    .fixedSize()
+            }
+            .buttonStyle(.plain)
+        }
+        Button {
+            pickerDate = scheduledAt ?? Date().addingTimeInterval(3600)
+            showSchedulePicker = true
+        } label: {
+            Label(scheduledAt == nil ? LocalizedStringKey("Schedule") : LocalizedStringKey("Reschedule"), systemImage: "clock")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .foregroundColor(scheduledAt == nil ? .accentColor : .black) // (audit 2026-12-10-6 UI3)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(scheduledAt == nil ? Color.accentColor.opacity(0.15) : Color.accentColor))
+                .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .disabled(pollEnabled)
+        .opacity(pollEnabled ? 0.4 : 1)
     }
 
     /// The poll's options and duration, under the question.

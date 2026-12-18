@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "В группе не может быть больше 50 участников.";
 "This post has already gone out, so it can't be cancelled." = "Этот пост уже опубликован, поэтому его нельзя отменить.";
 "This name has expired, so it can't be bought." = "Срок действия этого имени истёк, поэтому его нельзя купить.";
-"Trestly's kUSDT website, with one of your addresses connected." = "Сайт kUSDT от Trestly, с подключённым одним из ваших адресов.";
+"Trestly's kUSDT website." = "Сайт kUSDT от Trestly.";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Собственный сайт Trestly для kUSDT в Kaspa. Выберите, какой из ваших адресов подключить: сайт видит только его, а K спрашивает вас, прежде чем что-либо будет отправлено с него.";

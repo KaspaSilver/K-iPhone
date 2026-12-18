@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "Một nhóm không thể có quá 50 thành viên.";
 "This post has already gone out, so it can't be cancelled." = "Bài đăng này đã được gửi đi nên không thể hủy.";
 "This name has expired, so it can't be bought." = "Tên này đã hết hạn nên không thể mua.";
-"Trestly's kUSDT website, with one of your addresses connected." = "Trang kUSDT của Trestly, với một địa chỉ của bạn được kết nối.";
+"Trestly's kUSDT website." = "Trang kUSDT của Trestly.";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Trang web riêng của Trestly, dành cho kUSDT trên Kaspa. Chọn địa chỉ để kết nối: trang chỉ thấy địa chỉ đó, và K sẽ hỏi bạn trước khi gửi bất cứ thứ gì từ địa chỉ đó.";

@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "群组成员不能超过 50 人。";
 "This post has already gone out, so it can't be cancelled." = "此帖子已发出，因此无法取消。";
 "This name has expired, so it can't be bought." = "此名称已过期，因此无法购买。";
-"Trestly's kUSDT website, with one of your addresses connected." = "Trestly 的 kUSDT 网站，连接你的一个地址。";
+"Trestly's kUSDT website." = "Trestly 的 kUSDT 网站。";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Trestly 自己的网站，用于 Kaspa 上的 kUSDT。选择要连接的地址：网站只能看到这一个地址，从它发出任何东西之前 K 都会先询问你。";

@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "Grup tidak bisa memiliki lebih dari 50 anggota.";
 "This post has already gone out, so it can't be cancelled." = "Postingan ini sudah terkirim, jadi tidak bisa dibatalkan.";
 "This name has expired, so it can't be bought." = "Nama ini sudah kedaluwarsa, jadi tidak bisa dibeli.";
-"Trestly's kUSDT website, with one of your addresses connected." = "Situs kUSDT Trestly, dengan salah satu alamat Anda terhubung.";
+"Trestly's kUSDT website." = "Situs kUSDT Trestly.";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Situs web Trestly sendiri, untuk kUSDT di Kaspa. Pilih alamat mana yang dihubungkan: situs hanya melihat alamat itu, dan K bertanya kepada Anda sebelum apa pun dikirim darinya.";

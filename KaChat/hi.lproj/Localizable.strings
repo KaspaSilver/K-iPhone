@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "किसी ग्रुप में 50 से ज़्यादा सदस्य नहीं हो सकते।";
 "This post has already gone out, so it can't be cancelled." = "यह पोस्ट पहले ही भेजी जा चुकी है, इसलिए इसे रद्द नहीं किया जा सकता।";
 "This name has expired, so it can't be bought." = "इस नाम की अवधि समाप्त हो चुकी है, इसलिए इसे खरीदा नहीं जा सकता।";
-"Trestly's kUSDT website, with one of your addresses connected." = "Trestly की kUSDT वेबसाइट, आपके एक पते से जुड़ी हुई।";
+"Trestly's kUSDT website." = "Trestly की kUSDT वेबसाइट।";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa पर kUSDT के लिए Trestly की अपनी वेबसाइट। चुनें कि कौन-सा पता जोड़ना है: साइट केवल उसी को देखती है, और उससे कुछ भी भेजे जाने से पहले K आपसे पूछता है।";

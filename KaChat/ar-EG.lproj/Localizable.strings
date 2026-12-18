@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "الجروب ما ينفعش يكون فيه أكتر من 50 عضو.";
 "This post has already gone out, so it can't be cancelled." = "البوست ده اتنشر خلاص، فمش هينفع يتلغي.";
 "This name has expired, so it can't be bought." = "الاسم ده انتهت صلاحيته، فمش هينفع يتشترى.";
-"Trestly's kUSDT website, with one of your addresses connected." = "موقع Trestly بتاع kUSDT، ومربوط بيه عنوان من عناوينك.";
+"Trestly's kUSDT website." = "موقع Trestly بتاع kUSDT.";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "موقع Trestly نفسه، لـ kUSDT على Kaspa. اختار عنوان من عناوينك تربطه: الموقع مش هيشوف غيره، وK هيسألك قبل ما يتبعت أي حاجة منه.";

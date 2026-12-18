@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "그룹 멤버는 최대 50명까지 가능합니다.";
 "This post has already gone out, so it can't be cancelled." = "이 게시물은 이미 게시되어 취소할 수 없습니다.";
 "This name has expired, so it can't be bought." = "이 이름은 만료되어 구매할 수 없습니다.";
-"Trestly's kUSDT website, with one of your addresses connected." = "Trestly의 kUSDT 웹사이트, 주소 하나를 연결합니다.";
+"Trestly's kUSDT website." = "Trestly의 kUSDT 웹사이트.";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa의 kUSDT를 위한 Trestly 자체 웹사이트입니다. 연결할 주소를 고르세요. 사이트는 그 주소만 보며, 그 주소에서 무엇이든 보내기 전에 K가 먼저 묻습니다.";

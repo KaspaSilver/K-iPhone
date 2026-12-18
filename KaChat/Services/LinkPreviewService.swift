@@ -2129,7 +2129,7 @@ extension AppTab {
         case .explorer: return "Blocks, transactions and addresses, live."
         case .kasshi: return "Watch and listen, and pay the creator in KAS."
         case .covenants: return "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them."
-        case .trestly: return "Trestly's kUSDT website, with one of your addresses connected."
+        case .trestly: return "Trestly's kUSDT website."
         case .chats, .wallet, .profile, .settings, .hub, .notifications: return ""
         }
     }

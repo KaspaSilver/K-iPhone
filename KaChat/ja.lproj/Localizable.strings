@@ -4501,5 +4501,5 @@
 "A group can't have more than 50 members." = "グループのメンバーは50人までです。";
 "This post has already gone out, so it can't be cancelled." = "この投稿はすでに送信されたため、キャンセルできません。";
 "This name has expired, so it can't be bought." = "この名前は期限切れのため、購入できません。";
-"Trestly's kUSDT website, with one of your addresses connected." = "TrestlyのkUSDTサイト。あなたのアドレスを1つ接続します。";
+"Trestly's kUSDT website." = "TrestlyのkUSDTサイト。";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa上のkUSDTのためのTrestly自身のサイトです。接続するアドレスを選んでください。サイトに見えるのはそのアドレスだけで、そこから何かを送る前にKが必ず確認します。";
