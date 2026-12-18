@@ -999,8 +999,6 @@ struct WithdrawKaspaView: View {
     /// Covenants: what's sent leaves from this rule, which puts it on hold first. There is no From to pick, and the
     /// fee is the network's.
     var rule: VaultID? = nil
-    /// Multi Send (owner, 2026-12-15): From takes several addresses (`picks`), and one transaction spends from them all.
-    var isMulti = false
     /// The pre-filled recipient can't be changed (Kaspa put under a rule, a pot, a requester).
     var recipientIsFixed = false
     /// What a fixed recipient is. Only Kaspa put under a waiting period gets that rule's minimum,
@@ -1059,6 +1057,8 @@ struct WithdrawKaspaView: View {
     @State private var giftOwner: String?
     /// The send a rule put on hold: what the last screen says about it.
     @State private var ruleHold: WaitingPeriodManager.Hold?
+    /// What the Review was priced at, sompi a gram: the withdrawal is built at the same.
+    @State private var ruleRate: Double?
     /// How long they have to open it, or the day picked instead.
     @State private var giftLifetime: TimeInterval? = KaspaGift.usualLifetime
     /// Expires shows the calendar (a date, not a length).
@@ -1069,8 +1069,10 @@ struct WithdrawKaspaView: View {
     @State private var activeRequest: PaymentRequest?
     /// Where the Kaspa leaves from (the From section): the chatting address by default.
     @State private var source: SendSource = .chatting
-    /// A Multi Send's From addresses.
+    /// The From addresses ticked (`allowsSeveral`): one is `source`, two or more a Multi Send (owner, 2026-12-15).
     @State private var picks: [SendSource] = []
+    /// Ticked or unticked by hand: nothing is ticked for them after that.
+    @State private var wasTicked = false
     /// What a Multi Send spends from each, as priced for the Review.
     @State private var multiPlan: MultiSendPlan?
     /// The From address's balance, loaded by the From step.
@@ -1091,6 +1093,12 @@ struct WithdrawKaspaView: View {
     @StateObject private var fiatAmountState = KaspaFiatAmountState()
 
     @State private var addressInput = ""
+    /// To's Your Other Addresses (owner, 2026-12-17): its dropdown, the addresses in it, and the one picked with its name.
+    @State private var ownMenu = PanelMenu()
+    @State private var ownEntries: [SpendingAddressEntry] = []
+    @State private var ownPick: (address: String, name: String)?
+    @State private var isFindingOwn = false
+    @State private var ownProblem: String?
     @State private var isValidAddress = false
     @State private var amountInput = ""
     @State private var showQRScanner = false
@@ -1098,6 +1106,9 @@ struct WithdrawKaspaView: View {
     @State private var errorMessage: String?
     /// The completed send, driving the sent-confirmation half sheet.
     @State private var sentTransaction: SentTransaction?
+    /// Out, and still not in a block (`SlowSends`); its fee being raised takes the screen's place.
+    @State private var stillWaiting: SwipeUpWaiting?
+    @State private var raising: String?
 
     @State private var isResolvingKNS = false
     @State private var resolvedAddress: String?
@@ -1150,8 +1161,6 @@ struct WithdrawKaspaView: View {
     @State private var stepForward = true
     /// The amount is Max: a fee or coin change works it out again.
     @State private var usedMax = false
-    /// The From step's Choose an Address is on (its list shows), before or after a pick.
-    @State private var choosingFrom = false
     /// Why the fee couldn't be worked out (usually: not enough Kaspa for the amount and fee).
     @State private var feeError: String?
     /// The fee being typed on the fee screen, in KAS.
@@ -1237,7 +1246,6 @@ struct WithdrawKaspaView: View {
     private var screenTitle: String {
         if isGift { return "Kaspa Gift" }
         if isForInvites { return "Add to the Pot" }
-        if isMulti { return "Multi Send" }
         if recipientIsFixed { return fixedRecipient == .person ? "Gift Kaspa" : "Add Kaspa" }
         return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil && !isSwapDeposit ? "Payment Request" : "Send Kaspa")
     }
@@ -1312,7 +1320,15 @@ struct WithdrawKaspaView: View {
     }
 
     var body: some View {
-        if inlineChat {
+        if let raising {
+            RaiseFeeView(id: raising, onDone: {
+                close()
+                onComplete?()
+            }, onReplaced: { txId in if isSwapDeposit { onSent?(txId) } })
+            .sendKaspaSheetSizing()
+            .interactiveDismissDisabled()
+            .transition(.move(edge: .leading))
+        } else if inlineChat {
             stepsView
                 // whether a send runs, for the chat: it doesn't close the panel under one (audit 2026-12-08-5 M3)
                 .onChange(of: isSending) { sendGuard.isSending = $0 }
@@ -1324,7 +1340,13 @@ struct WithdrawKaspaView: View {
             .sendKaspaSheetSizing()
             .interactiveDismissDisabled()
             // a route may close it until something is going out (audit 2026-12-08-5 M2)
-            .idleSendSheet(busy: isSending)
+            .idleSendSheet(busy: isSending && stillWaiting == nil)
+            .onDisappear {
+                // closed by a route while it said it's waiting
+                guard stillWaiting != nil else { return }
+                stillWaiting = nil
+                SlowSends.shared.leaveAll()
+            }
         }
     }
 
@@ -1350,6 +1372,10 @@ struct WithdrawKaspaView: View {
             .ignoresKeyboardWhileSliding(stepSlide)
             // The recipient card only shows the lookup; this screen runs it.
             .onChange(of: addressInput) { handleInputChange($0) }
+            // what it costs depends on the address it goes to (audit 2026-12-17 M6)
+            .onChange(of: effectiveAddress) { _ in
+                if usedMax, hasValidRecipient, !allowsSeveral || !picks.isEmpty { setMaxAmount() }
+            }
             // coins picked on one address can't pay from another
             .onChange(of: source) { _ in
                 manualUtxos = nil
@@ -1357,6 +1383,7 @@ struct WithdrawKaspaView: View {
             }
             .onChange(of: picks) { _ in
                 multiPlan = nil
+                manualUtxos = nil
                 if usedMax, !picks.isEmpty { setMaxAmount() }
             }
             // the From address's balance: the amount's Available and its check
@@ -1427,6 +1454,7 @@ struct WithdrawKaspaView: View {
                     do {
                         let quote = try await WaitingPeriodManager.shared.quote(rule, amount: amountSompi, to: effectiveAddress)
                         guard !Task.isCancelled else { return }
+                        ruleRate = quote.feeRate
                         normalFeeSompi = quote.fee
                         builtFeeSompi = quote.fee
                         feeError = nil
@@ -1513,9 +1541,10 @@ struct WithdrawKaspaView: View {
         guard !isGift, hasValidRecipient else { return nil }
         if let rule {
             if WaitingPeriodManager.shared.isOwn(effectiveAddress, of: rule) { return WaitingPeriodManager.Failure.ownAddress.errorDescription }
-            return InheritanceManager.shared.isVaultAddress(effectiveAddress) ? WaitingPeriodManager.Failure.inheritance.errorDescription : nil
+            return InheritanceManager.shared.isVaultAddress(effectiveAddress) ? WaitingPeriodManager.Failure.inheritance.errorDescription
+                : InheritanceManager.shared.refusal(effectiveAddress)?.localizedDescription
         }
-        return InheritanceManager.shared.hasEnded(effectiveAddress) ? InheritanceManager.Failure.ended.errorDescription : nil
+        return InheritanceManager.shared.refusal(effectiveAddress)?.localizedDescription
     }
 
     private var recipientStep: some View {
@@ -1538,14 +1567,82 @@ struct WithdrawKaspaView: View {
                         nameResolutions: nameResolutions,
                         selectedTLD: selectedTLD,
                         onSelectResolution: selectResolution,
-                        focusOnAppear: true
+                        focusOnAppear: true,
+                        ownMenu: ownMenu,
+                        ownChoices: { ownChoices },
+                        isFindingOwn: isFindingOwn
                     )
+                    if let ownProblem {
+                        Text(verbatim: ownProblem)
+                            .font(.footnote)
+                            .foregroundColor(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+        }
+        .overlay { PanelMenuOverlay(menu: ownMenu) }
+        // the saved balances at once, then the node's
+        .task {
+            if ownEntries.isEmpty { ownEntries = WalletManager.shared.cachedSpendingAddressList() }
+            let live = await WalletManager.shared.recentSpendingAddressList()
+            guard !Task.isCancelled else { return }
+            ownEntries = live
+            ownMenu.refresh(ownChoices)
+        }
+    }
+
+    /// Your Other Addresses: the ones holding Kaspa, the most first, then a fresh one. Never the address it's sent from when
+    /// that's fixed; the Chatting Address only then, being what a send leaves from otherwise.
+    private var ownChoices: [FloatingActionMenu.Item] {
+        func held(_ sompi: UInt64) -> String { "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)" }
+        let fixedFrom = lockedSource?.address?.lowercased()
+        var items: [FloatingActionMenu.Item] = []
+        if let fixedFrom, let wallet = WalletManager.shared.currentWallet, wallet.publicAddress.lowercased() != fixedFrom,
+           let balance = wallet.balanceSompi, balance > 0 {
+            let name = AppLocalization.string("Chatting Address")
+            items.append(.init(title: name, hint: held(balance), icon: "bubble.left.and.bubble.right", showsHint: true, key: wallet.publicAddress) {
+                pickOwn(wallet.publicAddress, name: name)
+            })
+        }
+        for entry in ownEntries.filter({ $0.balanceSompi > 0 && $0.address.lowercased() != fixedFrom }).sorted(by: { $0.balanceSompi > $1.balanceSompi }) {
+            // a quantum one that has sent has its key on chain: said here, as every address list does
+            let isExposed = entry.isQuantum && WalletManager.shared.isQuantumAddressSpentLocally(entry.address)
+            // its own line: the two never fit on one, and the dot hung at its end
+            let tag = !entry.isQuantum ? "" : "\n" + AppLocalization.string(isExposed ? "Not Quantum Protected" : "Quantum Protected")
+            items.append(.init(title: entry.displayLabel, hint: held(entry.balanceSompi) + tag,
+                               icon: !entry.isQuantum ? "wallet.pass" : isExposed ? "shield.slash" : "shield.fill",
+                               showsHint: true, key: entry.address) { pickOwn(entry.address, name: entry.displayLabel) })
+        }
+        items.append(.init(title: "Fresh Address", hint: "Quantum Protected", icon: "plus", startsGroup: !items.isEmpty, showsHint: true, key: "fresh") { pickFresh() })
+        return items
+    }
+
+    private func pickOwn(_ address: String, name: String) {
+        ownProblem = nil
+        ownPick = (address, name)
+        addressInput = address
+    }
+
+    private func pickFresh() {
+        guard !isFindingOwn else { return }
+        isFindingOwn = true
+        ownProblem = nil
+        let typed = addressInput
+        Task {
+            let fresh = await WalletManager.shared.freshSelfSendAddress()
+            isFindingOwn = false
+            // something else typed, or the step left, meanwhile
+            guard currentStep == .recipient, addressInput == typed else { return }
+            guard let fresh else {
+                ownProblem = AppLocalization.string("Couldn't reach the network. Try again in a moment.")
+                return
+            }
+            pickOwn(fresh, name: AppLocalization.string("Fresh Address"))
         }
     }
 
@@ -1838,119 +1935,88 @@ struct WithdrawKaspaView: View {
 
     // MARK: Step 2 - From
 
-    @ViewBuilder
+    /// "Where are you sending from?": one list of the addresses holding Kaspa, no pills (owner, 2026-12-17). Tick one, or
+    /// several to spend from them all in one transaction (`isMulti`); a gift, a request and a fixed recipient take one.
     private var fromStep: some View {
-        if isMulti { multiFromStep } else { singleFromStep }
-    }
-
-    /// A Multi Send's: every address holding Kaspa, as many as you like.
-    private var multiFromStep: some View {
         SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
                        onBack: backStep(from: .from).map { back in { go(to: back) } },
                        onCancel: { close() },
-                       canContinue: !picks.isEmpty && !quantumPaysItself) {
+                       canContinue: (allowsSeveral ? !picks.isEmpty && !(excludesChatting && picks.contains(.chatting)) : !(excludesChatting && source == .chatting)) && !quantumPaysItself,
+                       compact: inlineChat) {
             go(to: .amount)
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SendStepQuestion(text: "Where are you sending from?")
-                    Text("Pick every address the Kaspa may leave from. Sending from several at once shows on chain that they belong to the same person.")
+                    Text(allowsSeveral ? "Pick every address the Kaspa may leave from. Sending from several at once shows on chain that they belong to the same person."
+                         : "Pick which of your addresses the Kaspa leaves from.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if quantumPaysItself {
-                        Text("A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from.")
-                            .font(.footnote)
-                            .foregroundColor(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
+                    // a failed read says so, with a retry (audit 2026-12-10-4 L5)
+                    if sourceBalanceFailed, !allowsSeveral || !picks.isEmpty {
+                        HStack(spacing: 10) {
+                            Text("No Kaspa node answered. Try again in a moment.")
+                                .font(.footnote)
+                                .foregroundColor(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Button("Retry") { sourceBalanceRetry += 1 }
+                                .font(.footnote.weight(.semibold))
+                        }
                     }
-                    OwnAddressList(selected: nil, onlyFunded: true, excludeChatting: excludesChatting, picks: $picks)
+                    if allowsSeveral {
+                        OwnAddressList(selected: nil, onlyFunded: true, excludeChatting: excludesChatting, isOneList: true,
+                                       recipient: recipientTrimmed, picks: Binding(get: { picks }, set: {
+                                           wasTicked = true
+                                           setPicks($0)
+                                       }), onLoaded: { pickable, isSure in
+                                           // one that's empty now isn't in the list any more, so it can't stay ticked (audit 2026-12-17 M4)
+                                           let kept = isSure ? picks.filter { pick in pickable.contains { $0.address == pick.address } } : picks
+                                           if kept != picks { setPicks(kept) }
+                                           // nothing ticked to start with: a second tap would spend from both. Only one holds any: it is. By what the nodes
+                                           // say now, never the list kept from before (audit 2026-12-17 M1)
+                                           if picks.isEmpty, !wasTicked, isSure, pickable.count == 1 { setPicks(pickable) }
+                                       })
+                    } else {
+                        OwnAddressList(selected: excludesChatting && source == .chatting ? nil : source.address, onlyFunded: true,
+                                       excludeChatting: excludesChatting, isOneList: true, recipient: recipientTrimmed) { picked in
+                            picks = []
+                            source = picked
+                        }
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
         }
-        // one of your vaults never takes Kaspa from the Chatting Address, picked before the recipient changed or not
-        .onAppear { if excludesChatting { picks.removeAll { $0 == .chatting } } }
+        .onAppear {
+            // picked before the recipient became that same quantum-protected address: it isn't in the list any more
+            if quantumPaysItself {
+                setPicks(picks.filter { !WalletManager.isQuantumIndex($0.spendingIndex ?? -1) || $0.address?.lowercased() != recipientTrimmed.lowercased() })
+            }
+            guard allowsSeveral else { return }
+            // one of your vaults never takes Kaspa from the Chatting Address, picked before the recipient changed or not
+            if excludesChatting, picks.contains(.chatting) { setPicks(picks.filter { $0 != .chatting }) }
+        }
     }
 
-    /// "Where are you sending from?": the Chatting Address, or Choose an Address with your
-    /// addresses listed right here (no sheet).
-    private var singleFromStep: some View {
-        SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
-                       onBack: backStep(from: .from).map { back in { go(to: back) } },
-                       onCancel: { close() },
-                       canContinue: !((choosingFrom && !WalletOnly.isOn || excludesChatting) && source == .chatting) && !quantumPaysItself, compact: inlineChat) {
-            go(to: .amount)
-        } content: {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    SendStepQuestion(text: "Where are you sending from?")
-                    // a wallet-only account has addresses, and no one of them apart
-                    if !excludesChatting, !WalletOnly.isOn {
-                        HStack(spacing: 10) {
-                            SelectablePill(title: "Chatting Address", selected: !choosingFrom) {
-                                choosingFrom = false
-                                source = .chatting
-                            }
-                            SelectablePill(title: "Choose an Address", selected: choosingFrom) {
-                                choosingFrom = true
-                            }
-                        }
-                    }
-                    if quantumPaysItself {
-                        Text("A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from.")
-                            .font(.footnote)
-                            .foregroundColor(.orange)
-                    }
-                    if choosingFrom || excludesChatting || WalletOnly.isOn {
-                        Text("Pick which of your addresses the Kaspa leaves from.")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                        OwnAddressList(selected: source == .chatting && !(WalletOnly.isOn && !excludesChatting) ? nil : source.address, excludeChatting: excludesChatting) { picked in
-                            source = picked
-                            // the chatting address picked from the list: back on its own pill
-                            if picked == .chatting { choosingFrom = false }
-                        }
-                    } else if let address = source.address {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Chatting Address")
-                                    .font(.subheadline.weight(.semibold))
-                                Text(verbatim: "\(address.prefix(14))...\(address.suffix(6))")
-                                    .font(.caption.monospaced())
-                                    .foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            if let sourceBalanceSompi {
-                                Text(verbatim: "\(KaspaUnit.plain(sourceBalanceSompi)) \(KaspaUnit.symbol)")
-                                    .font(.subheadline.monospacedDigit().weight(.semibold))
-                            } else if !sourceBalanceFailed {
-                                ProgressView().controlSize(.small)
-                            }
-                        }
-                        .padding(14)
-                        .background(sendKaspaGlass(cornerRadius: 16))
-                        // a failed read says so, with a retry (audit 2026-12-10-4 L5)
-                        if sourceBalanceFailed {
-                            HStack(spacing: 10) {
-                                Text("No Kaspa node answered. Try again in a moment.")
-                                    .font(.footnote)
-                                    .foregroundColor(.orange)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                                Button("Retry") { sourceBalanceRetry += 1 }
-                                    .font(.footnote.weight(.semibold))
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-            }
-        }
+    private var recipientTrimmed: String { effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// From can be several addresses: a plain send, wherever it goes.
+    private var allowsSeveral: Bool {
+        rule == nil && !isGift && !isCompoundMode && !isSwapDeposit && !isForInvites && !recipientIsFixed && !inlineChat
+            && siteHost == nil && lockedSource == nil && activeRequest == nil && paymentRequest == nil
+    }
+
+    /// Two addresses or more: one transaction spends from them all (Multi Send). One is an ordinary send from it.
+    private var isMulti: Bool { allowsSeveral && picks.count > 1 }
+
+    /// One address ticked is the send's `source`; with several, `source` is out of it.
+    private func setPicks(_ next: [SendSource]) {
+        picks = next
+        source = next.count == 1 ? next[0] : .chatting
     }
 
     /// "From Chatting Address" (or the picked address), on the amount step.
@@ -1967,6 +2033,7 @@ struct WithdrawKaspaView: View {
     private var recipientName: String? {
         return resolvedDomain ?? AddressBookManager.shared.entry(for: effectiveAddress)?.customName
             ?? (effectiveAddress == prefillAddress || isSwapDeposit ? prefillName : nil)
+            ?? (ownPick.flatMap { $0.address == effectiveAddress ? $0.name : nil })
     }
 
     // MARK: Step 4 - Review
@@ -2045,13 +2112,15 @@ struct WithdrawKaspaView: View {
         if let plan = multiPlan {
             let leaving = plan.leaving
             ForEach(leaving, id: \.address) { item in
-                HStack(alignment: .top, spacing: 10) {
+                // what leaves it on a line of its own: beside the address, a long amount squeezed that into six lines (2026-12-17)
+                VStack(alignment: .trailing, spacing: 6) {
                     SendReviewParty(label: "From", address: item.address, fallbackName: pickTitle(item.address))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(verbatim: "\(KaspaUnit.plain(item.sompi)) \(KaspaUnit.symbol)")
                         .fontWeight(.semibold)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .fixedSize()
+                        .minimumScaleFactor(0.7)
                 }
             }
             if plan.changeGoesToFresh, let owner = plan.changeOwner {
@@ -2097,6 +2166,7 @@ struct WithdrawKaspaView: View {
             failureMessage: errorMessage,
             labels: rule == nil ? .send : .hold,
             outcome: ruleHold.map { AnyView(WaitingPeriodOutcome(hold: $0)) },
+            waiting: stillWaiting,
             onDone: {
                 sentTransaction = nil
                 close()
@@ -2322,7 +2392,6 @@ struct WithdrawKaspaView: View {
         if isCompoundMode { return AppLocalization.string("This address") }
         if let rule { return WaitingPeriodText.title(rule.wait) }
         if isMulti {
-            if picks.count == 1, let address = picks[0].address { return pickTitle(address) }
             return String(format: AppLocalization.string("%lld addresses"), locale: AppLocalization.locale, Int64(picks.count))
         }
         switch source {
@@ -2354,8 +2423,8 @@ struct WithdrawKaspaView: View {
         // link and nothing else, never one found inside some longer text.
         if !isCompoundMode, !isGift, let match = KaChatInternalLink.match(in: trimmed), match.coversWholeMessage,
            case .paymentRequest(let request) = match.link {
-            // a send on hold, or from several addresses, only pays an address: nothing of the request goes with it
-            if rule != nil || isMulti {
+            // a send on hold only pays an address: nothing of the request goes with it
+            if rule != nil {
                 addressInput = request.address
                 return
             }
@@ -2600,6 +2669,32 @@ struct WithdrawKaspaView: View {
     /// The gift's address was looked at once before its send (`send`).
     @State private var giftAddressChecked = false
 
+    /// Kept on Sending until it's in a block, ten seconds at most. Still only waiting by then, the screen says so and this takes over: raised,
+    /// left, or through by itself while it's read (owner, 2026-12-17).
+    private func showsWaiting(_ txId: String, amountSompi: UInt64, name: String) async -> Bool {
+        guard await SlowSends.shared.landing(of: txId) == .waiting, let item = SlowSends.shared.pending(txId) else { return false }
+        sendGuard.isSending = false
+        let quote = await SlowSends.shared.quote(item)
+        stillWaiting = SwipeUpWaiting(text: SlowSends.waitingText(seconds: quote?.seconds), onRaise: quote == nil ? nil : {
+            stillWaiting = nil
+            raising = item.id
+        }, onLeave: {
+            stillWaiting = nil
+            SlowSends.shared.leave(item.id)
+            close()
+            onComplete?()
+        })
+        while stillWaiting != nil {
+            if case .landed(let landed) = await SlowSends.shared.landing(of: txId, within: 3), stillWaiting != nil {
+                stillWaiting = nil
+                sentTransaction = SentTransaction(txId: landed, amountSompi: amountSompi, recipient: name)
+                isSending = false
+            }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+        }
+        return true
+    }
+
     @discardableResult
     private func makeGift() -> Bool {
         guard let draft = KaspaGiftDraft(until: giftExpiry) else {
@@ -2716,6 +2811,7 @@ struct WithdrawKaspaView: View {
             return
         }
         let recipient = effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        WalletManager.shared.usedSelfSendAddress(recipient)
         let tipSompi = extraFeeSompi
         // what the Review showed: a send rebuilt at the swipe that would pay more doesn't go
         let expectedFee = totalFeeSompi
@@ -2726,7 +2822,7 @@ struct WithdrawKaspaView: View {
             Task {
                 do {
                     try await SendFailureSimulation.failIfEnabled()
-                    let hold = try await WaitingPeriodManager.shared.start(rule, amount: amountSompi, to: recipient, name: name, expectedFee: expectedFee)
+                    let hold = try await WaitingPeriodManager.shared.start(rule, amount: amountSompi, to: recipient, name: name, expectedFee: expectedFee, feeRate: ruleRate)
                     ruleHold = hold
                     isSending = false
                     sentTransaction = SentTransaction(txId: hold.txId, amountSompi: amountSompi, recipient: name ?? recipient)
@@ -2755,6 +2851,7 @@ struct WithdrawKaspaView: View {
             return
         }
         let picked = picks
+        let reviewedFrom = multiPlan.map { Set($0.leaving.map(\.address)) }
         let guardRef = sendGuard
         guardRef.isSending = true
         onWillSend?()
@@ -2763,7 +2860,8 @@ struct WithdrawKaspaView: View {
                 try await SendFailureSimulation.failIfEnabled()
                 let txId: String
                 if isMulti {
-                    txId = try await chatService.sendMulti(from: picked, to: recipient, amountSompi: amountSompi, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee)
+                    txId = try await chatService.sendMulti(from: picked, to: recipient, amountSompi: amountSompi, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee,
+                                                              expectedFrom: reviewedFrom)
                 } else if let request, request.toChattingAddress, !WalletOnly.isOn, request.address.lowercased() == recipient.lowercased(),
                    let contact = (try? contactsManager.addContact(address: recipient, alias: "", isAutoAdded: true))
                     ?? contactsManager.getContact(byAddress: recipient) {
@@ -2790,10 +2888,18 @@ struct WithdrawKaspaView: View {
                 } else {
                     txId = try await chatService.sendWithdrawal(toAddress: recipient, amountSompi: amountSompi, manualUtxos: manualUtxos, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee)
                 }
+                // a website hears of one id only, so that one is never replaced
+                if siteHost != nil { SlowSends.shared.forget(txId) }
+                // the exchange was made for this amount: a raised fee comes only out of what's left over (audit 2026-12-17-2)
+                if isSwapDeposit { SlowSends.shared.keepAmount(of: txId) }
+                if sendingGift == nil, !inlineChat, siteHost == nil {
+                    onSent?(txId)
+                    if await showsWaiting(txId, amountSompi: amountSompi, name: recipientName ?? recipient) { return }
+                }
                 await MainActor.run {
                     isSending = false
                     guardRef.isSending = false
-                    onSent?(txId)
+                    if sendingGift != nil || inlineChat || siteHost != nil { onSent?(txId) }
                     if let sendingGift {
                         KaspaGiftManager.shared.didSend(sendingGift, txId: txId)
                         gift = sendingGift
@@ -2819,8 +2925,8 @@ struct WithdrawKaspaView: View {
                     sentTransaction = SentTransaction(
                         txId: txId,
                         amountSompi: amountSompi,
-                        // The domain when one was resolved, otherwise the address itself.
-                        recipient: resolvedDomain ?? recipient
+                        // what the screens before called it, otherwise the address itself
+                        recipient: recipientName ?? recipient
                     )
                 }
             } catch {

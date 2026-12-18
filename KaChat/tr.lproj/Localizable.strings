@@ -14,7 +14,7 @@
 "Add Contact" = "Kişi Ekle";
 "Added" = "Eklendi";
 "Address" = "Adres";
-"Address Actions" = "Adres Islemleri";
+"Address Actions" = "Adres İşlemleri";
 "Admin" = "Yonetici";
 "All Nodes" = "Tüm Düğümler";
 "Anyone with your 12 or 24 words can access your account. Never share them with anyone." = "12 veya 24 kelimene sahip olan herkes hesabına erişebilir. Bunları asla kimseyle paylaşma.";
@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Seni bir Kaspa hediyesi bekliyor. Açmak için hesap oluştur ya da giriş yap.";
 "Kaspa Gifts" = "Kaspa Hediyeleri";
 "Receive Kaspa Gift" = "Kaspa Hediyesi Al";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K'de İşlem > Al > Kaspa Hediyesi Al ile tarat ya da bağlantıyı gönder: K olmadan da çalışır. Kaspa'yı ilk açan alır.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K'de İşlem > Al > Kaspa Hediyesi ile tarat ya da bağlantıyı gönder: K olmadan da çalışır. Kaspa'yı ilk açan alır.";
 "No Gifts Yet" = "Henüz Hediye Yok";
 "Give one with Send. It shows here until it's opened, or yours again." = "Gonder ile bir tane ver. Açılsa da yeniden senin olsa da burada görünür.";
 "Waiting to Be Opened" = "Açılmayı Bekleyen";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "Parola ifadesini göster";
 "Hide passphrase" = "Parola ifadesini gizle";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// veya wss://";
-"Checking sender…" = "Gönderen kontrol ediliyor…";
-"Sender not verified" = "Gönderen doğrulanmadı";
 "Couldn't read the network's progress. Try again in a moment." = "Ağın ilerlemesi okunamadı. Birazdan tekrar deneyin.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "Yalnızca herkese açık kısımları, hesabının kelimeleriyle karıştırılmış.";
 "%lld addresses" = "%lld adres";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Kelimelerin kasalarını geri getirsin diye zincirde tutulan Kaspa'n ve adresleri.";
-"How do you want to send it?" = "Nasıl göndermek istiyorsun?";
-"Normal Send" = "Normal Gönderim";
-"From one of your addresses to one place." = "Adreslerinden birinden tek bir yere.";
-"Multi Send" = "Çoklu Gönderim";
-"From several of your addresses to one place, in one transaction." = "Birkaç adresinden tek bir yere, tek işlemde.";
 "%lld picked" = "%lld seçildi";
 "This is more than the addresses you picked hold." = "Bu, seçtiğin adreslerdeki tutardan fazla.";
 "The addresses you picked don't hold enough for this and its network fee." = "Seçtiğin adreslerde bu tutar ve ağ ücreti için yeterli Kaspa yok.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "Buradan yalnızca senin kelimelerin harcayabilir. Adresin buraya bir kez öder, o da her yedek parayı öder; böylece adresin kasana doğrudan bağlanmaz.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "Teslim edilecek bir şey yok. K kasayı yalnızca Güvenilir Adresten, Kaspa ağında bulur ve orada talep edilebilir.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "Senden hiçbir şeye ihtiyaçları yok: K kasayı yalnızca bu adresten bulur. Adresi bilen herkes kasada ne olduğunu ve ne zaman biteceğini görebilir.";
-"Vault Options" = "Kasa Seçenekleri";
+"Vault Actions" = "Kasa İşlemleri";
 "How Timed Vaults Work" = "Zamanlı Kasalar Nasıl Çalışır";
 "Checked In" = "Yoklandı";
 "Claimed" = "Alındı";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Kaspa Olanlar";
 "All Addresses" = "Tüm Adresler";
 "Vault Addresses" = "Kasa Adresleri";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "Diğer Adreslerin";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K, hiç tamamlanmamış bir kasa yedeği buldu. Kaspa'sı sana geri geliyor.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K, kısa süre önce ödenmiş ve tamamlanmamış bir kasa yedeği buldu. Onu başka bir telefonda oluşturmuyorsan yarım saat sonra yeniden tara, Kaspa'sı geri gelir.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@, %2$@ adresine gider ve bundan sonra iptal edilemez. Bu telefonda başlatılmadı.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@, %2$@ adresine gitti. Bu telefonda başlatılmadı.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "Sana %@ bırakıldı ve artık talep edilebilir: Cüzdan > Covenants > Miras Kasaları.";
+"A send left your vault" = "Kasandan bir gönderim çıktı";
+"An Inheritance Is Ready" = "Bir miras hazır";
+"Its wait is over, so it can leave at any moment." = "Bekleme süresi doldu, her an çıkabilir.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K, kısa süre önce ödenmiş ve tamamlanmamış bir kasa yedeği buldu. Onu başka bir telefonda oluşturmuyorsan yarın yeniden tara, Kaspa'sı geri gelir.";
+"None of your addresses hold Kaspa." = "Adreslerinin hiçbirinde Kaspa yok.";
+"Not Sent Yet" = "Henüz Gönderilmedi";
+"Not started on this phone" = "Bu telefonda başlatılmadı";
+"Send It" = "Gönder";
+"Send This Now?" = "Şimdi Gönderilsin mi?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "Bazı adresler kontrol edilemedi, bu yüzden Kaspa bulunan bir adres burada eksik olabilir.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "Ağ yoğun ve ödemen henüz ulaşmadı. Kaybolmadı: yeniden dene, K onu beklemeye devam eder ve başka bir şey ödemezsin.";
+"The network is busy. K is waiting for it, so keep this screen open." = "Ağ yoğun. K bekliyor, bu ekranı açık tut.";
+"The network isn't done counting its wait yet. Try again in a minute." = "Ağ bekleme süresini saymayı henüz bitirmedi. Bir dakika sonra yeniden dene.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "Bu adres sildiğin bir kasaya ait. Oraya gönderilen Kaspa bir daha bulunamaz.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "Bu, bu telefonda başlatılmadı. Sen değilsen şimdi iptal et.";
+"Your payment, already on its way" = "Ödemen, zaten yolda";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "Bu adresten yapılan önceki bir ödeme hâlâ ağı bekliyor, bu yüzden henüz yeniden ödeme yapamaz. Daha sonra yeniden dene ya da başka bir adresten öde.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "Ağ şu anda yoğun, bu yüzden ücret her zamankinden yüksek. Daha sakin bir zamanı bekleyip çok daha az ödeyebilirsin.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "Bu kasanın yedeği hâlâ ağa doğru yolda. Ulaştığında Al ekranı kendiliğinden açılır.";
+"Add one below to receive and send from another address." = "Başka bir adresten alıp göndermek için aşağıdan bir tane ekle.";
+"Your Inheritance Vault Was Claimed" = "Miras Kasan Talep Edildi";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ Güvenilir Adresine gitti, çünkü süresi yoklama yapılmadan doldu.";
+"Your Payment Went Through" = "Ödemen tamamlandı";
+"%1$@ to %2$@" = "%1$@ → %2$@";
+"Your Payment Is Still Waiting" = "Ödemen hâlâ bekliyor";
+"Tap to raise its fee." = "Ücretini artırmak için dokun.";
+"It just went through, so its fee stays as it was." = "Az önce tamamlandı, bu yüzden ücreti aynı kaldı.";
+"The network needs a higher fee than that to take it instead." = "Ağın bunu öncekinin yerine alması için daha yüksek bir ücret gerekiyor.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "Sonradan gönderdiğin bir şey bu ödemeden kalanı kullanıyor, bu yüzden ücreti artık artırılamaz.";
+"There isn't enough left on this address to raise the fee that much." = "Bu adreste ücreti bu kadar artırmaya yetecek miktar kalmadı.";
+"This payment isn't waiting any more." = "Bu ödeme artık beklemiyor.";
+"The network is busy, so this payment is still waiting to get into a block." = "Ağ yoğun, bu yüzden bu ödeme hâlâ bir bloğa girmeyi bekliyor.";
+"At its fee that could take about %@." = "Bu ücretle yaklaşık %@ sürebilir.";
+"It pays %@ now. Pick a higher fee." = "Şu anda %@ ödüyor. Daha yüksek bir ücret seç.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "Bu ödemeden geriye bir şey kalmadı, bu yüzden ek ücret tutardan düşülür.";
+"Still Waiting" = "Hâlâ bekliyor";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "Daha erken gitmesi için ücretini artır ya da olduğu gibi bırak, ağ sakinleşince tamamlanır. Yalnızca bir kez ödenebilir.";
+"Raise the Fee" = "Ücreti artır";
+"Leave It" = "Olduğu gibi bırak";
+"This payment is still waiting. A higher fee sends it sooner." = "Bu ödeme hâlâ bekliyor. Daha yüksek bir ücretle daha erken gider.";
+"Your Payment Didn't Go Through" = "Ödemen tamamlanmadı";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "Çok uzun bekledi, bu yüzden ağ onu düşürdü. Kaspa hâlâ adresinde.";
+"It left your vault. K is finding out where it went." = "Kasandan çıktı. K nereye gittiğini buluyor.";
+"Chat Actions" = "Sohbet İşlemleri";
+"Contact Actions" = "Kişi İşlemleri";
+"Portfolio Actions" = "Portföy İşlemleri";
+"Choose which addresses show on this list." = "Bu listede hangi adreslerin görüneceğini seç.";
+"Post Actions" = "Gönderi İşlemleri";
+"Saved Account %@" = "Kaydedilen Hesap %@";
+"On" = "Açık";
+"A group can't have more than 50 members." = "Bir grupta en fazla 50 üye olabilir.";
+"This post has already gone out, so it can't be cancelled." = "Bu gönderi zaten yayınlandı, bu yüzden iptal edilemez.";
+"This name has expired, so it can't be bought." = "Bu adın süresi doldu, bu yüzden satın alınamaz.";

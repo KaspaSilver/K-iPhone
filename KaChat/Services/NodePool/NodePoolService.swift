@@ -849,12 +849,13 @@ final class NodePoolService: ObservableObject {
         // Its leftover going to a fresh quantum-protected address is noted before it goes out, so
         // the push for it reads as that, not "Funds received" (owner, 2026-12-10).
         OwnChangeLedger.note(transaction)
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         // Held from before the submit, not after: a send running beside this one must not pick
         // the same coins while it is on its way.
         let hold = ChatService.shared.holdOutpointsForSubmit(spent)
         do {
             let sent = try await submitTransactionLookingUp(transaction, allowOrphan: allowOrphan, escalateOrphan: escalateOrphan)
-            ChatService.shared.reserveSpentOutpoints(spent)
+            ChatService.shared.reserveSpentOutpoints(spent, owner: owner)
             return sent
         } catch let unknown as SendOutcomeUnknownError {
             // Coins are deliberately not held: a resend then picks the same ones, so at most one
@@ -868,6 +869,69 @@ final class NodePoolService: ObservableObject {
             ChatService.shared.releaseSubmitHold(hold)
             throw error
         }
+    }
+
+    /// Puts a payment in the place of one still waiting that spends the same coins (`SlowSends`). A node that doesn't hold the first any more
+    /// takes it as a new one: the same coins, so only one of the two can ever land.
+    /// Each node's answer is kept (audit 2026-12-17-2 M2): a refusal from any node is the answer, even when another timed out; it goes as a
+    /// new one only when every node that answered held no first try; and it's "unknown" only when no node gave a verdict.
+    func replaceTransaction(_ transaction: KaspaRpcTransaction) async throws {
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        let answerLost = SubmitAnswerLostFlag()
+        let verdicts = ReplacementVerdicts()
+        do {
+            try await executeHedged(op: .submitTransaction) { conn in
+                var msg = Protowire_KaspadMessage()
+                var req = Protowire_SubmitTransactionReplacementRequestMessage()
+                req.transaction = transaction.toProtobuf()
+                msg.submitTransactionReplacementRequest = req
+                let response: Protowire_KaspadMessage
+                do {
+                    response = try await conn.sendRequest(msg, type: .submitTransactionReplacement, timeout: 15.0)
+                } catch {
+                    if !Self.isNotSentError(error) { answerLost.set() }
+                    throw error
+                }
+                guard case .submitTransactionReplacementResponse(let answer) = response.payload else {
+                    answerLost.set()
+                    throw KasiaError.networkError("Unexpected response")
+                }
+                if answer.hasError, !answer.error.message.isEmpty {
+                    let message = answer.error.message
+                    if message.lowercased().contains("no double spending transaction") { verdicts.holdsNoFirst() } else { verdicts.refuse(message) }
+                    throw NodeRejectedTransactionError(message: message)
+                }
+                guard answer.transactionID.lowercased() == txId else {
+                    answerLost.set()
+                    throw KasiaError.networkError("The node answered for another transaction")
+                }
+            }
+        } catch {
+            if await isTransactionKnown(txId: txId, afterRejection: !answerLost.isSet) {
+                ChatService.shared.reserveSpentOutpoints(transaction.inputs.map(\.previousOutpoint), owner: owner)
+                return
+            }
+            if let refusal = verdicts.refusal { throw NodeRejectedTransactionError(message: refusal) }
+            if verdicts.heldNoFirst, !answerLost.isSet {
+                _ = try await submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
+                return
+            }
+            if answerLost.isSet { throw SendOutcomeUnknownError(txId: txId) }
+            throw error
+        }
+        ChatService.shared.reserveSpentOutpoints(transaction.inputs.map(\.previousOutpoint), owner: owner)
+    }
+
+    /// What the nodes asked to replace a waiting payment said.
+    private final class ReplacementVerdicts: @unchecked Sendable {
+        private let lock = NSLock()
+        private var firstRefusal: String?
+        private var noFirst = false
+        var refusal: String? { lock.withLock { firstRefusal } }
+        var heldNoFirst: Bool { lock.withLock { noFirst } }
+        func refuse(_ message: String) { lock.withLock { if firstRefusal == nil { firstRefusal = message } } }
+        func holdsNoFirst() { lock.withLock { noFirst = true } }
     }
 
     private func submitTransactionLookingUp(_ transaction: KaspaRpcTransaction, allowOrphan: Bool, escalateOrphan: Bool) async throws -> (txId: String, endpoint: String) {
@@ -940,10 +1004,11 @@ final class NodePoolService: ObservableObject {
         let spent = rpcTransaction.inputs.map {
             UTXO.Outpoint(transactionId: $0.previousOutpoint.transactionID, index: $0.previousOutpoint.index)
         }
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         let hold = ChatService.shared.holdOutpointsForSubmit(spent)
         do {
             let sent = try await submitRpcTransactionLookingUp(rpcTransaction, expectedTxId: expectedTxId)
-            ChatService.shared.reserveSpentOutpoints(spent)
+            ChatService.shared.reserveSpentOutpoints(spent, owner: owner)
             return sent
         } catch let unknown as SendOutcomeUnknownError {
             // not held, for the reason in `submitTransaction`; remembered, so the next kUSDT send
@@ -1094,7 +1159,7 @@ final class NodePoolService: ObservableObject {
         )?.lowercased()
     }
 
-    private static func isAcceptedViaREST(txId: String, builtInOnly: Bool = false) async -> Bool {
+    static func isAcceptedViaREST(txId: String, builtInOnly: Bool = false) async -> Bool {
         let settings = AppSettings.load()
         let base = (builtInOnly ? AppSettings.defaultKaspaRestURL(for: settings.networkType) : settings.kaspaRestAPIURL)
             .trimmingCharacters(in: .whitespacesAndNewlines)

@@ -42,6 +42,9 @@ enum SeedQR {
 
     static func words(fromCompact data: Data, wordList: [String]) -> [String]? {
         guard data.count == 16 || data.count == 32, wordList.count == 2048 else { return nil }
+        // any sixteen letters are some seed's bytes, so plain text is no seed: a real one is all printable once in millions (audit
+        // 2026-12-17 R4)
+        guard !data.allSatisfy({ (0x20...0x7e).contains($0) }) else { return nil }
         let entropy = [UInt8](data)
         let checksumBits = data.count / 4
         let checksum = Array(SHA256.hash(data: data))[0] >> (8 - checksumBits)

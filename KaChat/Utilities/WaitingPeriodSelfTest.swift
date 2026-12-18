@@ -115,7 +115,23 @@ enum WaitingPeriodSelfTest {
             let dear = [try rule.cancel(held, recoveryKey: recoveryKey, feeRate: 1_000_000), try rule.recover(coins, recoveryKey: recoveryKey, feeRate: 1_000_000)]
             add("cancel, at the most it can pay", dear[0], [held])
             add("sweep, at the most it can pay", dear[1], coins)
-            let fees = dear[0].outputs[0].value == held.amount - WaitingPeriod.maxExitFeeSompi
+            // ordinary spends on a busy network, up to what the contracts let those pay (audit 2026-12-17 V5)
+            let busyStart = try rule.start(amount: 25 * 100_000_000, to: friend, coins: coins, root: root, feeRate: 1_000_000)
+            add("start, at the most it can pay", busyStart, coins)
+            let busyHeld = UTXO(address: "", outpoint: .init(transactionId: KasiaTransactionBuilder.computeTransactionId(busyStart), index: 0), amount: busyStart.outputs[0].value,
+                                scriptPublicKey: busyStart.outputs[0].scriptPublicKey.script, blockDaaScore: 1, isCoinbase: false)
+            let busySend = try rule.send(busyHeld, to: friend, proof: WaitingPeriod.proof(of: busyStart)!, feeRate: 1_000_000)
+            add("send, at the most it can pay", busySend, [busyHeld])
+            let busyMove = try rule.move(coins, root: root, feeRate: 1_000_000)
+            add("moved on, at the most it can pay", busyMove, coins)
+            add("start, on a busy network", try rule.start(amount: 25 * 100_000_000, to: friend, coins: coins, root: root, feeRate: 208), coins)
+            // the least that can be left behind, whatever the fee
+            let tight = coin(60, 1, rule.lockingScript)
+            add("start, leaving the least there can be", try rule.start(amount: 70_000_000, to: friend, coins: [tight], root: root, feeRate: 1_000_000), [tight])
+            func paid(_ tx: KaspaRpcTransaction, _ coins: [UTXO]) -> UInt64 { WaitingPeriodManager.fee(of: tx, coins: coins) }
+            let busy = paid(busyStart, coins) == WaitingPeriod.maxFeeSompi && paid(busySend, [busyHeld]) == WaitingPeriod.maxFeeSompi && paid(busyMove, coins) == WaitingPeriod.maxFeeSompi
+                && (try? rule.start(amount: 75_000_000, to: friend, coins: [tight], root: root, feeRate: 1_000_000)) == nil
+            let fees = busy && dear[0].outputs[0].value == held.amount - WaitingPeriod.maxExitFeeSompi
                 && (try? rule.back(held, root: root, feeRate: 1_000_000))?.outputs[0].value == held.amount - WaitingPeriod.maxFeeSompi
                 && WaitingPeriod.priced(2_000_000, feeRate: 200, moving: 10_000_000_000) == 4_000_000
                 && WaitingPeriod.priced(2_000_000, feeRate: 50, moving: 10_000_000_000) == 2_000_000

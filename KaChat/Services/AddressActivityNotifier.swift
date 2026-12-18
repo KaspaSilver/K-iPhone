@@ -171,7 +171,8 @@ final class AddressActivityNotifier: ObservableObject {
     /// tag on Manage Addresses' cards.
     func ringsOnReceive(_ address: String, isChatting: Bool) -> Bool {
         guard featureEnabled, isAddressSwitchOn(address) else { return false }
-        return isChatting || spendingReceiveNotificationsEnabled
+        // a wallet-only account's Main Address follows the spending switch (see `notifiableAddressSet`)
+        return (isChatting && !WalletOnly.isOn) || spendingReceiveNotificationsEnabled
     }
 
     private func withoutMuted(_ set: Set<String>) -> Set<String> {
@@ -1017,8 +1018,9 @@ final class AddressActivityNotifier: ObservableObject {
         var set = Set<String>()
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
         set.formUnion(coldNotifySet)
-        // no chat push tells of its Main Address
-        if WalletOnly.isOn, let main = cachedWalletAddress { set.insert(main) }
+        // no chat push tells of its Main Address; on a wallet-only account the spending switch reads "When one of
+        // your addresses receives Kaspa", so it covers the Main Address too (audit 2026-12-17-2)
+        if WalletOnly.isOn, spendingReceiveNotificationsEnabled, let main = cachedWalletAddress { set.insert(main) }
         let all = withoutMuted(set)
         guard all.count > Self.maxPushWatched, let wallet = cachedWalletAddress else { return all }
         // The push service keeps the first 200 it's given, so K picks them: what holds Kaspa, then each kind's
@@ -1056,7 +1058,9 @@ final class AddressActivityNotifier: ObservableObject {
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
         // Cold Storage: each account's own switch, already applied to this set.
         set.formUnion(coldNotifySet)
-        set.insert(walletAddress)
+        // A wallet-only account's Main Address follows the spending switch ("When one of your addresses receives
+        // Kaspa"); it is still ours through `ownInputAddressSet`, just quiet (audit 2026-12-17-2).
+        if !WalletOnly.isOn || spendingReceiveNotificationsEnabled { set.insert(walletAddress) }
         return withoutMuted(set)
     }
 

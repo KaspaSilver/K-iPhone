@@ -1274,6 +1274,8 @@ final class TokenWallet: ObservableObject {
             for kind in ["activity", "seen", "hidden", "shown", "receivewatch"] {
                 defaults.removeObject(forKey: "token_\(kind)_\(token.id)_\(account)")
             }
+            // a history set aside as unreadable (`SavedList`) goes with the account too
+            defaults.removeObject(forKey: "token_activity_\(token.id)_\(account)_unreadable")
             hiddenIDsCache["token_hidden_\(token.id)_\(account)"] = nil
             shownIndicesCache["token_shown_\(token.id)_\(account)"] = nil
         }
@@ -1286,6 +1288,7 @@ final class TokenWallet: ObservableObject {
         }
         if activityAccount == account {
             activity = [:]
+            activityUnreadable = [:]
             activityAccount = nil
         }
         if recentReceiveAccount == account {
@@ -1315,33 +1318,38 @@ final class TokenWallet: ObservableObject {
         guard activityAccount != account else { return }
         activityAccount = account
         var loaded: [String: [TokenActivity]] = [:]
+        var unreadable: [String: [Data]] = [:]
+        // one entry at a time: an entry this build can't read is kept for the next save, never written over
+        // (audit 2026-12-17-2)
         for token in tokens {
-            if let data = UserDefaults.standard.data(forKey: activityKey(account: account, token: token)),
-               let rows = try? JSONDecoder().decode([TokenActivity].self, from: data) {
-                loaded[token.id] = rows
+            if let decoded = SavedList.load(TokenActivity.self, key: activityKey(account: account, token: token)) {
+                loaded[token.id] = decoded.items
+                if !decoded.unreadable.isEmpty { unreadable[token.id] = decoded.unreadable }
             }
         }
         activity = loaded
+        activityUnreadable = unreadable
     }
+
+    /// The signed-in account's history entries this build couldn't read, by token id, written back as they were.
+    private var activityUnreadable: [String: [Data]] = [:]
 
     private func record(_ row: TokenActivity, token: WalletToken, account: String) {
         // Another account's row (a trade or send that outlived a switch) goes only in its saved
         // history: loading it here showed it on the account signed in (audit 2026-12-07 L17).
         guard Self.isShownAccount(account) else {
             let key = activityKey(account: account, token: token)
-            var rows = UserDefaults.standard.data(forKey: key)
-                .flatMap { try? JSONDecoder().decode([TokenActivity].self, from: $0) } ?? []
+            let saved = SavedList.load(TokenActivity.self, key: key)
+            var rows = saved?.items ?? []
             Self.insert(row, into: &rows)
-            if let data = try? JSONEncoder().encode(rows) { UserDefaults.standard.set(data, forKey: key) }
+            SavedList.save(rows, keeping: saved?.unreadable ?? [], key: key)
             return
         }
         loadActivityIfNeeded(account: account)
         var rows = activity[token.id] ?? []
         Self.insert(row, into: &rows)
         activity[token.id] = rows
-        if let data = try? JSONEncoder().encode(rows) {
-            UserDefaults.standard.set(data, forKey: activityKey(account: account, token: token))
-        }
+        SavedList.save(rows, keeping: activityUnreadable[token.id] ?? [], key: activityKey(account: account, token: token))
     }
 
     private static func insert(_ row: TokenActivity, into rows: inout [TokenActivity]) {

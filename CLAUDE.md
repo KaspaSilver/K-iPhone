@@ -75,6 +75,9 @@ same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with 
 - **Received notices** read "Received 50 KAS on kaspa:qq…" (the address it landed on), in the bell, K's banner and the push
   (the extension rewrites `address_activity`); a send's leftover going to a fresh quantum-protected address is "Leftover
   Kaspa Moved" (`OwnChangeLedger` notes it in the App Group before the send goes out).
+- **Online chess is off** (owner, 2026-12-17: people only play the bots): `ChessOnline.isOn` is the one switch, and its code stays.
+  Arcade > Chess's Play opens the bots, its leaderboards and a player's card are the bots' alone, and the arena isn't joined or polled.
+  A bot challenge must never wait on `isBusyOnline` (true until the arena loads) while it's off. A 1:1 chat's Play Chess is unchanged.
 - **Wallet is one screen** (owner, 2026-12-14): no scrolling, nothing under Transact. The four squares take what the cards above
   leave (`squares(height:)`, the cards measured directly; a preference kept an early reading), Transact's 84 pt kept clear; rows under
   100 pt draw the squares compact (`walletSquareCompact`: name over value, or all on one line when shorter still).
@@ -268,7 +271,10 @@ floating button at the bottom right is an action button: New Post, Bookmarks, Dr
 each opening its own screen (`savedScreen`, `SavedPage`). **The action button** is shared (`FloatingActionMenu`,
 owner 2026-12-02): tap it and a glass panel of choices rises out of it, or hold it, slide to a choice and let go.
 Chats' + (New Chat, New Group Chat, Add Public Chat) and Portfolio's + (add, import, export; no sheet any more) and
-Wallet's (Send, Receive, Request Payment, Swap, Buy) and Contacts' (add, import, export) are it too; use it for any new floating button with more than one choice. Muted and Blocked are in Settings > Chats & Posts (`KaPostsModerationList`). Scrolled down, a feed shows
+Wallet's (Send, Receive, Request Payment, Swap, Buy) and Contacts' (add, import, export) are it too; use it for any new floating button with more than one choice. Chats', Contacts', Portfolio's, Posts' and Manage Addresses'
+are named pills at the bottom center as Wallet's Transact is (owner, 2026-12-17: `pillTitle` Chat Actions, Contact Actions, Portfolio Actions,
+Post Actions, Address Actions; Chats' says New Group Chat or Add Public Chat with that filter on), and Manage Addresses' Address Visibility is in its pill, not at
+the top right. A list under one keeps about 80 pt clear at its bottom. Muted and Blocked are in Settings > Chats & Posts (`KaPostsModerationList`). Scrolled down, a feed shows
 a back-to-top button above the compose button (owner, 2026-11-27, `backToTopButton`, as a chat's
 jump to the newest message): it jumps to the top, again if the lazy feed landed short. "View thread" (as on X, owner 2026-11-25) shows
 only under a post whose poster replied to it themselves, and the Thread section holds only that
@@ -603,6 +609,8 @@ the order's Buy Kaspa is off, with Buy kUSDT offered (`lacksKusdtToPay`).
 
 **Manage Addresses only grows when you add an address** (owner, 2026-12-01: "It should only add
 an address to my list if I explicitly added one"):
+- It starts with just the Chatting Address (owner, 2026-12-17): Address #1 is hidden once per account (`hideFirstAddressOnce`)
+  until it holds something, and is the first regular address given out on an account made here since (`isUnseenFirst`).
 - A send, tip or chat payment from a spending address takes a new change slot only when it empties
   the source (every coin it holds is an input: `sendEmptiesSource`). Then the new address takes the
   old one's place (`WalletManager.replaceSpendingAddress`: its name, primary and Tips From move,
@@ -616,6 +624,74 @@ an address to my list if I explicitly added one"):
   addresses already there, except the primary, Tips From, kUSDT and .kachat-name addresses.
   They come back through Address Visibility.
 
+**A send that doesn't go through fast** (owner, 2026-12-17, `SlowSends`, Views/Shared/RaiseFeeView.swift):
+- The sending screen stays on Sending until a node shows the payment in a block, 10 seconds at most. Still only waiting (a node holds it: never from a failed
+  read) it says **Still Waiting**, with Raise the Fee and Leave It, and turns to Sent by itself. Raise the Fee is the Review again with the usual fee controls,
+  a suggested fee filled in; only the fee can change.
+- The raised one is the same payment with the same coins (`NodePoolService.replaceTransaction`, the node's `SubmitTransactionReplacement`, in gRPC and wRPC), so
+  only one of the tries can ever land. **Never raise a fee by sending a new payment with other coins.** The extra comes out of what's left over, or out of the
+  amount when nothing is. Refused once something sent later spends what's left over (`isSpentOn`): that would be dropped with it.
+- Whatever names a payment by its id follows the try that counts (`follow`): the chat's row (id and amount in one change, or an open chat doesn't redraw), the
+  notice to the other person, a tip, a gift. A new thing that keeps a send's id goes there.
+- Payments with no such screen (a chat's, gifts) ring after 25 seconds (thread `slow-sends`), have a row in the bell, and say it on the payment's details and the
+  gift's QR screen. One left with Leave It gets a quiet row only. One no node holds after an hour, its coins unspent, is said not to have gone through.
+- Not for vault actions (they pay the market's rate), websites' sends (they were told one id), Cold Storage, multisig, kUSDT or messages.
+- Coins a send spent are remembered across a restart (`saveSpentOutpoints`), never those of a send whose outcome is unknown.
+- **To test it**: a private testnet-10 `kaspad` (rusty-kaspa, `--override-params-file` with `skip_proof_of_work`, `--utxoindex`, a second one as its peer) mined
+  by RPC, K pinned to `ws://127.0.0.1:<port>`. No blocks, and every payment waits. Its history isn't on any REST server, so "used" can't be known from there.
+
+**Two phones with the same words** (tested 2026-12-17): vaults made, filled, ended and deleted on one show on the other. An Inheritance Vault whose whole backup
+was taken back, and that's empty, leaves the other phone's list (`forgetDeleted`, seen twice). Receive looks at the backup on chain every time, both kinds. A
+fresh address is asked of a node too, not only of its history (`freshAddressUsedState`). No handshakes with no indexer either, as on testnet (`inboxSupported`).
+A withdrawal a node no longer has isn't `waiting` any more (`Hold.goneAt`, `left`): no Cancel, banner or dot, and with no history to say where it went `settleByNode`
+looks for its Kaspa at the places the contract lets it go.
+
+**Mining rewards** (2026-12-17): the Chatting Address spends ones old enough. Read its coins through `ChatService.ripened(_:)`, which unmarks those; any still marked
+`isCoinbase` is too young and is left out.
+
+**Rules from the whole-app audit of 2026-12-17 evening (fixed the same evening, AUDIT_2026-12-17-2.md; code only, nothing run):**
+- A waiting payment is called dropped (`SlowSends.dropped`) only after several looks over more than 15 minutes, and its coins are released
+  (`releaseSpentOutpoints`) before they're marked to lead the next pick. Never decide a payment is gone on one read.
+- Raise the Fee: `replaceTransaction` keeps each node's verdict; `raise` re-reads the payment after its look, withdraws the first try's
+  offered change before the replacement goes (`withdrawOfferedChange`, restored on a refusal), keeps every try's id, and while the answer is
+  unknown leaves what names the payment on the try before (`Pending.follows` / `shownId`) until `done` follows whichever lands. A swap
+  deposit's amount never changes (`keepsAmount`).
+- Unverified payment-notice bubbles are checked again on sync (`recheckUnverifiedNoticeBubbles`) and removed only when false, or a day on
+  with no node holding them on two looks.
+- Every Core Data batch delete in MessageStore goes through `guardedBatchDelete` (`KCatchObjCException`).
+- Card buying for a country where it's hidden only resumes an order under way (`DebitCardBuy.canStartNew`, `offersKusdtCard`).
+- A Timed or Inheritance Vault's "just sent" times are saved, and an Inheritance Vault is forgotten as deleted elsewhere only once this phone
+  has seen its marker on chain (`markerSeen`).
+
+**Rules from the 5.6 audit (fixed 2026-12-17, AUDIT_2026-12-17.md; tested by hand on testnet-10, which was busy):**
+- **A fee is judged by the larger of a transaction's two masses** (rusty-kaspa `calculated_feerate`): a 0.2 KAS coin carved out of a larger
+  one counts about 50,000 grams, not its 2,000, so at the least fee it waits for hours on a busy network and blocks its address
+  meanwhile. Vault payments go through `WaitingPeriod.priced(_:feeRate:storage:)` at `networkRate(within:)`, the node's own curve, and pay the
+  least on a quiet one. K's other sends start at the least at Normal (owner, 2026-12-17: "the minimum should
+  always be there"), and one that doesn't go through fast can have its fee raised (next rules).
+- **No vault, of either kind, takes Kaspa in before its whole backup has been seen on chain** (`backedUp`, `Deposit.backingUp`, `Failure.backingUp`): K said
+  Done with none of the 35 coins in a block, and after a reinstall the vault couldn't be found. Receive waits and opens by itself.
+- A payment to a temporary address is remembered until it lands (`fundings`, `onItsWay(to:)`, Inheritance's too): a try again waits for it and never pays twice;
+  a setup isn't given up, nor its debt forgotten, while one is coming; `checkFunds` looks at old temporary addresses once an hour.
+- K lets through by itself only a withdrawal **started on this phone** (`Hold.startedHere`). Any other says so on its card, warns whenever it's still there, and
+  waits for Send It; gone before it was seen, it rings once. A vault that reads as empty is looked through on a node, all 1,000 addresses.
+- The addresses of deleted vaults are kept, and every send in K refuses them (`InheritanceManager.refusal`, with ended ones).
+- Backup coins are read with strangers' coins beside them (`InheritanceData.read`, as `VaultData.read`). One that can't be read is never sent back unless this phone
+  began it.
+- What others leave an account never crowds out its own (`remind`: 12 of its own, 4 of theirs), and one over 1 KAS that's over is told once, on the dock too.
+- A wallet-only account sends the push service no `watched_group_ids` at all (`groupIdsToSend`): with them, even none, every registration was refused. Its
+  kind is in the Keychain too, so a reinstall keeps it.
+- Address #1 is given out only on an account made on this phone since this build (`isUnseenFirst`); on any other it may have been shared.
+- A payment to a temporary address is never topped up while one is coming, and one with no answer is followed by its txid.
+- Coins that come back go to a fresh quantum address (`homeForReturns`; nil, tried again later, when none can be checked), never the fullest regular one, and one
+  that already holds Kaspa isn't fresh (`freshTakeOutAddress` asks a node).
+- Receive on an Inheritance Vault reuses the day its Kaspa ends only with half the limit left: whoever it's left to could have put 1 KAS on one ending tomorrow.
+- Timed Vaults has a Safe Address card while it holds Kaspa (`onSafe`, in Covenants' total too). Profile's bell says when an Inheritance Vault was claimed (`tellClaimed`).
+- Deleting K keeps the accounts' keys in the Keychain: the saved accounts list is rebuilt from them once per install (`recoverSavedAccounts`), names kept there too.
+- `SendStepScreen`'s buttons have no bar (owner), but the list fades out before them and can't be tapped through.
+- Testnet's REST server takes 13 to 27 s for over 100 different addresses (mainnet 1 s): never make a screen wait for it with nothing showing.
+- From ticks an address by itself only once the nodes say it's the only one holding Kaspa (`OwnAddressList.onLoaded`); one whose balance couldn't be read is said.
+
 **Rules from the seventh whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-7.md):**
 - Fix passes change the least code that removes the risk, and a change that causes a High is undone before more is piled on.
   After a pass builds, an independent reviewer reads only that pass's changes before it's called done.
@@ -627,11 +703,8 @@ an address to my list if I explicitly added one"):
 
 **Rules from the sixth whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-6.md):**
 - Incoming 1:1 messages and payments are filed exactly as released (shown at once; a push proven forged is dropped, as before).
-  Rows under 24 h old are then checked in the background (`UnverifiedSenders`, ChatService+Fetching.swift): the REST API's
-  transaction and its input signatures, at most 10 rows per `ForegroundBeat`, 3 at a time, only while K is active, off the main
-  thread. The bubble shows nothing while it's checked (owner, 2026-12-14: no "Checking sender…"), "Sender not verified" (orange) when settled unproven (others
-  signed, or 6 unknown answers). It never deletes, hides, holds or rewrites a row, and there is no "forged" verdict: a REST
-  server can fake one (audit 2026-12-10-7 review), so don't add a red or delete path back. The extension names a 1:1 sender
+  Nothing about a sender being checked or verified shows in the app (owner, 2026-12-17: it only confuses people): the orange "Sender not
+  verified" and the background check behind it are gone, so don't add either back. The extension names a 1:1 sender
   only with the built-in push server (`shared_push_server_is_builtin`). Public room authorship rests on the indexer by design.
 - A ChangeNOW deposit or kUSDT trade is "not sent" only while a node still lists every coin it spent unspent; else it's
   never offered again. A lost submit answer is "sent" only on node evidence or the built-in REST server. Unknown-outcome
@@ -1999,12 +2072,13 @@ A send is steps, each sliding in (forward from the right, back from the left: a 
    (`focusOnAppear`; Paste, Scan QR and Addresses pills under the field). On this first step the
    header has only the title and Cancel sits at the bottom beside Continue (`SendContinueButton`);
    later steps have Back and Cancel in the header.
-2. **From**: "Where are you sending from?" with the Chatting Address and Choose an Address pills.
-   Chatting Address shows a card with its address and balance; Choose an Address lists every
-   address right on the screen (`OwnAddressList`: cards with Used / Unused and the balance, a
-   check and teal outline on the picked one), no sheet. Picking the chatting address from the
-   list goes back to its pill; Continue stays off while Choose an Address is on with nothing
-   picked. The screen loads the From balance itself (`.task(id: source)`).
+   Send Kaspa's To also has Your Other Addresses (owner, 2026-12-17, `ownChoices`): a dropdown of the account's addresses holding Kaspa, then
+   Fresh Address, a quantum one reserved for this (`freshSelfSendAddress`, given again until a send uses it).
+2. **From**: "Where are you sending from?". On Send Kaspa it's one list of the addresses holding Kaspa, no pills (owner, 2026-12-17:
+   `OwnAddressList(isOneList:)`): tick one, or several (`allowsSeveral`: "Multi Send" below). Nothing is ticked to start with, as a
+   second tap would spend from both and link them, and a quantum-protected address being paid isn't in the list (it can't pay itself); a gift, a payment request and a fixed recipient take one, the Chatting Address
+   picked. The chat's Send KAS and tips send from one address only, on purpose (owner, 2026-12-17: they go to one person; several at once is for managing your own addresses), and keep the Chatting Address and Choose an Address pills, whose list goes back to the pill when
+   the Chatting Address is picked from it. The screen loads the From balance itself (`.task(id: source)`).
 3. **Amount**: `KaspaKeypadAmountEntry`, the app's own number pad (`KaspaKeypad`,
    `KeypadAmountText`: 1-9, the locale's decimal point, 0, delete - hold to clear; at most 8
    decimals in KAS, 2 in your currency), so no system keyboard comes up. Above it a "To" chip and
@@ -2047,12 +2121,12 @@ pasted or scanned (since 2026-11-21: KaPay is retired, so `KaPayHandoff` is gone
 `KaChatLinkRouter.openPaymentRequest`). Your own request shows itself. A request's QR holds its
 https link; `kapay://pay/...` links older apps made still open here.
 
-**Multi Send** (owner, 2026-12-15): Wallet's Send > Kaspa asks "How do you want to send it?" (`SendAssetChooser`): Normal Send, or
-Multi Send, several of your own addresses to one place in one transaction (`WithdrawKaspaView(isMulti:)`, `picks`;
+**Multi Send** (owner, 2026-12-15; From's own list since 2026-12-17, the Normal Send / Multi Send question gone): two or more addresses ticked on From
+send to one place in one transaction (`isMulti`, `picks`, `setPicks`; one ticked is an ordinary send from it, its `source`;
 `OwnAddressList(picks:)`: funded addresses only, Select All, what they hold together). `KasiaTransactionBuilder.planMultiSend` takes only as many
 of the picked addresses as the amount needs: quantum-protected ones first, each whole, then regular ones, the Chatting Address last. What's left
 goes back to the last regular one spent from, or to a fresh quantum slot when it's a quantum one's. The Review lists every address with what leaves it
-(they add up to Total) and where the rest goes. No Coin Control; a payment request pasted there gives only its address.
+(they add up to Total) and where the rest goes. No Coin Control; a payment request is paid from one address.
 `ChatService+MultiSend.swift` sends it. Check any change with `MultiSendSelfTest` (`KACHAT_MULTI_SEND_TEST=1`).
 
 Every send has a **From** step: Chatting Address (the default) or Choose an Address
@@ -2196,14 +2270,15 @@ Change these pieces rather than one screen, so the screens stay matched.
   `contracts/vault.sil`, `vault_hold.sil`, `vault_safe.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
   (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (228 of 228 on 2026-12-16; it
   builds with gift_request_check's Cargo.lock, a dependency was yanked).
-  **Trusted Address** (owner, 2026-12-15): the vault's setup ends with Choose a Trusted Address (never this account's own,
+  The Recovery Phrase has a Copy on testnet only (owner, 2026-12-17); on mainnet it's never copied.
+  **Trusted Address** (owner, 2026-12-15): the vault's setup has Choose a Trusted Address before the Recovery Phrase (owner, 2026-12-17: nobody writes a phrase down only to find they have no address yet; never this account's own,
   `VaultRecovery.trustedScript`; a pill for a fresh one of its own was tried and dropped the same day: whoever has the account's
   words could then skip the wait), written into every contract. Only Cancel closes
   setup until the vault is made, never a swipe down. Timed Vault Details has its card and
   **I Lost My Recovery Phrase** (`planEscape`): the account's words send the vault, its holds and the Safe
   Address (now a contract: the phrase's key anywhere, the account's escape key to the Trusted Address only) to the Trusted
   Address at once, then the reset.
-  **Reset** (owner, 2026-12-16, `VaultResetView`, `planReset`): Reset Timed Vaults, red, in Vault Options, always there with a setup. It lists
+  **Reset** (owner, 2026-12-16, `VaultResetView`, `planReset`): Reset Timed Vaults, red, in Vault Actions, always there with a setup. It lists
   every vault of the setup and the Safe Address with what each still holds, read again every 10 s, and goes on only once nothing
   holds Kaspa or is waiting to leave; its Review deletes the vaults for good and brings the whole backup back, then the new Recovery Phrase,
   Trusted Address and vault are set up right there. Nothing ever asks for a reset but I Lost My Recovery Phrase's end. Its red warning (these
@@ -2226,10 +2301,10 @@ Change these pieces rather than one screen, so the screens stay matched.
   **Every vault has its own keys** (owner, 2026-12-15, `VaultID`: its setup, its marker's slot, a random number and its wait, in
   one whole number; everything is filed by it, never by the wait). Two vaults never share a key, the same wait or not; vaults from
   before (testnet) aren't read. A phrase with its Trusted Address is a **setup** (`generation`; `VaultRecovery.setups`, one in use).
-  **Vault Options** (owner, 2026-12-16): one pill at the bottom holds Add Timed Vault, Timed Vault Details, Vault Addresses (`VaultAddressesView`, both
+  **Vault Actions** (owner, 2026-12-16; Vault Options until 2026-12-17): one pill at the bottom, the only button with no vault yet too (both kinds: Create and Scan for Past Vaults are in it then), holds Add Timed Vault, Timed Vault Details, Vault Addresses (`VaultAddressesView`, both
   kinds: every address a vault has with what each holds, all read from a node as it opens, and anything found is the vault's again; only to look at,
   never to deposit to), How Timed Vaults Work and Reset (a pill, a ?
-  and top right buttons before); with no vault it's under Create a Timed Vault. **One list of vaults** (owner, 2026-12-16; Open and Closed pills for a day before, whose closed vaults are read back into the list).
+  and top right buttons before). **One list of vaults** (owner, 2026-12-16; Open and Closed pills for a day before, whose closed vaults are read back into the list).
   Several waits share one setup: the main backup (about 10 KAS) covers them all, and each vault adds only its small marker coin.
   **Delete for Good** (an empty vault's ⋮) returns that vault's marker alone: the Recovery Phrase, the Trusted Address and the main backup
   stay, with the last vault gone too; only Reset gives them back. An older build's Start Over left its setup's vaults behind;
@@ -2266,8 +2341,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   `checkBackup`, `VaultBackupCard`) and Back Up Again has its Review. While an action runs (`isActing`) the loop keeps away. A Review paid by the vault's own backup says so first, and how that Kaspa got
   there (`paidBy`); Timed Vault Details > Vault Backup (`VaultBackupView`) lists every backup coin and its address.
   **Restorable is part of making a vault** (owner, 2026-12-15): setup **starts** with Back Up Your Vault, picking the address that
-  pays, quantum or regular; Continue is off until it holds `backupMostSompi` (13.5 KAS, the most the backup and first marker can cost;
-  about 10 KAS stays). After the Trusted Address comes the backup's Review (its From row has Change, which lists the payers again, until something was sent: owner, 2026-12-15), then each coin with progress, and the vault is saved only
+  pays, quantum or regular; Continue is off until it holds `backupNeeds()` (13.5 KAS, the most the backup and first marker can cost, more while the network is busy;
+  about 10 KAS stays). After that come the Trusted Address, the Recovery Phrase and its check, then the backup's Review (its From row has Change, which lists the payers again, until something was sent: owner, 2026-12-15), then each coin with progress, and the vault is saved only
   once every one went; the payer is remembered (`rememberPayer`). After a wait is picked, setup asks which address pays
   that vault's marker coin (owner, 2026-12-16: never the first backup's by itself; nothing picked to start with, `VaultPayerList`, at least 1 KAS
   on it, `markerPayerSompi`), then its Review, whose Change goes back there.
@@ -2307,7 +2382,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   - **Nothing outside the Kaspa network** (owner, 2026-12-16: the inheritance code, handed to whoever it was for, was built and removed the same
     day). Whoever it's left to has only the Trusted Address: K looks at the **beacon** of every address of the account, Cold Storage's too
     (`InheritanceBeacon`, an address made from the Trusted Address alone), and lists what it finds under Left to You, with Claim once it's over.
-    Look Up a Trusted Address, the search icon at the top right, is for one in another wallet. Anyone who knows the address can see the vault; setup says so.
+    Look Up a Trusted Address, in Vault Actions (owner, 2026-12-17; an icon at the top right before), is for one in another wallet. Anyone who knows the address can see the vault; setup says so.
   - Nothing sends it by itself when its owner is gone: no node keeps a transaction for later. Any K can push it, only to the Trusted Address.
   - Coins at a beacon or a marker can be anyone's: believe one only when its vault holds Kaspa (`find`, `restore`).
   - A tap on a card opens that vault's history (`InheritanceHistoryView`, `readHistory`: every day's address it has been at, from the REST API, only to
@@ -2315,8 +2390,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   - Vault Backup in its details says what each part on chain is for (`InheritanceBackupView`, on Timed Vaults' `VaultBackupList`).
   - **An empty list isn't "none" until a node said so** (2026-12-16: an account deleted and imported again showed no vaults for an hour): `VaultLook` starts
     over at every sign-in, no keys or no answer is never "none", and no first vault is made (Timed Vaults' `planBackup` too) before looking on chain:
-    taken for a try given up, the backup of vaults not found yet would be sent back. Never loosen that. Both empty screens have Scan for Past Vaults
-    (owner, 2026-12-16, `VaultScanButton`, its spinner also K's own look) and fit with no scrolling: the icon, then the words, shrink (`introPage`).
+    taken for a try given up, the backup of vaults not found yet would be sent back. Never loosen that. Scan for Past Vaults also takes back a backup that stopped
+    halfway on a lost phone (`noteUnfinishedSetups`, owner 2026-12-17; a day old for Inheritance Vaults, half an hour for Timed Vaults, never with a vault's marker there). It's in both empty screens'
+    Vault Actions (owner, 2026-12-16, `vaultScanMessage`; `VaultActionsRoom` says Scanning… during K's own look), and they fit with no scrolling: the icon, then the words, shrink (`introPage`).
   - **Each vault is paid for from an address of its own** (owner, 2026-12-16, `InheritanceData.fund`): an heir can't follow theirs to the others. The
     first one's also pays for the Reset Address's coins; ones that go missing are re-sent from the setup's own (`resetFundKey`), and Back Up Again
     repairs one part per Review. Never pay for two vaults from one funding address. What still links vaults: the shared Reset Address, public after a
@@ -2335,7 +2411,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   - **Every vault has its own Trusted Address; one Reset Address works for all** (owner, 2026-12-16; one of each for all before that day): and its own
     keys and seal (`InheritanceID.place`), so whoever one is left to sees nothing of the others. Making one asks who pays, who it's for, the Reset
     Address (the first time only), the limit, then one Review (`planCreate`). Its backup is 12 coins for the owner, 8 for the Trusted Address and a
-    marker (about 8 KAS, back when it's deleted); the Reset Address's 12 (about 3 KAS) come back with Reset (in Vault Options, the one pill at the
+    marker (about 8 KAS, back when it's deleted); the Reset Address's 12 (about 3 KAS) come back with Reset (in Vault Actions, the one pill at the
     bottom, as Timed Vaults'), only with every vault empty. The order coins go out in can't change: whatever it stops at can be taken back
     (`payments`, `settleUnfinished`, `settleReturns`).
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).

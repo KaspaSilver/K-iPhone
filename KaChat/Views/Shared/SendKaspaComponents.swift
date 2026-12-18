@@ -52,6 +52,12 @@ struct SendRecipientCard: View {
     var onSelectResolution: (NameResolution) -> Void = { _ in }
     /// Puts the cursor in the field when it appears empty (a send's first step).
     var focusOnAppear = false
+    /// Your Other Addresses (owner, 2026-12-17): a dropdown of the account's own addresses. The screen draws its panel with
+    /// `PanelMenuOverlay`; nil leaves the pill out.
+    var ownMenu: PanelMenu? = nil
+    var ownChoices: () -> [FloatingActionMenu.Item] = { [] }
+    /// A fresh one is being worked out.
+    var isFindingOwn = false
 
     @ObservedObject private var addressBook = AddressBookManager.shared
     @State private var showAddressBook = false
@@ -93,6 +99,33 @@ struct SendRecipientCard: View {
                         showAddressBook = true
                     }
                     Spacer(minLength: 0)
+                }
+                if let ownMenu {
+                    HStack(spacing: 8) {
+                        Image(systemName: "wallet.pass")
+                        Text("Your Other Addresses")
+                        if isFindingOwn {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "chevron.down").font(.caption.weight(.bold))
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                    .contentShape(Capsule())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    // a tap, not a press: the step scrolls from it
+                    .panelMenuTap(ownMenu, placement: .below) {
+                        isFocused = false
+                        return ownChoices()
+                    }
+                    .allowsHitTesting(!isFindingOwn)
                 }
                 AddressResolutionCard(address: resolvedAddress ?? (isValidAddress ? trimmed : nil), domain: resolvedName)
                 if let savedName = addressBook.entry(for: resolvedAddress ?? trimmed)?.customName {
@@ -739,6 +772,20 @@ struct SendStepScreen<Content: View>: View {
                                    onCancel: onBack == nil ? onCancel : nil,
                                    secondaryTitle: secondaryTitle, secondaryIcon: secondaryIcon,
                                    onSecondary: onSecondary, action: onContinue)
+                // no bar, but a long list fades out before the buttons: it read through them (2026-12-17)
+                .background(
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [Color(.systemBackground).opacity(0), Color(.systemBackground)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 20)
+                        Color(.systemBackground)
+                    }
+                    .padding(.top, -12)
+                    .ignoresSafeArea(edges: .bottom)
+                    // a tap beside or between the buttons never picks what's under them
+                    .contentShape(Rectangle())
+                    .onTapGesture {}
+                    .accessibilityHidden(true)
+                )
             }
         }
     }
@@ -1629,6 +1676,14 @@ struct SwipeUpLabels {
     )
 }
 
+/// Out, and not in a block after a while (`SlowSends`): the sending screen says so, and the fee can be raised.
+struct SwipeUpWaiting {
+    let text: String
+    /// nil when it can't be raised from here.
+    var onRaise: (() -> Void)? = nil
+    let onLeave: () -> Void
+}
+
 /// A send screen's scroll view with "Swipe up to Send" pinned at the bottom. Press the bar and
 /// drag it up: the whole screen moves up with the finger, and the send screen rises from below
 /// in its place. Letting go about a third of the way up sends: the send screen takes over the full screen,
@@ -1669,6 +1724,8 @@ struct SwipeUpToSendScrollView<Content: View>: View {
     /// worked, and `outcome` shows under the title in place of the transaction.
     var succeeded = false
     var outcome: AnyView?
+    /// Sent, and still waiting for a block.
+    var waiting: SwipeUpWaiting? = nil
     /// What's going out, live, under "Sending" (a vault action's transactions), and what became of it under "Failed".
     var working: AnyView? = nil
     /// Try Again was tapped: the form is coming back.
@@ -1724,6 +1781,9 @@ struct SwipeUpToSendScrollView<Content: View>: View {
                         done: dagShown && (sent != nil || succeeded),
                         outcome: outcome,
                         working: working,
+                        waiting: dagShown ? waiting.map { shown in
+                            SwipeUpWaiting(text: shown.text, onRaise: shown.onRaise.map { raise in { returnToForm(); raise() } }, onLeave: shown.onLeave)
+                        } : nil,
                         labels: labels,
                         failure: failed && dagShown
                             ? (failureMessage ?? AppLocalization.string(labels.failedFallback))
@@ -1926,6 +1986,7 @@ private struct SendProgressScreen: View {
     let done: Bool
     let outcome: AnyView?
     var working: AnyView? = nil
+    var waiting: SwipeUpWaiting? = nil
     let labels: SwipeUpLabels
     /// Non-nil once the send failed: the error to show.
     let failure: String?
@@ -1936,7 +1997,7 @@ private struct SendProgressScreen: View {
     let onTryAgain: () -> Void
 
     /// Sent or failed: the DAG steps back and the outcome takes over.
-    private var finished: Bool { done || failure != nil }
+    private var finished: Bool { done || failure != nil || waiting != nil }
 
     /// It may have gone through, so there's nothing to try again.
     private var outcomeUnknown: Bool { failure == SendOutcomeUnknownError.message }
@@ -1969,6 +2030,11 @@ private struct SendProgressScreen: View {
                         .font(.scaled(size: 72, weight: .semibold))
                         .foregroundStyle(.black, Color.accentColor)
                         .transition(.scale(scale: 0.4).combined(with: .opacity))
+                } else if waiting != nil {
+                    Image(systemName: "hourglass.circle.fill")
+                        .font(.scaled(size: 72, weight: .semibold))
+                        .foregroundStyle(.black, Color.orange)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
                 } else if outcomeUnknown {
                     Image(systemName: "questionmark.circle.fill")
                         .font(.scaled(size: 72, weight: .semibold))
@@ -1983,7 +2049,7 @@ private struct SendProgressScreen: View {
             }
 
             VStack(spacing: 6) {
-                Text(done ? labels.done : outcomeUnknown ? "Not confirmed" : failure != nil ? "Failed"
+                Text(done ? labels.done : waiting != nil ? "Still Waiting" : outcomeUnknown ? "Not confirmed" : failure != nil ? "Failed"
                      : (isSending ? labels.working : (armed ? labels.release : "Keep Swiping")))
                     .font(.largeTitle.weight(.bold))
                 if let amount = sent?.amountSompi ?? amountSompi {
@@ -2023,6 +2089,18 @@ private struct SendProgressScreen: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 24)
                 .transition(.opacity)
+            }
+
+            if let waiting, !done {
+                Text(verbatim: waiting.text + (waiting.onRaise == nil ? "" : " " + AppLocalization.string("Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once.")))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(sendKaspaGlass(cornerRadius: 14))
+                    .padding(.horizontal, 24)
+                    .padding(.top, 24)
+                    .transition(.opacity)
             }
 
             if let sent {
@@ -2079,7 +2157,34 @@ private struct SendProgressScreen: View {
 
             Spacer(minLength: 0)
 
-            if done || outcomeUnknown {
+            if let waiting, !done {
+                VStack(spacing: 12) {
+                    if let onRaise = waiting.onRaise {
+                        Button(action: onRaise) {
+                            Text("Raise the Fee")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 56)
+                                .foregroundColor(.black)
+                                .background(Capsule().fill(Color.accentColor))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button(action: waiting.onLeave) {
+                        Text("Leave It")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .foregroundColor(.accentColor)
+                            .background(Capsule().fill(.regularMaterial))
+                            .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 32)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if done || outcomeUnknown {
                 Button(action: onDone) {
                     Text("Done")
                         .font(.headline)
@@ -2379,10 +2484,20 @@ struct OwnAddressList: View {
     var onlyFunded: Bool = false
     /// Every address but the Chatting Address: Kaspa for a Timed Vault (owner, 2026-12-15).
     var excludeChatting: Bool = false
+    /// No headings: the Chatting Address is one of the list (Send Kaspa's From, owner 2026-12-17).
+    var isOneList: Bool = false
+    /// Where the Kaspa is going: a quantum-protected address can't pay itself (the send puts its key on chain), so it isn't
+    /// in the list at all (owner, 2026-12-17: picked and then refused, it only confused).
+    var recipient: String? = nil
     /// Multi Send (owner, 2026-12-15): several can be picked, each with Kaspa on it, with what they hold together and
     /// Select All on top. `onPick` isn't called.
     var picks: Binding<[SendSource]>? = nil
+    /// Once a node has said what each holds: what can be picked, and whether every balance is known.
+    var onLoaded: (_ pickable: [SendSource], _ isSure: Bool) -> Void = { _, _ in }
     var onPick: (SendSource) -> Void = { _ in }
+    @State private var retry = 0
+    /// The nodes' answer is in: an empty list means there's none.
+    @State private var isRead = false
     @State private var entries: [SpendingAddressEntry]?
     @State private var used: [String: Bool] = [:]
     /// Each quantum address's tag, worked out once when the list loads (release audit: the
@@ -2396,12 +2511,12 @@ struct OwnAddressList: View {
         LazyVStack(alignment: .leading, spacing: 8) {
             if let picks { picksBar(picks) }
             if !excludeChatting, let chatting = WalletManager.shared.currentWallet, picks == nil || (chatting.balanceSompi ?? 0) > 0 {
-                sectionTitle(WalletOnly.isOn ? "Addresses" : "Chatting Address")
+                if !isOneList { sectionTitle(WalletOnly.isOn ? "Addresses" : "Chatting Address") }
                 row(title: AppLocalization.string("Chatting Address"), address: chatting.publicAddress,
                     balance: chatting.balanceSompi) { .chatting }
             }
             // no heading over nothing, when none of them holds Kaspa
-            if !WalletOnly.isOn, !onlyFunded || entries?.isEmpty != true {
+            if !isOneList, !WalletOnly.isOn, !onlyFunded || entries?.isEmpty != true {
                 sectionTitle("Spending Addresses")
                     .padding(.top, 8)
             }
@@ -2420,17 +2535,37 @@ struct OwnAddressList: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
                     .padding(.vertical, 12)
             }
+            // one whose balance couldn't be read isn't listed as holding any: said, never left out in silence (audit 2026-12-17 M2)
+            if onlyFunded, isRead, !unknownBalances.isEmpty {
+                HStack(spacing: 10) {
+                    Text("Some addresses couldn't be checked, so one holding Kaspa may be missing here.")
+                        .font(.footnote)
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Retry") { retry += 1 }
+                        .font(.footnote.weight(.semibold))
+                }
+            } else if onlyFunded, isRead, pickable.isEmpty {
+                Text("None of your addresses hold Kaspa.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
         }
-        .task {
+        .task(id: retry) {
             // the saved list at once, so every address with a balance is there the moment the
             // step shows (owner, 2026-11-28); the node's answer replaces it a moment later
             let saved = WalletManager.shared.cachedSpendingAddressList()
             if entries == nil, !saved.isEmpty { apply(shownEntries(saved)) }
-            let shown = shownEntries(await WalletManager.shared.recentSpendingAddressList())
+            let all = retry == 0 ? await WalletManager.shared.recentSpendingAddressList() : await WalletManager.shared.getSpendingAddressList()
+            let shown = shownEntries(all)
             // each entry's own flag: the global set may be another read's by now (audit 2026-12-08-6 L20)
-            let unknown = Set(shown.filter { $0.balanceUnknown == true }.map(\.address))
+            let unknown = Set((onlyFunded ? all : shown).filter { $0.balanceUnknown == true }.map(\.address))
             if unknown != unknownBalances { unknownBalances = unknown }
             apply(shown)
+            guard !Task.isCancelled else { return }
+            isRead = true
+            onLoaded(pickable.map(\.source), unknown.isEmpty)
             // the chain checks belong to this step: leaving it cancels them (audit 2026-12-06 L1)
             async let quantum: Void = checkQuantum(shown)
             await checkUsed(shown)
@@ -2487,6 +2622,7 @@ struct OwnAddressList: View {
         all
             .filter { (!$0.hidden && !onlyFunded) || $0.balanceSompi > 0 }
             .filter { !excludeQuantum || !$0.isQuantum || $0.balanceSompi > 0 }
+            .filter { !$0.isQuantum || $0.address.lowercased() != recipient?.lowercased() }
             // regular ones by number, then the quantum ones by number
             .sorted { ($0.isQuantum ? 1 : 0, $0.index) < ($1.isQuantum ? 1 : 0, $1.index) }
     }
@@ -2624,27 +2760,27 @@ struct OwnAddressList: View {
                     HStack(spacing: 6) {
                         Text(verbatim: title)
                             .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
                         // only an empty address says Used / Unused (owner, 2026-12-06); an
                         // unknown balance says neither (audit 2026-12-06 L2)
                         if balance == 0 { usedTag(address) }
+                        Spacer(minLength: 8)
+                        // whole, on one line beside the name: the tag and the address have theirs to themselves (2026-12-17)
+                        Text(verbatim: "\(balance.map(KaspaUnit.plain) ?? "--") \(KaspaUnit.symbol)") // unknown: never 0 (audit 2026-12-06 L2)
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundColor((balance ?? 0) > 0 ? .primary : .secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .layoutPriority(1)
                     }
                     if let quantum = quantumTags[address] {
                         QuantumProtectionTag(state: quantum)
                     }
-                    Text(verbatim: "\(address.prefix(14))...\(address.suffix(6))")
+                    Text(verbatim: address)
                         .font(.caption.monospaced())
                         .foregroundColor(.secondary)
-                }
-                Spacer()
-                if let balance {
-                    Text(verbatim: "\(KaspaUnit.plain(balance)) \(KaspaUnit.symbol)")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundColor(balance > 0 ? .primary : .secondary)
-                } else {
-                    // unknown, never 0 (audit 2026-12-06 L2)
-                    Text(verbatim: "-- \(KaspaUnit.symbol)")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
                 Image(systemName: blockedNote != nil ? "lock.fill" : (isSelected ? "checkmark.circle.fill" : "circle"))
                     .foregroundColor(isSelected ? .accentColor : .secondary)

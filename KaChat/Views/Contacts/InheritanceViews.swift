@@ -20,8 +20,7 @@ struct InheritanceView: View {
     @State private var early: InheritanceID?
     /// The vault whose history is open.
     @State private var opened: InheritanceID?
-    /// The empty screen's way to the same choices, in the middle: its button sits under Create.
-    @State private var showOptions = false
+    @State private var isScanning = false
     /// What a scan for past vaults had to say.
     @State private var scanResult: String?
 
@@ -86,37 +85,18 @@ struct InheritanceView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if isEmpty, !InheritanceManager.isComingSoon {
-                VStack(spacing: 2) {
-                    SendContinueButton(title: "Create an Inheritance Vault", isEnabled: true, secondaryTitle: manager.hasSetup ? "Vault Options" : nil,
-                                       secondaryIcon: "slider.horizontal.3", onSecondary: { showOptions = true }) { sheet = .create }
-                    if !manager.hasSetup {
-                        VaultScanButton(isLooking: !manager.hasLooked, scan: { try await manager.scanForPast() }) { scanResult = $0 }
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 8)
-                    }
-                }
+                VaultActionsRoom(isLooking: !manager.hasSetup && !manager.hasLooked && !isScanning)
             }
         }
         // everything that isn't one vault's, in one button, as Timed Vaults' (owner, 2026-12-16)
         .overlay(alignment: .bottom) {
-            if !isEmpty {
-                FloatingActionMenu(icon: "slider.horizontal.3", label: "Vault Options", width: 300, pillTitle: "Vault Options", items: options)
+            if !isEmpty || !InheritanceManager.isComingSoon {
+                FloatingActionMenu(icon: "slider.horizontal.3", label: "Vault Actions", width: 300,
+                                   pillTitle: isScanning ? "Scanning…" : "Vault Actions", items: options, isBusy: isScanning)
             }
         }
         .navigationTitle("Inheritance Vaults")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // always at hand, with vaults or without (owner, 2026-12-16; a button under Create and a Vault Options row before)
-            ToolbarItem(placement: .navigationBarTrailing) {
-                if !InheritanceManager.isComingSoon {
-                    Button {
-                        Haptics.impact(.light)
-                        sheet = .lookUp
-                    } label: { Image(systemName: "magnifyingglass") }
-                        .accessibilityLabel(Text("Look Up a Trusted Address"))
-                }
-            }
-        }
         .navigationDestination(isPresented: $showDetails) { InheritanceDetailsView() }
         .navigationDestination(isPresented: $showAddresses) {
             VaultAddressesView(vaults: manager.vaults.map { id in
@@ -158,12 +138,6 @@ struct InheritanceView: View {
         }
         .overlay { PanelMenuOverlay(menu: menu) }
         .panelNotice("Scan for Past Vaults", $scanResult)
-        .panelQuestion("Vault Options", note: "", isPresented: $showOptions, choices: options.map { item in
-            var item = item
-            let act = item.action
-            item.action = { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: act) }
-            return item
-        } + [.init(title: "Cancel", icon: "xmark", startsGroup: true)])
         .panelQuestion("Nothing to Check In Yet",
                        note: InheritanceText.nextCheckIn(early?.clock ?? .days) + (early?.months == InheritanceID.testDay ? "\n\n" + AppLocalization.string("To try it now, receive a little more Kaspa here. In a test vault it ends a day sooner, so you can check it in right away.") : ""),
                        isPresented: Binding(get: { early != nil }, set: { if !$0 { early = nil } }),
@@ -200,12 +174,26 @@ struct InheritanceView: View {
         }
     }
 
+    private func scan() {
+        guard !isScanning else { return }
+        isScanning = true
+        Task {
+            let message = await vaultScanMessage { try await manager.scanForPast() }
+            isScanning = false
+            if let message { scanResult = message }
+        }
+    }
+
     private var options: [FloatingActionMenu.Item] {
         var items: [FloatingActionMenu.Item] = []
         if !InheritanceManager.isComingSoon { items.append(.init(title: "Create an Inheritance Vault", icon: "plus") { sheet = .create }) }
+        if !manager.hasSetup, !InheritanceManager.isComingSoon { items.append(.init(title: "Scan for Past Vaults", icon: "arrow.clockwise") { scan() }) }
+        // with vaults or without (owner, 2026-12-17; an icon at the top right before)
+        if !InheritanceManager.isComingSoon { items.append(.init(title: "Look Up a Trusted Address", icon: "magnifyingglass") { sheet = .lookUp }) }
         if manager.hasSetup { items.append(.init(title: "Inheritance Vault Details", icon: "info.circle") { showDetails = true }) }
         if !manager.vaults.isEmpty { items.append(.init(title: "Vault Addresses", icon: "list.number") { showAddresses = true }) }
-        items.append(.init(title: "How Inheritance Vaults Work", icon: "questionmark.circle") { sheet = .about })
+        // the empty screen is that page
+        if !isEmpty { items.append(.init(title: "How Inheritance Vaults Work", icon: "questionmark.circle") { sheet = .about }) }
         // until everything is empty it says what isn't
         if manager.hasSetup { items.append(.init(title: "Reset Inheritance Vaults", icon: "arrow.counterclockwise", startsGroup: true, isDestructive: true) { sheet = .reset }) }
         return items
@@ -482,6 +470,8 @@ struct InheritanceCreateView: View {
     @State private var isFirst = !InheritanceManager.shared.hasSetup
     /// Back from the Review to change who pays: Continue goes straight back to it.
     @State private var changingPayer = false
+    /// What the backup can cost over the usual while the network is busy.
+    @State private var busyExtra: UInt64 = 0
     @State private var payers: [SpendingAddressEntry] = []
     @State private var loadedPayers = false
     @State private var payer: Int?
@@ -552,6 +542,8 @@ struct InheritanceCreateView: View {
             while step == .payer, !Task.isCancelled {
                 await AppActiveGate.untilActive()
                 payers = await WaitingPeriodManager.shared.backupPayers()
+                // the Trusted Address's coins, what tells it and the marker, and the Reset Address's the first time
+                busyExtra = await WaitingPeriodManager.shared.busyExtra(payments: isFirst ? 33 : 21)
                 loadedPayers = true
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
@@ -586,7 +578,7 @@ struct InheritanceCreateView: View {
     }
 
     private var payerStep: some View {
-        let most = InheritanceManager.mostSompi(first: isFirst)
+        let most = InheritanceManager.mostSompi(first: isFirst).addingSaturated(busyExtra)
         return frame("Backup", onBack: changingPayer ? { changingPayer = false; go(.review) } : nil, isEnabled: holds(payer, most),
                      next: { go(changingPayer ? .review : .trusted); changingPayer = false }) {
             SendStepQuestion(text: "Back Up Your Vault")
@@ -805,8 +797,14 @@ struct InheritanceReceiveView: View {
         }
         .background(Color(.systemBackground))
         .task {
-            guard deposit == nil else { return }
-            do { deposit = try await manager.depositAddress(id) } catch { problem = UserFacingError.message(for: error) }
+            while deposit == nil, !Task.isCancelled {
+                do { deposit = try await manager.depositAddress(id) } catch {
+                    problem = UserFacingError.message(for: error)
+                    // its backup may take a moment to land
+                    guard case InheritanceManager.Failure.backingUp = error else { return }
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                }
+            }
         }
     }
 }
@@ -924,7 +922,7 @@ private struct InheritanceMoveRow: View {
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: "\(move.kind == .checkedIn ? "" : move.kind == .received ? "+" : "-")\(formatKasExact(move.sompi)) \(KaspaUnit.symbol)")
+                    Text(verbatim: "\(move.kind == .checkedIn ? "" : move.kind == .received ? "+" : "-")\(KaspaUnit.plain(move.sompi)) \(KaspaUnit.symbol)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(tint)
                         .lineLimit(1)
@@ -989,7 +987,9 @@ struct InheritanceHistoryView: View {
                 } else if moves.isEmpty {
                     Text("No transactions yet.").foregroundColor(.secondary)
                 } else {
-                    if incomplete {
+                    if isLoading {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    } else if incomplete {
                         Text("Some transactions could not be loaded. Pull to refresh to try again.").font(.caption).foregroundColor(.orange)
                     }
                     ForEach(moves) { InheritanceMoveRow(move: $0) }

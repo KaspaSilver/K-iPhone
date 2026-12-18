@@ -375,17 +375,19 @@ final class KusdtCore: NSObject {
     /// during a send, so it must not reach anywhere else even if its code ever tried (KaChat audit,
     /// 2026-11-20). A content rule list, not a CSP in the page, so the pinned page hash stays.
     private static func offlineRules() async -> WKContentRuleList? {
+        // the host ends at an optional port and then "/": "[:/]" let wss://x.kaspa.stream:p@evil.com/ through, the
+        // userinfo standing in for the host (audit 2026-12-17-2); the identifier's version rebuilds the compiled list
         let rules = """
         [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},
          {"trigger":{"url-filter":"^\(scheme):"},"action":{"type":"ignore-previous-rules"}},
-         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.stream[:/]"},"action":{"type":"ignore-previous-rules"}},
-         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.red[:/]"},"action":{"type":"ignore-previous-rules"}},
-         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.green[:/]"},"action":{"type":"ignore-previous-rules"}},
-         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.blue[:/]"},"action":{"type":"ignore-previous-rules"}}]
+         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.stream(:[0-9]+)?/"},"action":{"type":"ignore-previous-rules"}},
+         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.red(:[0-9]+)?/"},"action":{"type":"ignore-previous-rules"}},
+         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.green(:[0-9]+)?/"},"action":{"type":"ignore-previous-rules"}},
+         {"trigger":{"url-filter":"^wss://[a-z0-9-]+\\\\.kaspa\\\\.blue(:[0-9]+)?/"},"action":{"type":"ignore-previous-rules"}}]
         """
         return await withCheckedContinuation { continuation in
             WKContentRuleListStore.default().compileContentRuleList(
-                forIdentifier: "kusdt-core-offline-v3", encodedContentRuleList: rules) { list, error in
+                forIdentifier: "kusdt-core-offline-v4", encodedContentRuleList: rules) { list, error in
                 if let error { AppLog.log("[kUSDT] the offline rule list didn't compile: %@", error.localizedDescription) }
                 continuation.resume(returning: list)
             }

@@ -106,11 +106,11 @@ struct PortfolioTransactionsView<Header: View>: View {
             }
         }
         .listStyle(.insetGrouped)
-        // Room to scroll the last row out from under the floating +: its 56 pt circle, its 16 pt
+        // Room to scroll the last row out from under Portfolio Actions: its 56 pt pill, its 16 pt
         // margin and a 16 pt gap for its shadow. 72 was the button's footprint exactly, so the
         // row above it still ran into the shadow (audit 2026-12-01-3 U2).
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 88) }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .bottom) {
             if !isSelecting { actionsButton }
         }
         .refreshable {
@@ -445,12 +445,13 @@ struct PortfolioTransactionsView<Header: View>: View {
         .accessibilityLabel("Delete selected")
     }
 
-    /// The floating + in the bottom-right corner: every way to add to, import into or export this
-    /// portfolio rises out of it (`FloatingActionMenu`, owner 2026-12-02; a full sheet before).
+    /// Portfolio Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner since 2026-12-02, a full sheet
+    /// before): every way to add to, import into or export this portfolio rises out of it (`FloatingActionMenu`).
     private var actionsButton: some View {
         FloatingActionMenu(
-            label: "Add, import or export",
-            width: 272,
+            label: "Portfolio Actions",
+            width: 300,
+            pillTitle: "Portfolio Actions",
             items: actionItems,
             openRequest: actionsRequest,
             interceptTap: {

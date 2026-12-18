@@ -205,6 +205,8 @@ struct MultiFrameQRScannerView: View {
                                 UIApplication.shared.open(url)
                             }
                         }
+                        // black on the accent, as every button
+                        .foregroundColor(.black)
                         .buttonStyle(.borderedProminent)
                     }
                     .padding()
@@ -438,6 +440,8 @@ struct SeedQRScannerView: View {
                                 UIApplication.shared.open(url)
                             }
                         }
+                        // black on the accent, as every button
+                        .foregroundColor(.black)
                         .buttonStyle(.borderedProminent)
                     }
                     .padding()

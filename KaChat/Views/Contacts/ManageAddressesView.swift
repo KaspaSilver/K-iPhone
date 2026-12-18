@@ -101,28 +101,16 @@ struct ManageAddressesView: View {
             .refreshable {
                 await discoverAddresses()
             }
-            // Room to scroll the last row out from under the floating button.
+            // Room to scroll the last row out from under Address Actions, and its shadow.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear.frame(height: 72)
+                Color.clear.frame(height: 88)
             }
         }
         .overlay { newAddressButton }
         .overlay { PanelMenuOverlay(menu: cardMenu) }
         .navigationTitle("Manage Addresses")
         .navigationBarTitleDisplayMode(.inline)
-        // Address Visibility at the top right (owner, 2026-11-26), not in a sheet behind the
-        // floating button.
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    Haptics.impact(.light)
-                    showVisibilityManager = true
-                } label: {
-                    Image(systemName: "checklist")
-                }
-                .accessibilityLabel(Text("Address Visibility"))
-            }
-        }
+        // Address Visibility is in Address Actions (owner, 2026-12-17; at the top right since 2026-11-26)
         .onAppear { receiveNotifier.reloadSpendingSwitchForCurrentWallet() }
         // On screen: on Wallet's stack nothing else says this screen is covered, so coin activity
         // reloaded it over the network under other screens. `.task` reloads on every appear
@@ -284,13 +272,16 @@ struct ManageAddressesView: View {
                 .foregroundColor(.secondary)
             Text("No Spending Addresses")
                 .font(.headline)
-            Text("Generate one below to start sending payments from a separate address than the one you chat from.")
+            Text(accountWord("Generate one below to start sending payments from a separate address than the one you chat from."))
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
+        // its last line ran under the + on a small phone
+        .padding(.horizontal, 24)
+        .padding(.top, 16)
+        .padding(.bottom, 90)
     }
 
     /// The address people chat with is always used; a wallet-only account's is like any other.
@@ -427,12 +418,14 @@ struct ManageAddressesView: View {
         }
     }
 
-    /// The floating +: which kind of address, in its own panel (`FloatingActionMenu`, owner 2026-12-03; a
-    /// half sheet before), saying plainly that kUSDT can't go to or from a quantum-protected one.
+    /// Address Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner since 2026-12-03, a half sheet
+    /// before): which kind of address, saying plainly that kUSDT can't go to or from a quantum-protected one, then
+    /// tidying the list and Address Visibility.
     private var newAddressButton: some View {
         FloatingActionMenu(
-            label: "New Address",
+            label: "Address Actions",
             width: 312,
+            pillTitle: "Address Actions",
             items: [
                 .init(title: "Regular Address", hint: "Works with everything: Kaspa and kUSDT.",
                       icon: "plus", showsHint: true) {
@@ -445,6 +438,10 @@ struct ManageAddressesView: View {
                 .init(title: "Hide Empty Used Addresses", hint: "Takes every used address with nothing on it off this list.",
                       icon: "eye.slash", startsGroup: true, showsHint: true) {
                     hideEmptyUsed()
+                },
+                .init(title: "Address Visibility", hint: "Choose which addresses show on this list.",
+                      icon: "checklist", showsHint: true) {
+                    showVisibilityManager = true
                 },
             ],
             warning: "kUSDT can't be sent to or received on a quantum-protected address.",
@@ -719,6 +716,13 @@ struct ManageAddressesView: View {
         guard stillOwner() else { return }
         if domainOwningAddresses != owners { domainOwningAddresses = owners }
 
+        // one K hid by itself that holds a username now is back on the list, as Kaspa landing on it does
+        for entry in entries where entry.hidden && owners.contains(entry.address) && walletManager.isAutoHidden(entry.index) {
+            _ = await walletManager.setSpendingAddressHidden(index: entry.index, hidden: false)
+            guard stillOwner() else { return }
+            if let position = entries.firstIndex(where: { $0.id == entry.id }) { entries[position].hidden = false }
+        }
+
         // The one-time tidy, once balances, uses and names are known (owner, 2026-12-01). A
         // names read that didn't complete says nothing about which addresses hold a name, so
         // the tidy waits for a later load and isn't marked done (audit 2026-12-01-3 S2).
@@ -883,13 +887,13 @@ struct ManageAddressesView: View {
                 .sorted { $0.index < $1.index }
                 .filter { entry in
                     entry.isQuantum == quantum
-                        && (quantum || (kusdtKnown && !mayHoldKusdt.contains(entry.index)))
+                        && (quantum || walletManager.isUnseenFirst(entry.index) || (kusdtKnown && !mayHoldKusdt.contains(entry.index)))
                         && entry.hidden
-                        && entry.index != primaryIndex
+                        && ((entry.index != primaryIndex && entry.index != 0) || walletManager.isUnseenFirst(entry.index))
                         && entry.balanceSompi == 0
                         && !entry.everUsed
                         && !unknownBalanceAddresses.contains(entry.address)
-                        && !walletManager.isFreshIndexTaken(entry.index)
+                        && !walletManager.isTakenForAdding(entry.index)
                 }
             var chosen: Int?
             let probeDeadline = Date().addingTimeInterval(2.0)
@@ -899,7 +903,7 @@ struct ManageAddressesView: View {
                 let live = entries.first(where: { $0.address == candidate.address }) ?? candidate
                 if live.everUsed || live.balanceSompi > 0 || !live.hidden { continue }
                 // a probe awaited: something may have handed it out meanwhile
-                if walletManager.isFreshIndexTaken(candidate.index) { continue }
+                if walletManager.isTakenForAdding(candidate.index) { continue }
                 if !unknownUsedAddresses.contains(candidate.address) {
                     // Confirmed unused this session - the true lowest recyclable row.
                     chosen = candidate.index
@@ -914,7 +918,7 @@ struct ManageAddressesView: View {
                     entries[position].everUsed = used
                 }
                 unknownUsedAddresses.remove(candidate.address)
-                if !used, !walletManager.isFreshIndexTaken(candidate.index) {
+                if !used, !walletManager.isTakenForAdding(candidate.index) {
                     chosen = candidate.index
                     break
                 }
@@ -923,6 +927,7 @@ struct ManageAddressesView: View {
             let index: Int
             if let chosen {
                 index = chosen
+                walletManager.takeForAdding(index)
                 _ = await walletManager.setSpendingAddressHidden(index: index, hidden: false)
                 if let i = entries.firstIndex(where: { $0.index == index }) {
                     entries[i].hidden = false

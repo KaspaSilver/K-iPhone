@@ -38,6 +38,8 @@ enum WRPCJSON {
             return ("getUtxosByAddresses", ["addresses": r.addresses])
         case .submitTransactionRequest(let r):
             return ("submitTransaction", ["transaction": transactionJSON(r.transaction), "allowOrphan": r.allowOrphan])
+        case .submitTransactionReplacementRequest(let r):
+            return ("submitTransactionReplacement", ["transaction": transactionJSON(r.transaction)])
         case .notifyUtxosChangedRequest(let r):
             let method = r.command == .notifyStop ? "unsubscribe" : "subscribe"
             return (method, ["UtxosChanged": ["addresses": r.addresses]])
@@ -190,6 +192,7 @@ enum WRPCJSON {
         case .getInfo: var r = Protowire_GetInfoResponseMessage(); r.error = error; msg.getInfoResponse = r
         case .getUtxosByAddresses: var r = Protowire_GetUtxosByAddressesResponseMessage(); r.error = error; msg.getUtxosByAddressesResponse = r
         case .submitTransaction: var r = Protowire_SubmitTransactionResponseMessage(); r.error = error; msg.submitTransactionResponse = r
+        case .submitTransactionReplacement: var r = Protowire_SubmitTransactionReplacementResponseMessage(); r.error = error; msg.submitTransactionReplacementResponse = r
         case .notifyUtxosChanged: var r = Protowire_NotifyUtxosChangedResponseMessage(); r.error = error; msg.notifyUtxosChangedResponse = r
         case .notifyBlockAdded: var r = Protowire_NotifyBlockAddedResponseMessage(); r.error = error; msg.notifyBlockAddedResponse = r
         case .getPeerAddresses: var r = Protowire_GetPeerAddressesResponseMessage(); r.error = error; msg.getPeerAddressesResponse = r
@@ -223,6 +226,10 @@ enum WRPCJSON {
             var r = Protowire_SubmitTransactionResponseMessage()
             r.transactionID = str(p["transactionId"])
             msg.submitTransactionResponse = r
+        case .submitTransactionReplacement:
+            var r = Protowire_SubmitTransactionReplacementResponseMessage()
+            r.transactionID = str(p["transactionId"])
+            msg.submitTransactionReplacementResponse = r
         case .notifyUtxosChanged:
             msg.notifyUtxosChangedResponse = Protowire_NotifyUtxosChangedResponseMessage()
         case .notifyBlockAdded:

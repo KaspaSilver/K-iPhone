@@ -139,6 +139,12 @@ struct SeedPhrase: Codable {
         words.joined(separator: " ")
     }
 
+    /// What every Copy of recovery words puts on the clipboard: one per line with its place, "1. spirit" (owner, 2026-12-17).
+    /// K's own Paste (`ImportWalletView`, the vaults' `RecoveryPhraseEntryView`) leaves the numbers out.
+    static func numbered(_ words: [String]) -> String {
+        words.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+    }
+
     init(words: [String], passphrase: String? = nil) {
         self.words = words
         self.passphrase = passphrase
@@ -3700,6 +3706,10 @@ enum UserFacingError {
         var cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         for prefix in ["Network error: ", "API error: ", "Keychain error: ", "Encryption error: "] {
             if cleaned.hasPrefix(prefix) { cleaned = String(cleaned.dropFirst(prefix.count)) }
+        }
+        // a node's own words, with two transaction ids in them (2026-12-17: a payment too cheap for a busy network waited an hour)
+        if cleaned.contains("already spent by transaction"), cleaned.contains("mempool") {
+            return AppLocalization.string("An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address.")
         }
         if let filled = filledIn(cleaned) { return filled }
         // the app's own common error sentences have translations (an unknown text comes back as is)

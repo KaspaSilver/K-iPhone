@@ -76,6 +76,8 @@ enum EthereumHex {
     static func bytes(_ text: String) -> Data? {
         var hex = text.lowercased()
         if hex.hasPrefix("0x") { hex.removeFirst(2) }
+        // hex digits only: UInt8(_:radix:) takes a sign too, so "+a" read as a byte (audit 2026-12-17-2)
+        guard hex.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
         guard hex.count % 2 == 0 else { return nil }
         var out = Data(capacity: hex.count / 2)
         var index = hex.startIndex

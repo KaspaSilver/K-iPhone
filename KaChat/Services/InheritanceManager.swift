@@ -79,8 +79,20 @@ final class InheritanceManager: ObservableObject {
         /// where it went (audit 2026-12-16 I3).
         var holding: [String: Double]?
         var emptySince: [String: Double]?
+        /// Seen empty, and the owner not told yet where it went (`tellClaimed`).
+        var untold: [Int]?
+        /// The addresses deleted vaults were at, or handed out: nothing finds Kaspa sent there again (audit 2026-12-17 V3).
+        var gone: [String]?
+        /// The ones left to someone here that they were told can be claimed.
+        var told: [String]?
         /// Every temporary address there could be was looked at once on this phone: after that, only the ones in use.
         var fundsLooked: Bool?
+        /// Vaults whose own marker coin this phone has seen on chain at least once: only those can be taken for one deleted on
+        /// another phone (`forgetDeleted`), never one whose backup is still on its way (audit 2026-12-17-2 #9).
+        var markerSeen: [Int]?
+        /// When parts of the backup were just sent, by name (a vault's number, "reset<setup>"): kept through a relaunch, so
+        /// coins still on their way aren't paid for again (audit 2026-12-17-2).
+        var sentAt: [String: Double]?
     }
 
     @Published private var saved = Saved()
@@ -100,8 +112,21 @@ final class InheritanceManager: ObservableObject {
     @Published private(set) var hasLooked = false
     private var scannedAt: [String: Date] = [:]
     private var backupCheckedAt: Date?
+    /// Vaults whose whole backup has been seen on chain: the only ones that take Kaspa in (2026-12-17).
+    /// Vaults, by their number, and setups ("s0") with nothing of their backup on chain, and since when (`forgetDeleted`).
+    private var deletedSince: [String: Date] = [:]
+    private var forgotAt: Date?
     private var missingSince: Date?
-    private var sentAt: [String: Date] = [:]
+    /// In `saved`, so a relaunch keeps it; a day at most.
+    private var sentAt: [String: Date] {
+        get { (saved.sentAt ?? [:]).mapValues { Date(timeIntervalSince1970: $0) } }
+        set {
+            let now = Date().timeIntervalSince1970
+            saved.sentAt = newValue.mapValues { $0.timeIntervalSince1970 }.filter { now - $0.value < 86_400 }
+        }
+    }
+    /// When `tellUntold` last looked at each vault's history: once an hour (audit 2026-12-17-2).
+    private var untoldLookedAt: [Int: Date] = [:]
     /// Checked in just now: for a moment no node lists its Kaspa, which is no empty vault (its reminders would go).
     private var checkingIn: [InheritanceID: Date] = [:]
     /// Worked out once: a key from the words, and a hash for each day.
@@ -130,7 +155,9 @@ final class InheritanceManager: ObservableObject {
         guard current != account else { return }
         clear()
         account = current
-        if let data = current.flatMap({ UserDefaults.standard.data(forKey: Self.key($0)) }), let found = try? JSONDecoder().decode(Saved.self, from: data) { saved = found }
+        guard let current, let data = UserDefaults.standard.data(forKey: Self.key(current)) else { return }
+        // one that can't be read is kept aside, never lost to the next save; the vaults are found again on chain (audit 2026-12-17 I8)
+        if let found = try? JSONDecoder().decode(Saved.self, from: data) { saved = found } else { SavedList.setAside(data, key: Self.key(current)) }
     }
 
     func reset() {
@@ -156,8 +183,9 @@ final class InheritanceManager: ObservableObject {
         missingSompi = 0
         scannedAt = [:]
         backupCheckedAt = nil
+        deletedSince = [:]
         missingSince = nil
-        sentAt = [:]
+        untoldLookedAt = [:]
         checkingIn = [:]
         remindedFor = nil
         // signed in again, it looks at once
@@ -178,6 +206,7 @@ final class InheritanceManager: ObservableObject {
 
     static func removeAllData(forWalletAddress address: String) {
         UserDefaults.standard.removeObject(forKey: key(address))
+        UserDefaults.standard.removeObject(forKey: key(address) + "_unreadable")
         UserDefaults.standard.removeObject(forKey: "kachat_inheritance_v3_\(address.lowercased())")
         let prefix = reminderPrefix(address)
         UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
@@ -222,6 +251,13 @@ final class InheritanceManager: ObservableObject {
     }
 
     private func days(_ id: InheritanceID) -> [Int] { saved.days["\(id.raw)"] ?? [] }
+    /// Where one that goes in today ends: another phone's deposit or check-in lands there, and an empty vault showed it ten minutes later
+    /// (2026-12-17).
+    private static func newest(_ id: InheritanceID) -> [Int] {
+        guard id.clock == .days else { return [] }
+        let day = id.clock.now() + InheritanceID.firstDays(months: id.months)
+        return [day - 1, day, day + 1]
+    }
     private func note(_ day: Int, for id: InheritanceID) {
         guard !days(id).contains(day) else { return }
         saved.days["\(id.raw)", default: []].append(day)
@@ -247,11 +283,54 @@ final class InheritanceManager: ObservableObject {
         vaults.contains { (standing($0)?.ended ?? 0) > 0 } || saved.left.contains { (standing($0)?.ended ?? 0) > 0 }
     }
 
+    /// The same for the dock's Wallet and the Covenants square: not for a little anyone could have left there (audit 2026-12-17 I2).
+    var readyCount: Int {
+        vaults.filter { (standing($0)?.ended ?? 0) > Self.leastToTell }.count + saved.left.filter { (standing($0)?.ended ?? 0) > Self.leastToTell }.count
+    }
+    nonisolated private static let leastToTell: UInt64 = 100_000_000
+
+    /// One left to them is over: in the bell, and it rings, once. The reminder set for that moment may never have been: the vault can be
+    /// found after it ended (audit 2026-12-17 I2).
+    private func tellReady() {
+        guard let account else { return }
+        for left in saved.left where !(saved.told?.contains(left.id) ?? false) {
+            guard let ended = standing(left)?.ended, ended > Self.leastToTell else { continue }
+            saved.told = Array(((saved.told ?? []) + [left.id]).suffix(200))
+            save()
+            let title = AppLocalization.string("An Inheritance Is Ready")
+            let body = String(format: AppLocalization.string("%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults."), WaitingPeriodText.amount(ended))
+            GlobalNotificationCenter.shared.record(id: "inheritance-ready-\(left.id.suffix(24))", source: .wallet, title: title, body: body,
+                                                   timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+            // in place of the reminder for that moment, which could only say it may be
+            let reminder = Self.reminderPrefix(account) + "claim-" + String(left.id.suffix(24))
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reminder])
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [reminder])
+            let settings = AppSettings.load()
+            guard settings.notificationsEnabled else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            if WalletManager.shared.savedAccounts.count > 1, let name = WalletManager.shared.currentWallet?.alias { content.subtitle = name }
+            content.body = body
+            content.sound = settings.incomingNotificationSoundEnabled ? .default : nil
+            content.threadIdentifier = Self.threadId
+            content.userInfo = ["k_account": account]
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "inheritance-ready-\(left.id.suffix(24))", content: content, trigger: nil))
+        }
+    }
+
     /// One of this account's inheritance vault addresses: Wallet's Send leaves the Chatting Address out for it.
     func isVaultAddress(_ text: String) -> Bool { place(of: text) != nil }
 
     /// Its date has passed, by the phone's clock: never mind the few minutes the network's is behind.
     func hasEnded(_ text: String) -> Bool { place(of: text).map { $0.id.clock.date($0.day) <= Date() } ?? false }
+
+    /// Why nothing can be sent there, from anywhere in K: an address whose date has passed, or of a vault deleted for good.
+    func refusal(_ text: String) -> Error? {
+        if hasEnded(text) { return Failure.ended }
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if WaitingPeriodManager.shared.isGone(typed) || (saved.gone?.contains(typed) == true && place(of: typed) == nil) { return WaitingPeriodManager.Failure.deletedVault }
+        return nil
+    }
 
     /// What the Review of a send there says: that address's own date, which a check-in since may have left behind.
     func depositNote(_ text: String) -> String? {
@@ -309,6 +388,17 @@ final class InheritanceManager: ObservableObject {
         return Dictionary(sums.compactMap { day, sompi in address(contract, day).map { ($0, sompi) } }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// The day what goes in now ends, beside what it holds (`held`, by day).
+    nonisolated static func depositDay(_ held: [Int: UInt64], today: Int, whole: Int, isTest: Bool) -> Int {
+        // a test one always takes Kaspa that a check-in can still put off, whatever else it holds
+        // nor one that holds next to nothing: whoever it's left to could have put that there, on an address that ends tomorrow (audit
+        // 2026-12-17 I4)
+        // nor a day with less than half the limit left: they could have put any amount there, and it comes back to them
+        let sum = held.values.reduce(UInt64(0)) { $0.addingSaturated($1) }
+        return (isTest || sum < leastToTell ? nil : held.filter { $0.value >= leastToTell / 2 }.keys.max())
+            .flatMap { ($0 - today) * 2 < whole ? nil : $0 } ?? today + whole
+    }
+
     /// Where Kaspa goes in now: the day what's in it ends, or the whole limit from today for an empty one. Kept before it's
     /// shown.
     func depositAddress(_ id: InheritanceID) async throws -> (address: String, day: Int) {
@@ -317,8 +407,15 @@ final class InheritanceManager: ObservableObject {
         await refresh()
         // one found with no node answering could be anywhere: nothing is shown
         guard let contract = contract(id), let now = held[id] else { throw Failure.noNode }
-        // a test one always takes Kaspa that a check-in can still put off, whatever else it holds
-        let day = (id.isTest ? nil : now.keys.max()).flatMap { id.clock.isOver($0) ? nil : $0 } ?? id.clock.now() + InheritanceID.firstDays(months: id.months)
+        // nothing goes in before the words, and whoever it's left to, can find it
+        // looked at every time: another phone may have deleted it since (2026-12-17)
+        do {
+            guard let owner = account, let root = CovenantKeys.root(), let reset = resetScript(id.generation) else { throw WaitingPeriodManager.Failure.signedOut }
+            let left = try Self.payments(try await readBackup(id), root) + Self.missing(try await readData(root, .reset(id.generation)), reset, root, .reset(id.generation))
+            guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
+            guard left.isEmpty else { throw Date().timeIntervalSince(sentAt["\(id.raw)"] ?? .distantPast) < 900 ? Failure.backingUp : Failure.notBackedUp }
+        }
+        let day = Self.depositDay(now, today: id.clock.now(), whole: InheritanceID.firstDays(months: id.months), isTest: id.isTest)
         guard let address = address(contract, day) else { throw Failure.noNode }
         note(day, for: id)
         return (address, day)
@@ -355,28 +452,45 @@ final class InheritanceManager: ObservableObject {
     }
 
     /// Every transaction of one vault, across each day's address it has been at. False when some couldn't be read.
-    func readHistory(of id: InheritanceID) async -> Bool {
+    /// `knownOnly`: only the addresses this phone knows of, at once.
+    func readHistory(of id: InheritanceID, knownOnly: Bool = false) async -> Bool {
         load()
         guard let owner = account, let contract = contract(id) else { return false }
         let range = id.ends
         let dayOf = await Task.detached(priority: .userInitiated) { contract.addresses(days: range) }.value
         var complete = true
-        var asked: [String]
-        if let active = await AddressActivityService.lastActivity(for: Array(dayOf.keys)) {
+        // the ones this phone knows of first: which of all the others were used can take the server half a minute to say (2026-12-17)
+        let known = Set(days(id))
+        let first = dayOf.filter { known.contains($0.value) }.sorted { $0.value > $1.value }.map(\.key)
+        let firstMoves = await readMoves(of: Array(first.prefix(100)), vault: id, dayOf: dayOf)
+        guard owner == account, !Task.isCancelled else { return false }
+        if !firstMoves.complete { complete = false }
+        keep(firstMoves.moves)
+        if knownOnly { return complete }
+        var asked: [String] = []
+        let rest = dayOf.keys.filter { !first.contains($0) }
+        if let active = await AddressActivityService.lastActivity(for: rest) {
             asked = active.sorted { $0.value > $1.value }.map { $0.key.lowercased() }
         } else {
-            // which were used isn't known: the ones this phone knows of
-            let known = Set(days(id))
-            asked = dayOf.filter { known.contains($0.value) }.sorted { $0.value > $1.value }.map(\.key)
             complete = false
         }
         if asked.count > 100 {
             asked = Array(asked.prefix(100))
             complete = false
         }
+        let others = await readMoves(of: asked, vault: id, dayOf: dayOf)
+        guard owner == account, !Task.isCancelled else { return false }
+        if !others.complete { complete = false }
+        keep(others.moves)
+        return complete
+    }
+
+    private func readMoves(of asked: [String], vault id: InheritanceID, dayOf: [String: Int]) async -> (moves: [Move], complete: Bool) {
+        let owner = account
+        var complete = true
         var byId: [String: KaspaFullTransactionResponse] = [:]
         for start in stride(from: 0, to: asked.count, by: 4) {
-            guard owner == account, !Task.isCancelled else { return false }
+            guard owner == account, !Task.isCancelled else { return ([], false) }
             await withTaskGroup(of: ChatService.HistoryFetchResult.self) { group in
                 for address in asked[start..<min(start + 4, asked.count)] {
                     group.addTask { await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 200) }
@@ -387,9 +501,7 @@ final class InheritanceManager: ObservableObject {
                 }
             }
         }
-        guard owner == account else { return false }
-        keep(byId.values.map { Self.move($0, vault: id, dayOf: dayOf) })
-        return complete
+        return (byId.values.map { Self.move($0, vault: id, dayOf: dayOf) }, complete)
     }
 
     private static func move(_ tx: KaspaFullTransactionResponse, vault id: InheritanceID, dayOf: [String: Int]) -> Move {
@@ -454,6 +566,13 @@ final class InheritanceManager: ObservableObject {
         startLoop()
         await refreshLeft(look: look)
         guard owner == account else { return }
+        tellReady()
+        tellUntold()
+        if !Self.isComingSoon, look || Date().timeIntervalSince(forgotAt ?? .distantPast) > (deletedSince.isEmpty ? 600 : 50) {
+            forgotAt = Date()
+            await forgetDeleted()
+            guard owner == account else { return }
+        }
         await checkBackup()
         guard owner == account else { return }
         remind()
@@ -466,15 +585,21 @@ final class InheritanceManager: ObservableObject {
         if !Self.isComingSoon { _ = try? await restore() }
         await refresh(all: true)
         await refreshLeft(look: true, all: true)
+        tellReady()
         remind()
     }
 
+    /// Coins of a setup that stopped, or of a deleted vault, still on chain.
+    private var isComingBack: Bool { !saved.unfinished.isEmpty || !saved.owedVaults.isEmpty || !saved.owedFunds.isEmpty || !saved.owedSetups.isEmpty }
+
     private func startLoop() {
-        guard loop == nil, !saved.vaults.isEmpty || !saved.left.isEmpty else { return }
+        guard loop == nil, !saved.vaults.isEmpty || !saved.left.isEmpty || isComingBack else { return }
         loop = Task { [weak self] in
             while !Task.isCancelled {
-                // dates move in days: every quarter of an hour is plenty
-                try? await Task.sleep(nanoseconds: 900_000_000_000)
+                // dates move in days: every quarter of an hour is plenty. A backup that stopped halfway comes back with K just left open
+                // too (audit 2026-12-17)
+                let nap: UInt64 = self?.isComingBack == true ? 120 : 900
+                try? await Task.sleep(nanoseconds: nap * 1_000_000_000)
                 guard let self, !Task.isCancelled, self.account == WalletManager.shared.currentWallet?.publicAddress else { break }
                 guard UIApplication.shared.applicationState == .active else { continue }
                 await self.run()
@@ -536,9 +661,10 @@ final class InheritanceManager: ObservableObject {
             guard let contract = contract(id) else { continue }
             await learnAddresses(id, contract)
             guard owner == account else { return }
-            guard let found = try? await coins(contract, days: days(id)) else { continue }
+            guard let found = try? await coins(contract, days: Array(Set(days(id) + Self.newest(id)))) else { continue }
             guard owner == account else { return }
             var sums = Self.sums(found)
+            for day in sums.keys { note(day, for: id) }
             // less where it should be than last time: checked in on another phone, ended or claimed. Every day is looked at,
             // before it's shown (audit 2026-12-16 I11); one already empty, or never filled, now and then
             let seen = scannedAt["\(id.raw)"] ?? .distantPast
@@ -564,8 +690,51 @@ final class InheritanceManager: ObservableObject {
         } else {
             guard saved.holding?[name] != nil, saved.emptySince?[name] == nil else { return }
             saved.emptySince = (saved.emptySince ?? [:]).merging([name: Date().timeIntervalSince1970]) { $1 }
+            saved.untold = (saved.untold ?? []).filter { $0 != id.raw } + [id.raw]
+            Task { await tellClaimed(id) }
         }
         save()
+    }
+
+    /// Its Kaspa is gone: claimed by whoever it was left to, and the owner is told once (2026-12-17: the card only said Add Kaspa to
+    /// start). A history is a moment behind a node, so a few looks.
+    private func tellClaimed(_ id: InheritanceID) async {
+        let owner = account
+        guard telling.insert(id.raw).inserted else { return }
+        defer { telling.remove(id.raw) }
+        for wait in [5, 20, 60] {
+            try? await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
+            guard owner == account, owner != nil else { return }
+            // where its Kaspa was is one this phone knows
+            _ = await readHistory(of: id, knownOnly: true)
+            guard owner == account, let last = moves(of: id).first(where: { $0.kind != .received }), last.kind != .checkedIn else { continue }
+            if last.kind == .claimed {
+                // more than one when it held many coins
+                let since = saved.holding?["\(id.raw)"] ?? 0
+                let all = moves(of: id).filter { $0.kind == .claimed && Double($0.at ?? .max) / 1000 > since - 3_600 }
+                let sompi = max(last.sompi, all.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) })
+                GlobalNotificationCenter.shared.record(id: "inheritance-claimed-\(last.txId)", source: .wallet, title: AppLocalization.string("Your Inheritance Vault Was Claimed"),
+                                                       body: String(format: AppLocalization.string("%@ went to its Trusted Address, because its limit passed without a check-in."), WaitingPeriodText.amount(sompi)),
+                                                       timestamp: last.at ?? Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+            }
+            saved.untold?.removeAll { $0 == id.raw }
+            save()
+            return
+        }
+    }
+    private var telling: Set<Int> = []
+
+    /// What K was closed on, or no server could say: for a week after it was seen empty.
+    private func tellUntold() {
+        for raw in saved.untold ?? [] {
+            if Date().timeIntervalSince1970 - (saved.emptySince?["\(raw)"] ?? 0) > 7 * 86_400 {
+                saved.untold?.removeAll { $0 == raw }
+                save()
+            } else if Date().timeIntervalSince(untoldLookedAt[raw] ?? .distantPast) > 3_600 {
+                untoldLookedAt[raw] = Date()
+                Task { await tellClaimed(InheritanceID(raw: raw)) }
+            }
+        }
     }
 
     /// Before a vault is let go of for good (audit 2026-12-16 I3): nothing on any day, a coin this phone just tried to spend
@@ -782,8 +951,13 @@ final class InheritanceManager: ObservableObject {
         /// The Reset Address and the Trusted Address are one: End Early would give it all to whoever it's left to.
         case sameAddress
         case vaultAddress
+        /// Paid for, and not all of it in a block yet.
+        case backingUp
+        case notBackedUp
         var errorDescription: String? {
             switch self {
+            case .backingUp: return AppLocalization.string("This vault's backup is still on its way to the network. Receive opens by itself once it's there.")
+            case .notBackedUp: return AppLocalization.string("Part of your vaults' backup isn't on chain, so your account's words alone wouldn't bring them all back.")
             case .ended: return AppLocalization.string("This vault address has ended, so Kaspa sent here could be claimed right away. Open the vault and tap Receive for its address now.")
             case .sameAddress: return AppLocalization.string("The Trusted Address and the Reset Address can't be the same. End Early would send everything to the person you're leaving it to.")
             case .vaultAddress: return AppLocalization.string("That address belongs to one of your vaults. Pick an address outside them.")
@@ -857,7 +1031,13 @@ final class InheritanceManager: ObservableObject {
             plan.steps.append(step(0, transaction, owner: owner, leaves: false, move: (id, .checkedIn, until)) { [weak self] in self?.note(until, for: id) })
         }
         guard !plan.steps.isEmpty else { throw Failure.nothing }
+        let moved = plan.sompi
         plan.onEnd = { [weak self] allSent in
+            if allSent, let self, self.account == owner {
+                // its reminders move now, not when a node shows it: K may be closed right after (audit 2026-12-17 I6)
+                self.held[id] = (self.held[id] ?? [:]).filter { $0.key > until }.merging([until: moved]) { $1 }
+                self.remind()
+            }
             Task { await self?.run() }
             guard allSent else { return nil }
             return String(format: AppLocalization.string("You're checked in. It ends on %@ now."), InheritanceText.day(until, id.clock))
@@ -941,7 +1121,7 @@ final class InheritanceManager: ObservableObject {
     /// stays on chain, and 3 more the first time.
     static func mostSompi(first: Bool) -> UInt64 {
         let part: UInt64 = (1 << 24) - 1
-        let address = UInt64(InheritanceData.coins) * (InheritanceData.base + part + 300_000)
+        let address = UInt64(InheritanceData.coins) * (InheritanceData.base + part + VaultPayment.usualFeeSompi)
         let beacon = UInt64(InheritanceBeacon.parts) * (InheritanceBeacon.base + part) + 1_000_000
         let most = address * (first ? 2 : 1) + beacon + InheritanceMarker.base + part + 2_000_000 + 5_000_000
         return (most + 9_999_999) / 10_000_000 * 10_000_000
@@ -955,9 +1135,15 @@ final class InheritanceManager: ObservableObject {
         let held = try await plain(places.map { $0.address.lowercased() })
         return places.map { ($0, held[$0.address.lowercased()] ?? []) }
     }
-    /// The address they say. The oldest at each place: one anyone sent there later never hides it.
+    /// The address they say, the oldest at each place first, then the others: one anyone sent there never hides it, before it or after
+    /// (audit 2026-12-17 I1).
     private func said(_ data: [DataCoin], _ root: Data, _ item: InheritanceData.Item) -> Data? {
-        InheritanceData.decode(data.compactMap { $0.coins.min { $0.blockDaaScore < $1.blockDaaScore }?.amount }, root: root, item)
+        InheritanceData.read(data.map { $0.coins.filter { InheritanceData.isInRange($0.amount) }.sorted { $0.blockDaaScore < $1.blockDaaScore }.prefix(16).map(\.amount) }, root: root, item)
+    }
+    /// More than half of its places hold a coin that could be its own: a backup that lost a piece or was muddled, never one that was
+    /// only begun.
+    private static func isMostlyThere(_ data: [DataCoin]) -> Bool {
+        data.filter { $0.coins.contains { InheritanceData.isInRange($0.amount) } }.count * 2 > data.count
     }
     private static func missing(_ data: [DataCoin], _ script: Data, _ root: Data, _ item: InheritanceData.Item) throws -> [VaultPayment] {
         guard let expected = InheritanceData.encode(script, root: root, item) else { throw KasiaError.invalidAddress }
@@ -977,10 +1163,17 @@ final class InheritanceManager: ObservableObject {
     }
     private func readBackup(_ id: InheritanceID, trusted: Data, seal: InheritanceSeal) async throws -> Backup {
         guard let root = CovenantKeys.root(), let marker = InheritanceMarker.address(seal.bytes), let beacon = InheritanceBeacon.address(trusted)?.lowercased() else { throw WaitingPeriodManager.Failure.signedOut }
+        let owner = account
         let data = try await readData(root, .trusted(id))
         let held = try await plain([marker.lowercased(), beacon])
-        return Backup(id: id, trusted: trusted, seal: seal, markerAddress: marker, marker: (held[marker.lowercased()] ?? []).filter { $0.amount == InheritanceMarker.amount(id) },
-                      data: data, beacon: held[beacon] ?? [])
+        let backup = Backup(id: id, trusted: trusted, seal: seal, markerAddress: marker, marker: (held[marker.lowercased()] ?? []).filter { $0.amount == InheritanceMarker.amount(id) },
+                            data: data, beacon: held[beacon] ?? [])
+        // its marker on chain once: from then on, nothing of its backup there means it was taken back (`forgetDeleted`)
+        if !backup.marker.isEmpty, owner != nil, owner == account, saved.vaults.contains(id.raw), saved.markerSeen?.contains(id.raw) != true {
+            saved.markerSeen = (saved.markerSeen ?? []) + [id.raw]
+            save()
+        }
+        return backup
     }
     private func readBackup(_ id: InheritanceID) async throws -> Backup {
         guard let trusted = trustedScript(id), let seal = seal(id) else { throw WaitingPeriodManager.Failure.signedOut }
@@ -1060,8 +1253,12 @@ final class InheritanceManager: ObservableObject {
         if known == nil {
             // another address's coins there (a try given up): the next setup, never one stream over two contents; those come back
             while setup < InheritanceData.generations - 1, let expected = InheritanceData.encode(reset, root: root, .reset(setup)),
-                  zip(setupData, expected).contains(where: { data, amount in data.coins.contains { $0.amount != amount } }) {
-                if !saved.owedSetups.contains(setup) { saved.owedSetups.append(setup); save() }
+                  zip(setupData, expected).contains(where: { data, amount in data.coins.contains { InheritanceData.isInRange($0.amount) && $0.amount != amount } }) {
+                // any of it exactly this address's: a try that goes on, whatever a stranger sent there
+                if zip(setupData, expected).contains(where: { data, amount in data.coins.contains { $0.amount == amount } }) { break }
+                // one that can't be read and wasn't begun here may be a vault's: left alone, never sent back (audit 2026-12-17 I1)
+                let isTry = saved.tried["\(setup)"] != nil || !Self.isMostlyThere(setupData)
+                if isTry, !saved.owedSetups.contains(setup) { saved.owedSetups.append(setup); save() }
                 setup += 1
                 setupData = try await readData(root, .reset(setup))
             }
@@ -1166,6 +1363,9 @@ final class InheritanceManager: ObservableObject {
             if left.isEmpty, missing.isEmpty || saved.setups["\(id.generation)"] != nil {
                 made(id)
             } else if Date().timeIntervalSince1970 - since > 600 {
+                // what it was paid with isn't there yet (audit 2026-12-17 T-A)
+                if let fund = InheritanceData.fund(root: root, id.place), await vaultManager.isFundingComing(to: fund.address) { continue }
+                guard owner == account, !vaultManager.isActing, saved.unfinished[raw] != nil else { continue }
                 saved.unfinished[raw] = nil
                 saved.owedVaults.append(id.raw)
                 if !saved.owedFunds.contains(id.place) { saved.owedFunds.append(id.place) }
@@ -1267,12 +1467,85 @@ final class InheritanceManager: ObservableObject {
         return try await readData(root, .reset(setup)).compactMap { Self.plainBack($0.place, $0.coins) }
     }
 
+    /// Off the list, with what of them is still on chain on its way back.
+    private func letGo(_ gone: [InheritanceID], setups: [Int]) {
+        for id in gone {
+            saved.vaults.removeAll { $0 == id.raw }
+            // its Trusted Address is kept until it's all back: it takes it
+            if !saved.owedVaults.contains(id.raw) { saved.owedVaults.append(id.raw) }
+            if !saved.owedFunds.contains(id.place) { saved.owedFunds.append(id.place) }
+            held[id] = nil
+            if let contract = contract(id) { saved.gone = (saved.gone ?? []) + days(id).compactMap { address(contract, $0) } }
+            saved.days["\(id.raw)"] = nil
+            saved.holding?["\(id.raw)"] = nil
+            saved.emptySince?["\(id.raw)"] = nil
+            saved.markerSeen?.removeAll { $0 == id.raw }
+            let now = Date().timeIntervalSince1970
+            saved.goneAt = (saved.goneAt ?? [:]).filter { now - $0.value < 86_400 }.merging(["\(id.raw)": now]) { $1 }
+        }
+        for setup in setups {
+            saved.tried["\(setup)"] = saved.setups["\(setup)"]
+            saved.setups["\(setup)"] = nil
+            if !saved.owedSetups.contains(setup) { saved.owedSetups.append(setup) }
+            let fund = InheritanceData.resetFunds + setup
+            if !saved.owedFunds.contains(fund) { saved.owedFunds.append(fund) }
+            saved.generation = min(max(saved.generation, setup + 1), InheritanceData.generations - 1)
+            needsBackup = false
+        }
+        save()
+    }
+
+    /// Deleted, or reset, on another phone with the same words: nothing of its backup is left, only these words can have taken that back,
+    /// and it holds nothing. It leaves the list here too, where it was offered to be backed up again (2026-12-17). Seen twice, a minute
+    /// apart beside the rest of its setup, an hour when the whole setup is gone, and never one being made.
+    private func forgetDeleted() async {
+        guard let owner = account, let root = CovenantKeys.root(), hasSetup else { return }
+        func isSettled(_ name: String, after wait: TimeInterval) -> Bool {
+            let since = deletedSince[name] ?? Date()
+            deletedSince[name] = since
+            return Date().timeIntervalSince(since) >= wait
+        }
+        for setup in Set(vaults.map(\.generation) + saved.setups.keys.compactMap { Int($0) }).sorted() {
+            let mine = vaults.filter { $0.generation == setup }
+            guard !mine.contains(where: { saved.unfinished["\($0.raw)"] != nil || Date().timeIntervalSince(sentAt["\($0.raw)"] ?? .distantPast) < 900 }),
+                  Date().timeIntervalSince(sentAt["reset\(setup)"] ?? .distantPast) >= 900,
+                  let reset = try? await readData(root, .reset(setup)), owner == account else { continue }
+            let isSetupThere = reset.contains { !$0.coins.isEmpty }
+            var without: [InheritanceID] = []
+            for id in mine {
+                guard let backup = try? await readBackup(id), owner == account else { return }
+                // its own coins at the beacon: anybody can send others there
+                let beacon = InheritanceBeacon.missing(backup.beacon, seal: backup.seal.bytes).count
+                // only one whose marker this phone has seen on chain: one just made, its backup still on its way, reads empty too
+                // (audit 2026-12-17-2 #9)
+                if saved.markerSeen?.contains(id.raw) == true, backup.marker.isEmpty, backup.data.allSatisfy({ $0.coins.isEmpty }),
+                   beacon * InheritanceBeacon.each >= InheritanceBeacon.amounts(backup.seal.bytes).count {
+                    without.append(id)
+                } else { deletedSince["\(id.raw)"] = nil }
+            }
+            if isSetupThere {
+                deletedSince["s\(setup)"] = nil
+                for id in without where isSettled("\(id.raw)", after: 50) {
+                    guard (try? await confirmEmpty(id)) != nil, owner == account else { continue }
+                    AppLog.log("[Inheritance] one deleted on another phone left the list")
+                    letGo([id], setups: [])
+                }
+            } else if without.count == mine.count, isSettled("s\(setup)", after: 3_600) {
+                for id in mine { guard (try? await confirmEmpty(id)) != nil, owner == account else { return } }
+                AppLog.log("[Inheritance] setup %d was reset on another phone", setup)
+                letGo(mine, setups: [setup])
+            }
+        }
+    }
+
     private func returns(headline: LocalizedStringKey, note: String, owner: String, vaults gone: [InheritanceID], setups: [Int]) async throws -> VaultPlan {
         var back: [Back] = []
         for id in gone { back += try await onChain(id) + fundOnChain(id.place) }
         for setup in setups { back += try await fundOnChain(InheritanceData.resetFunds + setup) + setupOnChain(setup) }
         let score = await NodePoolService.shared.currentVirtualDaaScore()
-        guard let home = await vaultManager.homeForReturns(), owner == account else { throw Failure.noNode }
+        // a fresh quantum-protected address, always: the payer remembered is the Timed Vaults', and two vaults' coins back on one address
+        // would tie them together (audit 2026-12-17)
+        guard let home = await vaultManager.homeForReturns(payer: WalletManager.quantumIndexBase), owner == account else { throw Failure.noNode }
         var plan = VaultPlan(headline: headline, note: note,
                              to: .init(name: WalletManager.shared.ownAddressLabel(for: home) ?? AppLocalization.string("Fresh Quantum-Resistant Address"), address: home, icon: "wallet.pass.fill"))
         plan.from = [.init(name: AppLocalization.string("Vault Backup"), address: nil, icon: "lock.shield.fill")]
@@ -1287,28 +1560,7 @@ final class InheritanceManager: ObservableObject {
         // once the first coin is on its way back: one that couldn't go forgets nothing
         plan.afterFirst = { [weak self] in
             guard let self, self.account == owner else { return }
-            for id in gone {
-                self.saved.vaults.removeAll { $0 == id.raw }
-                // its Trusted Address is kept until it's all back: it takes it
-                if !self.saved.owedVaults.contains(id.raw) { self.saved.owedVaults.append(id.raw) }
-                if !self.saved.owedFunds.contains(id.place) { self.saved.owedFunds.append(id.place) }
-                self.held[id] = nil
-                self.saved.days["\(id.raw)"] = nil
-                self.saved.holding?["\(id.raw)"] = nil
-                self.saved.emptySince?["\(id.raw)"] = nil
-                let now = Date().timeIntervalSince1970
-                self.saved.goneAt = (self.saved.goneAt ?? [:]).filter { now - $0.value < 86_400 }.merging(["\(id.raw)": now]) { $1 }
-            }
-            for setup in setups {
-                self.saved.tried["\(setup)"] = self.saved.setups["\(setup)"]
-                self.saved.setups["\(setup)"] = nil
-                if !self.saved.owedSetups.contains(setup) { self.saved.owedSetups.append(setup) }
-                let fund = InheritanceData.resetFunds + setup
-                if !self.saved.owedFunds.contains(fund) { self.saved.owedFunds.append(fund) }
-                self.saved.generation = min(max(self.saved.generation, setup + 1), InheritanceData.generations - 1)
-                self.needsBackup = false
-            }
-            self.save()
+            self.letGo(gone, setups: setups)
         }
         plan.onEnd = { [weak self] _ in
             self?.vaultManager.usedTakeOutAddress(home)
@@ -1321,9 +1573,11 @@ final class InheritanceManager: ObservableObject {
     /// Kaspa left on a temporary address: a try that ended before anything of it was kept, or K removed halfway (audit
     /// 2026-12-16 I7). Only what's been there an hour: a vault may be being made right now, here or on another phone. Every hour
     /// the ones of the setups in use and of tries; `all`, and the first time on this phone, every one there could be.
-    private func checkFunds(all: Bool = false) async {
-        guard let owner = account, let root = CovenantKeys.root() else { return }
-        guard all || Date().timeIntervalSince(fundsCheckedAt ?? .distantPast) > 3_600 else { return }
+    /// True when there's one too new to take back.
+    @discardableResult
+    private func checkFunds(all: Bool = false) async -> Bool {
+        guard let owner = account, let root = CovenantKeys.root() else { return false }
+        guard all || Date().timeIntervalSince(fundsCheckedAt ?? .distantPast) > 3_600 else { return false }
         let isWide = all || saved.fundsLooked != true
         var numbers = Set(saved.unfinished.keys.compactMap { Int($0) }.map { InheritanceID(raw: $0).place })
         if isWide {
@@ -1338,12 +1592,12 @@ final class InheritanceManager: ObservableObject {
         let numberOf = await Task.detached(priority: .utility) {
             Dictionary(wanted.compactMap { number in InheritanceData.fund(root: root, number).map { ($0.address.lowercased(), number) } }, uniquingKeysWith: { first, _ in first })
         }.value
-        guard owner == account, let held = try? await plain(Array(numberOf.keys)), owner == account else { return }
+        guard owner == account, let held = try? await plain(Array(numberOf.keys)), owner == account else { return false }
         // a little is what a payment leaves over
         let some = held.filter { $0.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } > 25_000_000 }
         var isYoung = false
         if !some.isEmpty {
-            guard let score = await NodePoolService.shared.currentVirtualDaaScore(), score > 36_000, owner == account else { return }
+            guard let score = await NodePoolService.shared.currentVirtualDaaScore(), score > 36_000, owner == account else { return false }
             for (address, coins) in some {
                 guard let number = numberOf[address], !saved.owedFunds.contains(number) else { continue }
                 guard coins.allSatisfy({ $0.blockDaaScore < score - 36_000 }) else { isYoung = true; continue }
@@ -1354,6 +1608,7 @@ final class InheritanceManager: ObservableObject {
         fundsCheckedAt = Date()
         // one that's still young is looked for again
         if isWide, !isYoung, saved.fundsLooked != true { saved.fundsLooked = true; save() }
+        return isYoung
     }
 
     /// What a delete, a reset or a given-up vault couldn't finish, until none of it is left on chain: the vaults, then the
@@ -1369,7 +1624,7 @@ final class InheritanceManager: ObservableObject {
                 guard !vaultManager.isActing else { return }
                 let coins = item.coins.filter { !vaultManager.isSpentHere(WaitingPeriodManager.name($0)) }
                 guard coins.count == item.coins.count || !item.isWhole, !Self.isEmpty(coins) else { continue }
-                if home == nil { home = await vaultManager.homeForReturns() }
+                if home == nil { home = await vaultManager.homeForReturns(payer: WalletManager.quantumIndexBase) }
                 guard owner == account, let home, let transaction = try? item.make(coins, home, score) else { continue }
                 do { _ = try await vaultManager.step(0, transaction, owner: owner, leaves: false, quiet: true).send() } catch {
                     AppLog.log("[Inheritance] coin not given back: %@", error.localizedDescription)
@@ -1395,13 +1650,22 @@ final class InheritanceManager: ObservableObject {
                 saved.trusted["\(raw)"] = nil
                 contracts[id] = nil
                 save()
-            } else { await send(all) }
+            } else {
+                await send(all)
+                // two vaults' coins never on one address
+                if saved.owedVaults.count > 1, owner == account, let used = home { vaultManager.usedTakeOutAddress(used); home = nil }
+            }
             guard owner == account else { return }
         }
         func isDone(_ setup: Int) -> Bool { !(saved.owedVaults + saved.unfinished.keys.compactMap { Int($0) }).contains { InheritanceID(raw: $0).generation == setup } }
         for number in saved.owedFunds where !(saved.owedVaults + saved.unfinished.keys.compactMap { Int($0) }).contains(where: { InheritanceID(raw: $0).place == number }) {
             guard let all = try? await fundOnChain(number), owner == account else { continue }
-            if all.isEmpty { saved.owedFunds.removeAll { $0 == number }; save() } else { await send(all) }
+            if all.isEmpty {
+                if let fund = InheritanceData.fund(root: root, number), await vaultManager.isFundingComing(to: fund.address) { continue }
+                guard owner == account else { return }
+                saved.owedFunds.removeAll { $0 == number }
+                save()
+            } else { await send(all) }
             guard owner == account else { return }
         }
         for setup in saved.owedSetups where isDone(setup) {
@@ -1466,7 +1730,7 @@ final class InheritanceManager: ObservableObject {
         }
         plan.onEnd = { [weak self] allSent in
             guard allSent, let self, self.account == owner else { return nil }
-            if let part { self.sentAt[part.name] = Date() }
+            if let part { self.sentAt[part.name] = Date(); self.save() }
             self.needsBackup = false
             // and whatever else is missing
             self.backupCheckedAt = nil
@@ -1478,7 +1742,7 @@ final class InheritanceManager: ObservableObject {
     // MARK: Restoring: the account's words and the UTXO set alone
 
     /// Scan for Past Vaults (owner, 2026-12-16): this account's, and any left to it, now. Throws when no node answered.
-    func scanForPast() async throws -> Bool {
+    func scanForPast() async throws -> VaultScanResult {
         load()
         guard let owner = account else { throw WaitingPeriodManager.Failure.signedOut }
         _ = try await restore()
@@ -1486,35 +1750,43 @@ final class InheritanceManager: ObservableObject {
         guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
         hasLooked = true
         await refreshLeft(look: true)
-        await checkFunds(all: true)
-        await noteBrokenSetups()
         guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
-        if found || !saved.owedFunds.isEmpty || !saved.owedSetups.isEmpty { Task { await run() } }
-        return found || !left.isEmpty
+        tellReady()
+        let isFundYoung = await checkFunds(all: true)
+        let isSetupYoung = await noteBrokenSetups()
+        guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
+        let isOwed = !saved.owedFunds.isEmpty || !saved.owedSetups.isEmpty || !saved.owedVaults.isEmpty
+        if found || isOwed { Task { await run() } }
+        if found || !left.isEmpty { return .found }
+        return isOwed || !saved.unfinished.isEmpty ? .returning : isFundYoung || isSetupYoung ? .recentDay : .nothing
     }
 
     /// What's left of a first vault that was never finished (K removed halfway): Reset Address coins that don't read as a whole, a
     /// day old or more, with no vault known under them. They come back (audit 2026-12-16 R7). Only when asked to scan.
-    private func noteBrokenSetups() async {
-        guard let owner = account, let root = CovenantKeys.root() else { return }
+    /// True when there's one too new to take back.
+    private func noteBrokenSetups() async -> Bool {
+        guard let owner = account, let root = CovenantKeys.root() else { return false }
+        var isYoung = false
         let setupOf = await Task.detached(priority: .utility) {
             Dictionary((0..<InheritanceData.generations).flatMap { setup in InheritanceData.places(root: root, .reset(setup)).map { ($0.address.lowercased(), setup) } },
                        uniquingKeysWith: { first, _ in first })
         }.value
         guard let held = try? await plain(Array(setupOf.keys)), !held.isEmpty,
-              let score = await NodePoolService.shared.currentVirtualDaaScore(), score > 864_000 else { return }
+              let score = await NodePoolService.shared.currentVirtualDaaScore(), score > 864_000 else { return false }
         for setup in Set(held.keys.compactMap { setupOf[$0] }).sorted() {
             // again by itself: one answer of one node, for the whole of it
-            guard let data = try? await readData(root, .reset(setup)), owner == account else { return }
-            let coins = data.flatMap { $0.coins }
+            guard let data = try? await readData(root, .reset(setup)), owner == account else { return isYoung }
+            let coins = data.flatMap { $0.coins }.filter { InheritanceData.isInRange($0.amount) }
             // most of it there: a vault whose backup lost a piece, never one that wasn't finished. Left alone (audit 2026-12-16, third look)
             guard data.filter({ !$0.coins.isEmpty }).count * 2 <= data.count else { continue }
-            guard !coins.isEmpty, coins.allSatisfy({ $0.blockDaaScore < score - 864_000 }), said(data, root, .reset(setup)) == nil else { continue }
+            guard !coins.isEmpty, said(data, root, .reset(setup)) == nil else { continue }
             let hasVault = (saved.vaults + saved.owedVaults + saved.unfinished.keys.compactMap { Int($0) }).contains { InheritanceID(raw: $0).generation == setup }
             guard !hasVault, saved.setups["\(setup)"] == nil, saved.tried["\(setup)"] == nil, !saved.owedSetups.contains(setup) else { continue }
+            guard coins.allSatisfy({ $0.blockDaaScore < score - 864_000 }) else { isYoung = true; continue }
             saved.owedSetups.append(setup)
             save()
         }
+        return isYoung
     }
 
     /// Every setup whose Reset Address is all there, each of its vaults by the coins at its place, that vault's Trusted Address, and
@@ -1607,6 +1879,7 @@ final class InheritanceManager: ObservableObject {
         guard !saved.vaults.isEmpty || !saved.left.isEmpty || hasLooked else { return }
         struct Reminder { let id: String; let at: Date; let title: String; let body: String }
         var all: [Reminder] = []
+        var others: [Reminder] = []
         // not read yet, or no node answered: theirs stay as they are (audit 2026-12-16 I11)
         var unread: [String] = []
         for id in vaults {
@@ -1630,12 +1903,16 @@ final class InheritanceManager: ObservableObject {
             let name = "claim-" + String(left.id.suffix(24))
             guard leftHeld[left.id] != nil else { unread.append(name); continue }
             guard let day = standing(left)?.day else { continue }
-            all.append(.init(id: name, at: left.vault.clock.claimable(day).addingTimeInterval(left.vault.clock == .days ? 3_600 : 10), title: AppLocalization.string("An Inheritance May Be Ready"),
+            others.append(.init(id: name, at: left.vault.clock.claimable(day).addingTimeInterval(left.vault.clock == .days ? 3_600 : 10), title: AppLocalization.string("An Inheritance May Be Ready"),
                              body: AppLocalization.string("Open K to see whether it can be claimed.")))
         }
         let isOn = AppSettings.load().notificationsEnabled
-        let next = isOn ? all.filter { $0.at > Date().addingTimeInterval(60) }.sorted { $0.at < $1.at }.prefix(12) : []
-        let signature = (next.map { "\($0.id)@\(Int($0.at.timeIntervalSince1970))\($0.body)" } + (isOn ? unread : [])).joined(separator: "|")
+        // theirs never push out the owner's own: anyone can leave somebody vaults (audit 2026-12-17 I3)
+        func nearest(_ some: [Reminder], _ most: Int) -> [Reminder] { Array(some.filter { $0.at > Date().addingTimeInterval(60) }.sorted { $0.at < $1.at }.prefix(most)) }
+        let next = isOn ? nearest(all, 12) + nearest(others, 4) : []
+        // it may come while another account is signed in (audit 2026-12-17 I5)
+        let name = WalletManager.shared.savedAccounts.count > 1 ? WalletManager.shared.currentWallet?.alias : nil
+        let signature = ([name ?? ""] + next.map { "\($0.id)@\(Int($0.at.timeIntervalSince1970))\($0.body)" } + (isOn ? unread : [])).joined(separator: "|")
         guard signature != remindedFor else { return }
         remindedFor = signature
         let prefix = Self.reminderPrefix(account)
@@ -1644,6 +1921,7 @@ final class InheritanceManager: ObservableObject {
         let requests = next.map { reminder -> UNNotificationRequest in
             let content = UNMutableNotificationContent()
             content.title = reminder.title
+            if let name { content.subtitle = name }
             content.body = reminder.body
             content.sound = sound ? .default : nil
             content.threadIdentifier = Self.threadId

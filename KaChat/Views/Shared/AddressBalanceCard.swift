@@ -114,7 +114,7 @@ struct KaspaAddressBalanceCard: View {
 
     var body: some View {
         AddressBalanceCard(label: label, address: address,
-                           amount: "\(KaspaUnit.groupedExact(sompi)) \(KaspaUnit.symbol)", detail: fiatText) {
+                           amount: KaspaUnit.groupedAmount(sompi), detail: fiatText) {
             if !parts.isEmpty {
                 Divider()
                     .padding(.vertical, 8)

@@ -28,6 +28,12 @@ struct ChessTournamentMessage: Codable, Equatable {
     var p: Int? = nil
 }
 
+/// Online chess (1v1 and tournaments) is off for now (owner, 2026-12-17: people only play the bots). Everything
+/// behind it is kept: turn this on and Play's choices, its leaderboards and the arena come back as they were.
+enum ChessOnline {
+    static let isOn = false
+}
+
 enum ChessTournamentCodec {
     static let arenaChannel = "chess-arena"
     static let playerCount = 8

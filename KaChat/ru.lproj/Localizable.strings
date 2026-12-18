@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Вас ждёт подарок в Kaspa. Создайте аккаунт или войдите, чтобы открыть его.";
 "Kaspa Gifts" = "Подарки Kaspa";
 "Receive Kaspa Gift" = "Получить подарок Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Отсканируйте его в K: Операции > Получить > Получить подарок Kaspa. Или отправьте ссылку: она работает и без K. Kaspa получит тот, кто откроет первым.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Отсканируйте его в K: Операции > Получить > Подарок Kaspa. Или отправьте ссылку: она работает и без K. Kaspa получит тот, кто откроет первым.";
 "No Gifts Yet" = "Подарков пока нет";
 "Give one with Send. It shows here until it's opened, or yours again." = "Подарите через Отправить. Подарок останется здесь и после того, как его откроют или он вернётся.";
 "Waiting to Be Opened" = "Ждут открытия";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "Показать парольную фразу";
 "Hide passphrase" = "Скрыть парольную фразу";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// или wss://";
-"Checking sender…" = "Проверка отправителя…";
-"Sender not verified" = "Отправитель не подтверждён";
 "Couldn't read the network's progress. Try again in a moment." = "Не удалось узнать состояние сети. Попробуйте ещё раз через минуту.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "Только их открытая часть, скрытая словами вашего аккаунта.";
 "%lld addresses" = "Адресов: %lld";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Ваше Kaspa в сети, чтобы слова восстанавливали хранилища, и его адреса.";
-"How do you want to send it?" = "Как вы хотите отправить?";
-"Normal Send" = "Обычная отправка";
-"From one of your addresses to one place." = "С одного вашего адреса в одно место.";
-"Multi Send" = "Мультиотправка";
-"From several of your addresses to one place, in one transaction." = "С нескольких ваших адресов в одно место, одной транзакцией.";
 "%lld picked" = "Выбрано: %lld";
 "This is more than the addresses you picked hold." = "Это больше, чем есть на выбранных адресах.";
 "The addresses you picked don't hold enough for this and its network fee." = "На выбранных адресах не хватает на эту сумму и комиссию сети.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "Тратить с него могут только ваши слова. Ваш адрес платит ему один раз, а он оплачивает каждую монету резервной копии, так что ваш адрес не связан с хранилищем напрямую.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "Передавать ничего не нужно. K находит хранилище по одному доверенному адресу в сети Kaspa, и там же его можно получить.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "От вас ничего не требуется: K находит хранилище по одному этому адресу. Любой, кто знает адрес, может видеть, сколько в хранилище и когда оно завершится.";
-"Vault Options" = "Параметры хранилища";
+"Vault Actions" = "Действия с хранилищем";
 "How Timed Vaults Work" = "Как работают хранилища с задержкой";
 "Checked In" = "Отметка сделана";
 "Claimed" = "Получено";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "С Kaspa";
 "All Addresses" = "Все адреса";
 "Vault Addresses" = "Адреса хранилища";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "Другие ваши адреса";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K нашёл резервную копию хранилища, которую так и не закончили. Её Kaspa возвращается к вам.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K нашёл незаконченную резервную копию хранилища, оплаченную недавно. Если вы не создаёте её на другом телефоне, повторите поиск через полчаса, и её Kaspa вернётся.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ уйдут на %2$@, и после этого отменить будет нельзя. Начато это не на этом телефоне.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ ушли на %2$@. Начато это было не на этом телефоне.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "Вам оставили %@, и их уже можно забрать: Кошелёк > Covenants > Хранилища наследства.";
+"A send left your vault" = "Отправка ушла из вашего хранилища";
+"An Inheritance Is Ready" = "Наследство готово";
+"Its wait is over, so it can leave at any moment." = "Ожидание закончилось, отправка может уйти в любой момент.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K нашёл незаконченную резервную копию хранилища, оплаченную недавно. Если вы не создаёте её на другом телефоне, повторите поиск завтра, и её Kaspa вернётся.";
+"None of your addresses hold Kaspa." = "Ни на одном из ваших адресов нет Kaspa.";
+"Not Sent Yet" = "Ещё не отправлено";
+"Not started on this phone" = "Начато не на этом телефоне";
+"Send It" = "Отправить";
+"Send This Now?" = "Отправить сейчас?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "Некоторые адреса не удалось проверить, поэтому адрес с Kaspa мог не попасть в список.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "Сеть загружена, и ваш платёж ещё не прошёл. Он не потерян: попробуйте ещё раз, и K продолжит его ждать, доплачивать не нужно.";
+"The network is busy. K is waiting for it, so keep this screen open." = "Сеть загружена. K ждёт, поэтому не закрывайте этот экран.";
+"The network isn't done counting its wait yet. Try again in a minute." = "Сеть ещё не досчитала время ожидания. Попробуйте через минуту.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "Этот адрес принадлежит удалённому вами хранилищу. Отправленные туда Kaspa уже не найти.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "Это начато не на этом телефоне. Если это были не вы, отмените сейчас.";
+"Your payment, already on its way" = "Ваш платёж, уже в пути";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "Предыдущий платёж с этого адреса ещё ждёт сеть, поэтому снова платить с него пока нельзя. Попробуйте позже или заплатите с другого адреса.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "Сеть сейчас загружена, поэтому комиссия выше обычной. Можно подождать более спокойного времени и заплатить намного меньше.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "Резервная копия этого хранилища ещё на пути в сеть. Экран получения откроется сам, как только она там появится.";
+"Add one below to receive and send from another address." = "Добавьте адрес ниже, чтобы получать и отправлять с другого адреса.";
+"Your Inheritance Vault Was Claimed" = "Ваше хранилище наследства забрали";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ ушли на его доверенный адрес, потому что срок прошёл без отметки.";
+"Your Payment Went Through" = "Ваш платёж прошёл";
+"%1$@ to %2$@" = "%1$@ → %2$@";
+"Your Payment Is Still Waiting" = "Ваш платёж всё ещё ждёт";
+"Tap to raise its fee." = "Нажмите, чтобы повысить комиссию.";
+"It just went through, so its fee stays as it was." = "Он только что прошёл, поэтому комиссия осталась прежней.";
+"The network needs a higher fee than that to take it instead." = "Чтобы сеть приняла его вместо первого, нужна более высокая комиссия.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "То, что вы отправили позже, использует остаток от этого платежа, поэтому повысить комиссию уже нельзя.";
+"There isn't enough left on this address to raise the fee that much." = "На этом адресе осталось недостаточно, чтобы так повысить комиссию.";
+"This payment isn't waiting any more." = "Этот платёж больше не ждёт.";
+"The network is busy, so this payment is still waiting to get into a block." = "Сеть загружена, поэтому этот платёж всё ещё ждёт попадания в блок.";
+"At its fee that could take about %@." = "С его комиссией это может занять примерно %@.";
+"It pays %@ now. Pick a higher fee." = "Сейчас он платит %@. Выберите комиссию выше.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "От этого платежа ничего не осталось, поэтому дополнительная комиссия вычитается из суммы.";
+"Still Waiting" = "Всё ещё ждёт";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "Повысьте комиссию, чтобы он прошёл быстрее, или оставьте: он пройдёт, когда сеть станет свободнее. Оплачен он может быть только один раз.";
+"Raise the Fee" = "Повысить комиссию";
+"Leave It" = "Оставить";
+"This payment is still waiting. A higher fee sends it sooner." = "Этот платёж всё ещё ждёт. С более высокой комиссией он пройдёт быстрее.";
+"Your Payment Didn't Go Through" = "Ваш платёж не прошёл";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "Он ждал слишком долго, и сеть его отбросила. Kaspa по-прежнему на вашем адресе.";
+"It left your vault. K is finding out where it went." = "Средства покинули ваше хранилище. K выясняет, куда они ушли.";
+"Chat Actions" = "Действия с чатами";
+"Contact Actions" = "Действия с контактами";
+"Portfolio Actions" = "Действия с портфелем";
+"Choose which addresses show on this list." = "Выберите, какие адреса показывать в этом списке.";
+"Post Actions" = "Действия с постами";
+"Saved Account %@" = "Сохраненный аккаунт %@";
+"On" = "Вкл";
+"A group can't have more than 50 members." = "В группе не может быть больше 50 участников.";
+"This post has already gone out, so it can't be cancelled." = "Этот пост уже опубликован, поэтому его нельзя отменить.";
+"This name has expired, so it can't be bought." = "Срок действия этого имени истёк, поэтому его нельзя купить.";

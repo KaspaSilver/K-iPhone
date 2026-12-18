@@ -62,6 +62,8 @@ struct AddressBookView: View {
                     }
                     .listStyle(.insetGrouped)
                     .scrollDismissesKeyboard(.immediately)
+                    // room to scroll the last row out from under Contact Actions
+                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 80) }
                 }
             }
             // the list's own background, behind the header and the bar too
@@ -73,7 +75,7 @@ struct AddressBookView: View {
                     BalanceToolbarLabel()
                 }
             }
-            // Add and Import / Export live behind one floating + (like Chats'), not in the bar.
+            // Add and Import / Export live behind one pill, Contact Actions (like Chats'), not in the bar.
             .overlay { actionsButton }
             // a route elsewhere closes these (audit 2026-12-08-5 L13)
             .closesOnRoute { showAdd = false; exportFile = nil; showNextcloudImporter = false }
@@ -103,12 +105,13 @@ struct AddressBookView: View {
 
     // MARK: Add / import / export
 
-    /// The floating + in the bottom-right corner (`FloatingActionMenu`, owner 2026-12-02; a half sheet
+    /// Contact Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner since 2026-12-02, a half sheet
     /// before): add a contact, or import / export the whole list, with Nextcloud too once connected.
     private var actionsButton: some View {
         FloatingActionMenu(
-            label: "Add, import or export",
-            width: 272,
+            label: "Contact Actions",
+            width: 300,
+            pillTitle: "Contact Actions",
             items: actionItems
         )
     }
@@ -242,6 +245,8 @@ struct AddressBookView: View {
             } label: {
                 Label("Add Contact", systemImage: "plus")
             }
+            // black on the accent, as every button
+            .foregroundColor(.black)
             .buttonStyle(.borderedProminent)
         }
         .padding(32)

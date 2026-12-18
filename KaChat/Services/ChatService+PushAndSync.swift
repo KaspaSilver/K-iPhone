@@ -380,9 +380,6 @@ extension ChatService {
 
     func maybeRunCatchUpSync(trigger: CatchUpSyncTrigger, force: Bool = false) async {
         refreshPushReliabilityPrerequisites()
-        // rows shown before their sender was checked (saved across launches) are checked again on
-        // the next beat (audit 2026-12-10-7 review)
-        if trigger == .appActive { scheduleSenderVerification() }
 
         let shouldDebounce = !force &&
             isPushChannelOperational() &&
@@ -1045,17 +1042,13 @@ extension ChatService {
         // The sender here is only what the push server says, and a message sealed to us names
         // nobody: only the signatures on the transaction's inputs can. Same check as the
         // subscription path (`resolveAndProcessSelfStash`), as released: a forged push is dropped
-        // (the indexer's read files a real one anyway), an unreadable one is filed and checked again
-        // in the background (`UnverifiedSenders`, audit 2026-12-10-7 review).
-        let proven: Bool
+        // (the indexer's read files a real one anyway), an unreadable one is filed.
         switch await provenSender(of: txId, expected: sender, myAddress: wallet.publicAddress) {
-        case .proven:
-            proven = true
+        case .proven, .unknown:
+            break
         case .forged:
             AppLog.log("[ChatService] Dropped push %@: not signed by the contact it claims", String(txId.prefix(12)))
             return
-        case .unknown:
-            proven = false
         }
 
         // A wallet switch may have happened during the awaits above.
@@ -1078,10 +1071,7 @@ extension ChatService {
             messageType: msgType
         )
 
-        // Filed first; then its sender is noted for the background check (audit 2026-12-10-7 review).
-        if addMessageToConversation(message, contactAddress: sender), !proven {
-            noteUnverifiedSender(message, contact: sender, myAddress: wallet.publicAddress)
-        }
+        addMessageToConversation(message, contactAddress: sender)
         saveMessages()
 
         AppLog.log("[ChatService] Added message from push: %@ from %@", txId, String(sender.suffix(10)))
@@ -1250,11 +1240,6 @@ extension ChatService {
             myAddress: myAddress,
             privateKey: privateKey
         )
-        // Filed as before; its payer (the push server's word) is checked afterwards, only if the row
-        // landed in that payer's own chat (audit 2026-12-10-7 review).
-        if !isOutgoing, isActiveWallet(myAddress) {
-            await noteUnverifiedFiledRow(txId: txId, expectedSender: sender, myAddress: myAddress)
-        }
         if filedFromMempool && !isOutgoing {
             followMempoolFiledPayment(txId: txId, walletAddress: myAddress)
         }
@@ -1277,15 +1262,19 @@ extension ChatService {
         guard Self.followedMempoolPayments.insert(txId).inserted else { return }
         Task { @MainActor [weak self] in
             defer { Self.followedMempoolPayments.remove(txId) }
-            // seconds to wait before each check; the last is 20 minutes after filing
-            let waits: [UInt64] = [60, 240, 300, 600]
+            // seconds to wait before each check: from 20 minutes on, one no node held on two checks in a row is removed. Followed for
+            // about a day, as long as nodes keep a waiting payment: its sender may raise its fee, so this try never lands (audit 2026-12-17-2 M4).
+            let waits: [UInt64] = [60, 240, 300, 600, 1_800, 3_600, 3_600, 7_200, 14_400, 28_800, 28_800]
+            var absentBefore = false
             for (index, wait) in waits.enumerated() {
                 try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
                 guard let self, self.isActiveWallet(walletAddress) else { return }
-                guard let known = await self.restKnowsTransaction(txId: txId) else { continue }
+                guard let known = await self.restKnowsTransaction(txId: txId) else { absentBefore = false; continue }
                 if known { return }
-                guard index == waits.count - 1 else { continue }
-                if await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1) != nil { return }
+                guard index >= 3 else { continue }
+                if await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1) != nil { absentBefore = false; continue }
+                // one failed read says nothing
+                guard absentBefore else { absentBefore = true; continue }
                 guard self.isActiveWallet(walletAddress),
                       let message = await self.findLocalMessage(txId: txId),
                       message.messageType == .payment, !message.isOutgoing,
@@ -1296,6 +1285,7 @@ extension ChatService {
                 self.messageStore.deleteMessage(txId: txId)
                 self.saveMessages()
                 self.scheduleBadgeUpdate()
+                return
             }
         }
     }
@@ -1304,7 +1294,7 @@ extension ChatService {
     /// unaccepted), false (404, or served with `is_accepted` false), nil when it can't say (no
     /// URL, a network error, any other status). Only a definite answer counts (audit
     /// 2026-12-01-3 C4), so an API outage never removes a payment.
-    private func restKnowsTransaction(txId: String) async -> Bool? {
+    func restKnowsTransaction(txId: String) async -> Bool? {
         guard let url = kaspaRestURL(path: "/transactions/\(txId)") else { return nil }
         guard let result = try? await URLSession.shared.data(for: Self.timedRequest(url)),
               let http = result.1 as? HTTPURLResponse else { return nil }

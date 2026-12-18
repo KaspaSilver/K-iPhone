@@ -95,10 +95,6 @@ struct MessageBubbleView: View, Equatable {
     var giftRequest: GiftRequestChat.Card? = nil
     var onGift: (() -> Void)? = nil
     var onIgnoreGift: (() -> Void)? = nil
-    /// An incoming message shown before its sender was checked against the transaction's inputs:
-    /// "Checking sender…" until it's settled, then "Sender not verified" when it couldn't be proven
-    /// (audit 2026-12-10-7 review). A value, so `==` sees it.
-    var senderCheckTag: UnverifiedSenders.Tag? = nil
     @State private var showFullText = false
     /// Long-pressing a link surfaces this instead of the bubble's message sheet:
     /// `LinkifiedMessageTextView`'s own long-press recognizer fires first on a link and marks
@@ -140,10 +136,8 @@ struct MessageBubbleView: View, Equatable {
         photoParts: PhotoPartsInput? = nil,
         giftRequest: GiftRequestChat.Card? = nil,
         onGift: (() -> Void)? = nil,
-        onIgnoreGift: (() -> Void)? = nil,
-        senderCheckTag: UnverifiedSenders.Tag? = nil
+        onIgnoreGift: (() -> Void)? = nil
     ) {
-        self.senderCheckTag = message.isOutgoing ? nil : senderCheckTag
         self.giftRequest = giftRequest
         self.onGift = onGift
         self.onIgnoreGift = onIgnoreGift
@@ -199,7 +193,7 @@ struct MessageBubbleView: View, Equatable {
         guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
               a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
         guard a.giftRequest == b.giftRequest, (a.onGift == nil) == (b.onGift == nil),
-              (a.onIgnoreGift == nil) == (b.onIgnoreGift == nil), a.senderCheckTag == b.senderCheckTag else { return false }
+              (a.onIgnoreGift == nil) == (b.onIgnoreGift == nil) else { return false }
         return b.internalLink == nil
     }
 
@@ -436,12 +430,6 @@ struct MessageBubbleView: View, Equatable {
                     Text("edited")
                         .font(.caption2)
                         .foregroundColor(.secondary)
-                }
-
-                if let senderCheckText {
-                    Text(verbatim: senderCheckText)
-                        .font(.caption2)
-                        .foregroundColor(senderCheckColor)
                 }
 
                 // A reaction (not the message) that failed to send: red "Retry" under the message,
@@ -1318,24 +1306,7 @@ struct MessageBubbleView: View, Equatable {
         }
         .tint(.accentColor)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: senderCheckText.map { "\(displayText). \($0)" } ?? displayText))
-    }
-
-    /// The sender check's caption, in K's language (audit 2026-12-10-7 review).
-    private var senderCheckText: String? {
-        switch senderCheckTag {
-        case .checking: return AppLocalization.string("Checking sender…")
-        case .notVerified: return AppLocalization.string("Sender not verified")
-        case nil: return nil
-        }
-    }
-
-    /// Orange once settled as not proven; never red: K never says who else sent it (audit 2026-12-10-7 review).
-    private var senderCheckColor: Color {
-        switch senderCheckTag {
-        case .notVerified: return .orange
-        default: return .secondary
-        }
+        .accessibilityLabel(Text(verbatim: displayText))
     }
 
     @ViewBuilder

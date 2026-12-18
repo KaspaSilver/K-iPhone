@@ -637,7 +637,7 @@ struct WhoCanMessageView: View {
 
     private var copyableBalance: some View {
         let sompi = walletManager.currentWallet?.balanceSompi
-        let exact = sompi.map(formatKasExact) ?? "--"
+        let exact = sompi.map { KaspaUnit.plain($0) } ?? "--"
         // Kaspa logo + bold, matching the balance style on every other screen's top bar.
         return HStack(spacing: 6) {
             Image("KaspaLogo")
@@ -1953,8 +1953,10 @@ struct SeedPhraseView: View {
                                     }
                                     .padding(.vertical, 8)
                                     .padding(.horizontal, 6)
-                                    .background(Color(.systemGray6))
+                                    // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                                    .background(Color(.tertiarySystemFill))
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(KPalette.hairline, lineWidth: 1))
                                 }
                             }
                         }
@@ -1970,8 +1972,10 @@ struct SeedPhraseView: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(10)
-                                .background(Color(.systemGray6))
+                                // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                                .background(Color(.tertiarySystemFill))
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(KPalette.hairline, lineWidth: 1))
                             }
                         }
 
@@ -1979,7 +1983,7 @@ struct SeedPhraseView: View {
                         // Handoff / Universal Clipboard), wiped again 30 s later.
                         VStack(spacing: 12) {
                             Button {
-                                copySensitiveToClipboard(seedPhrase.words.joined(separator: " "))
+                                copySensitiveToClipboard(SeedPhrase.numbered(seedPhrase.words))
                                 Haptics.success()
                                 showToast("Words copied. Clipboard will clear in 30s.")
                             } label: {
@@ -2027,8 +2031,10 @@ struct SeedPhraseView: View {
                             }
                             .frame(maxWidth: .infinity)
                             .padding(60)
-                            .background(Color(.systemGray6))
+                            // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                            .background(Color(.tertiarySystemFill))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(KPalette.hairline, lineWidth: 1))
                         }
                         .foregroundColor(.secondary)
                     }
@@ -4535,6 +4541,7 @@ struct ChatRestoreProgressModal: View {
                 .fontWeight(.semibold)
                 .frame(maxWidth: .infinity)
         }
+        .foregroundColor(.black)
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
     }
@@ -4561,6 +4568,7 @@ struct ChatRestoreProgressModal: View {
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
             }
+            .foregroundColor(.black)
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
 
@@ -4784,6 +4792,7 @@ struct IncomingResyncProgressModal: View {
                 .fontWeight(.semibold)
                 .frame(maxWidth: .infinity)
         }
+        .foregroundColor(.black)
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
     }
@@ -4810,6 +4819,7 @@ struct IncomingResyncProgressModal: View {
                     .fontWeight(.semibold)
                     .frame(maxWidth: .infinity)
             }
+            .foregroundColor(.black)
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
 
@@ -4880,6 +4890,7 @@ struct ResyncChatPickerView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                     }
+                    .foregroundColor(.black)
                     .buttonStyle(.borderedProminent)
                     .disabled(selected.isEmpty)
                 }

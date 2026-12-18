@@ -33,7 +33,7 @@ struct AddressResolutionCard: View {
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     let name = displayName(for: address)
-                    Text(name ?? "No domain")
+                    Text(verbatim: name ?? AppLocalization.string("No username found"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(name == nil ? .secondary : .primary)
                         .lineLimit(1)

@@ -120,6 +120,14 @@ extension ChatService {
         scheduleUnsentNoticeRetry()
     }
 
+    /// Its payment was replaced (`SlowSends`).
+    func dropUnsentNotice(_ txId: String) {
+        guard let key = unsentNoticesKey else { return }
+        let saved = Self.readUnsentNotices(key: key)
+        guard saved.items.contains(where: { $0.txId.lowercased() == txId }) else { return }
+        SavedList.save(saved.items.filter { $0.txId.lowercased() != txId }, keeping: saved.unreadable, key: key)
+    }
+
     /// A held notice is usually waiting for the payment's own change to become spendable, which
     /// doesn't change the balance, so the balance watch alone could hold it until some unrelated
     /// payment came in (a contact's kUSDT card arrived minutes late on 2026-11-22 that way). So
@@ -351,6 +359,7 @@ extension ChatService {
             deliveryStatus: status
         )
         if !isOutgoing { markNoticeBubble(txId, wallet: walletAddress) }
+        if !isOutgoing, status == .warning { noteNoticeClaim(txId, sompi: notice.amountSompi, wallet: walletAddress) }
         addMessageToConversation(bubble, contactAddress: contactAddress)
         if moving, let key = messageEncryptionKey() {
             messageStore.upsertMessage(bubble, contactAddress: contactAddress, encryptionKey: key, refile: true)
@@ -389,6 +398,83 @@ extension ChatService {
         ids.append(txId.lowercased())
         UserDefaults.standard.set(Array(ids.suffix(2000)), forKey: key)
     }
+
+    // MARK: Unverified notice bubbles, checked again (audit 2026-12-17-2 M4)
+    //
+    // A notice can come before its payment is in a block: its bubble is filed unverified. Its notice is read again only within the
+    // cursor's rewind, so a slow payment stayed unverified for good, and a try whose fee was raised (it never lands) stayed beside the new
+    // one. What each claimed is kept, and the sync looks at them again.
+
+    private static func noticeClaimsKey(wallet: String) -> String { "kachat_notice_claims_\(wallet.lowercased())" }
+
+    private func noteNoticeClaim(_ txId: String, sompi: UInt64, wallet: String) {
+        let key = Self.noticeClaimsKey(wallet: wallet)
+        var claims = UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]] ?? [:]
+        claims[txId.lowercased()] = ["sompi": Double(sompi), "at": Date().timeIntervalSince1970]
+        if claims.count > 200 {
+            claims = Dictionary(claims.sorted { ($0.value["at"] ?? 0) > ($1.value["at"] ?? 0) }.prefix(200).map { ($0.key, $0.value) },
+                                uniquingKeysWith: { first, _ in first })
+        }
+        UserDefaults.standard.set(claims, forKey: key)
+    }
+
+    private func forgetNoticeClaim(_ txId: String, wallet: String) {
+        let key = Self.noticeClaimsKey(wallet: wallet)
+        guard var claims = UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]],
+              claims.removeValue(forKey: txId.lowercased()) != nil else { return }
+        UserDefaults.standard.set(claims, forKey: key)
+    }
+
+    /// Every unverified notice bubble's claim, checked on chain again: confirmed, removed when false, and removed when a day on no
+    /// node holds it and the API has never had it (a try that never landed). At most every five minutes.
+    func recheckUnverifiedNoticeBubbles() async {
+        guard let walletAddress = WalletManager.shared.currentWallet?.publicAddress else { return }
+        let now = Date()
+        if let last = Self.lastNoticeRecheck, now.timeIntervalSince(last) < 300 { return }
+        Self.lastNoticeRecheck = now
+        let claims = UserDefaults.standard.dictionary(forKey: Self.noticeClaimsKey(wallet: walletAddress)) as? [String: [String: Double]] ?? [:]
+        for (txId, claim) in claims {
+            guard let sompiValue = claim["sompi"], sompiValue > 0, isActiveWallet(walletAddress) else { continue }
+            guard let message = await findLocalMessage(txId: txId), !message.isOutgoing, message.messageType == .payment,
+                  message.deliveryStatus == .warning, isNoticeBubble(txId) else {
+                forgetNoticeClaim(txId, wallet: walletAddress)
+                continue
+            }
+            let payer = message.senderAddress
+            let check = await checkNoticeOnChain(txId: txId, paidAddress: walletAddress, claimedSompi: UInt64(sompiValue), payer: payer)
+            guard isActiveWallet(walletAddress),
+                  let current = await findLocalMessage(txId: txId), current.deliveryStatus == .warning else { continue }
+            switch check {
+            case .valid:
+                if updateIncomingPaymentStatus(txId: txId, deliveryStatus: .sent, content: current.content) { saveMessages() }
+                forgetNoticeClaim(txId, wallet: walletAddress)
+            case .invalid(let reason):
+                unmarkNoticeBubble(txId)
+                removeMessage(txId: txId)
+                messageStore.deleteMessage(txId: txId)
+                saveMessages()
+                forgetNoticeClaim(txId, wallet: walletAddress)
+                AppLog.log("[ChatService] Removed unverified payment_notice bubble %@ - %@", String(txId.prefix(12)), reason)
+            case .unknown:
+                // a day on (nodes keep a waiting payment about that long), and no node holding it on two looks ten minutes apart
+                let age = now.timeIntervalSince1970 - (claim["at"] ?? now.timeIntervalSince1970)
+                guard age > 25 * 3_600, await restKnowsTransaction(txId: txId) == false,
+                      await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1) == nil,
+                      isActiveWallet(walletAddress) else { Self.noticeAbsentSince[txId] = nil; continue }
+                guard let first = Self.noticeAbsentSince[txId] else { Self.noticeAbsentSince[txId] = now; continue }
+                guard now.timeIntervalSince(first) >= 600 else { continue }
+                Self.noticeAbsentSince[txId] = nil
+                unmarkNoticeBubble(txId)
+                removeMessage(txId: txId)
+                messageStore.deleteMessage(txId: txId)
+                saveMessages()
+                forgetNoticeClaim(txId, wallet: walletAddress)
+                AppLog.log("[ChatService] Unverified payment_notice bubble %@ never landed, removed", String(txId.prefix(12)))
+            }
+        }
+    }
+    private static var lastNoticeRecheck: Date?
+    private static var noticeAbsentSince: [String: Date] = [:]
 
     func unmarkNoticeBubble(_ txId: String) {
         guard let key = noticeBubblesKey else { return }

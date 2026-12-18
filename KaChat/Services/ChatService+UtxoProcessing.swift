@@ -789,11 +789,6 @@ extension ChatService {
         trackIncomingUtxoForPushReliability(txId: txId, senderAddress: finalSender)
         await processPayments([payment], isOutgoing: false, myAddress: myAddress, deliveryStatus: .sent)
         clearIncomingResolutionTracking(txId: txId)
-        // Filed as before; the sender (the indexer's or an unchecked input's word) is checked afterwards,
-        // only if the row landed in that sender's own chat (audit 2026-12-10-7 review).
-        if isActiveWallet(myAddress) {
-            await noteUnverifiedFiledRow(txId: txId, expectedSender: finalSender, myAddress: myAddress)
-        }
     }
 
     func scheduleResolveRetry(
@@ -1003,6 +998,8 @@ extension ChatService {
         myAddress: String,
         privateKey: Data?
     ) async {
+        // a notice's unverified bubbles have their own look (audit 2026-12-17-2 M4)
+        await recheckUnverifiedNoticeBubbles()
         var warningTxIds = incomingResolutionWarningTxIds
         for conversation in conversations {
             for message in conversation.messages where !message.isOutgoing && message.messageType == .payment && message.deliveryStatus == .warning {

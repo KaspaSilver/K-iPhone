@@ -29,6 +29,13 @@ struct SavedAccountSummary: Identifiable, Equatable, Codable {
         return "kaspa:\(publicAddress)"
     }
 
+    /// Found by its keys alone; signing in to it fills in the rest.
+    init(alias: String, publicAddress: String) {
+        self.alias = alias
+        self.publicAddress = publicAddress
+        self.publicKey = ""
+    }
+
     init(wallet: Wallet) {
         self.alias = wallet.alias
         self.publicAddress = wallet.publicAddress
@@ -223,6 +230,7 @@ final class WalletManager: ObservableObject {
         ChatListSnapshotStore.removePlaintextSnapshots()
         LaunchTrace.mark("UserDefaults trimmed")
         savedAccounts = loadSavedAccountsFromStorage()
+        recoverSavedAccounts()
         // a Secure Enclave decrypt on the launch path, for a log line only (audit 2026-12-10-4 H1)
         #if DEBUG
         logPrivateKeyStorageStatus()
@@ -366,7 +374,20 @@ final class WalletManager: ObservableObject {
                     updated.balanceSompi = cached
                 }
                 self.currentWallet = updated
+                if hasNoSpendingState { owesDiscover = true }
                 migrateSpendingBoundsIfNeeded()
+                hideFirstAddressOnce()
+                // K was deleted and put back (the keys stay in the Keychain), or this network is opened for the first time: the account's
+                // other addresses are looked for, as an import does (2026-12-17)
+                // owed until one gets through: K closed or offline in the middle of it starts it again next time
+                if owesDiscover {
+                    let owner = canonicalWallet.publicAddress
+                    Task {
+                        var isWhole = true
+                        await self.discoverSpendingAddresses(onBalancesUnavailable: { isWhole = false })
+                        if isWhole, self.currentWallet?.publicAddress == owner { self.owesDiscover = false }
+                    }
+                }
                 ContactsManager.shared.setActiveWalletAddress(canonicalWallet.publicAddress)
                 // reading the key is what lets the chat list snapshot below open (`cachedPrivateKey`):
                 // the one read above, when it is this account's key (audit 2026-12-10-4 H1)
@@ -377,6 +398,7 @@ final class WalletManager: ObservableObject {
                 _ = getPrivateKey()
                 // a "Not confirmed" send's coins still lead this account's picks after a relaunch (audit 2026-12-10-6 MO5)
                 ChatService.shared.loadUnknownOutcomeMarks(for: canonicalWallet.publicAddress)
+                ChatService.shared.loadSpentOutpoints(for: canonicalWallet.publicAddress)
                 ChatService.shared.loadChatListSnapshot(for: canonicalWallet.publicAddress)
                 SharedDataManager.syncWalletAddressForExtension()
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
@@ -577,12 +599,15 @@ final class WalletManager: ObservableObject {
             updated.balanceSompi = cached
         }
         self.currentWallet = updated
+        if owesBackup { noteMadeHere() }
+        hideFirstAddressOnce()
         updateSavedAccounts(from: wallet)
         isLoggedOut = false
         UserDefaults.standard.removeObject(forKey: logoutFlagKey)
         ContactsManager.shared.setActiveWalletAddress(wallet.publicAddress)
         // this account's "Not confirmed" coin marks, in place of the last account's (audit 2026-12-10-6 MO5)
         ChatService.shared.loadUnknownOutcomeMarks(for: wallet.publicAddress)
+        ChatService.shared.loadSpentOutpoints(for: wallet.publicAddress)
         // Switch MessageStore to this wallet's store FIRST
         // This must happen before resetForNewWallet() to avoid clearing the wrong store
         await MessageStore.shared.setCurrentWallet(wallet.publicAddress)
@@ -1035,6 +1060,7 @@ final class WalletManager: ObservableObject {
                 WaitingPeriodManager.removeAllData(forWalletAddress: variant)
                 VaultRecovery.removeAllData(forWalletAddress: variant)
                 InheritanceManager.removeAllData(forWalletAddress: variant)
+                UserDefaults.standard.removeObject(forKey: SlowSends.key(variant))
                 PortfolioLedgerStore.clearAllLocalData(walletAddress: variant.lowercased())
                 // Scheduled KaPosts: their signed transactions and text, and their reminders.
                 KaPostsScheduledStore.shared.removeAll(forWallet: variant)
@@ -1063,11 +1089,11 @@ final class WalletManager: ObservableObject {
                     ChatService.tokenBubblesKey(wallet: variant),
                     // a "Not confirmed" send's coin marks (audit 2026-12-10-6 MO5)
                     ChatService.unknownOutcomeKey(wallet: variant),
-                    // messages shown before their sender was checked, the first version's forged marks
-                    // (no longer used) and the sixth pass's old re-read hints (audit 2026-12-10-7 review)
-                    UnverifiedSenders.defaultsKey(account: variant),
-                    UnverifiedSenders.forgedKey(account: variant),
-                    UnverifiedSenders.legacyHintsKey(account: variant),
+                    ChatService.spentOutpointsKey(wallet: variant),
+                    // the sender check older builds made (gone since 2026-12-17)
+                    "kachat_unverified_senders_\(lowered)",
+                    "kachat_forged_sender_rows_\(lowered)",
+                    "kachat_unproven_rows_\(lowered)",
                     KaspaGiftManager.givenKey(variant),
                     KaspaGiftManager.overKey(variant),
                     KaspaGiftManager.openedKey(variant),
@@ -1564,6 +1590,7 @@ final class WalletManager: ObservableObject {
         // entries this build can't read stay saved (audit 2026-12-10-3 M1)
         if savedAccounts.isEmpty && unreadableSavedAccounts.isEmpty {
             UserDefaults.standard.removeObject(forKey: savedAccountsKey)
+            keepAccountNames()
         } else {
             persistSavedAccountsToStorage()
         }
@@ -1583,6 +1610,33 @@ final class WalletManager: ObservableObject {
 
     private func persistSavedAccountsToStorage() {
         SavedList.save(savedAccounts, keeping: unreadableSavedAccounts, key: savedAccountsKey)
+        keepAccountNames()
+    }
+
+    private func keepAccountNames() {
+        keychainService.saveAccountNames(Dictionary(savedAccounts.map { ($0.publicAddress, $0.alias) }, uniquingKeysWith: { first, _ in first }))
+    }
+
+    private static let accountsRecoveredKey = "kachat_accounts_recovered_v1"
+    /// K deleted and put back: only the account in use came back, the others' words still on the phone with nothing naming them
+    /// (audit 2026-12-17). Once per install, from the keys that are there.
+    private func recoverSavedAccounts() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.accountsRecoveredKey) else { return }
+        guard let addresses = keychainService.accountsWithKeys() else { return }
+        let names = keychainService.loadAccountNames()
+        // the one in use has its own name in its record, and it's the list's that wins (`withSavedAlias`)
+        let current = (try? keychainService.loadWallet()).flatMap { $0 }
+        // a chatting address an account has moved on from isn't another account
+        let former = savedAccounts.flatMap { previousChattingAddresses(ofAccount: $0.publicAddress) }
+        for address in addresses where !(savedAccounts.map(\.publicAddress) + former).contains(where: { Self.isSameAccount($0, address) }) {
+            // one from before names were kept: told apart by its address
+            let name = current.flatMap { Self.isSameAccount($0.publicAddress, address) ? $0.alias : nil }
+                ?? Self.accountAddressVariants(address).compactMap { names[$0] }.first { !$0.isEmpty } ?? ""
+            savedAccounts.append(SavedAccountSummary(alias: name.isEmpty ? String(format: AppLocalization.string("Saved Account %@"), String(address.suffix(6))) : name, publicAddress: address))
+        }
+        if !savedAccounts.isEmpty { persistSavedAccountsToStorage() }
+        defaults.set(true, forKey: Self.accountsRecoveredKey)
     }
 
     private static func resetCovenants() {
@@ -1593,6 +1647,7 @@ final class WalletManager: ObservableObject {
         EthereumAccount.reset()
         WaitingPeriodManager.shared.reset()
         InheritanceManager.shared.reset()
+        SlowSends.shared.reset()
         KaspaGiftManager.shared.reset()
         InviteManager.shared.reset()
         GiftRequestManager.shared.reset()
@@ -2479,7 +2534,8 @@ final class WalletManager: ObservableObject {
             persistSavedAccountsToStorage()
             movePreviousChattingAddresses(from: previousAddress, to: newAddress)
             GiftLinkWatch.moveOwners(from: previousAddress, to: newAddress)
-            try? keychainService.deleteAccountSnapshot(publicAddress: previousAddress)
+            // filed under either network's form of it
+            for variant in Self.accountAddressVariants(previousAddress) { try? keychainService.deleteAccountSnapshot(publicAddress: variant) }
             // the spending chain's state is kept under the chatting address: carried over, then a
             // Discover in the background, so a restore's addresses don't vanish from Wallet and
             // handed-out slots aren't handed out again (audit 2026-12-10-2 M3)

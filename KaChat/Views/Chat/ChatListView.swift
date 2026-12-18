@@ -219,6 +219,10 @@ struct ChatListView: View {
                              onCancelSearch: { closeSearch() })
             chatListContent
                 .scrollDismissesKeyboard(.immediately)
+                // room to scroll the last row out from under Chat Actions
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if editMode != .active, listFilter != .bots { Color.clear.frame(height: 80) }
+                }
         }
             .overlay {
                 // Nothing to add to the bots.
@@ -710,12 +714,14 @@ struct ChatListView: View {
         }
     }
 
-    /// The floating + in the bottom-right corner: New Chat, New Group Chat and Add Public Chat rise out of it
-    /// (`FloatingActionMenu`, owner 2026-12-02). With only the groups or the public chats showing it's
-    /// New Group Chat or Add Public Chat.
+    /// Chat Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner before): New Chat, New Group Chat and
+    /// Add Public Chat rise out of it (`FloatingActionMenu`). With only the groups or the public chats showing it's
+    /// New Group Chat or Add Public Chat, and says so.
     private var newButton: some View {
         FloatingActionMenu(
-            label: "New",
+            label: newButtonTitle,
+            width: 300,
+            pillTitle: newButtonTitle,
             items: [
                 .init(title: "New Chat", hint: "Message someone by their address or name.", icon: "bubble.left") {
                     createOpen = .chat
@@ -736,6 +742,14 @@ struct ChatListView: View {
                 return true
             }
         )
+    }
+
+    private var newButtonTitle: String {
+        switch listFilter {
+        case .groups: return "New Group Chat"
+        case .publicChats: return "Add Public Chat"
+        case .all, .chats, .bots: return "Chat Actions"
+        }
     }
 
     /// The screen picked from the +, full height.
@@ -2176,7 +2190,7 @@ struct ChatListView: View {
 
     private var copyableBalance: some View {
         let sompi = walletManager.currentWallet?.balanceSompi
-        let exact = sompi.map(formatKasExact) ?? "--"
+        let exact = sompi.map { KaspaUnit.plain($0) } ?? "--"
         // Kaspa logo + bold.
         return HStack(spacing: 6) {
             Image("KaspaLogo")

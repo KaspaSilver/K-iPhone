@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Kaspa 선물이 기다리고 있습니다. 열려면 계정을 만들거나 로그인하세요.";
 "Kaspa Gifts" = "Kaspa 선물";
 "Receive Kaspa Gift" = "Kaspa 선물 받기";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K에서 거래 > 받기 > Kaspa 선물 받기(으)로 스캔하거나 링크를 보내세요. K가 없어도 됩니다. 먼저 여는 사람이 Kaspa를 받습니다.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K에서 거래 > 받기 > Kaspa 선물(으)로 스캔하거나 링크를 보내세요. K가 없어도 됩니다. 먼저 여는 사람이 Kaspa를 받습니다.";
 "No Gifts Yet" = "아직 선물이 없습니다";
 "Give one with Send. It shows here until it's opened, or yours again." = "보내기에서 선물하세요. 열리거나 다시 내 것이 된 뒤에도 여기에 표시됩니다.";
 "Waiting to Be Opened" = "열리기를 기다리는 중";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "패스프레이즈 보기";
 "Hide passphrase" = "패스프레이즈 숨기기";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// 또는 wss://";
-"Checking sender…" = "보낸 사람 확인 중…";
-"Sender not verified" = "보낸 사람 확인 안 됨";
 "Couldn't read the network's progress. Try again in a moment." = "네트워크 진행 상황을 읽지 못했습니다. 잠시 후 다시 시도하세요.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "공개 부분만 계정 단어로 섞어 저장합니다.";
 "%lld addresses" = "주소 %lld개";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "단어로 금고를 복원하도록 체인에 보관한 내 Kaspa와 그 주소.";
-"How do you want to send it?" = "어떻게 보낼까요?";
-"Normal Send" = "일반 보내기";
-"From one of your addresses to one place." = "내 주소 하나에서 한 곳으로.";
-"Multi Send" = "다중 보내기";
-"From several of your addresses to one place, in one transaction." = "내 주소 여러 개에서 한 곳으로, 한 번의 거래로.";
 "%lld picked" = "%lld개 선택됨";
 "This is more than the addresses you picked hold." = "선택한 주소들의 잔액보다 많습니다.";
 "The addresses you picked don't hold enough for this and its network fee." = "선택한 주소들의 잔액이 이 금액과 네트워크 수수료에 부족합니다.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "내 단어로만 쓸 수 있습니다. 내 주소가 여기에 한 번 보내고 여기서 백업 코인을 하나씩 보내므로, 내 주소가 금고와 직접 연결되지 않습니다.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "건넬 것이 없습니다. K는 신뢰 주소만으로 Kaspa 네트워크에서 금고를 찾고, 거기서 받을 수 있습니다.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "상대는 아무것도 받을 필요가 없습니다. K는 이 주소만으로 금고를 찾습니다. 주소를 아는 사람은 누구나 금고에 든 금액과 종료일을 볼 수 있습니다.";
-"Vault Options" = "금고 옵션";
+"Vault Actions" = "금고 작업";
 "How Timed Vaults Work" = "시간 잠금 금고 작동 방식";
 "Checked In" = "체크인함";
 "Claimed" = "받음";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Kaspa 있음";
 "All Addresses" = "모든 주소";
 "Vault Addresses" = "금고 주소";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "내 다른 주소";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "끝내지 않은 금고 백업을 찾았습니다. 그 Kaspa가 돌아오고 있습니다.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "조금 전에 결제된, 아직 끝나지 않은 금고 백업을 찾았습니다. 다른 휴대폰에서 만들고 있는 것이 아니라면 30분 뒤에 다시 검색하세요. 그 Kaspa가 돌아옵니다.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@이(가) %2$@(으)로 가며 이후에는 취소할 수 없습니다. 이 휴대폰에서 시작한 것이 아닙니다.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@이(가) %2$@(으)로 갔습니다. 이 휴대폰에서 시작한 것이 아닙니다.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "%@이(가) 당신에게 남겨졌으며 지금 받을 수 있습니다: 지갑 > Covenants > 상속 금고.";
+"A send left your vault" = "금고에서 송금이 나갔습니다";
+"An Inheritance Is Ready" = "상속을 받을 수 있습니다";
+"Its wait is over, so it can leave at any moment." = "대기 시간이 끝나 언제든 나갈 수 있습니다.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "조금 전에 결제된, 아직 끝나지 않은 금고 백업을 찾았습니다. 다른 휴대폰에서 만들고 있는 것이 아니라면 내일 다시 검색하세요. 그 Kaspa가 돌아옵니다.";
+"None of your addresses hold Kaspa." = "Kaspa가 들어 있는 주소가 없습니다.";
+"Not Sent Yet" = "아직 보내지 않음";
+"Not started on this phone" = "이 휴대폰에서 시작하지 않음";
+"Send It" = "보내기";
+"Send This Now?" = "지금 보낼까요?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "일부 주소를 확인하지 못해 Kaspa가 들어 있는 주소가 여기에 없을 수 있습니다.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "네트워크가 혼잡해 결제가 아직 들어가지 않았습니다. 사라진 것은 아닙니다. 다시 시도하면 K가 계속 기다리며 추가로 낼 것은 없습니다.";
+"The network is busy. K is waiting for it, so keep this screen open." = "네트워크가 혼잡합니다. K가 기다리는 중이니 이 화면을 열어 두세요.";
+"The network isn't done counting its wait yet. Try again in a minute." = "네트워크가 아직 대기 시간을 다 세지 않았습니다. 1분 후에 다시 시도하세요.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "이 주소는 삭제한 금고의 주소입니다. 그곳으로 보낸 Kaspa는 다시 찾을 수 없습니다.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "이 휴대폰에서 시작한 것이 아닙니다. 본인이 아니라면 지금 취소하세요.";
+"Your payment, already on its way" = "이미 가는 중인 결제";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "이 주소의 이전 결제가 아직 네트워크를 기다리고 있어 다시 결제할 수 없습니다. 나중에 다시 시도하거나 다른 주소에서 결제하세요.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "지금 네트워크가 혼잡해 수수료가 평소보다 높습니다. 한산해질 때까지 기다리면 훨씬 적게 낼 수 있습니다.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "이 금고의 백업이 아직 네트워크로 가는 중입니다. 도착하면 받기 화면이 저절로 열립니다.";
+"Add one below to receive and send from another address." = "아래에서 추가하면 다른 주소로 받고 보낼 수 있습니다.";
+"Your Inheritance Vault Was Claimed" = "상속 금고가 수령되었습니다";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "체크인 없이 기한이 지나 %@이(가) 신뢰 주소로 갔습니다.";
+"Your Payment Went Through" = "결제가 완료되었습니다";
+"%1$@ to %2$@" = "%1$@ → %2$@";
+"Your Payment Is Still Waiting" = "결제가 아직 대기 중입니다";
+"Tap to raise its fee." = "탭하여 수수료를 올리세요.";
+"It just went through, so its fee stays as it was." = "방금 완료되어 수수료는 그대로입니다.";
+"The network needs a higher fee than that to take it instead." = "대신 처리되려면 더 높은 수수료가 필요합니다.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "이후에 보낸 항목이 이 결제의 남은 금액을 사용하고 있어 더 이상 수수료를 올릴 수 없습니다.";
+"There isn't enough left on this address to raise the fee that much." = "이 주소에 남은 금액이 부족하여 수수료를 그만큼 올릴 수 없습니다.";
+"This payment isn't waiting any more." = "이 결제는 더 이상 대기 중이 아닙니다.";
+"The network is busy, so this payment is still waiting to get into a block." = "네트워크가 혼잡하여 이 결제가 아직 블록에 들어가기를 기다리고 있습니다.";
+"At its fee that could take about %@." = "이 수수료로는 약 %@ 걸릴 수 있습니다.";
+"It pays %@ now. Pick a higher fee." = "현재 %@을(를) 지불합니다. 더 높은 수수료를 선택하세요.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "이 결제에는 남은 금액이 없어 추가 수수료가 금액에서 빠집니다.";
+"Still Waiting" = "아직 대기 중";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "수수료를 올리면 더 빨리 보낼 수 있습니다. 그대로 두면 네트워크가 한가해질 때 완료됩니다. 결제는 한 번만 이루어집니다.";
+"Raise the Fee" = "수수료 올리기";
+"Leave It" = "그대로 두기";
+"This payment is still waiting. A higher fee sends it sooner." = "이 결제가 아직 대기 중입니다. 수수료를 올리면 더 빨리 전송됩니다.";
+"Your Payment Didn't Go Through" = "결제가 완료되지 않았습니다";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "너무 오래 대기하여 네트워크가 취소했습니다. Kaspa는 아직 내 주소에 있습니다.";
+"It left your vault. K is finding out where it went." = "금고에서 나갔습니다. K가 어디로 갔는지 확인하고 있습니다.";
+"Chat Actions" = "채팅 작업";
+"Contact Actions" = "연락처 작업";
+"Portfolio Actions" = "포트폴리오 작업";
+"Choose which addresses show on this list." = "이 목록에 표시할 주소를 선택하세요.";
+"Post Actions" = "게시물 작업";
+"Saved Account %@" = "저장된 계정 %@";
+"On" = "켜기";
+"A group can't have more than 50 members." = "그룹 멤버는 최대 50명까지 가능합니다.";
+"This post has already gone out, so it can't be cancelled." = "이 게시물은 이미 게시되어 취소할 수 없습니다.";
+"This name has expired, so it can't be bought." = "이 이름은 만료되어 구매할 수 없습니다.";

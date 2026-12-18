@@ -4,6 +4,7 @@ import SwiftUI
 /// then the leaderboard, whose cycle button steps through every board (1v1, Tournaments, each
 /// bot), this month and all time. Play opens the app's panel to pick 1v1, a tournament (`ChessTournamentsView`) or the bots
 /// (`ChessBotsView`). If the player is already waiting or playing somewhere, that is offered first.
+/// With online chess off (`ChessOnline`), Play goes straight to the bots and only their boards show.
 struct ChessHomeView: View {
     @ObservedObject private var service = ChessTournamentService.shared
     @EnvironmentObject private var walletManager: WalletManager
@@ -25,7 +26,7 @@ struct ChessHomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let mine = service.myActiveTournament {
+                if ChessOnline.isOn, let mine = service.myActiveTournament {
                     Button {
                         openMode = mine.isDuel ? .duel : .tournament
                     } label: {
@@ -58,7 +59,7 @@ struct ChessHomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
             botBoards.refresh(force: true)
-            await service.refreshIndexerLeaderboardsNow()
+            if ChessOnline.isOn { await service.refreshIndexerLeaderboardsNow() }
         }
         .sheet(isPresented: Binding(
             get: { profileAddress != nil },
@@ -96,12 +97,12 @@ struct ChessHomeView: View {
         }
         .onAppear {
             isVisible = true
-            service.refreshIndexerLeaderboards()
+            if ChessOnline.isOn { service.refreshIndexerLeaderboards() }
             botBoards.refresh()
             takeChallenge()
         }
         .onChange(of: board) { _ in
-            service.refreshIndexerLeaderboards()
+            if ChessOnline.isOn { service.refreshIndexerLeaderboards() }
             botBoards.refresh()
         }
         // Through onScreenPresence: Kaspa Hub keeps KaPlay alive (hidden) once left, and the arena
@@ -130,36 +131,52 @@ struct ChessHomeView: View {
                 .foregroundColor(.black)
                 .frame(width: 84, height: 84)
                 .background(RoundedRectangle(cornerRadius: 22).fill(Color.accentColor))
-            Text("1v1, tournaments and five bots. Online moves and bot results go on Kaspa.")
+            Text(ChessOnline.isOn
+                 ? "1v1, tournaments and five bots. Online moves and bot results go on Kaspa."
+                 : "Five bots, level 1 to 5. Beat one to unlock the next. Each game's result is stamped on Kaspa when it ends.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            if let record = myRecord {
+            if ChessOnline.isOn, let record = myRecord {
                 Text(String(format: AppLocalization.string("Your record: %@ won, %@ lost"),
                             record.wins.formatted(), record.losses.formatted()))
                     .font(.headline)
             }
-            // a tap (or a hold) opens the panel: no press gesture, so the scroll view keeps its scrolls (M13)
-            Text("Play")
-                .font(.headline)
-                .foregroundColor(.black)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(Capsule().fill(Color.accentColor))
-                .contentShape(Capsule())
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
-                .panelMenuTap(playMenu, placement: .card) { playChoices }
-            Text("Online, five minutes a side and every move is a Kaspa transaction. Bot games stamp their result on Kaspa when they end.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if ChessOnline.isOn {
+                // a tap (or a hold) opens the panel: no press gesture, so the scroll view keeps its scrolls (M13)
+                playLabel
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .panelMenuTap(playMenu, placement: .card) { playChoices }
+                Text("Online, five minutes a side and every move is a Kaspa transaction. Bot games stamp their result on Kaspa when they end.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Button {
+                    Haptics.selection()
+                    openBots = true
+                } label: {
+                    playLabel
+                }
+                .buttonStyle(.plain)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(20)
         .background(RoundedRectangle(cornerRadius: 20).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    private var playLabel: some View {
+        Text("Play")
+            .font(.headline)
+            .foregroundColor(.black)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background(Capsule().fill(Color.accentColor))
+            .contentShape(Capsule())
     }
 
     /// Your games won and lost online, all time (1v1s and tournament games alike).
@@ -195,9 +212,9 @@ struct ChessHomeView: View {
     }
 
     /// Every board, each for this month and all time (owner, 2026-11-24: the cycle button goes
-    /// through every kind of leaderboard): 1v1, Tournaments, then each bot.
+    /// through every kind of leaderboard): 1v1, Tournaments, then each bot. The bots' alone with online chess off.
     private static let boardChoices: [BoardChoice] = {
-        let kinds: [BoardChoice.Kind] = [.duel, .tournament] + ChessBot.all.map { .bot($0.level) }
+        let kinds: [BoardChoice.Kind] = (ChessOnline.isOn ? [.duel, .tournament] : []) + ChessBot.all.map { .bot($0.level) }
         return kinds.flatMap { kind in ChessLeaderboardPeriod.allCases.map { BoardChoice(kind: kind, period: $0) } }
     }()
 
@@ -323,7 +340,7 @@ struct ChessHomeView: View {
     /// (`ChessTournamentService.isBusyOnline`), it waits in the router until that is over and
     /// this screen is back.
     private func takeChallenge() {
-        guard let challenge = links.challenge, !service.isBusyOnline else { return }
+        guard let challenge = links.challenge, !(ChessOnline.isOn && service.isBusyOnline) else { return }
         links.challenge = nil
         openChallenge = challenge
     }

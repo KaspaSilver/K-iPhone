@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "في هدية Kaspa مستنياك. اعمل حساب أو سجّل دخول عشان تفتحها.";
 "Kaspa Gifts" = "هدايا Kaspa";
 "Receive Kaspa Gift" = "استلم هدية Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "امسحها في K من معاملات > استلام > استلم هدية Kaspa، أو ابعت اللينك: بيشتغل من غير K كمان. اللي يفتحها الأول ياخد الـ Kaspa.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "امسحها في K من معاملات > استلام > هدية Kaspa، أو ابعت اللينك: بيشتغل من غير K كمان. اللي يفتحها الأول ياخد الـ Kaspa.";
 "No Gifts Yet" = "مفيش هدايا لسه";
 "Give one with Send. It shows here until it's opened, or yours again." = "اهدي من إرسال. هتفضل ظاهرة هنا حتى بعد ما تتفتح أو ترجعلك.";
 "Waiting to Be Opened" = "مستنية تتفتح";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "إظهار عبارة المرور";
 "Hide passphrase" = "إخفاء عبارة المرور";
 "host:port, grpcs:// or wss://" = "host:port أو grpcs:// أو wss://";
-"Checking sender…" = "بنتأكد من المرسل…";
-"Sender not verified" = "المرسل لسه ما اتأكدناش منه";
 "Couldn't read the network's progress. Try again in a moment." = "مقدرناش نقرا تقدّم الشبكة. جرّب تاني كمان شوية.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "الجزء العام منهم بس، متشفّر بكلمات حسابك.";
 "%lld addresses" = "عدد العناوين: %lld";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "الـKaspa بتاعك المحفوظ على السلسلة علشان كلماتك ترجّع خزنك، وعناوينه.";
-"How do you want to send it?" = "عايز تبعت إزاي؟";
-"Normal Send" = "إرسال عادي";
-"From one of your addresses to one place." = "من عنوان واحد من عناوينك لمكان واحد.";
-"Multi Send" = "إرسال متعدد";
-"From several of your addresses to one place, in one transaction." = "من كذا عنوان من عناوينك لمكان واحد، في معاملة واحدة.";
 "%lld picked" = "تم اختيار %lld";
 "This is more than the addresses you picked hold." = "ده أكتر من اللي في العناوين اللي اخترتها.";
 "The addresses you picked don't hold enough for this and its network fee." = "العناوين اللي اخترتها مفيهاش كفاية للمبلغ ده ورسوم الشبكة.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "كلماتك بس اللي تقدر تصرف منه. عنوانك بيدفعله مرة واحدة، وهو بيدفع كل عملة احتياطية، فعنوانك مش مربوط بالخزنة على طول.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "مفيش حاجة تتسلّم. K بيلاقي الخزنة من العنوان الموثوق لوحده، على شبكة Kaspa، وممكن تتاخد من هناك.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "مش محتاجين منك حاجة: K بيلاقي الخزنة من العنوان ده لوحده. أي حد يعرف العنوان يقدر يشوف الخزنة فيها كام وبتخلص إمتى.";
-"Vault Options" = "خيارات الخزنة";
+"Vault Actions" = "إجراءات الخزنة";
 "How Timed Vaults Work" = "الخزن الزمنية بتشتغل إزاي";
 "Checked In" = "أكّدت وجودك";
 "Claimed" = "اتاخدت";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "فيها Kaspa";
 "All Addresses" = "كل العناوين";
 "Vault Addresses" = "عناوين الخزنة";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "عناوينك التانية";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K لقى نسخة احتياطية لخزنة عمرها ما كملت. الـKaspa بتاعها راجعلك.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K لقى نسخة احتياطية لخزنة لسه ما كملتش واتدفعت من شوية. لو مش بتعملها على موبايل تاني، دوّر تاني بعد نص ساعة والـKaspa بتاعها هيرجع.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ هتروح لـ %2$@ ومش هينفع تتلغي بعد كده. ده مبدأش من التليفون ده.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ راحت لـ %2$@. ده مبدأش من التليفون ده.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "اتسابلك %@ وتقدر تستلمها دلوقتي من المحفظة > Covenants > خزن الميراث.";
+"A send left your vault" = "في إرسال خرج من خزنتك";
+"An Inheritance Is Ready" = "في ميراث جاهز";
+"Its wait is over, so it can leave at any moment." = "الانتظار بتاعه خلص، فممكن يخرج في أي لحظة.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K لقى نسخة احتياطية لخزنة لسه ما كملتش واتدفعت من شوية. لو مش بتعملها على موبايل تاني، دوّر تاني بكرة والـKaspa بتاعها هيرجع.";
+"None of your addresses hold Kaspa." = "مفيش Kaspa على أي عنوان من عناوينك.";
+"Not Sent Yet" = "لسه ما اتبعتش";
+"Not started on this phone" = "مبدأش من التليفون ده";
+"Send It" = "ابعت";
+"Send This Now?" = "تبعته دلوقتي؟";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "في عناوين ما قدرناش نتأكد منها، فممكن عنوان عليه Kaspa يكون ناقص هنا.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "الشبكة زحمة ودفعتك لسه ما وصلتش. هي ما ضاعتش: جرّب تاني وK هيفضل مستنيها من غير ما تدفع حاجة تانية.";
+"The network is busy. K is waiting for it, so keep this screen open." = "الشبكة زحمة. K مستني، فسيب الشاشة دي مفتوحة.";
+"The network isn't done counting its wait yet. Try again in a minute." = "الشبكة لسه ما خلصتش حساب الانتظار. جرّب تاني بعد دقيقة.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "العنوان ده بتاع خزنة إنت مسحتها. أي Kaspa يتبعت له مش هيتلاقى تاني.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "ده مبدأش من التليفون ده. لو مش إنت، الغيه دلوقتي.";
+"Your payment, already on its way" = "دفعتك، في الطريق بالفعل";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "في دفعة قديمة من العنوان ده لسه مستنية الشبكة، فمش هيقدر يدفع تاني دلوقتي. جرّب بعدين أو ادفع من عنوان تاني.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "الشبكة زحمة دلوقتي، فالرسوم أعلى من العادي. ممكن تستنى وقت أهدى وتدفع أقل بكتير.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "النسخة الاحتياطية للخزنة دي لسه في طريقها للشبكة. شاشة الاستلام هتفتح لوحدها أول ما توصل.";
+"Add one below to receive and send from another address." = "ضيف واحد تحت عشان تستلم وتبعت من عنوان تاني.";
+"Your Inheritance Vault Was Claimed" = "خزنة الميراث بتاعتك اتستلمت";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ راحت لعنوانها الموثوق عشان المدة خلصت من غير ما تأكّد وجودك.";
+"Your Payment Went Through" = "دفعتك تمت";
+"%1$@ to %2$@" = "%1$@ إلى %2$@";
+"Your Payment Is Still Waiting" = "دفعتك لسه مستنية";
+"Tap to raise its fee." = "اضغط عشان تعلّي رسومها.";
+"It just went through, so its fee stays as it was." = "تمت دلوقتي حالًا، فرسومها هتفضل زي ما هي.";
+"The network needs a higher fee than that to take it instead." = "الشبكة محتاجة رسوم أعلى عشان تاخدها مكان الأولى.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "حاجة بعتّها بعدها بتستخدم اللي فاضل منها، فمش هينفع تعلّي رسومها تاني.";
+"There isn't enough left on this address to raise the fee that much." = "مفيش كفاية على العنوان ده عشان تعلّي الرسوم للدرجة دي.";
+"This payment isn't waiting any more." = "الدفعة دي مبقتش مستنية.";
+"The network is busy, so this payment is still waiting to get into a block." = "الشبكة زحمة، فالدفعة دي لسه مستنية تدخل في بلوك.";
+"At its fee that could take about %@." = "بالرسوم دي ممكن تاخد حوالي %@.";
+"It pays %@ now. Pick a higher fee." = "بتدفع دلوقتي %@. اختار رسوم أعلى.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "مفيش حاجة فضلت من الدفعة دي، فالرسوم الزيادة هتتخصم من المبلغ.";
+"Still Waiting" = "لسه مستنية";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "علّي رسومها عشان تتبعت أسرع، أو سيبها وهتتم لما الشبكة تهدى. مينفعش تتدفع غير مرة واحدة.";
+"Raise the Fee" = "علّي الرسوم";
+"Leave It" = "سيبها زي ما هي";
+"This payment is still waiting. A higher fee sends it sooner." = "الدفعة دي لسه مستنية. الرسوم الأعلى بتبعتها أسرع.";
+"Your Payment Didn't Go Through" = "دفعتك ما تمتش";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "استنت كتير، فالشبكة شالتها. الـ Kaspa لسه على عنوانك.";
+"It left your vault. K is finding out where it went." = "خرج من خزنتك. K بيشوف راح فين.";
+"Chat Actions" = "إجراءات الشات";
+"Contact Actions" = "إجراءات جهات الاتصال";
+"Portfolio Actions" = "إجراءات المحفظة";
+"Choose which addresses show on this list." = "اختار العناوين اللي تظهر في القايمة دي.";
+"Post Actions" = "إجراءات البوستات";
+"Saved Account %@" = "حساب محفوظ %@";
+"On" = "تشغيل";
+"A group can't have more than 50 members." = "الجروب ما ينفعش يكون فيه أكتر من 50 عضو.";
+"This post has already gone out, so it can't be cancelled." = "البوست ده اتنشر خلاص، فمش هينفع يتلغي.";
+"This name has expired, so it can't be bought." = "الاسم ده انتهت صلاحيته، فمش هينفع يتشترى.";

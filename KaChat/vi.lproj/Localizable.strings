@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Một món quà Kaspa đang chờ bạn. Tạo tài khoản hoặc đăng nhập để mở.";
 "Kaspa Gifts" = "Quà Kaspa";
 "Receive Kaspa Gift" = "Nhận quà Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Quét trong K bằng Giao dịch > Nhận > Nhận quà Kaspa, hoặc gửi liên kết: không có K vẫn dùng được. Ai mở trước thì nhận Kaspa.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Quét trong K bằng Giao dịch > Nhận > Quà Kaspa, hoặc gửi liên kết: không có K vẫn dùng được. Ai mở trước thì nhận Kaspa.";
 "No Gifts Yet" = "Chưa có quà nào";
 "Give one with Send. It shows here until it's opened, or yours again." = "Tặng một món bằng Gửi. Quà hiện ở đây, kể cả khi đã mở hoặc lại là của bạn.";
 "Waiting to Be Opened" = "Đang chờ mở";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "Hiện cụm mật khẩu";
 "Hide passphrase" = "Ẩn cụm mật khẩu";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// hoặc wss://";
-"Checking sender…" = "Đang kiểm tra người gửi…";
-"Sender not verified" = "Chưa xác minh người gửi";
 "Couldn't read the network's progress. Try again in a moment." = "Không đọc được tiến độ của mạng. Hãy thử lại sau giây lát.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "Chỉ phần công khai, được xáo trộn bằng các từ của tài khoản.";
 "%lld addresses" = "%lld địa chỉ";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Kaspa của bạn giữ trên chuỗi để các từ khôi phục két, và các địa chỉ của nó.";
-"How do you want to send it?" = "Bạn muốn gửi thế nào?";
-"Normal Send" = "Gửi thường";
-"From one of your addresses to one place." = "Từ một địa chỉ của bạn đến một nơi.";
-"Multi Send" = "Gửi nhiều nguồn";
-"From several of your addresses to one place, in one transaction." = "Từ nhiều địa chỉ của bạn đến một nơi, trong một giao dịch.";
 "%lld picked" = "Đã chọn %lld";
 "This is more than the addresses you picked hold." = "Số này nhiều hơn số dư của các địa chỉ bạn đã chọn.";
 "The addresses you picked don't hold enough for this and its network fee." = "Các địa chỉ bạn đã chọn không đủ cho số này và phí mạng.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "Chỉ các từ của bạn mới chi tiêu được từ đây. Địa chỉ của bạn trả cho nó một lần, rồi nó trả từng đồng sao lưu, nên địa chỉ của bạn không gắn trực tiếp với két.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "Không cần trao lại gì. K tìm thấy két chỉ từ Địa chỉ tin cậy, trên mạng Kaspa, và có thể nhận tại đó.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "Họ không cần gì từ bạn: K tìm thấy két chỉ từ địa chỉ này. Ai biết địa chỉ đều có thể xem két chứa bao nhiêu và khi nào kết thúc.";
-"Vault Options" = "Tùy chọn két";
+"Vault Actions" = "Thao tác két";
 "How Timed Vaults Work" = "Két sắt hẹn giờ hoạt động thế nào";
 "Checked In" = "Đã điểm danh";
 "Claimed" = "Đã nhận";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Có Kaspa";
 "All Addresses" = "Tất cả địa chỉ";
 "Vault Addresses" = "Địa chỉ két";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "Địa chỉ khác của bạn";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K tìm thấy một bản sao lưu két chưa bao giờ hoàn tất. Kaspa của nó đang trở về với bạn.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K tìm thấy một bản sao lưu két chưa hoàn tất, vừa được trả cách đây ít lâu. Nếu bạn không đang tạo nó trên điện thoại khác, hãy quét lại sau nửa giờ và Kaspa sẽ trở về.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ sẽ đi đến %2$@ và sau đó không thể hủy. Lệnh này không được bắt đầu trên điện thoại này.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ đã đi đến %2$@. Lệnh này không được bắt đầu trên điện thoại này.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "Bạn được để lại %@ và có thể nhận ngay, trong Ví > Covenants > Két thừa kế.";
+"A send left your vault" = "Một lệnh gửi đã rời két của bạn";
+"An Inheritance Is Ready" = "Một khoản thừa kế đã sẵn sàng";
+"Its wait is over, so it can leave at any moment." = "Đã hết thời gian chờ nên nó có thể rời đi bất cứ lúc nào.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K tìm thấy một bản sao lưu két chưa hoàn tất, vừa được trả cách đây ít lâu. Nếu bạn không đang tạo nó trên điện thoại khác, hãy quét lại vào ngày mai và Kaspa sẽ trở về.";
+"None of your addresses hold Kaspa." = "Không có địa chỉ nào của bạn chứa Kaspa.";
+"Not Sent Yet" = "Chưa gửi";
+"Not started on this phone" = "Không bắt đầu trên điện thoại này";
+"Send It" = "Gửi đi";
+"Send This Now?" = "Gửi ngay?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "Không kiểm tra được một số địa chỉ, nên có thể thiếu địa chỉ đang chứa Kaspa.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "Mạng đang bận và khoản thanh toán của bạn chưa vào. Nó không bị mất: hãy thử lại, K sẽ tiếp tục chờ và bạn không phải trả thêm gì.";
+"The network is busy. K is waiting for it, so keep this screen open." = "Mạng đang bận. K đang chờ, hãy giữ màn hình này mở.";
+"The network isn't done counting its wait yet. Try again in a minute." = "Mạng chưa đếm xong thời gian chờ. Hãy thử lại sau một phút.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "Địa chỉ này thuộc về một két bạn đã xóa. Kaspa gửi đến đó sẽ không tìm lại được.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "Lệnh này không được bắt đầu trên điện thoại này. Nếu không phải bạn, hãy hủy ngay.";
+"Your payment, already on its way" = "Khoản thanh toán của bạn, đang trên đường";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "Một khoản thanh toán trước từ địa chỉ này vẫn đang chờ mạng nên chưa thể thanh toán lại. Hãy thử lại sau hoặc trả từ địa chỉ khác.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "Mạng đang bận nên phí cao hơn bình thường. Bạn có thể chờ lúc vắng hơn và trả ít hơn nhiều.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "Bản sao lưu của két này vẫn đang trên đường vào mạng. Màn hình Nhận sẽ tự mở khi nó đến nơi.";
+"Add one below to receive and send from another address." = "Thêm một địa chỉ bên dưới để nhận và gửi từ địa chỉ khác.";
+"Your Inheritance Vault Was Claimed" = "Két thừa kế của bạn đã được nhận";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ đã chuyển đến Địa chỉ tin cậy vì hết thời hạn mà không có lần điểm danh nào.";
+"Your Payment Went Through" = "Khoản thanh toán của bạn đã hoàn tất";
+"%1$@ to %2$@" = "%1$@ đến %2$@";
+"Your Payment Is Still Waiting" = "Khoản thanh toán của bạn vẫn đang chờ";
+"Tap to raise its fee." = "Chạm để tăng phí.";
+"It just went through, so its fee stays as it was." = "Khoản này vừa hoàn tất nên phí giữ nguyên.";
+"The network needs a higher fee than that to take it instead." = "Mạng cần mức phí cao hơn để nhận khoản này thay thế.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "Một khoản bạn gửi sau đó dùng phần còn lại của khoản này nên không thể tăng phí nữa.";
+"There isn't enough left on this address to raise the fee that much." = "Địa chỉ này không còn đủ để tăng phí nhiều như vậy.";
+"This payment isn't waiting any more." = "Khoản thanh toán này không còn chờ nữa.";
+"The network is busy, so this payment is still waiting to get into a block." = "Mạng đang bận nên khoản thanh toán này vẫn đang chờ vào khối.";
+"At its fee that could take about %@." = "Với mức phí này có thể mất khoảng %@.";
+"It pays %@ now. Pick a higher fee." = "Hiện đang trả %@. Hãy chọn mức phí cao hơn.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "Khoản thanh toán này không còn phần dư nên phí thêm được trừ vào số tiền.";
+"Still Waiting" = "Vẫn đang chờ";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "Tăng phí để gửi nhanh hơn, hoặc để nguyên và khoản này sẽ hoàn tất khi mạng bớt bận. Chỉ có thể thanh toán một lần.";
+"Raise the Fee" = "Tăng phí";
+"Leave It" = "Để nguyên";
+"This payment is still waiting. A higher fee sends it sooner." = "Khoản thanh toán này vẫn đang chờ. Phí cao hơn sẽ gửi nhanh hơn.";
+"Your Payment Didn't Go Through" = "Khoản thanh toán của bạn không hoàn tất";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "Khoản này chờ quá lâu nên mạng đã bỏ qua. Kaspa vẫn ở trên địa chỉ của bạn.";
+"It left your vault. K is finding out where it went." = "Khoản này đã rời két của bạn. K đang tìm xem nó đã đi đâu.";
+"Chat Actions" = "Thao tác trò chuyện";
+"Contact Actions" = "Thao tác danh bạ";
+"Portfolio Actions" = "Thao tác danh mục";
+"Choose which addresses show on this list." = "Chọn những địa chỉ hiển thị trong danh sách này.";
+"Post Actions" = "Thao tác bài đăng";
+"Saved Account %@" = "Tài khoản đã lưu %@";
+"On" = "Bật";
+"A group can't have more than 50 members." = "Một nhóm không thể có quá 50 thành viên.";
+"This post has already gone out, so it can't be cancelled." = "Bài đăng này đã được gửi đi nên không thể hủy.";
+"This name has expired, so it can't be bought." = "Tên này đã hết hạn nên không thể mua.";

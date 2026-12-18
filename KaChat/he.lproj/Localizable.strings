@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "מתנת Kaspa מחכה לך. כדי לפתוח אותה יש ליצור חשבון או להתחבר.";
 "Kaspa Gifts" = "מתנות Kaspa";
 "Receive Kaspa Gift" = "קבלת מתנת Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "אפשר לסרוק ב-K דרך פעולות > קבלה > קבלת מתנת Kaspa, או לשלוח את הקישור: הוא עובד גם בלי K. הראשון שפותח מקבל את ה-Kaspa.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "אפשר לסרוק ב-K דרך פעולות > קבלה > מתנת Kaspa, או לשלוח את הקישור: הוא עובד גם בלי K. הראשון שפותח מקבל את ה-Kaspa.";
 "No Gifts Yet" = "אין עדיין מתנות";
 "Give one with Send. It shows here until it's opened, or yours again." = "אפשר לתת מתנה דרך שלח. היא מופיעה כאן גם אחרי שנפתחה או חזרה אליך.";
 "Waiting to Be Opened" = "ממתינות לפתיחה";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "הצגת ביטוי הסיסמה";
 "Hide passphrase" = "הסתרת ביטוי הסיסמה";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// או wss://";
-"Checking sender…" = "בודקים את השולח…";
-"Sender not verified" = "השולח לא אומת";
 "Couldn't read the network's progress. Try again in a moment." = "לא הצלחנו לקרוא את התקדמות הרשת. נסו שוב בעוד רגע.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "רק החלק הציבורי שלהם, מעורבל עם מילות החשבון שלך.";
 "%lld addresses" = "%lld כתובות";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "ה-Kaspa שלך שנשמר על השרשרת כדי שהמילים ישחזרו את הכספות, והכתובות שלו.";
-"How do you want to send it?" = "איך לשלוח?";
-"Normal Send" = "שליחה רגילה";
-"From one of your addresses to one place." = "מאחת הכתובות שלך למקום אחד.";
-"Multi Send" = "שליחה מרובה";
-"From several of your addresses to one place, in one transaction." = "מכמה כתובות שלך למקום אחד, בעסקה אחת.";
 "%lld picked" = "נבחרו %lld";
 "This is more than the addresses you picked hold." = "זה יותר ממה שיש בכתובות שבחרת.";
 "The addresses you picked don't hold enough for this and its network fee." = "בכתובות שבחרת אין מספיק לסכום הזה ולעמלת הרשת שלו.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "רק המילים שלך יכולות להוציא ממנה. הכתובת שלך משלמת לה פעם אחת, והיא משלמת כל מטבע גיבוי, כך שהכתובת שלך לא קשורה ישירות לכספת.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "אין מה למסור. K מוצא את הכספת מהכתובת המהימנה לבדה, ברשת Kaspa, ושם אפשר לקבל אותה.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "לא צריך ממך דבר: K מוצא את הכספת מהכתובת הזו לבדה. כל מי שמכיר את הכתובת יכול לראות מה יש בכספת ומתי היא מסתיימת.";
-"Vault Options" = "אפשרויות כספת";
+"Vault Actions" = "פעולות כספת";
 "How Timed Vaults Work" = "איך כספות מתוזמנות עובדות";
 "Checked In" = "הנוכחות אושרה";
 "Claimed" = "התקבלה";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "מחזיקות Kaspa";
 "All Addresses" = "כל הכתובות";
 "Vault Addresses" = "כתובות הכספת";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "הכתובות האחרות שלך";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K מצא גיבוי כספת שמעולם לא הושלם. ה-Kaspa שלו בדרך חזרה אליך.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K מצא גיבוי כספת שלא הושלם, ששולם לפני זמן קצר. אם הוא לא נוצר כרגע בטלפון אחר, אפשר לחפש שוב בעוד חצי שעה וה-Kaspa שלו יחזור.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ יישלחו אל %2$@ ואי אפשר לבטל אחרי זה. זה לא התחיל בטלפון הזה.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ נשלחו אל %2$@. זה לא התחיל בטלפון הזה.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "הושארו לך %@ ואפשר לקבל אותם עכשיו, בארנק > Covenants > כספות ירושה.";
+"A send left your vault" = "שליחה יצאה מהכספת שלך";
+"An Inheritance Is Ready" = "ירושה מוכנה";
+"Its wait is over, so it can leave at any moment." = "ההמתנה הסתיימה, כך שזה יכול לצאת בכל רגע.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K מצא גיבוי כספת שלא הושלם, ששולם לפני זמן קצר. אם הוא לא נוצר כרגע בטלפון אחר, אפשר לחפש שוב מחר וה-Kaspa שלו יחזור.";
+"None of your addresses hold Kaspa." = "אין Kaspa באף אחת מהכתובות שלך.";
+"Not Sent Yet" = "עדיין לא נשלח";
+"Not started on this phone" = "לא התחיל בטלפון הזה";
+"Send It" = "שליחה";
+"Send This Now?" = "לשלוח את זה עכשיו?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "לא ניתן היה לבדוק חלק מהכתובות, ולכן ייתכן שחסרה כאן כתובת עם Kaspa.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "הרשת עמוסה והתשלום שלך עדיין לא נכנס. הוא לא אבד: אפשר לנסות שוב ו-K ימשיך לחכות לו, בלי לשלם דבר נוסף.";
+"The network is busy. K is waiting for it, so keep this screen open." = "הרשת עמוסה. K מחכה, אז כדאי להשאיר את המסך הזה פתוח.";
+"The network isn't done counting its wait yet. Try again in a minute." = "הרשת עדיין לא סיימה לספור את ההמתנה. אפשר לנסות שוב בעוד דקה.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "הכתובת הזו שייכת לכספת שמחקת. Kaspa שיישלח לשם לא יימצא שוב.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "זה לא התחיל בטלפון הזה. אם זה לא ממך, כדאי לבטל עכשיו.";
+"Your payment, already on its way" = "התשלום שלך, כבר בדרך";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "תשלום קודם מהכתובת הזו עדיין ממתין לרשת, ולכן היא עוד לא יכולה לשלם שוב. אפשר לנסות שוב מאוחר יותר או לשלם מכתובת אחרת.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "הרשת עמוסה כרגע, ולכן העמלה גבוהה מהרגיל. אפשר לחכות לזמן רגוע יותר ולשלם הרבה פחות.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "הגיבוי של הכספת הזו עדיין בדרך לרשת. מסך הקבלה ייפתח מעצמו ברגע שיגיע.";
+"Add one below to receive and send from another address." = "אפשר להוסיף אחת למטה כדי לקבל ולשלוח מכתובת נוספת.";
+"Your Inheritance Vault Was Claimed" = "כספת הירושה שלך נתבעה";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ נשלחו לכתובת המהימנה שלה, כי המועד עבר בלי אישור נוכחות.";
+"Your Payment Went Through" = "התשלום שלך עבר";
+"%1$@ to %2$@" = "%1$@ אל %2$@";
+"Your Payment Is Still Waiting" = "התשלום שלך עדיין ממתין";
+"Tap to raise its fee." = "הקישו כדי להעלות את העמלה.";
+"It just went through, so its fee stays as it was." = "הוא עבר ממש עכשיו, ולכן העמלה נשארת כפי שהייתה.";
+"The network needs a higher fee than that to take it instead." = "הרשת צריכה עמלה גבוהה יותר כדי לקבל אותו במקום הקודם.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "משהו ששלחת אחריו משתמש במה שנשאר מהתשלום הזה, ולכן אי אפשר עוד להעלות את העמלה.";
+"There isn't enough left on this address to raise the fee that much." = "לא נשאר מספיק בכתובת הזו כדי להעלות כל כך את העמלה.";
+"This payment isn't waiting any more." = "התשלום הזה כבר לא ממתין.";
+"The network is busy, so this payment is still waiting to get into a block." = "הרשת עמוסה, ולכן התשלום הזה עדיין ממתין להיכנס לבלוק.";
+"At its fee that could take about %@." = "בעמלה הזו זה עשוי לקחת בערך %@.";
+"It pays %@ now. Pick a higher fee." = "הוא משלם עכשיו %@. בחרו עמלה גבוהה יותר.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "לא נשאר דבר מהתשלום הזה, ולכן העמלה הנוספת יורדת מהסכום.";
+"Still Waiting" = "עדיין ממתין";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "העלו את העמלה כדי לשלוח מהר יותר, או השאירו אותו והוא יעבור כשהרשת תהיה רגועה יותר. אפשר לשלם אותו רק פעם אחת.";
+"Raise the Fee" = "העלאת העמלה";
+"Leave It" = "להשאיר כך";
+"This payment is still waiting. A higher fee sends it sooner." = "התשלום הזה עדיין ממתין. עמלה גבוהה יותר שולחת אותו מהר יותר.";
+"Your Payment Didn't Go Through" = "התשלום שלך לא עבר";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "הוא המתין זמן רב מדי, ולכן הרשת הסירה אותו. ה-Kaspa עדיין בכתובת שלך.";
+"It left your vault. K is finding out where it went." = "זה יצא מהכספת שלך. K בודק לאן זה הלך.";
+"Chat Actions" = "פעולות צ'אט";
+"Contact Actions" = "פעולות אנשי קשר";
+"Portfolio Actions" = "פעולות תיק השקעות";
+"Choose which addresses show on this list." = "בחר אילו כתובות יוצגו ברשימה הזו.";
+"Post Actions" = "פעולות פוסטים";
+"Saved Account %@" = "חשבון שמור %@";
+"On" = "פועל";
+"A group can't have more than 50 members." = "קבוצה לא יכולה לכלול יותר מ-50 חברים.";
+"This post has already gone out, so it can't be cancelled." = "הפוסט הזה כבר נשלח, ולכן אי אפשר לבטל אותו.";
+"This name has expired, so it can't be bought." = "תוקף השם הזה פג, ולכן אי אפשר לקנות אותו.";

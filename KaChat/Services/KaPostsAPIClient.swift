@@ -1320,7 +1320,7 @@ extension KaPostsAPIClient {
         }
         // Nor coins a send still in flight spent.
         let utxos = ChatService.shared.unreservedUtxos(KaPostsScheduledStore.shared.excludingReserved(
-            try await NodePoolService.shared.getUtxosByAddresses([address])
+            await ChatService.shared.ripened(try await NodePoolService.shared.getUtxosByAddresses([address]))
         ))
         // Confirmed coins only: a transaction that will sit for hours must not chain on an
         // unconfirmed change output. And the SMALLEST single coin that can carry it: the
@@ -1344,12 +1344,26 @@ extension KaPostsAPIClient {
         // off first and schedule on that; the rest comes straight back as change.
         let holdsEverything = single == nil || (confirmed.count == 1 && singleCoin != nil)
         let total = confirmed.reduce(UInt64(0)) { ChatService.shared.addSompiSafely($0, $1.amount) }
-        if holdsEverything, total > scheduledPostCoinSompi * 2,
-           let coin = try? await splitOffScheduledPostCoin(from: confirmed, address: address, privateKey: privateKey),
-           let tx = try? KasiaTransactionBuilder.buildPayloadSelfSendTx(
-               from: address, senderPrivateKey: privateKey, utxos: [coin], payload: payloadData
-           ) {
-            return scheduledTransaction(tx, payload: payload)
+        if holdsEverything, total > scheduledPostCoinSompi * 2 {
+            let coin: UTXO?
+            do {
+                coin = try await splitOffScheduledPostCoin(from: confirmed, address: address, privateKey: privateKey)
+            } catch let unknown as SendOutcomeUnknownError {
+                // The split may have gone out, spending `confirmed`: nothing is built on those
+                // coins now (audit 2026-12-17-2).
+                throw unknown
+            } catch {
+                // Not sent: the coins are as they were, so the post is built on them below.
+                coin = nil
+            }
+            if let coin {
+                // The split went out and spent `confirmed`: the post is built on its coin or not
+                // at all, never on the coins it just spent (audit 2026-12-17-2).
+                let tx = try KasiaTransactionBuilder.buildPayloadSelfSendTx(
+                    from: address, senderPrivateKey: privateKey, utxos: [coin], payload: payloadData
+                )
+                return scheduledTransaction(tx, payload: payload)
+            }
         }
 
         let signedTx: KaspaRpcTransaction
@@ -1384,6 +1398,10 @@ extension KaPostsAPIClient {
         }
         let (txId, _) = try await NodePoolService.shared.submitTransaction(split, allowOrphan: false)
         AppLog.log("[KaPosts] Split a coin off for a scheduled post: %@", String(txId.prefix(12)))
+        // Recorded as any send is: its coins aren't picked again and its change is offered to
+        // the next send (audit 2026-12-17-2). The post's own coin leaves that offer once the
+        // post reserves it (`reserveOutpointKeys`).
+        ChatService.shared.recordPlainSend(split, spent: confirmed, txId: txId, changeScriptPubKey: script)
         return UTXO(
             address: address,
             outpoint: UTXO.Outpoint(transactionId: txId, index: UInt32(index)),

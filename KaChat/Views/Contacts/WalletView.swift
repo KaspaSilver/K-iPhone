@@ -55,6 +55,7 @@ struct WalletView: View {
     @State private var topCardsHeight: CGFloat = 0
     /// Kaspa on hold to send from a Timed Vault: the Covenants square's red dot (owner, 2026-12-14).
     @ObservedObject private var vaults = WaitingPeriodManager.shared
+    @ObservedObject private var inheritance = InheritanceManager.shared
     /// Claim Testnet Kaspa's faucet, full screen, and the chatting balance before it opened (to see the claim land).
     @State private var showFaucet = false
     @State private var faucetBalanceBefore: UInt64?
@@ -507,7 +508,7 @@ struct WalletView: View {
                 YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
                 // what's held under covenants: gifts not yet opened, and any waiting period
                 square("Covenants", systemImage: AppTab.covenants.icon, tint: WalletSquare.Tint.history,
-                       detail: AnyView(CovenantsHeldText()), dot: !vaults.waiting.isEmpty) {
+                       detail: AnyView(CovenantsHeldText()), dot: !vaults.waiting.isEmpty || inheritance.readyCount > 0) {
                     showCovenants = true
                 }
             }
@@ -1449,7 +1450,11 @@ private struct BuyStartSheet: View {
                         onDebitCard: DebitCardBuy.isOffered ? {
                             DebitCardBuy.open(openSwap: { go(.swap($0)) }, openPage: { go(.kaspa($0)) })
                         } : nil,
-                        onKusdtCard: DebitCardBuy.isOffered ? { go(.kusdt(DebitCardBuy.kusdtOnlyResume())) } : nil
+                        onKusdtCard: DebitCardBuy.offersKusdtCard ? {
+                            // a new order only where one may be started; else only the followed one
+                            let resume = DebitCardBuy.kusdtOnlyResume()
+                            if resume != nil || DebitCardBuy.canStartNew { go(.kusdt(resume)) }
+                        } : nil
                     )
                 }
                 .transition(.move(edge: .leading))
@@ -1481,7 +1486,7 @@ struct VaultHoldDropBanner: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if shown, let first = manager.waiting.first {
+            if shown, !manager.isListShown, let first = manager.waiting.first {
                 card(first: first, total: manager.waiting.reduce(UInt64(0)) { $0.addingReportingOverflow($1.sompi).partialValue })
                     .offset(y: min(drag * 0.25, 12) + min(0, drag))
                     // the swipe first: as a button's, a swipe up landed as a tap and opened Timed Vaults
@@ -1506,8 +1511,13 @@ struct VaultHoldDropBanner: View {
             WaitingPeriodManager.shared.load()
             scheduleShow()
         }
+        // seen there: it doesn't drop in again on the way out
+        .onChange(of: manager.isListShown) { isShown in
+            if isShown || shown { dismiss() }
+        }
         // a new hold, or the last one gone
         .onChange(of: waitingIds) { ids in
+            if manager.isListShown { dismissedFor = ids }
             if ids.isEmpty { shown = false } else { scheduleShow() }
         }
         // K opened again: swiped away until now, it comes back while anything is still on hold
@@ -1537,6 +1547,24 @@ struct VaultHoldDropBanner: View {
         drag = 0
     }
 
+    private var holdTitle: some View {
+        Text("Kaspa Is on Hold to Send")
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(.primary)
+    }
+
+    private func holdTime(_ first: WaitingPeriodManager.Hold) -> some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            Text(verbatim: first.leavesAt <= context.date
+                 ? AppLocalization.string(first.wasStartedHere ? "Ready to leave the next time K is open." : "Not started on this phone")
+                 // one waiting: when it sends; several: the soonest (owner, 2026-12-15: "Next leaves" read oddly)
+                 : String(format: AppLocalization.string(waitingIds.count > 1 ? "Next one sends %@." : "Sends %@."),
+                          Self.relative(first.leavesAt, now: context.date)))
+                .font(.caption2.weight(.medium))
+                .foregroundColor(.orange)
+        }
+    }
+
     private func card(first: WaitingPeriodManager.Hold, total: UInt64) -> some View {
         Group {
             HStack(alignment: .center, spacing: 12) {
@@ -1546,23 +1574,16 @@ struct VaultHoldDropBanner: View {
                     .frame(width: 38, height: 38)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.orange))
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Kaspa Is on Hold to Send")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                        Spacer(minLength: 6)
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            Text(verbatim: first.leavesAt <= context.date
-                                 ? AppLocalization.string("Ready to leave the next time K is open.")
-                                 // one waiting: when it sends; several: the soonest (owner, 2026-12-15: "Next leaves" read oddly)
-                                 : String(format: AppLocalization.string(waitingIds.count > 1 ? "Next one sends %@." : "Sends %@."),
-                                          Self.relative(first.leavesAt, now: context.date)))
-                                .font(.caption2.weight(.medium))
-                                .foregroundColor(.orange)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                    // beside each other when both fit, else one under the other, never cut off (2026-12-17)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline) {
+                            holdTitle.lineLimit(1)
+                            Spacer(minLength: 6)
+                            holdTime(first).lineLimit(1)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            holdTitle
+                            holdTime(first)
                         }
                     }
                     Text(verbatim: String(format: AppLocalization.string("%@ waiting to leave your Timed Vault. Tap to see it or cancel it."),

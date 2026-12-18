@@ -145,6 +145,8 @@ enum Kusdt {
 
     static func unhexOrNil(_ s: String) -> Data? {
         let chars = Array(s.lowercased())
+        // hex digits only: UInt8(_:radix:) takes a sign too, so "+a" read as a byte (audit 2026-12-17-2)
+        guard s.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }) else { return nil }
         guard chars.count % 2 == 0 else { return nil }
         var out = Data(capacity: chars.count / 2)
         var i = 0

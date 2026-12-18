@@ -23,7 +23,9 @@ struct GamesView: View {
                 VStack(spacing: 16) {
                     gameCard(
                         title: "Chess",
-                        detail: "1v1, tournaments and five bots. Online moves and bot results go on Kaspa."
+                        detail: ChessOnline.isOn
+                            ? "1v1, tournaments and five bots. Online moves and bot results go on Kaspa."
+                            : "Five bots, level 1 to 5. Beat one to unlock the next."
                     ) {
                         Image(uiImage: ChessTabIcon.image(side: 30))
                             .renderingMode(.template)
@@ -94,7 +96,7 @@ struct GamesView: View {
     /// never have loaded (`isBusyOnline` is true until it has), so only an open Chess waits on it.
     private func takeArcadeChallenge() {
         guard let challenge = arcadeLinks.challenge, !arcadeLinks.isBusy,
-              !(openChess && ChessTournamentService.shared.isBusyOnline) else { return }
+              !(ChessOnline.isOn && openChess && ChessTournamentService.shared.isBusyOnline) else { return }
         arcadeLinks.challenge = nil
         openChess = false
         openArcade = ArcadeOpen(game: challenge.game, challenge: challenge)

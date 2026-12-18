@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "একটি Kaspa উপহার আপনার অপেক্ষায়। খুলতে অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।";
 "Kaspa Gifts" = "Kaspa উপহার";
 "Receive Kaspa Gift" = "Kaspa উপহার নিন";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K-তে লেনদেন > গ্রহণ করুন > Kaspa উপহার নিন দিয়ে এটি স্ক্যান করুন, অথবা লিংক পাঠান: K ছাড়াও চলে। যে আগে খুলবে সে Kaspa পাবে।";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K-তে লেনদেন > গ্রহণ করুন > Kaspa উপহার দিয়ে এটি স্ক্যান করুন, অথবা লিংক পাঠান: K ছাড়াও চলে। যে আগে খুলবে সে Kaspa পাবে।";
 "No Gifts Yet" = "এখনও কোনো উপহার নেই";
 "Give one with Send. It shows here until it's opened, or yours again." = "পাঠান দিয়ে একটি দিন। খোলা হলে বা আবার আপনার হলেও এটি এখানে থাকে।";
 "Waiting to Be Opened" = "খোলার অপেক্ষায়";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "পাসফ্রেজ দেখান";
 "Hide passphrase" = "পাসফ্রেজ লুকান";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// বা wss://";
-"Checking sender…" = "প্রেরক যাচাই করা হচ্ছে…";
-"Sender not verified" = "প্রেরক যাচাই করা হয়নি";
 "Couldn't read the network's progress. Try again in a moment." = "নেটওয়ার্কের অগ্রগতি পড়া যায়নি। একটু পরে আবার চেষ্টা করুন।";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "শুধু তাদের পাবলিক অংশ, আপনার অ্যাকাউন্টের শব্দ দিয়ে এলোমেলো করা।";
 "%lld addresses" = "%lldটি ঠিকানা";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "চেইনে রাখা আপনার Kaspa, যাতে আপনার শব্দ ভল্ট ফেরায়, আর তার ঠিকানাগুলো।";
-"How do you want to send it?" = "আপনি কীভাবে পাঠাতে চান?";
-"Normal Send" = "সাধারণ পাঠানো";
-"From one of your addresses to one place." = "আপনার একটি ঠিকানা থেকে এক জায়গায়।";
-"Multi Send" = "মাল্টি পাঠানো";
-"From several of your addresses to one place, in one transaction." = "আপনার কয়েকটি ঠিকানা থেকে এক জায়গায়, এক লেনদেনে।";
 "%lld picked" = "%lldটি বাছা হয়েছে";
 "This is more than the addresses you picked hold." = "আপনার বাছা ঠিকানাগুলোতে এর চেয়ে কম আছে।";
 "The addresses you picked don't hold enough for this and its network fee." = "আপনার বাছা ঠিকানাগুলোতে এই পরিমাণ ও নেটওয়ার্ক ফি-র জন্য যথেষ্ট নেই।";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "শুধু আপনার শব্দই এখান থেকে খরচ করতে পারে। আপনার ঠিকানা এটিকে একবার দেয়, আর এটি প্রতিটি ব্যাকআপ কয়েন দেয়, তাই আপনার ঠিকানা সরাসরি ভল্টের সঙ্গে যুক্ত থাকে না।";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "হস্তান্তরের কিছু নেই। K শুধু বিশ্বস্ত ঠিকানা থেকেই Kaspa নেটওয়ার্কে ভল্ট খুঁজে পায়, আর সেখানেই তা দাবি করা যায়।";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "আপনার কাছ থেকে তাদের কিছু লাগবে না: K শুধু এই ঠিকানা থেকেই ভল্ট খুঁজে পায়। যে কেউ ঠিকানাটি জানলে ভল্টে কত আছে ও কবে শেষ হবে দেখতে পারে।";
-"Vault Options" = "ভল্টের বিকল্প";
+"Vault Actions" = "ভল্টের কাজ";
 "How Timed Vaults Work" = "সময়বদ্ধ ভল্ট কীভাবে কাজ করে";
 "Checked In" = "চেক ইন করা হয়েছে";
 "Claimed" = "নেওয়া হয়েছে";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Kaspa আছে";
 "All Addresses" = "সব ঠিকানা";
 "Vault Addresses" = "ভল্টের ঠিকানা";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "আপনার অন্যান্য ঠিকানা";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K একটি ভল্ট ব্যাকআপ পেয়েছে যা কখনো শেষ হয়নি। এর Kaspa আপনার কাছে ফিরে আসছে।";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K একটি অসম্পূর্ণ ভল্ট ব্যাকআপ পেয়েছে, যার অর্থ একটু আগে দেওয়া হয়েছে। আপনি যদি অন্য ফোনে এটি তৈরি না করে থাকেন, আধ ঘণ্টা পরে আবার খুঁজুন, এর Kaspa ফিরে আসবে।";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ যাবে %2$@ এ, এরপর আর বাতিল করা যাবে না। এটি এই ফোনে শুরু হয়নি।";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ চলে গেছে %2$@ এ। এটি এই ফোনে শুরু হয়নি।";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "আপনার জন্য %@ রেখে যাওয়া হয়েছে, এখনই নেওয়া যাবে: ওয়ালেট > Covenants > উত্তরাধিকার ভল্ট।";
+"A send left your vault" = "আপনার ভল্ট থেকে একটি পাঠানো বেরিয়ে গেছে";
+"An Inheritance Is Ready" = "একটি উত্তরাধিকার প্রস্তুত";
+"Its wait is over, so it can leave at any moment." = "এর অপেক্ষা শেষ, তাই যেকোনো মুহূর্তে চলে যেতে পারে।";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K একটি অসম্পূর্ণ ভল্ট ব্যাকআপ পেয়েছে, যার অর্থ একটু আগে দেওয়া হয়েছে। আপনি যদি অন্য ফোনে এটি তৈরি না করে থাকেন, আগামীকাল আবার খুঁজুন, এর Kaspa ফিরে আসবে।";
+"None of your addresses hold Kaspa." = "আপনার কোনো ঠিকানায় Kaspa নেই।";
+"Not Sent Yet" = "এখনও পাঠানো হয়নি";
+"Not started on this phone" = "এই ফোনে শুরু হয়নি";
+"Send It" = "পাঠান";
+"Send This Now?" = "এখনই পাঠাবেন?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "কিছু ঠিকানা যাচাই করা যায়নি, তাই Kaspa আছে এমন একটি ঠিকানা এখানে নাও থাকতে পারে।";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "নেটওয়ার্ক ব্যস্ত, আপনার পেমেন্ট এখনও পৌঁছায়নি। এটি হারায়নি: আবার চেষ্টা করুন, K এর জন্য অপেক্ষা করতে থাকবে, আর কিছু দিতে হবে না।";
+"The network is busy. K is waiting for it, so keep this screen open." = "নেটওয়ার্ক ব্যস্ত। K অপেক্ষা করছে, তাই এই স্ক্রিন খোলা রাখুন।";
+"The network isn't done counting its wait yet. Try again in a minute." = "নেটওয়ার্ক এখনও এর অপেক্ষা গোনা শেষ করেনি। এক মিনিট পরে আবার চেষ্টা করুন।";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "এই ঠিকানাটি আপনার মুছে ফেলা একটি ভল্টের। সেখানে পাঠানো Kaspa আর খুঁজে পাওয়া যাবে না।";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "এটি এই ফোনে শুরু হয়নি। আপনি না করে থাকলে এখনই বাতিল করুন।";
+"Your payment, already on its way" = "আপনার পেমেন্ট, ইতিমধ্যে পথে";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "এই ঠিকানা থেকে আগের একটি পেমেন্ট এখনও নেটওয়ার্কের অপেক্ষায় আছে, তাই এটি এখনই আবার পেমেন্ট করতে পারবে না। পরে আবার চেষ্টা করুন বা অন্য ঠিকানা থেকে পেমেন্ট করুন।";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "নেটওয়ার্ক এখন ব্যস্ত, তাই ফি স্বাভাবিকের চেয়ে বেশি। শান্ত সময়ের জন্য অপেক্ষা করলে অনেক কম দিতে হবে।";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "এই ভল্টের ব্যাকআপ এখনও নেটওয়ার্কের পথে। পৌঁছালে গ্রহণের স্ক্রিন নিজে থেকেই খুলবে।";
+"Add one below to receive and send from another address." = "অন্য ঠিকানা থেকে গ্রহণ ও পাঠাতে নিচে একটি যোগ করুন।";
+"Your Inheritance Vault Was Claimed" = "আপনার উত্তরাধিকার ভল্ট নেওয়া হয়েছে";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "চেক-ইন ছাড়াই সময়সীমা পার হওয়ায় %@ এর বিশ্বস্ত ঠিকানায় চলে গেছে।";
+"Your Payment Went Through" = "আপনার পেমেন্ট সম্পন্ন হয়েছে";
+"%1$@ to %2$@" = "%1$@ → %2$@";
+"Your Payment Is Still Waiting" = "আপনার পেমেন্ট এখনও অপেক্ষায় আছে";
+"Tap to raise its fee." = "ফি বাড়াতে ট্যাপ করুন।";
+"It just went through, so its fee stays as it was." = "এটি এইমাত্র সম্পন্ন হয়েছে, তাই ফি আগের মতোই থাকছে।";
+"The network needs a higher fee than that to take it instead." = "এটির বদলে নিতে নেটওয়ার্কের আরও বেশি ফি দরকার।";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "এর পরে আপনি যা পাঠিয়েছেন তা এর অবশিষ্ট অংশ ব্যবহার করছে, তাই ফি আর বাড়ানো যাবে না।";
+"There isn't enough left on this address to raise the fee that much." = "এই ঠিকানায় ফি এতটা বাড়ানোর মতো যথেষ্ট নেই।";
+"This payment isn't waiting any more." = "এই পেমেন্ট আর অপেক্ষায় নেই।";
+"The network is busy, so this payment is still waiting to get into a block." = "নেটওয়ার্ক ব্যস্ত, তাই এই পেমেন্ট এখনও ব্লকে যাওয়ার অপেক্ষায় আছে।";
+"At its fee that could take about %@." = "এই ফিতে প্রায় %@ লাগতে পারে।";
+"It pays %@ now. Pick a higher fee." = "এখন এটি %@ দিচ্ছে। আরও বেশি ফি বেছে নিন।";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "এই পেমেন্ট থেকে কিছু অবশিষ্ট নেই, তাই অতিরিক্ত ফি পরিমাণ থেকে কাটা হবে।";
+"Still Waiting" = "এখনও অপেক্ষায়";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "দ্রুত পাঠাতে ফি বাড়ান, অথবা এভাবেই রাখুন, নেটওয়ার্ক ফাঁকা হলে এটি সম্পন্ন হবে। এটি শুধু একবারই পরিশোধ হতে পারে।";
+"Raise the Fee" = "ফি বাড়ান";
+"Leave It" = "এভাবেই রাখুন";
+"This payment is still waiting. A higher fee sends it sooner." = "এই পেমেন্ট এখনও অপেক্ষায় আছে। বেশি ফি দিলে দ্রুত যাবে।";
+"Your Payment Didn't Go Through" = "আপনার পেমেন্ট সম্পন্ন হয়নি";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "এটি অনেকক্ষণ অপেক্ষা করেছে, তাই নেটওয়ার্ক এটি বাদ দিয়েছে। Kaspa এখনও আপনার ঠিকানায় আছে।";
+"It left your vault. K is finding out where it went." = "এটি আপনার ভল্ট থেকে বেরিয়ে গেছে। K খুঁজে দেখছে কোথায় গেছে।";
+"Chat Actions" = "চ্যাট অ্যাকশন";
+"Contact Actions" = "পরিচিতি অ্যাকশন";
+"Portfolio Actions" = "পোর্টফোলিও অ্যাকশন";
+"Choose which addresses show on this list." = "এই তালিকায় কোন ঠিকানাগুলো দেখাবে তা বেছে নিন।";
+"Post Actions" = "পোস্ট অ্যাকশন";
+"Saved Account %@" = "সংরক্ষিত অ্যাকাউন্ট %@";
+"On" = "চালু";
+"A group can't have more than 50 members." = "একটি গ্রুপে 50 জনের বেশি সদস্য থাকতে পারে না।";
+"This post has already gone out, so it can't be cancelled." = "এই পোস্টটি ইতিমধ্যে পাঠানো হয়ে গেছে, তাই এটি বাতিল করা যাবে না।";
+"This name has expired, so it can't be bought." = "এই নামের মেয়াদ শেষ হয়ে গেছে, তাই এটি কেনা যাবে না।";

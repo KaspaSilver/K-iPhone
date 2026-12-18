@@ -283,7 +283,8 @@ struct ImportWalletView: View {
                 // The search for this seed's wallet needs the words.
                 seedWords: slots.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
                     .filter { !$0.isEmpty },
-                importChoice: $importChoice
+                importChoice: $importChoice,
+                isWalletOnly: kind == .walletOnly
             ) { passphrase in
                 try await commitImport(passphrase: passphrase)
             }

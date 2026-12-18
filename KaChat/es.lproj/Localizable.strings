@@ -13,8 +13,8 @@
 "Add" = "Agregar";
 "Add Contact" = "Agregar contacto";
 "Added" = "Agregado";
-"Address" = "Direccion";
-"Address Actions" = "Acciones de direccion";
+"Address" = "Dirección";
+"Address Actions" = "Acciones de dirección";
 "Admin" = "Administrador";
 "All Nodes" = "Todos los nodos";
 "Anyone with your 12 or 24 words can access your account. Never share them with anyone." = "Cualquiera con tus 12 o 24 palabras puede acceder a tu cuenta. Nunca las compartas con nadie.";
@@ -29,7 +29,7 @@
 "Chat History" = "Historial de chat";
 "User Info" = "Info del usuario";
 "Chats" = "Chats";
-"Chatting Address" = "Direccion de chat";
+"Chatting Address" = "Dirección de chat";
 "Chess" = "Ajedrez";
 "Choose Avatar" = "Elige Avatar";
 "Choose Banner" = "Elija banner";
@@ -51,7 +51,7 @@
 "Contact has requested permission to communicate" = "El contacto ha solicitado permiso para comunicarse";
 "Contacts" = "Contactos";
 "Continue" = "Continuar";
-"Copy Address" = "Copiar direccion";
+"Copy Address" = "Copiar dirección";
 "Show QR" = "Mostrar QR";
 "Copy File Name" = "Copiar nombre del archivo";
 "Copy Link" = "Copiar enlace";
@@ -88,7 +88,7 @@
 "Fee" = "Tarifa";
 "Finish" = "Finalizar";
 "From" = "Desde";
-"Generate one below to start sending payments from a separate address than the one you chat from." = "Genera una abajo para empezar a enviar pagos desde una direccion distinta a la que usas para chatear.";
+"Generate one below to start sending payments from a separate address than the one you chat from." = "Genera una abajo para empezar a enviar pagos desde una dirección distinta a la que usas para chatear.";
 "Group Info" = "Informacion del grupo";
 "Hidden Users" = "Usuarios ocultos";
 "Hide User" = "Ocultar usuario";
@@ -1370,7 +1370,7 @@
 "Every %@ coin holds %@. Combining them into one coin gives the extra KAS back to this address as regular KAS, less the network fee. Your %@ stays the same." = "Cada moneda de %@ contiene %@. Al combinarlas en una sola, el KAS sobrante vuelve a esta dirección como KAS normal, menos la comisión de red. Tu %@ no cambia.";
 "Every %@ coin holds %@. It goes to the recipient with the %@, so the KAS isn't lost." = "Cada moneda %@ lleva %@. Ese KAS va al destinatario junto con el %@, así que no se pierde.";
 "Found %d addresses with %@." = "Se encontraron %d direcciones con %@.";
-"Generate New Address" = "Generar nueva direccion";
+"Generate New Address" = "Generar nueva dirección";
 "Goes With It" = "Va incluido";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "Llega a esta cuenta y se suma a tu total de gasto. Úsala para todo menos nombres .kachat.";
 "KAS Held With It" = "KAS incluido";
@@ -1381,7 +1381,7 @@
 "Manage %@ starts over with only your Chatting Address. Nothing is lost: bring any address back here, and its %@ still counts in your total." = "Gestionar %1$@ empieza de nuevo solo con tu dirección de chat. No se pierde nada: recupera cualquier dirección aquí, y su %2$@ sigue contando en tu total.";
 "Merges its coins into one and gives the extra KAS back." = "Une sus monedas en una y devuelve el KAS sobrante.";
 "More than your %@." = "Más que tu saldo de %@.";
-"Moves Kaspa from this address to your Chatting Address." = "Mueve Kaspa de esta dirección a tu Direccion de chat.";
+"Moves Kaspa from this address to your Chatting Address." = "Mueve Kaspa de esta dirección a tu Dirección de chat.";
 "No %@ Yet" = "Aún no tienes %@";
 "No %@ activity yet." = "Aún no hay actividad de %@.";
 "No addresses with %@ found." = "No se encontraron direcciones con %@.";
@@ -1396,7 +1396,7 @@
 "Received %@" = "Recibido: %@";
 "Removes it from this list. Re-enable it in %@ Address Visibility." = "La quita de esta lista. Vuelve a mostrarla en Visibilidad de direcciones %@.";
 "Send %@" = "Enviar %@";
-"Send to Chatting Address" = "Enviar a la Direccion de chat";
+"Send to Chatting Address" = "Enviar a la Dirección de chat";
 "Sends, receives and combines on this phone show here from now on." = "Los envíos, recepciones y combinaciones de este teléfono aparecerán aquí desde ahora.";
 "Swapped" = "Intercambiado";
 "Swipe up to Combine" = "Desliza hacia arriba para combinar";
@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Te espera un regalo de Kaspa. Crea una cuenta o inicia sesión para abrirlo.";
 "Kaspa Gifts" = "Regalos de Kaspa";
 "Receive Kaspa Gift" = "Recibir regalo de Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Escanéalo en K con Transacción > Recibir > Recibir regalo de Kaspa, o envía el enlace: también funciona sin K. Quien lo abra primero se queda con los Kaspa.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Escanéalo en K con Transacción > Recibir > Regalo de Kaspa, o envía el enlace: también funciona sin K. Quien lo abra primero se queda con los Kaspa.";
 "No Gifts Yet" = "Aún no hay regalos";
 "Give one with Send. It shows here until it's opened, or yours again." = "Haz uno con Enviar. Lo verás aquí, también cuando se abra o vuelva a ser tuyo.";
 "Waiting to Be Opened" = "Por abrir";
@@ -3836,7 +3836,7 @@
 "Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "No envíes kUSDT aquí: no se puede operar desde una dirección resistente a cuántica. Usa Recibir para una normal.";
 "Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "Cada moneda kUSDT lleva 1.5 KAS. Ese KAS viaja con el kUSDT cuando lo envías.";
 "Kaspa, and kUSDT on Kaspa, can be sent here." = "Se puede enviar aquí Kaspa, y kUSDT en Kaspa.";
-"Moves kUSDT from this address to your Chatting Address." = "Mueve kUSDT de esta dirección a tu Direccion de chat.";
+"Moves kUSDT from this address to your Chatting Address." = "Mueve kUSDT de esta dirección a tu Dirección de chat.";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Esa cantidad está repartida en más de 3 monedas kUSDT en esta dirección. Por ahora envía una cantidad menor.";
 "The Trestly API address in Connection Settings isn't a valid https address." = "La dirección de la API de Trestly en Configuración de conexión no es una dirección https válida.";
 "This address doesn't hold that much kUSDT." = "Esta dirección no tiene tanto kUSDT.";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "Mostrar frase de contraseña";
 "Hide passphrase" = "Ocultar frase de contraseña";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// o wss://";
-"Checking sender…" = "Comprobando el remitente…";
-"Sender not verified" = "Remitente no verificado";
 "Couldn't read the network's progress. Try again in a moment." = "No se pudo leer el avance de la red. Inténtalo de nuevo en un momento.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "Solo su parte pública, cifrada con las palabras de tu cuenta.";
 "%lld addresses" = "%lld direcciones";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Tu Kaspa guardado en la cadena para que tus palabras restauren tus bóvedas, y sus direcciones.";
-"How do you want to send it?" = "¿Cómo quieres enviarlo?";
-"Normal Send" = "Envío normal";
-"From one of your addresses to one place." = "Desde una de tus direcciones a un solo lugar.";
-"Multi Send" = "Envío múltiple";
-"From several of your addresses to one place, in one transaction." = "Desde varias de tus direcciones a un solo lugar, en una transacción.";
 "%lld picked" = "%lld elegidas";
 "This is more than the addresses you picked hold." = "Es más de lo que tienen las direcciones elegidas.";
 "The addresses you picked don't hold enough for this and its network fee." = "Las direcciones elegidas no tienen suficiente para esto y su comisión de red.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "Solo tus palabras pueden gastar desde ella. Tu dirección le paga una vez y ella paga cada moneda de la copia, así tu dirección no queda unida directamente a tu bóveda.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "No hay nada que entregar. K encuentra la bóveda solo con la dirección de confianza, en la red Kaspa, y allí se puede reclamar.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "No necesitan nada de ti: K encuentra la bóveda solo con esta dirección. Cualquiera que conozca la dirección puede ver lo que contiene la bóveda y cuándo termina.";
-"Vault Options" = "Opciones de bóveda";
+"Vault Actions" = "Acciones de bóveda";
 "How Timed Vaults Work" = "Cómo funcionan las bóvedas temporizadas";
 "Checked In" = "Confirmado";
 "Claimed" = "Reclamada";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Con Kaspa";
 "All Addresses" = "Todas las direcciones";
 "Vault Addresses" = "Direcciones de la bóveda";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "Tus otras direcciones";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K encontró una copia de seguridad de bóveda que nunca se terminó. Su Kaspa está volviendo a ti.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K encontró una copia de seguridad de bóveda sin terminar, pagada hace poco. Si no la estás creando en otro teléfono, vuelve a buscar en media hora y su Kaspa volverá.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ van a %2$@ y después no se puede cancelar. No se inició en este teléfono.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ fueron a %2$@. No se inició en este teléfono.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "Te dejaron %@ y ya puedes reclamarlos en Cartera > Covenants > Bóvedas de herencia.";
+"A send left your vault" = "Un envío salió de tu bóveda";
+"An Inheritance Is Ready" = "Una herencia está lista";
+"Its wait is over, so it can leave at any moment." = "Su espera terminó, así que puede salir en cualquier momento.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K encontró una copia de seguridad de bóveda sin terminar, pagada hace poco. Si no la estás creando en otro teléfono, vuelve a buscar mañana y su Kaspa volverá.";
+"None of your addresses hold Kaspa." = "Ninguna de tus direcciones tiene Kaspa.";
+"Not Sent Yet" = "Aún no se envió";
+"Not started on this phone" = "No se inició en este teléfono";
+"Send It" = "Enviar";
+"Send This Now?" = "¿Enviar esto ahora?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "No se pudieron comprobar algunas direcciones, así que puede faltar aquí alguna con Kaspa.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "La red está ocupada y tu pago aún no ha entrado. No se ha perdido: inténtalo de nuevo y K seguirá esperándolo, sin que pagues nada más.";
+"The network is busy. K is waiting for it, so keep this screen open." = "La red está ocupada. K está esperando, así que deja esta pantalla abierta.";
+"The network isn't done counting its wait yet. Try again in a minute." = "La red todavía no ha terminado de contar su espera. Inténtalo de nuevo en un minuto.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "Esta dirección pertenece a una bóveda que eliminaste. El Kaspa enviado ahí no se puede volver a encontrar.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "Esto no se inició en este teléfono. Si no fuiste tú, cancélalo ahora.";
+"Your payment, already on its way" = "Tu pago, ya en camino";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "Un pago anterior de esta dirección sigue esperando a la red, así que todavía no puede volver a pagar. Inténtalo más tarde o paga desde otra dirección.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "La red está ocupada ahora mismo, así que la comisión es más alta de lo normal. Puedes esperar a un momento más tranquilo y pagar mucho menos.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "La copia de seguridad de esta bóveda todavía va de camino a la red. Recibir se abre solo en cuanto llegue.";
+"Add one below to receive and send from another address." = "Añade una abajo para recibir y enviar desde otra dirección.";
+"Your Inheritance Vault Was Claimed" = "Tu bóveda de herencia fue reclamada";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ fueron a su dirección de confianza porque el plazo pasó sin ninguna confirmación.";
+"Your Payment Went Through" = "Tu pago se completó";
+"%1$@ to %2$@" = "%1$@ a %2$@";
+"Your Payment Is Still Waiting" = "Tu pago sigue esperando";
+"Tap to raise its fee." = "Toca para subir su comisión.";
+"It just went through, so its fee stays as it was." = "Acaba de completarse, así que su comisión queda como estaba.";
+"The network needs a higher fee than that to take it instead." = "La red necesita una comisión mayor para aceptarlo en su lugar.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "Algo que enviaste después usa lo que sobró de este pago, así que ya no se puede subir su comisión.";
+"There isn't enough left on this address to raise the fee that much." = "No queda suficiente en esta dirección para subir tanto la comisión.";
+"This payment isn't waiting any more." = "Este pago ya no está esperando.";
+"The network is busy, so this payment is still waiting to get into a block." = "La red está ocupada, así que este pago sigue esperando para entrar en un bloque.";
+"At its fee that could take about %@." = "Con su comisión podría tardar alrededor de %@.";
+"It pays %@ now. Pick a higher fee." = "Ahora paga %@. Elige una comisión mayor.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "No sobró nada de este pago, así que la comisión extra sale del importe.";
+"Still Waiting" = "Sigue esperando";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "Sube su comisión para enviarlo antes, o déjalo y se completará cuando la red esté más tranquila. Solo se puede pagar una vez.";
+"Raise the Fee" = "Subir la comisión";
+"Leave It" = "Dejarlo así";
+"This payment is still waiting. A higher fee sends it sooner." = "Este pago sigue esperando. Con una comisión mayor llega antes.";
+"Your Payment Didn't Go Through" = "Tu pago no se completó";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "Esperó demasiado, así que la red lo descartó. El Kaspa sigue en tu dirección.";
+"It left your vault. K is finding out where it went." = "Salió de tu bóveda. K está averiguando adónde fue.";
+"Chat Actions" = "Acciones de chat";
+"Contact Actions" = "Acciones de contactos";
+"Portfolio Actions" = "Acciones del portafolio";
+"Choose which addresses show on this list." = "Elige qué direcciones aparecen en esta lista.";
+"Post Actions" = "Acciones de publicaciones";
+"Saved Account %@" = "Cuenta guardada %@";
+"On" = "Activado";
+"A group can't have more than 50 members." = "Un grupo no puede tener más de 50 miembros.";
+"This post has already gone out, so it can't be cancelled." = "Esta publicación ya se envió, así que no se puede cancelar.";
+"This name has expired, so it can't be bought." = "Este nombre ha vencido, así que no se puede comprar.";

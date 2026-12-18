@@ -695,14 +695,6 @@ final class PublicChatService: ObservableObject {
             // re-rendered an open room on every sweep for nothing.
             if !indexerFetchedChannels.contains(channel) { indexerFetchedChannels.insert(channel) }
             let hidden = store.hiddenSenderAddresses(forChannel: channel)
-            var editsChanged = false
-            for row in page.messages where !hidden.contains(row.senderAddress) {
-                guard let edit = MessageEditCodec.parse(row.content) else { continue }
-                if applyIncomingEdit(edit, channel: channel, senderAddress: row.senderAddress, editTxId: row.txId, blockTime: row.blockTime) {
-                    editsChanged = true
-                }
-            }
-            if editsChanged { loadEdits(for: channel) }
             await applyIncomingDeletes(page.messages.compactMap { row in
                 MessageDeleteCodec.parse(row.content).map { (target: $0.targetTxId, sender: row.senderAddress) }
             }, channel: channel)
@@ -715,6 +707,19 @@ final class PublicChatService: ObservableObject {
             let fresh = rows.filter { !known.contains($0.id.lowercased()) }
             let firstPass = !sweptChannels.contains(channel)
             sweptChannels.insert(channel)
+            // The page's messages before its edits (audit 2026-12-17-2, as `mergeIndexerRows`): an
+            // edit to a message on this same page missed it when the edits went first.
+            var inserted: Set<String> = []
+            if !fresh.isEmpty { inserted = await insertRoomMessages(fresh) }
+            guard isCurrentWallet(generation) else { return true }
+            var editsChanged = false
+            for row in page.messages where !hidden.contains(row.senderAddress) {
+                guard let edit = MessageEditCodec.parse(row.content) else { continue }
+                if applyIncomingEdit(edit, channel: channel, senderAddress: row.senderAddress, editTxId: row.txId, blockTime: row.blockTime) {
+                    editsChanged = true
+                }
+            }
+            if editsChanged { loadEdits(for: channel) }
             var changed = false
             if Self.serviceChannels.contains(channel) {
                 // Our own arena rows take the chain's block time - see processPublicChatHits.
@@ -729,7 +734,7 @@ final class PublicChatService: ObservableObject {
                     let key = "\(row.id)@\(row.blockTime)"
                     guard onOwnClock || !wasApplied(key, channel: channel) else { continue }
                     if store.updateBlockTime(id: row.id, blockTime: row.blockTime) { changed = true }
-                    // Only a row the store already held: a fresh one is inserted below with this
+                    // Only a row the store already held: a fresh one was inserted above with this
                     // time, and is marked on the next poll once it is surely there.
                     if store.isReady, known.contains(row.id.lowercased()) {
                         markApplied(key, channel: channel)
@@ -739,12 +744,6 @@ final class PublicChatService: ObservableObject {
             }
             // Awaited, not a deferred reload: the arena picks a room right after this returns
             // (`ChessTournamentService.joinPublicRoom`) and must read the rows just merged.
-            guard !fresh.isEmpty else {
-                if changed { await reloadMessagesNow(for: channel) }
-                return true
-            }
-            let inserted = await insertRoomMessages(fresh)
-            guard isCurrentWallet(generation) else { return true }
             guard !inserted.isEmpty else {
                 if changed { await reloadMessagesNow(for: channel) }
                 return true
@@ -3182,7 +3181,8 @@ final class PublicChatService: ObservableObject {
             // only the REST API answered: nothing is known, the send goes on (audit 2026-12-08-6 L10)
             let read = try await NodePoolService.shared.getUtxosByAddressesSourced([walletAddress])
             if read.fromRest { return }
-            utxos = read.utxos
+            // mining rewards old enough count, as the room's text sends (audit 2026-12-17-2)
+            utxos = await chatService.ripened(read.utxos)
         } catch {
             AppLog.log("[PublicChatService] Voice note balance precheck unavailable, continuing send: %@", error.localizedDescription)
             return
@@ -3655,7 +3655,7 @@ final class PublicChatService: ObservableObject {
         // same in-flight UTXO chaining 1:1 messages use, so sending several public chats back-to-
         // back doesn't try to double-spend the same not-yet-confirmed UTXO.
         // the REST API alone, empty or not: "No Kaspa node answered", never "not enough KAS" (audit 2026-12-08-5 L9)
-        let freshUtxos = try await chatService.nodeAnsweredUtxos([walletAddress])
+        let freshUtxos = await chatService.ripened(try await chatService.nodeAnsweredUtxos([walletAddress]))
         let candidateUtxos = chatService.prepareMessageUtxos(confirmed: freshUtxos)
         guard !candidateUtxos.isEmpty else {
             // No coin that waiting frees up (one being mined, or spent by a send in flight): a
@@ -3688,7 +3688,7 @@ final class PublicChatService: ObservableObject {
             // confirmed-only input set (mirrors the 1:1 path's confirmed-only fallback) before
             // giving up, instead of surfacing raw node text (see friendlySendErrorMessage).
             guard chatService.shouldRetrySendError(error) else { throw error }
-            let refetched = try await NodePoolService.shared.getUtxosByAddresses([walletAddress])
+            let refetched = await chatService.ripened(try await NodePoolService.shared.getUtxosByAddresses([walletAddress]))
             let confirmedOnly = chatService.prepareMessageUtxos(confirmed: refetched)
                 .filter { $0.blockDaaScore > 0 }
             guard !confirmedOnly.isEmpty else { throw error }

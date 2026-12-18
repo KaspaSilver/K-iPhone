@@ -132,12 +132,31 @@ final class KusdtStoreRelay: NSObject, WKScriptMessageHandlerWithReply {
         return dir.appendingPathComponent("kusdt-wallet-store.json")
     }
 
+    /// The file is there but couldn't be read or decoded this run (before the first unlock, or damaged): nothing is
+    /// written over it for the rest of the session (audit 2026-12-17-2: an empty copy was cached and the next write
+    /// wiped it). A later read that works lifts it.
+    private static var writesRefused = false
+
     private static func loadStore() -> [String: String] {
         if let cache { return cache }
         var stored: [String: String] = [:]
-        if let url = fileURL, let data = try? Data(contentsOf: url),
-           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
-            stored = decoded
+        if let url = fileURL, FileManager.default.fileExists(atPath: url.path) {
+            let raw = try? Data(contentsOf: url)
+            if let bytes = raw, let decoded = try? JSONDecoder().decode([String: String].self, from: bytes) {
+                stored = decoded
+                writesRefused = false
+            } else if raw != nil {
+                // read but damaged: copied aside, then started fresh, as `SavedList` does for lists. Refusing every write for
+                // good would have lost everything Trestly keeps from then on (audit 2026-12-17-2).
+                SavedList.setAside(fileAt: url)
+                AppLog.log("[kUSDT] the wallet store couldn't be decoded: kept aside, starting fresh")
+                writesRefused = false
+            } else {
+                // not read at all (the phone not yet unlocked): read again next time; nothing cached, nothing written
+                if !writesRefused { AppLog.log("[kUSDT] the wallet store couldn't be read: no writes to it until it can be") }
+                writesRefused = true
+                return [:]
+            }
         }
         // the first builds kept it in UserDefaults: moved over once
         if let legacy = UserDefaults.standard.dictionary(forKey: legacyDefaultsKey) as? [String: String] {
@@ -149,10 +168,17 @@ final class KusdtStoreRelay: NSObject, WKScriptMessageHandlerWithReply {
         return stored
     }
 
-    private static func save(_ values: [String: String]) {
+    /// False when nothing was written: the saved file couldn't be read this session (`writesRefused`).
+    @discardableResult
+    private static func save(_ values: [String: String]) -> Bool {
+        guard !writesRefused else {
+            AppLog.log("[kUSDT] the wallet store wasn't written: its file couldn't be read this session")
+            return false
+        }
         cache = values
-        guard let url = fileURL, let data = try? JSONEncoder().encode(values) else { return }
+        guard let url = fileURL, let data = try? JSONEncoder().encode(values) else { return true }
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return true
     }
 
     /// Drops what Trestly's code kept for one owner key: entries named after it, and records in
@@ -203,12 +229,12 @@ final class KusdtStoreRelay: NSObject, WKScriptMessageHandlerWithReply {
             guard all.reduce(0, { $0 + $1.key.utf8.count + $1.value.utf8.count }) <= Self.maxTotalBytes else {
                 return (["error": "store full"], nil)
             }
-            Self.save(all)
+            guard Self.save(all) else { return (["error": "store unavailable"], nil) }
             return (["value": [:]], nil)
         case "remove":
             var all = Self.loadStore()
             for key in ((body["keys"] as? [String]) ?? []) where key.hasPrefix("kusdt.") { all[key] = nil }
-            Self.save(all)
+            guard Self.save(all) else { return (["error": "store unavailable"], nil) }
             return (["value": [:]], nil)
         default:
             return (["error": "bad op"], nil)

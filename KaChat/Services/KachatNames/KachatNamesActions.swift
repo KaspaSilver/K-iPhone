@@ -695,8 +695,8 @@ final class KachatNamesActions: ObservableObject {
     /// covenant.
     @discardableResult
     func combineCoins(_ s: Signer) async throws -> String {
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([s.address])
-        // Not a coin a send still in flight spent, nor a mining reward that may not be mature.
+        let utxos = await ChatService.shared.ripened(try await NodePoolService.shared.getUtxosByAddresses([s.address]))
+        // Not a coin a send still in flight spent, nor a mining reward that isn't mature.
         let plain = Array(ChatService.shared.unreservedUtxos(utxos)
             .filter { $0.isPlainSpendable && $0.blockDaaScore > 0 && !$0.isCoinbase }
             .sorted { $0.amount > $1.amount }
@@ -762,6 +762,11 @@ final class KachatNamesActions: ObservableObject {
             plan = try b.list(env: env, wallet: wallet, name: try await liveName(n, m), price: price)
         case .buy(let n):
             try Self.validateKey(env.me, AppLocalization.string("Your key"))
+            // An expired listing can be reclaimed by anyone soon: the buyer would pay for nothing
+            // (audit 2026-12-17-2), as `.offer` and `.accept` refuse.
+            guard n.status(graceMs: m.params.graceMs) == .active else {
+                throw KachatNames.Failure(forPeople: AppLocalization.string("This name has expired, so it can't be bought."))
+            }
             plan = try b.buy(env: env, wallet: wallet, name: try await liveName(n, m))
         case .offer(let target, let amount, let refundAfter):
             try Self.validateKey(env.me, AppLocalization.string("Your key"))

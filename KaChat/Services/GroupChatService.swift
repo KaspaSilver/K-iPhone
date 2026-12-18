@@ -266,13 +266,28 @@ final class GroupChatService: ObservableObject {
             // before the messages that follow them, or those are rejected for "no root" and a new
             // member's lane isn't read at all. Control rows are read from the same `since` every
             // pass and dedupe on ingest, so they never move the cursor.
+            // Paged as the messages are (audit 2026-12-17-2): a full page means more may be waiting
+            // past it. Still full after the last page, the pass doesn't count as complete, so the
+            // sweep's catch-up reads the rest.
+            var controlIncomplete = false
             if includeControl {
                 let senders = Array(Set(groups.map(\.adminAddress).filter { !$0.isEmpty }))
-                if !senders.isEmpty,
-                   let response = try await KasiaAPIClient.shared.getGroupControlSince(senders: senders, recipient: wallet.publicAddress, sinceBlockTime: since, limit: 200) {
-                    for msg in response.controls {
-                        guard let payloadString = Self.reconstructPayloadString(prefix: Self.gctlPrefix, messagePayloadHex: msg.messagePayload) else { continue }
-                        handleIncomingControlMessage(payloadString, senderAddress: msg.sender, blockTime: msg.blockTime)
+                if !senders.isEmpty {
+                    var controlPage = since
+                    for pageIndex in 0..<10 {
+                        guard let response = try await KasiaAPIClient.shared.getGroupControlSince(senders: senders, recipient: wallet.publicAddress, sinceBlockTime: controlPage, limit: 200) else { break }
+                        guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress, !Task.isCancelled else { return false }
+                        for msg in response.controls {
+                            guard let payloadString = Self.reconstructPayloadString(prefix: Self.gctlPrefix, messagePayloadHex: msg.messagePayload) else { continue }
+                            handleIncomingControlMessage(payloadString, senderAddress: msg.sender, blockTime: msg.blockTime)
+                        }
+                        guard response.controls.count >= 200 else { break }
+                        let latest = response.latestBlockTime ?? response.controls.map(\.blockTime).max() ?? controlPage
+                        guard latest > controlPage, pageIndex < 9 else {
+                            controlIncomplete = true
+                            break
+                        }
+                        controlPage = latest
                     }
                 }
                 guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return false }
@@ -308,6 +323,8 @@ final class GroupChatService: ObservableObject {
                         stopLivePolling()
                         return false
                     }
+                    // The account may have changed during the read (audit 2026-12-17-2).
+                    guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress, !Task.isCancelled else { return false }
                     if !indexerLiveDeliveryAvailable {
                         AppLog.log("%@", "[GroupChatService] Indexer serves group 'since' reads; live delivery moves off the block stream")
                         indexerLiveDeliveryAvailable = true
@@ -349,7 +366,7 @@ final class GroupChatService: ObservableObject {
                 AppLog.log("[GroupChatService] Live pass held its cursor for rows it couldn't read yet")
             }
             self[keyPath: cursor] = next
-            return oldestRejected == nil
+            return oldestRejected == nil && !controlIncomplete
         } catch {
             collectingLiveRejections = false
             liveRejectionOldest = nil
@@ -485,6 +502,8 @@ final class GroupChatService: ObservableObject {
     // Admin-set group photos (groupId -> hex of a compressed JPEG), distributed via gctl_photo and
     // persisted per wallet in UserDefaults (avoids a Core Data migration; photos aren't secret).
     @Published private(set) var groupPhotos: [String: String] = [:]
+    /// 300 KB of photo as hex.
+    private static let maxStoredGroupPhotoHexChars = 600_000
     private var groupPhotosDefaultsKey: String? {
         guard let addr = WalletManager.shared.currentWallet?.publicAddress else { return nil }
         return "kachat_group_photos_\(addr)"
@@ -500,6 +519,12 @@ final class GroupChatService: ObservableObject {
     }
     /// Local-only photo update (also used when a gctl_photo arrives). hex == nil clears it.
     func setLocalGroupPhoto(_ groupId: String, hex: String?) {
+        // Kept as hex in UserDefaults (4 MB for the app): a photo over 300 KB isn't stored
+        // (audit 2026-12-17-2). On-chain group photos are far smaller.
+        if let hex, hex.utf8.count > Self.maxStoredGroupPhotoHexChars {
+            AppLog.log("[GroupChatService] Group photo of %d bytes not stored: over the 300 KB cap", hex.utf8.count / 2)
+            return
+        }
         if let hex, !hex.isEmpty { groupPhotos[groupId] = hex } else { groupPhotos.removeValue(forKey: groupId) }
         persistGroupPhotos()
     }
@@ -1606,10 +1631,18 @@ final class GroupChatService: ObservableObject {
                 throw KasiaError.invalidAddress
             }
             if !roster.contains(where: { $0.address == contact.address }) {
+                // Creation's cap holds for adds too (audit 2026-12-17-2): a member's phone refuses a
+                // roster over `maxPendingInviteMembers`.
+                guard roster.filter({ !$0.isAdmin }).count < Self.maxGroupMembers else {
+                    throw KasiaError.networkError(AppLocalization.string("A group can't have more than 50 members."))
+                }
                 roster.append(GroupMember(address: contact.address, xOnlyPubKeyHex: xOnlyPub.hexString, isAdmin: false, displayName: contact.alias))
             }
         }
     }
+
+    /// The most members besides the admin, as at creation (`AddContactView.maxGroupMembers`).
+    static let maxGroupMembers = 50
 
     /// Removes a member and rotates the epoch so the removed member can no longer decrypt
     /// future messages (the new root is only distributed to remaining members).
@@ -2733,7 +2766,7 @@ final class GroupChatService: ObservableObject {
             totalFee = chatService.addSompiSafely(totalFee, FeeSpeed.scaled(fee, feeScale))
         }
         // a node's answer: an empty REST one is "No Kaspa node answered", never "add KAS" (audit 2026-12-08-6 L10)
-        let utxos = try await chatService.nodeAnsweredUtxos([wallet.publicAddress])
+        let utxos = await chatService.ripened(try await chatService.nodeAnsweredUtxos([wallet.publicAddress]))
         let available = chatService.prepareMessageUtxos(confirmed: utxos)
             .reduce(UInt64(0)) { chatService.addSompiSafely($0, $1.amount) }
         guard available > 0 else {
@@ -3017,7 +3050,7 @@ final class GroupChatService: ObservableObject {
         }
         let chatService = ChatService.shared
         // the REST API alone, empty or not: "No Kaspa node answered", never "not enough KAS" (audit 2026-12-08-5 L9)
-        let freshUtxos = try await chatService.nodeAnsweredUtxos([address])
+        let freshUtxos = await chatService.ripened(try await chatService.nodeAnsweredUtxos([address]))
         let candidateUtxos = chatService.prepareMessageUtxos(confirmed: freshUtxos)
         guard !candidateUtxos.isEmpty else {
             throw chatService.noSpendableError(freshUtxos)
@@ -4388,6 +4421,11 @@ final class GroupChatService: ObservableObject {
 
     // MARK: - Catch-up Sync
 
+    /// The catch-up pass running now and the account it's for (audit 2026-12-17-2).
+    private var catchUpSyncRun: (account: String, token: UUID)?
+    /// A catch-up was asked for while one ran: it goes once more.
+    private var catchUpSyncAgain = false
+
     /// Fetches missed `gcomm`/`gctl` history from the indexer, so a device that wasn't actively
     /// block-scanning while away (backgrounded, killed, or just closed) still catches up. Runs
     /// three kinds of sync object, each with its own persisted opaque cursor (see
@@ -4401,6 +4439,28 @@ final class GroupChatService: ObservableObject {
     ///    without needing to already know the admin. This replaced the indexer's old
     ///    fan-out-to-every-device push fallback for that same case.
     func performCatchUpSync() async {
+        guard hasActiveWallet else { return }
+        guard let wallet = WalletManager.shared.currentWallet else { return }
+        // One pass per account at a time (audit 2026-12-17-2): foreground, pull to refresh, the
+        // sweep and push all start one, and two at once sent the self root and tombstones twice,
+        // each a fee. A call while one runs asks it to go once more when it's done (a group just
+        // joined is read then); a pass for an account left since doesn't hold the new one's back.
+        if catchUpSyncRun?.account == wallet.publicAddress {
+            catchUpSyncAgain = true
+            return
+        }
+        let runToken = UUID()
+        catchUpSyncRun = (wallet.publicAddress, runToken)
+        defer { if catchUpSyncRun?.token == runToken { catchUpSyncRun = nil } }
+        repeat {
+            catchUpSyncAgain = false
+            await runCatchUpSync()
+        } while catchUpSyncAgain
+            && catchUpSyncRun?.token == runToken
+            && WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress
+    }
+
+    private func runCatchUpSync() async {
         guard hasActiveWallet else { return }
         guard let wallet = WalletManager.shared.currentWallet else { return }
 

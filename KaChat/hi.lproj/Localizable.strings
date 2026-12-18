@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "एक Kaspa उपहार आपका इंतज़ार कर रहा है। इसे खोलने के लिए खाता बनाएँ या साइन इन करें।";
 "Kaspa Gifts" = "Kaspa उपहार";
 "Receive Kaspa Gift" = "Kaspa उपहार पाएँ";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K में लेनदेन > प्राप्त करें > Kaspa उपहार पाएँ से इसे स्कैन करें, या लिंक भेजें: यह K के बिना भी चलता है। जो पहले खोलेगा उसे Kaspa मिलेगा।";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K में लेनदेन > प्राप्त करें > Kaspa उपहार से इसे स्कैन करें, या लिंक भेजें: यह K के बिना भी चलता है। जो पहले खोलेगा उसे Kaspa मिलेगा।";
 "No Gifts Yet" = "अभी कोई उपहार नहीं";
 "Give one with Send. It shows here until it's opened, or yours again." = "भेजें से एक दें। खुलने या फिर आपका होने के बाद भी यह यहाँ दिखता है।";
 "Waiting to Be Opened" = "खुलने के इंतज़ार में";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "पासफ़्रेज़ दिखाएं";
 "Hide passphrase" = "पासफ़्रेज़ छिपाएं";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// या wss://";
-"Checking sender…" = "प्रेषक की जाँच हो रही है…";
-"Sender not verified" = "प्रेषक सत्यापित नहीं";
 "Couldn't read the network's progress. Try again in a moment." = "नेटवर्क की प्रगति पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश करें।";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "केवल उनका सार्वजनिक भाग, आपके खाते के शब्दों से उलझाया हुआ।";
 "%lld addresses" = "%lld पते";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "चेन पर रखा आपका Kaspa, ताकि आपके शब्द तिजोरियाँ वापस लाएँ, और उसके पते।";
-"How do you want to send it?" = "आप इसे कैसे भेजना चाहते हैं?";
-"Normal Send" = "सामान्य भेजें";
-"From one of your addresses to one place." = "आपके एक पते से एक जगह।";
-"Multi Send" = "मल्टी भेजें";
-"From several of your addresses to one place, in one transaction." = "आपके कई पतों से एक जगह, एक ही लेनदेन में।";
 "%lld picked" = "%lld चुने गए";
 "This is more than the addresses you picked hold." = "यह आपके चुने पतों में मौजूद राशि से ज़्यादा है।";
 "The addresses you picked don't hold enough for this and its network fee." = "आपके चुने पतों में इस राशि और इसके नेटवर्क शुल्क के लिए काफ़ी नहीं है।";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "सिर्फ़ आपके शब्द इससे खर्च कर सकते हैं। आपका पता इसे एक बार भुगतान करता है और यह हर बैकअप सिक्के का, इसलिए आपका पता सीधे तिजोरी से नहीं जुड़ता।";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "कुछ सौंपना नहीं है। K सिर्फ़ भरोसेमंद पते से Kaspa नेटवर्क पर तिजोरी ढूँढ लेता है, और वहीं उस पर दावा किया जा सकता है।";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "उन्हें आपसे कुछ नहीं चाहिए: K सिर्फ़ इस पते से तिजोरी ढूँढ लेता है। जिसे यह पता मालूम हो, वह देख सकता है कि तिजोरी में कितना है और वह कब समाप्त होगी।";
-"Vault Options" = "तिजोरी के विकल्प";
+"Vault Actions" = "तिजोरी के काम";
 "How Timed Vaults Work" = "समयबद्ध तिजोरियाँ कैसे काम करती हैं";
 "Checked In" = "हाज़िरी लगी";
 "Claimed" = "ले लिया गया";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Kaspa वाले";
 "All Addresses" = "सभी पते";
 "Vault Addresses" = "तिजोरी के पते";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "आपके अन्य पते";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K को तिजोरी का एक बैकअप मिला जो कभी पूरा नहीं हुआ। उसका Kaspa आपके पास वापस आ रहा है।";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K को तिजोरी का एक अधूरा बैकअप मिला, जिसका भुगतान कुछ देर पहले हुआ था। अगर आप उसे किसी दूसरे फ़ोन पर नहीं बना रहे हैं, तो आधे घंटे में फिर से खोजें और उसका Kaspa वापस आ जाएगा।";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@, %2$@ को जाएगा और उसके बाद रद्द नहीं हो सकता। यह इस फ़ोन पर शुरू नहीं हुआ।";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@, %2$@ को चला गया। यह इस फ़ोन पर शुरू नहीं हुआ।";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "%@ आपके लिए छोड़ा गया है और अब लिया जा सकता है: वॉलेट > Covenants > विरासत तिजोरियाँ।";
+"A send left your vault" = "आपकी तिजोरी से एक भुगतान निकल गया";
+"An Inheritance Is Ready" = "एक विरासत तैयार है";
+"Its wait is over, so it can leave at any moment." = "इसका इंतज़ार पूरा हो गया है, इसलिए यह कभी भी जा सकता है।";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K को तिजोरी का एक अधूरा बैकअप मिला, जिसका भुगतान कुछ देर पहले हुआ था। अगर आप उसे किसी दूसरे फ़ोन पर नहीं बना रहे हैं, तो कल फिर से खोजें और उसका Kaspa वापस आ जाएगा।";
+"None of your addresses hold Kaspa." = "आपके किसी भी पते पर Kaspa नहीं है।";
+"Not Sent Yet" = "अभी नहीं भेजा गया";
+"Not started on this phone" = "इस फ़ोन पर शुरू नहीं हुआ";
+"Send It" = "भेजें";
+"Send This Now?" = "अभी भेजें?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "कुछ पतों की जाँच नहीं हो सकी, इसलिए Kaspa वाला कोई पता यहाँ छूट सकता है।";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "नेटवर्क व्यस्त है और आपका भुगतान अभी नहीं पहुँचा। वह खोया नहीं है: फिर से कोशिश करें, K उसका इंतज़ार करता रहेगा और आपको और कुछ नहीं देना होगा।";
+"The network is busy. K is waiting for it, so keep this screen open." = "नेटवर्क व्यस्त है। K इंतज़ार कर रहा है, इसलिए यह स्क्रीन खुली रखें।";
+"The network isn't done counting its wait yet. Try again in a minute." = "नेटवर्क ने अभी इसका इंतज़ार पूरा नहीं गिना है। एक मिनट में फिर से कोशिश करें।";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "यह पता उस तिजोरी का है जिसे आपने हटा दिया। वहाँ भेजा गया Kaspa फिर नहीं मिल सकता।";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "यह इस फ़ोन पर शुरू नहीं हुआ। अगर आपने नहीं किया, तो अभी रद्द करें।";
+"Your payment, already on its way" = "आपका भुगतान, पहले से रास्ते में";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "इस पते का पिछला भुगतान अभी नेटवर्क का इंतज़ार कर रहा है, इसलिए यह अभी फिर से भुगतान नहीं कर सकता। बाद में फिर कोशिश करें या किसी दूसरे पते से भुगतान करें।";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "नेटवर्क अभी व्यस्त है, इसलिए शुल्क सामान्य से ज़्यादा है। आप शांत समय का इंतज़ार करके बहुत कम चुका सकते हैं।";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "इस तिजोरी का बैकअप अभी नेटवर्क के रास्ते में है। पहुँचते ही प्राप्त करें स्क्रीन अपने आप खुल जाएगी।";
+"Add one below to receive and send from another address." = "किसी दूसरे पते से पाने और भेजने के लिए नीचे एक जोड़ें।";
+"Your Inheritance Vault Was Claimed" = "आपकी विरासत तिजोरी का दावा कर लिया गया";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ उसके भरोसेमंद पते पर चला गया, क्योंकि हाज़िरी लगाए बिना उसकी समय-सीमा निकल गई।";
+"Your Payment Went Through" = "आपका भुगतान पूरा हो गया";
+"%1$@ to %2$@" = "%1$@ → %2$@";
+"Your Payment Is Still Waiting" = "आपका भुगतान अभी भी प्रतीक्षा में है";
+"Tap to raise its fee." = "शुल्क बढ़ाने के लिए टैप करें।";
+"It just went through, so its fee stays as it was." = "यह अभी-अभी पूरा हुआ, इसलिए इसका शुल्क वैसा ही रहेगा।";
+"The network needs a higher fee than that to take it instead." = "इसकी जगह लेने के लिए नेटवर्क को इससे ज़्यादा शुल्क चाहिए।";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "इसके बाद आपने जो भेजा, वह इसकी बची राशि का उपयोग करता है, इसलिए इसका शुल्क अब नहीं बढ़ाया जा सकता।";
+"There isn't enough left on this address to raise the fee that much." = "इस पते पर शुल्क इतना बढ़ाने के लिए पर्याप्त राशि नहीं बची है।";
+"This payment isn't waiting any more." = "यह भुगतान अब प्रतीक्षा में नहीं है।";
+"The network is busy, so this payment is still waiting to get into a block." = "नेटवर्क व्यस्त है, इसलिए यह भुगतान अभी भी ब्लॉक में जाने की प्रतीक्षा कर रहा है।";
+"At its fee that could take about %@." = "इस शुल्क पर लगभग %@ लग सकते हैं।";
+"It pays %@ now. Pick a higher fee." = "अभी यह %@ दे रहा है। ज़्यादा शुल्क चुनें।";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "इस भुगतान से कुछ नहीं बचा, इसलिए अतिरिक्त शुल्क राशि में से लिया जाएगा।";
+"Still Waiting" = "अभी भी प्रतीक्षा में";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "जल्दी भेजने के लिए इसका शुल्क बढ़ाएँ, या ऐसे ही छोड़ दें और नेटवर्क खाली होने पर यह पूरा हो जाएगा। इसका भुगतान केवल एक बार हो सकता है।";
+"Raise the Fee" = "शुल्क बढ़ाएँ";
+"Leave It" = "ऐसे ही छोड़ें";
+"This payment is still waiting. A higher fee sends it sooner." = "यह भुगतान अभी भी प्रतीक्षा में है। ज़्यादा शुल्क से यह जल्दी जाएगा।";
+"Your Payment Didn't Go Through" = "आपका भुगतान पूरा नहीं हुआ";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "इसने बहुत देर प्रतीक्षा की, इसलिए नेटवर्क ने इसे हटा दिया। Kaspa अभी भी आपके पते पर है।";
+"It left your vault. K is finding out where it went." = "यह आपकी तिजोरी से निकल गया। K पता लगा रहा है कि यह कहाँ गया।";
+"Chat Actions" = "चैट कार्रवाइयाँ";
+"Contact Actions" = "संपर्क कार्रवाइयाँ";
+"Portfolio Actions" = "पोर्टफ़ोलियो कार्रवाइयाँ";
+"Choose which addresses show on this list." = "चुनें कि इस सूची में कौन-से पते दिखें।";
+"Post Actions" = "पोस्ट कार्रवाइयाँ";
+"Saved Account %@" = "सहेजा गया खाता %@";
+"On" = "चालू";
+"A group can't have more than 50 members." = "किसी ग्रुप में 50 से ज़्यादा सदस्य नहीं हो सकते।";
+"This post has already gone out, so it can't be cancelled." = "यह पोस्ट पहले ही भेजी जा चुकी है, इसलिए इसे रद्द नहीं किया जा सकता।";
+"This name has expired, so it can't be bought." = "इस नाम की अवधि समाप्त हो चुकी है, इसलिए इसे खरीदा नहीं जा सकता।";

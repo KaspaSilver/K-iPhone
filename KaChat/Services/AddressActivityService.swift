@@ -22,7 +22,8 @@ enum AddressActivityService {
     static let batchSize = 250
     static let concurrency = 2
     /// A stalled request must not hold a scan open indefinitely - the caller has a fallback.
-    static let timeout: TimeInterval = 20
+    /// Testnet's server takes 13 to 27 seconds over 100 different addresses, mainnet's about 1 (measured 2026-12-17).
+    static var timeout: TimeInterval { AppSettings.activeNetwork == .mainnet ? 20 : 45 }
 
     /// The subset of `addresses` the chain has ever seen, mapped to the block time of their last
     /// transaction (0 when the server reports activity without a timestamp).

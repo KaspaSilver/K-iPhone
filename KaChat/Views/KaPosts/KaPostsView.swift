@@ -989,7 +989,7 @@ struct KaPostsView: View {
                 }
             }
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: .bottom) {
             if rootMode == .feed {
                 createPostButton
             }
@@ -1071,7 +1071,8 @@ struct KaPostsView: View {
                 .replacingOccurrences(of: "kachat-mention://", with: "")
             let signed = components?.queryItems?.first { $0.name == "pk" }?.value?
                 .split(separator: ",").map(String.init) ?? []
-            openMentionProfile(domain: domain, signed: signed)
+            let signedForToken = components?.queryItems?.first { $0.name == "one" }?.value
+            openMentionProfile(domain: domain, signed: signed, signedForToken: signedForToken)
             return .handled
         })
         .task {
@@ -1593,6 +1594,8 @@ struct KaPostsView: View {
                         feedPage.prepareManualRetry()
                         Task { await loadFeedPage(reset: false) }
                     }
+                    // room to scroll the last post and Load More out from under Post Actions
+                    Color.clear.frame(height: 80)
                 }
             }
             .refreshable { await loadFeed() }
@@ -1635,7 +1638,7 @@ struct KaPostsView: View {
     private static let feedTopAnchor = "kaPostsFeedTop"
 
     /// Back to the top of the feed (owner, 2026-11-27): the chat's jump-to-newest button turned
-    /// up, above the compose button, once the top has scrolled away.
+    /// up, beside Post Actions, once the top has scrolled away.
     @ViewBuilder
     private func backToTopButton(for tab: FeedTab, using proxy: ScrollViewProxy) -> some View {
         if feedsAwayFromTop.contains(tab) {
@@ -1668,8 +1671,9 @@ struct KaPostsView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Back to Top"))
-            // centred over the 56 pt compose button (20 pt from the edge), just above it
-            .padding(.trailing, 28)
+            // at the right, just above the 56 pt Post Actions pill (16 pt off the bottom): level
+            // with it, a long language's pill title ran under this (audit 2026-12-17-2)
+            .padding(.trailing, 20)
             .padding(.bottom, 16 + 56 + 12)
             .transition(.opacity.combined(with: .scale(scale: 0.8)))
         }
@@ -2233,11 +2237,14 @@ struct KaPostsView: View {
 
     // MARK: - The action button
 
-    /// New Post, Bookmarks, Drafts and Scheduled (owner, 2026-12-02).
+    /// New Post, Bookmarks, Drafts and Scheduled (owner, 2026-12-02), out of Post Actions, a pill at the bottom center
+    /// (owner, 2026-12-17; a button in the corner before).
     private var createPostButton: some View {
         FloatingActionMenu(
             icon: "square.and.pencil",
-            label: "New Post",
+            label: "Post Actions",
+            width: 280,
+            pillTitle: "Post Actions",
             items: [.init(title: "New Post", icon: "plus") { composeNewPost() }]
                 + SavedPage.allCases.map { page in
                     .init(title: page.rawValue, icon: page.icon) { openSaved(page) }
@@ -3213,9 +3220,9 @@ struct KaPostsView: View {
     /// Follow never posts for a guessed key (9fe4dd3).
     /// Any sheet currently up (thread detail, etc.) is dismissed first - only one sheet can
     /// present at a time, so the profile waits for the dismissal animation.
-    private func openMentionProfile(domain: String, signed: [String] = []) {
+    private func openMentionProfile(domain: String, signed: [String] = [], signedForToken: String? = nil) {
         Task {
-            guard let address = await Self.mentionAddress(domain, signed: signed) else { return }
+            guard let address = await Self.mentionAddress(domain, signed: signed, signedForToken: signedForToken) else { return }
             // your own @: the dock's Profile tab (owner, 2026-11-25), not a visitor's copy
             if let me = WalletManager.shared.currentWallet?.publicAddress, me.lowercased() == address.lowercased() {
                 detailTarget = nil
@@ -3251,7 +3258,9 @@ struct KaPostsView: View {
     /// - with the post's signed mentions (`signed`), the answer whose owner the author signed -
     ///   who the token meant when it was written, whoever holds the name today;
     /// - otherwise its .kachat owner (the only name service K reads since 2026-11-23).
-    static func mentionAddress(_ token: String, signed: [String] = []) async -> String? {
+    /// - `signedForToken`: the one key the post signed for its one @token (`KaPostCellView`), opened
+    ///   when no signed key is the name's holder today; nil opens nothing then.
+    static func mentionAddress(_ token: String, signed: [String] = [], signedForToken: String? = nil) async -> String? {
         let results = await NameServicesClient.shared.resolveEverywhere(token)
         if !signed.isEmpty {
             // On the x-only key: an address gives only x, and the signed key may start 03.
@@ -3264,6 +3273,11 @@ struct KaPostsView: View {
             }) {
                 return match.address
             }
+            // None is today's holder: the name changed hands since it was written. Who the author
+            // signed is opened, never today's holder (audit 2026-12-17-2): the key signed for this
+            // token when the post makes that plain (`signedForToken`), else nothing.
+            guard let signedForToken else { return nil }
+            return KaPostsAPIClient.kaspaAddress(fromPubkey: signedForToken)
         }
         return NameServicesClient.primary(of: results, typed: token)?.address
     }
@@ -8180,7 +8194,11 @@ private struct KaPostCellView: View {
                                 // author meant (IOS-068)
                                 var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
                                 if !post.mentionedPubkeys.isEmpty {
-                                    components?.queryItems = [URLQueryItem(name: "pk", value: post.mentionedPubkeys.joined(separator: ","))]
+                                    var items = [URLQueryItem(name: "pk", value: post.mentionedPubkeys.joined(separator: ","))]
+                                    if let one = Self.keySignedForOnlyMention(post) {
+                                        items.append(URLQueryItem(name: "one", value: one))
+                                    }
+                                    components?.queryItems = items
                                 }
                                 parentOpenURL(components?.url ?? url)
                                 return .handled
@@ -8687,6 +8705,19 @@ private struct KaPostCellView: View {
         dropKachatEndings(in: &built)
         linkifiedCache.setObject(LinkifiedBox(built), forKey: key)
         return built
+    }
+
+    /// The key the author signed for a post's only @token: one token in the text and one signed
+    /// key besides a reply's parent author (whom K signs on every reply). Nil when that isn't
+    /// plain (a reply whose parent author isn't known, several tokens or keys), so a tapped
+    /// mention never opens someone it wasn't signed for (audit 2026-12-17-2).
+    static func keySignedForOnlyMention(_ post: KaPostsView.DraftPost) -> String? {
+        if post.parentRemoteId != nil, post.parentPosterPubkey == nil { return nil }
+        guard KaPostsView.mentionTokens(in: KaPostsMarkdown.render(post.text).text).count == 1 else { return nil }
+        let parent = post.parentPosterPubkey.map(KaPostsChainPosts.xOnly)
+        let own = Set(post.mentionedPubkeys.map(KaPostsChainPosts.xOnly)).subtracting(parent.map { [$0] } ?? [])
+        guard own.count == 1 else { return nil }
+        return post.mentionedPubkeys.first { KaPostsChainPosts.xOnly($0) == own.first }
     }
 
     /// "@alice.kachat" drawn as "@alice": the ending is never shown (owner, 2026-11-26). Only the
@@ -9901,7 +9932,7 @@ struct KaPostTipSheet: View {
             // no node answered (REST alone): unknown, "--", never 0 (audit 2026-12-07-4 L14)
             if !utxos.isEmpty, utxos.allSatisfy(\.fromRest) { return }
             // what the tip can spend: not coins just spent, held or not yet usable
-            availableSompi = ChatService.shared.withdrawalSpendable(utxos).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            availableSompi = ChatService.shared.withdrawalSpendable(await ChatService.shared.ripened(utxos)).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         }
         // The speed and a custom fee are in the key: a bigger extra can take another coin, or no
         // longer leave change worth keeping, so the fee is priced with the extra actually paid.

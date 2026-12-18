@@ -398,14 +398,48 @@ enum InheritanceData {
         }
     }
 
-    static func decode(_ amounts: [UInt64], root: Data, _ item: Item) -> Data? {
-        guard amounts.count == coins, amounts.allSatisfy({ $0 >= base && $0 - base < 1 << 24 }) else { return nil }
-        var sealed: [UInt8] = []
-        for amount in amounts { let value = amount - base; sealed += [UInt8(value >> 16 & 0xff), UInt8(value >> 8 & 0xff), UInt8(value & 0xff)] }
-        let plain = zip(sealed, stream(root: root, item)).map { $0 ^ $1 }
-        let packed = Data(plain[0..<PackedScript.count])
-        guard check(packed) == Data(plain[PackedScript.count...]) else { return nil }
-        return PackedScript.unpack(packed)
+    static func decode(_ amounts: [UInt64], root: Data, _ item: Item) -> Data? { read(amounts.map { [$0] }, root: root, item) }
+
+    static func isInRange(_ amount: UInt64) -> Bool { amount >= base && amount - base < 1 << 24 }
+
+    /// The same from everything at each place, the likeliest first: the first of each, then the others a stranger's coin there hid, as
+    /// Timed Vaults' are read (audit 2026-12-17 I1). At most 65,536 tries.
+    static func read(_ places: [[UInt64]], root: Data, _ item: Item) -> Data? {
+        let amounts = places.map { $0.filter(isInRange) }
+        guard amounts.count == coins, amounts.allSatisfy({ !$0.isEmpty }) else { return nil }
+        let pad = stream(root: root, item)
+        var plain = [UInt8](repeating: 0, count: length)
+        func put(_ index: Int, _ amount: UInt64) {
+            let value = amount - base
+            plain[3 * index] = UInt8(value >> 16 & 0xff) ^ pad[3 * index]
+            plain[3 * index + 1] = UInt8(value >> 8 & 0xff) ^ pad[3 * index + 1]
+            plain[3 * index + 2] = UInt8(value & 0xff) ^ pad[3 * index + 2]
+        }
+        func script() -> Data? {
+            // what an address can be, before anything is hashed
+            guard plain[0] <= 3 else { return nil }
+            let packed = Data(plain[0..<PackedScript.count])
+            return check(packed) == Data(plain[PackedScript.count...]) ? PackedScript.unpack(packed) : nil
+        }
+        for index in 0..<coins { put(index, amounts[index][0]) }
+        if let found = script() { return found }
+        let several = (0..<coins).filter { amounts[$0].count > 1 }
+        guard !several.isEmpty else { return nil }
+        var picks = [Int](repeating: 0, count: several.count)
+        for _ in 1..<65_536 {
+            // the next combination, as a number goes up by one
+            var at = 0
+            while at < several.count {
+                let index = several[at]
+                picks[at] = (picks[at] + 1) % amounts[index].count
+                put(index, amounts[index][picks[at]])
+                if picks[at] != 0 { break }
+                at += 1
+            }
+            if at == several.count { break }
+            if let found = script() { return found }
+        }
+        return nil
     }
 }
 

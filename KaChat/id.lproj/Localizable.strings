@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Hadiah Kaspa menunggu Anda. Buat akun atau masuk untuk membukanya.";
 "Kaspa Gifts" = "Hadiah Kaspa";
 "Receive Kaspa Gift" = "Terima Hadiah Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Pindai di K lewat Transaksi > Terima > Terima Hadiah Kaspa, atau kirim tautannya: bisa juga tanpa K. Yang pertama membuka mendapat Kaspa.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Pindai di K lewat Transaksi > Terima > Hadiah Kaspa, atau kirim tautannya: bisa juga tanpa K. Yang pertama membuka mendapat Kaspa.";
 "No Gifts Yet" = "Belum Ada Hadiah";
 "Give one with Send. It shows here until it's opened, or yours again." = "Beri lewat Kirim. Hadiah tampil di sini, juga setelah dibuka atau kembali menjadi milik Anda.";
 "Waiting to Be Opened" = "Menunggu Dibuka";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "Tampilkan frasa sandi";
 "Hide passphrase" = "Sembunyikan frasa sandi";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// atau wss://";
-"Checking sender…" = "Memeriksa pengirim…";
-"Sender not verified" = "Pengirim belum terverifikasi";
 "Couldn't read the network's progress. Try again in a moment." = "Tidak dapat membaca kemajuan jaringan. Coba lagi sebentar lagi.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "Hanya bagian publiknya, diacak dengan kata-kata akunmu.";
 "%lld addresses" = "%lld alamat";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Kaspa milikmu di chain agar kata-katamu memulihkan brankas, beserta alamatnya.";
-"How do you want to send it?" = "Bagaimana kamu ingin mengirimnya?";
-"Normal Send" = "Kirim Biasa";
-"From one of your addresses to one place." = "Dari satu alamatmu ke satu tempat.";
-"Multi Send" = "Kirim Multi";
-"From several of your addresses to one place, in one transaction." = "Dari beberapa alamatmu ke satu tempat, dalam satu transaksi.";
 "%lld picked" = "%lld dipilih";
 "This is more than the addresses you picked hold." = "Ini lebih dari isi alamat yang kamu pilih.";
 "The addresses you picked don't hold enough for this and its network fee." = "Alamat yang kamu pilih tidak cukup untuk ini dan biaya jaringannya.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "Hanya kata-katamu yang bisa membelanjakannya. Alamatmu membayarnya sekali, lalu alamat ini membayar setiap koin cadangan, jadi alamatmu tidak terhubung langsung ke brankasmu.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "Tidak ada yang perlu diserahkan. K menemukan brankas hanya dari Alamat Tepercaya, di jaringan Kaspa, dan bisa diklaim di sana.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "Mereka tidak butuh apa pun darimu: K menemukan brankas hanya dari alamat ini. Siapa pun yang tahu alamatnya bisa melihat isi brankas dan kapan berakhir.";
-"Vault Options" = "Opsi Brankas";
+"Vault Actions" = "Tindakan Brankas";
 "How Timed Vaults Work" = "Cara Kerja Brankas Berwaktu";
 "Checked In" = "Sudah Lapor";
 "Claimed" = "Diklaim";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Berisi Kaspa";
 "All Addresses" = "Semua Alamat";
 "Vault Addresses" = "Alamat Brankas";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "Alamat Anda Lainnya";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K menemukan cadangan brankas yang tidak pernah selesai. Kaspa-nya sedang kembali kepadamu.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K menemukan cadangan brankas yang belum selesai dan baru saja dibayar. Jika kamu tidak sedang membuatnya di ponsel lain, cari lagi dalam setengah jam dan Kaspa-nya akan kembali.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ dikirim ke %2$@ dan tidak bisa dibatalkan setelah itu. Ini tidak dimulai di ponsel ini.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ sudah dikirim ke %2$@. Ini tidak dimulai di ponsel ini.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "%@ diwariskan kepadamu dan bisa diklaim sekarang, di Dompet > Covenants > Brankas Warisan.";
+"A send left your vault" = "Sebuah pengiriman meninggalkan brankasmu";
+"An Inheritance Is Ready" = "Warisan Sudah Siap";
+"Its wait is over, so it can leave at any moment." = "Waktu tunggunya sudah selesai, jadi bisa keluar kapan saja.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K menemukan cadangan brankas yang belum selesai dan baru saja dibayar. Jika kamu tidak sedang membuatnya di ponsel lain, cari lagi besok dan Kaspa-nya akan kembali.";
+"None of your addresses hold Kaspa." = "Tidak ada alamatmu yang berisi Kaspa.";
+"Not Sent Yet" = "Belum Terkirim";
+"Not started on this phone" = "Tidak dimulai di ponsel ini";
+"Send It" = "Kirim";
+"Send This Now?" = "Kirim Sekarang?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "Beberapa alamat tidak bisa diperiksa, jadi alamat yang berisi Kaspa mungkin tidak tampil di sini.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "Jaringan sedang sibuk dan pembayaranmu belum masuk. Pembayaran itu tidak hilang: coba lagi dan K terus menunggunya, tanpa biaya tambahan.";
+"The network is busy. K is waiting for it, so keep this screen open." = "Jaringan sedang sibuk. K sedang menunggu, jadi biarkan layar ini terbuka.";
+"The network isn't done counting its wait yet. Try again in a minute." = "Jaringan belum selesai menghitung waktu tunggunya. Coba lagi dalam satu menit.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "Alamat ini milik brankas yang sudah kamu hapus. Kaspa yang dikirim ke sana tidak bisa ditemukan lagi.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "Ini tidak dimulai di ponsel ini. Jika bukan kamu, batalkan sekarang.";
+"Your payment, already on its way" = "Pembayaranmu, sudah dalam perjalanan";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "Pembayaran sebelumnya dari alamat ini masih menunggu jaringan, jadi belum bisa membayar lagi. Coba lagi nanti atau bayar dari alamat lain.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "Jaringan sedang sibuk, jadi biayanya lebih tinggi dari biasanya. Kamu bisa menunggu saat yang lebih sepi dan membayar jauh lebih sedikit.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "Cadangan brankas ini masih dalam perjalanan ke jaringan. Terima terbuka sendiri begitu sampai.";
+"Add one below to receive and send from another address." = "Tambahkan satu di bawah untuk menerima dan mengirim dari alamat lain.";
+"Your Inheritance Vault Was Claimed" = "Brankas Warisanmu Telah Diklaim";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ dikirim ke Alamat Tepercayanya karena batas waktunya lewat tanpa lapor.";
+"Your Payment Went Through" = "Pembayaranmu berhasil";
+"%1$@ to %2$@" = "%1$@ ke %2$@";
+"Your Payment Is Still Waiting" = "Pembayaranmu masih menunggu";
+"Tap to raise its fee." = "Ketuk untuk menaikkan biayanya.";
+"It just went through, so its fee stays as it was." = "Pembayaran baru saja berhasil, jadi biayanya tetap seperti semula.";
+"The network needs a higher fee than that to take it instead." = "Jaringan memerlukan biaya lebih tinggi untuk menerimanya sebagai pengganti.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "Sesuatu yang kamu kirim setelahnya memakai sisa dari pembayaran ini, jadi biayanya tidak bisa dinaikkan lagi.";
+"There isn't enough left on this address to raise the fee that much." = "Sisa di alamat ini tidak cukup untuk menaikkan biaya sebesar itu.";
+"This payment isn't waiting any more." = "Pembayaran ini tidak lagi menunggu.";
+"The network is busy, so this payment is still waiting to get into a block." = "Jaringan sedang sibuk, jadi pembayaran ini masih menunggu masuk ke blok.";
+"At its fee that could take about %@." = "Dengan biayanya, itu bisa memakan waktu sekitar %@.";
+"It pays %@ now. Pick a higher fee." = "Sekarang membayar %@. Pilih biaya yang lebih tinggi.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "Tidak ada sisa dari pembayaran ini, jadi biaya tambahannya diambil dari jumlahnya.";
+"Still Waiting" = "Masih menunggu";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "Naikkan biayanya agar lebih cepat terkirim, atau biarkan dan pembayaran selesai saat jaringan lebih sepi. Hanya bisa dibayar sekali.";
+"Raise the Fee" = "Naikkan biaya";
+"Leave It" = "Biarkan";
+"This payment is still waiting. A higher fee sends it sooner." = "Pembayaran ini masih menunggu. Biaya lebih tinggi membuatnya lebih cepat terkirim.";
+"Your Payment Didn't Go Through" = "Pembayaranmu tidak berhasil";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "Terlalu lama menunggu, jadi jaringan membatalkannya. Kaspa masih ada di alamatmu.";
+"It left your vault. K is finding out where it went." = "Sudah keluar dari brankasmu. K sedang mencari tahu ke mana perginya.";
+"Chat Actions" = "Tindakan Obrolan";
+"Contact Actions" = "Tindakan Kontak";
+"Portfolio Actions" = "Tindakan Portofolio";
+"Choose which addresses show on this list." = "Pilih alamat mana yang tampil di daftar ini.";
+"Post Actions" = "Tindakan Postingan";
+"Saved Account %@" = "Akun Tersimpan %@";
+"On" = "Nyala";
+"A group can't have more than 50 members." = "Grup tidak bisa memiliki lebih dari 50 anggota.";
+"This post has already gone out, so it can't be cancelled." = "Postingan ini sudah terkirim, jadi tidak bisa dibatalkan.";
+"This name has expired, so it can't be bought." = "Nama ini sudah kedaluwarsa, jadi tidak bisa dibeli.";

@@ -350,7 +350,7 @@ struct TokenSendView: View {
                         }
                         .buttonStyle(.plain)
                         }
-                        if token.id == WalletToken.kusdt.id, DebitCardBuy.isOffered {
+                        if token.id == WalletToken.kusdt.id, DebitCardBuy.offersKusdtCard {
                             debitCardButton
                         }
                     }
@@ -373,7 +373,10 @@ struct TokenSendView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Button {
                 Haptics.impact(.light)
-                cardBuy = BuyKaspaOpen(resume: DebitCardBuy.kusdtOnlyResume())
+                let resume = DebitCardBuy.kusdtOnlyResume()
+                // a new order only where one may be started; else only the followed one
+                guard resume != nil || DebitCardBuy.canStartNew else { return }
+                cardBuy = BuyKaspaOpen(resume: resume)
             } label: {
                 Label("Buy kUSDT with Debit Card", systemImage: "creditcard")
                     .font(.subheadline.weight(.semibold))

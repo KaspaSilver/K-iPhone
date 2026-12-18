@@ -20,7 +20,9 @@ enum AppTabBadge {
         // a wallet-only account has them on the dock
         case .notifications: return AllNotificationsBadge.count
         // ... and Kaspa on hold to send from a Timed Vault (owner, 2026-12-14), until it leaves or is cancelled.
-        case .wallet: return KachatExpiredNamesModel.shared.expired.count + WaitingPeriodManager.shared.waiting.count
+        case .wallet:
+            // ... and an Inheritance Vault that's over, theirs or left to them (audit 2026-12-17 I2)
+            return KachatExpiredNamesModel.shared.expired.count + WaitingPeriodManager.shared.waiting.count + InheritanceManager.shared.readyCount
         // Kaspa Hub's sections hold no badge of their own (the dock is fixed), so Kaspa Hub has none (audit 2026-12-10-2 L16)
         default: return 0
         }

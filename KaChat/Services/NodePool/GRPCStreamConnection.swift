@@ -10,6 +10,7 @@ enum KaspaRequestType: Hashable {
     case getInfo
     case getUtxosByAddresses
     case submitTransaction
+    case submitTransactionReplacement
     case notifyUtxosChanged
     case notifyBlockAdded
     case getPeerAddresses
@@ -1238,6 +1239,8 @@ actor GRPCStreamConnection {
             return .getUtxosByAddresses
         case .submitTransactionResponse:
             return .submitTransaction
+        case .submitTransactionReplacementResponse:
+            return .submitTransactionReplacement
         case .notifyUtxosChangedResponse:
             return .notifyUtxosChanged
         case .notifyBlockAddedResponse:

@@ -990,8 +990,6 @@ final class ChatService: ObservableObject {
         // the last account's mempool payloads and fetched transactions (B2, B6)
         mempoolPayloadByTxId = [:]
         FullTransactionCache.shared.removeAll()
-        // the last account's sender checks stop; its rows stay saved for its next sign-in (audit 2026-12-10-7)
-        UnverifiedSenders.shared.resetInMemory()
         hiddenPaymentTxIdTimestamps = [:]
         // The last account's edited previews must not show in the next one's chat list (audit
         // 2026-11-25 M9); the open thread's edits go with them.

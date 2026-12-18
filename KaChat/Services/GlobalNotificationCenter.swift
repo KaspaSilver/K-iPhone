@@ -343,6 +343,8 @@ final class GlobalNotificationCenter: ObservableObject {
                 } else if target == GiftLinkWatch.bellTarget {
                     // Wallet > Covenants > Kaspa Gifts (audit 2026-12-07-2 L14)
                     GiftsRoute.open()
+                } else if target.hasPrefix(SlowSends.bellTarget) {
+                    SlowSends.open(String(target.dropFirst(SlowSends.bellTarget.count)))
                 } else if target == Covenants.bellTarget {
                     // a send on hold nobody started here (audit 2026-12-07-2 M7)
                     Covenants.open()

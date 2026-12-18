@@ -134,6 +134,52 @@ extension WalletManager {
         }
     }
 
+    /// Nothing about this account's other addresses was ever saved on this phone.
+    var hasNoSpendingState: Bool {
+        guard let first = spendingDefaultsKey("firstHiddenV1"), let list = spendingDefaultsKey("entries_cache") else { return false }
+        return UserDefaults.standard.object(forKey: first) == nil && UserDefaults.standard.object(forKey: list) == nil
+    }
+
+    var owesDiscover: Bool {
+        get { spendingDefaultsKey("discoverOwed").map { UserDefaults.standard.bool(forKey: $0) } ?? false }
+        set {
+            guard let key = spendingDefaultsKey("discoverOwed") else { return }
+            if newValue { UserDefaults.standard.set(true, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+    }
+
+    /// Address #1 stays off Manage Addresses until it holds something (owner, 2026-12-17: the list starts with just the
+    /// Chatting Address): the regular chain always covers its first slot, so every account listed one nobody had added.
+    /// Once per account, as it's signed in. Hidden by K, not the person, so Kaspa landing on it brings it back by itself
+    /// (`getSpendingAddressList`), and it's the first one Add Address or Receive gives out. Left alone once it's been
+    /// used, named, or picked for Tips From.
+    func hideFirstAddressOnce() {
+        guard let owner = currentWallet?.publicAddress,
+              let key = spendingDefaultsKey("firstHiddenV1", owner: owner),
+              !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        var hidden = hiddenIndices(owner: owner)
+        guard !hidden.contains(0), spendingLabels[0] == nil, KaPostsTipSourceStore.shared.index != 0,
+              !cachedSpendingAddressList().contains(where: { $0.index == 0 && ($0.everUsed || $0.balanceSompi > 0) }) else { return }
+        hidden.insert(0)
+        setHiddenIndices(hidden, owner: owner)
+        addAutoHidden([0], owner: owner)
+    }
+
+    /// Whether K hid this slot by itself, and nothing has landed on it since.
+    func isAutoHidden(_ index: Int) -> Bool { autoHiddenIndices(owner: nil).contains(index) }
+
+    /// An account made on this phone, from the build that starts with no Address #1 on: nobody has ever seen that one, so it's the first
+    /// given out, whatever else is or isn't known of it. On an older or imported account it may have been shared, so it never is
+    /// (audit 2026-12-17 T-C, M9).
+    func noteMadeHere() {
+        if let key = spendingDefaultsKey("madeHere") { UserDefaults.standard.set(true, forKey: key) }
+    }
+    func isUnseenFirst(_ index: Int) -> Bool {
+        guard index == 0, isAutoHidden(0), let key = spendingDefaultsKey("madeHere") else { return false }
+        return UserDefaults.standard.bool(forKey: key)
+    }
+
     /// The Welcome Guide's Chatting Address pick (`setChattingAddress`) moves the account to another
     /// address of the same words. The spending chain is the words' own (m/44'/111111'/1'), but its
     /// state is kept under the chatting address, so it is carried over: bounds, names, hidden,
@@ -775,7 +821,7 @@ extension WalletManager {
         guard let chainKey else { return unknownIsTaken ? nil : index }
         for _ in 0..<20 {
             guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return unknownIsTaken ? nil : index }
-            let used = await ChatService.shared.spendingAddressUsedState(address)
+            let used = await ChatService.shared.freshAddressUsedState(address)
             if used == nil, unknownIsTaken {
                 AppLog.log("%@", "[WalletManager] Couldn't check a fresh slot for a payment request; not handing it out")
                 return nil
@@ -956,7 +1002,7 @@ extension WalletManager {
         var chosen = slot
         var keep = stillOurs() && ChatService.shared.cachedSpendingAddressUsedState(slot.address) != true
         if keep {
-            let used = await ChatService.shared.spendingAddressUsedState(slot.address, skipSessionCache: true)
+            let used = await ChatService.shared.freshAddressUsedState(slot.address, skipSessionCache: true)
             // checked again after the await: a payment request or a send's change may have taken it meanwhile
             keep = used != true && stillOurs()
         }
@@ -989,7 +1035,7 @@ extension WalletManager {
            !TokenWallet.shared.possibleHoldingIndices(of: .kusdt).contains(index),
            // kept unless it's known used: an answer the busy API couldn't give moved it on, under a camera pointed at it,
            // and the one copied was later handed out again (audit 2026-12-05 M2)
-           await ChatService.shared.spendingAddressUsedState(address, skipSessionCache: askFresh) != true,
+           await ChatService.shared.freshAddressUsedState(address, skipSessionCache: askFresh) != true,
            ChatService.shared.cachedSpendingAddressUsedState(address) != true {
             return (index, address)
         }
@@ -1011,16 +1057,17 @@ extension WalletManager {
         // kUSDT not looked up yet for this account: a hidden address may hold only kUSDT, so none is reused until it is,
         // and a fresh one past the end goes out instead (audit 2026-12-08-4 L27)
         let mayRecycle = TokenWallet.shared.holdingsKnown
-        for entry in entries where mayRecycle {
+        for entry in entries where mayRecycle || isUnseenFirst(entry.index) {
             guard entry.hidden, !holdsKusdt.contains(entry.index) else { continue }
-            if entry.isCurrent { continue }
+            // the first slot, hidden by K itself (`hideFirstAddressOnce`): only one nobody has seen
+            if entry.index == 0 || entry.isCurrent, !isUnseenFirst(entry.index) { continue }
             if entry.balanceSompi > 0 { continue }
             // a balance the read couldn't learn may not be 0 (audit 2026-11-29)
             if unknown.contains(entry.address) { continue }
             // handed out elsewhere and not yet paid: a waiting receive address, the Receive QR's slot, a fresh slot a
             // screen shows, a send's change still out (audit 2026-11-29)
             if isFreshIndexTaken(entry.index) || isFreshChangeInFlight(entry.address) { continue }
-            if await ChatService.shared.spendingAddressUsedState(entry.address) == false {
+            if await ChatService.shared.freshAddressUsedState(entry.address) == false {
                 // the probe awaited: something may have taken it meanwhile, Generate showing it included (audit 2026-12-08-3
                 // L15)
                 if isFreshIndexTaken(entry.index) || isFreshChangeInFlight(entry.address)
@@ -1094,6 +1141,23 @@ extension WalletManager {
             return true
         }
         return false
+    }
+
+    /// The same for Add Address, where Address #1 of a new account is free while only Receive's warm-up has it set aside: nobody has seen
+    /// it, and Receive takes another (2026-12-17: the first address added was #2).
+    func isTakenForAdding(_ index: Int) -> Bool {
+        guard isFreshIndexTaken(index) else { return false }
+        guard isUnseenFirst(index), let owner = currentWallet?.publicAddress, let key = spendingDefaultsKey("receiveIndex", owner: owner),
+              UserDefaults.standard.object(forKey: key) as? Int == index,
+              !waitingReceiveIndices(owner: owner).contains(index), !handedOutReceiveIndices(owner: owner).contains(index),
+              !Self.freshRegularHolds.contains(where: { $0.key.hasPrefix("\(owner)|") && $0.value == index }),
+              !Self.changeSlotsInFlight.values.contains(Self.handedOutKey(owner: owner, index: index)) else { return true }
+        return false
+    }
+    /// Right before it's shown as added: Receive's warm-up starts over without it.
+    func takeForAdding(_ index: Int) {
+        guard isUnseenFirst(index), let key = spendingDefaultsKey("receiveIndex"), UserDefaults.standard.object(forKey: key) as? Int == index else { return }
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     /// One past the regular chain's end, past every slot already handed out (and `excluding`).
@@ -1189,7 +1253,7 @@ extension WalletManager {
         for _ in 0..<20 {
             guard let index = holdFreshRegularIndex(for: purpose, excluding: passed),
                   let address = spendingAddress(at: index) else { break }
-            let used = await ChatService.shared.spendingAddressUsedState(address) == true
+            let used = await ChatService.shared.freshAddressUsedState(address) == true
             guard currentWallet?.publicAddress == owner else { return index }
             if used {
                 passed.insert(index)
@@ -1324,6 +1388,26 @@ extension WalletManager {
         // way; that send shows it if its change lands there.
         raiseQuantumChainEndHidden(to: base + count - 1, owner: owner)
         return result
+    }
+
+    /// Send Kaspa's Your Other Addresses > Fresh Address (owner, 2026-12-17): a quantum-protected address reserved for a
+    /// send to yourself, off Manage Addresses until the Kaspa lands. The one reserved last is given again until a send
+    /// uses it, so picking it and leaving uses nothing up. nil when none could be checked on chain.
+    func freshSelfSendAddress() async -> String? {
+        guard let owner = currentWallet?.publicAddress, let key = spendingDefaultsKey("selfSendFresh", owner: owner) else { return nil }
+        if let saved = UserDefaults.standard.string(forKey: key), ChatService.shared.cachedSpendingAddressUsedState(saved) != true {
+            return saved
+        }
+        guard let fresh = await reserveFreshSpendingAddresses(count: 1).first?.address, currentWallet?.publicAddress == owner else { return nil }
+        UserDefaults.standard.set(fresh, forKey: key)
+        return fresh
+    }
+
+    /// A send is going to it: the next one is another.
+    func usedSelfSendAddress(_ address: String) {
+        guard let key = spendingDefaultsKey("selfSendFresh"),
+              UserDefaults.standard.string(forKey: key)?.lowercased() == address.lowercased() else { return }
+        UserDefaults.standard.removeObject(forKey: key)
     }
 
     /// The Discover sweep's own copy of the account it started for: that account's address and

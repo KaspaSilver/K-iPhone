@@ -538,7 +538,7 @@ struct SwapView: View {
     /// Buy kUSDT in place of this purchase; Back returns to what to pay with.
     private func buyKusdtInstead() {
         preparePair(from: .kas, to: .kusdt)
-        path = [DebitCardBuy.isOffered ? .buyKusdtHow : .buyKusdtFirst]
+        path = [DebitCardBuy.offersKusdtCard ? .buyKusdtHow : .buyKusdtFirst]
     }
 
     /// Buy kUSDT with Kaspa: which address pays (and gets the kUSDT), then the order.
@@ -578,7 +578,10 @@ struct SwapView: View {
     /// The card purchase as kUSDT only: an order still on its way (or refunded) opens on its
     /// page; one that's over is cleared and a new one starts.
     private func openKusdtCardBuy() {
-        kusdtCardBuy = BuyKaspaOpen(resume: DebitCardBuy.kusdtOnlyResume())
+        let resume = DebitCardBuy.kusdtOnlyResume()
+        // a new order only where one may be started; else only the followed one
+        guard resume != nil || DebitCardBuy.canStartNew else { return }
+        kusdtCardBuy = BuyKaspaOpen(resume: resume)
     }
 
     private var noKusdtNote: some View {

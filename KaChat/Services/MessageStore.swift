@@ -1286,6 +1286,20 @@ final class MessageStore {
         }
     }
 
+    /// A batch delete inside `KCatchObjCException`: Core Data raises an exception, which Swift can't catch, for a store it can't open
+    /// (the build-96 crash). It comes back as an error here (audit 2026-12-17-2).
+    static func guardedBatchDelete(_ request: NSBatchDeleteRequest, in context: NSManagedObjectContext) throws -> NSBatchDeleteResult? {
+        var result: NSBatchDeleteResult?
+        var failure: Error?
+        if let exception = KCatchObjCException({
+            do { result = try context.execute(request) as? NSBatchDeleteResult } catch { failure = error }
+        }) {
+            throw NSError(domain: "MessageStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(exception.name.rawValue) \(exception.reason ?? "")"])
+        }
+        if let failure { throw failure }
+        return result
+    }
+
     /// Deletes a specific message by txId for the CURRENT wallet only.
     func deleteMessage(txId: String) {
         guard ensureStoreLoaded() else { return }
@@ -1301,7 +1315,7 @@ final class MessageStore {
             let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetch)
             deleteRequest.resultType = .resultTypeObjectIDs
             do {
-                let result = try context.execute(deleteRequest) as? NSBatchDeleteResult
+                let result = try Self.guardedBatchDelete(deleteRequest, in: context)
                 let objectIds = result?.result as? [NSManagedObjectID] ?? []
                 if !objectIds.isEmpty {
                     NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])
@@ -1345,8 +1359,8 @@ final class MessageStore {
             conversationDelete.resultType = .resultTypeObjectIDs
 
             do {
-                let messageResult = try context.execute(messageDelete) as? NSBatchDeleteResult
-                let conversationResult = try context.execute(conversationDelete) as? NSBatchDeleteResult
+                let messageResult = try Self.guardedBatchDelete(messageDelete, in: context)
+                let conversationResult = try Self.guardedBatchDelete(conversationDelete, in: context)
                 let messageIds = messageResult?.result as? [NSManagedObjectID] ?? []
                 let conversationIds = conversationResult?.result as? [NSManagedObjectID] ?? []
                 let changes: [String: Any] = [
@@ -1387,7 +1401,7 @@ final class MessageStore {
                 let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetch)
                 deleteRequest.resultType = .resultTypeObjectIDs
                 do {
-                    let result = try context.execute(deleteRequest) as? NSBatchDeleteResult
+                    let result = try Self.guardedBatchDelete(deleteRequest, in: context)
                     let objectIds = result?.result as? [NSManagedObjectID] ?? []
                     if !objectIds.isEmpty {
                         NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])

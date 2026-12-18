@@ -137,7 +137,7 @@ struct CreatePaymentRequestView: View {
                     switch destination {
                     case .fresh:
                         if let address = freshAddress ?? nextFreshAddress {
-                            AddressResolutionCard(address: address)
+                            AddressResolutionCard(address: address, domain: AppLocalization.string("Fresh Address"))
                             Text("A brand-new address of yours that has never been used or handed out.")
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
@@ -269,7 +269,7 @@ struct CreatePaymentRequestView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.secondary)
                             .textCase(.uppercase)
-                        AddressResolutionCard(address: payeeAddress)
+                        AddressResolutionCard(address: payeeAddress, domain: destination == .fresh ? AppLocalization.string("Fresh Address") : nil)
                     }
 
                     VStack(alignment: .trailing, spacing: 6) {

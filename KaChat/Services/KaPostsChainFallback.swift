@@ -276,7 +276,10 @@ enum KaPostsChainPosts {
     /// long as it's down.
     enum Amendment {
         case delete(postId: String)
-        case edit(postId: String, b64: String, mentions: [String], timestampMs: Int64)
+        /// `signature`: the edit's own, lowercased. Anyone can put a signed edit on chain again later;
+        /// only its first sighting counts (as `VerifiedPost.repeatKey` for posts), or an older edit
+        /// replayed would win as the newest (audit 2026-12-17-2).
+        case edit(postId: String, b64: String, mentions: [String], timestampMs: Int64, signature: String)
     }
 
     private static func verifiedAmendment(payload: String, timestampMs: Int64, ofPubkey pubkey: String) -> Amendment? {
@@ -301,7 +304,7 @@ enum KaPostsChainPosts {
                   KaPostsAPIClient.isKaChatContent(text),
                   !KaPostsAPIClient.stripMarker(text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   signatureIsValid(fields[2], signingString: KaPostsProtocol.editSigningString(postId: fields[3], b64Message: fields[4], mentionsJSON: fields[5]), pubkey: fields[1]) else { return nil }
-            return (fields[1], .edit(postId: fields[3], b64: fields[4], mentions: mentions, timestampMs: timestampMs))
+            return (fields[1], .edit(postId: fields[3], b64: fields[4], mentions: mentions, timestampMs: timestampMs, signature: fields[2].lowercased()))
         default:
             return nil
         }
@@ -341,7 +344,16 @@ enum KaPostsChainPosts {
         let root = base.hasSuffix("/") ? String(base.dropLast()) : base
         var found: [VerifiedPost] = []
         var deleted = Set<String>()
-        var latestEdits: [String: (b64: String, mentions: [String], timestampMs: Int64)] = [:]
+        // Each signed edit at its first sighting (its earliest block time): a replay of it later
+        // never counts as a newer edit (audit 2026-12-17-2).
+        var firstEdits: [String: (postId: String, b64: String, mentions: [String], timestampMs: Int64)] = [:]
+        func latestEdits() -> [String: (b64: String, mentions: [String], timestampMs: Int64)] {
+            var latest: [String: (b64: String, mentions: [String], timestampMs: Int64)] = [:]
+            for edit in firstEdits.values where edit.timestampMs >= (latest[edit.postId]?.timestampMs ?? .min) {
+                latest[edit.postId] = (b64: edit.b64, mentions: edit.mentions, timestampMs: edit.timestampMs)
+            }
+            return latest
+        }
         for page in 0..<pagesPerPerson {
             guard let url = URL(string: "\(root)/addresses/\(address)/full-transactions?limit=\(pageSize)&offset=\(page * pageSize)&resolve_previous_outpoints=no&fields=transaction_id,is_accepted,payload,block_time") else { return nil }
             var request = URLRequest(url: url)
@@ -349,7 +361,7 @@ enum KaPostsChainPosts {
             guard let (data, response) = try? await URLSession.shared.data(for: request),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let list = try? JSONDecoder().decode([RestTransaction].self, from: data) else {
-                return page == 0 ? nil : applying(deleted, latestEdits, to: found)
+                return page == 0 ? nil : applying(deleted, latestEdits(), to: found)
             }
             for tx in list where tx.isAccepted != false {
                 guard let hex = tx.payload, let bytes = CryptoUtils.hexToData(hex),
@@ -358,9 +370,9 @@ enum KaPostsChainPosts {
                 switch verifiedAmendment(payload: payload, timestampMs: timestampMs, ofPubkey: pubkey) {
                 case .delete(let postId):
                     deleted.insert(postId)
-                case .edit(let postId, let b64, let mentions, let editedAtMs):
-                    if editedAtMs >= (latestEdits[postId]?.timestampMs ?? .min) {
-                        latestEdits[postId] = (b64: b64, mentions: mentions, timestampMs: editedAtMs)
+                case .edit(let postId, let b64, let mentions, let editedAtMs, let signature):
+                    if editedAtMs < (firstEdits[signature]?.timestampMs ?? .max) {
+                        firstEdits[signature] = (postId: postId, b64: b64, mentions: mentions, timestampMs: editedAtMs)
                     }
                 case nil:
                     guard let verified = verifiedPost(payload: payload, txId: tx.transactionId, timestampMs: timestampMs),
@@ -370,7 +382,7 @@ enum KaPostsChainPosts {
             }
             if list.count < pageSize { break }
         }
-        return applying(deleted, latestEdits, to: found)
+        return applying(deleted, latestEdits(), to: found)
     }
 
     /// What's left of a person's posts: the first copy of each signed payload, deleted ones gone,
@@ -451,7 +463,8 @@ final class KaPostsLiveChainFeed: ObservableObject {
     /// What one block held for this feed.
     private struct Scan {
         var posts: [KaPostsChainPosts.VerifiedPost] = []
-        var amendments: [(key: String, amendment: LiveAmendment)] = []
+        /// `repeatKey`: an edit's signer and signature, so a replay of it is ignored (nil for a delete).
+        var amendments: [(key: String, amendment: LiveAmendment, repeatKey: String?)] = []
         var isEmpty: Bool { posts.isEmpty && amendments.isEmpty }
     }
 
@@ -542,10 +555,11 @@ final class KaPostsLiveChainFeed: ObservableObject {
                 switch signed.amendment {
                 case .delete(let postId):
                     scan.amendments.append((amendmentKey(postId: postId, authorPubkey: signed.authorPubkey),
-                                            LiveAmendment(edit: nil, seenAtMs: tx.blockTime)))
-                case .edit(let postId, let b64, let mentions, let timestampMs):
+                                            LiveAmendment(edit: nil, seenAtMs: tx.blockTime), nil))
+                case .edit(let postId, let b64, let mentions, let timestampMs, let signature):
                     scan.amendments.append((amendmentKey(postId: postId, authorPubkey: signed.authorPubkey),
-                                            LiveAmendment(edit: (b64, mentions, timestampMs), seenAtMs: tx.blockTime)))
+                                            LiveAmendment(edit: (b64, mentions, timestampMs), seenAtMs: tx.blockTime),
+                                            "edit:" + KaPostsChainPosts.xOnly(signed.authorPubkey) + ":" + signature))
                 }
             }
         }
@@ -556,7 +570,10 @@ final class KaPostsLiveChainFeed: ObservableObject {
         guard active, streaming else { return }
         if !scan.amendments.isEmpty {
             var updated = amendments
-            for (key, amendment) in scan.amendments {
+            for (key, amendment, repeatKey) in scan.amendments {
+                // An edit counts once, where it was first streamed: a replay of an older one later
+                // isn't a newer edit (audit 2026-12-17-2).
+                if let repeatKey, !firstSighting(repeatKey) { continue }
                 // A delete stands; a later edit replaces an earlier one.
                 if let existing = updated[key] {
                     guard let existingEdit = existing.edit else { continue }

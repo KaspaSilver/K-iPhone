@@ -720,6 +720,15 @@ struct KasiaTransactionBuilder {
     /// Kaspium (which uses the same 1000).
     static let coinbaseMaturity: UInt64 = 1000
 
+    /// A mining reward the network doesn't let anyone spend yet, or one nobody can say about.
+    static func isYoungReward(_ utxo: UTXO, virtualDaaScore: UInt64?) -> Bool {
+        guard utxo.isCoinbase else { return false }
+        guard let virtualDaaScore else { return true }
+        // overflow (a nonsense DAA score from a node) counts as not yet mature
+        let (matureAt, overflow) = utxo.blockDaaScore.addingReportingOverflow(coinbaseMaturity)
+        return overflow || matureAt >= virtualDaaScore
+    }
+
     /// Filters a candidate UTXO set to what a transaction may actually spend. Non-coinbase UTXOs
     /// always qualify; coinbase (mining rewards) only once matured (`blockDaaScore + coinbaseMaturity
     /// < virtualDaaScore`). When `virtualDaaScore` is nil the builder keeps its long-standing
@@ -2885,6 +2894,34 @@ extension KasiaTransactionBuilder {
             payload: Data()
         )
         return try signTransaction(unsigned, utxos: plan.coins.map(\.utxo), signers: inputSigners)
+    }
+
+    /// A payment made again with the same coins and other amounts (`SlowSends`: its fee raised), each coin signed as its own address.
+    static func rebuild(coins: [SlowSends.Coin], outputs: [(value: UInt64, script: Data)], payload: Data,
+                        signers: [String: (privateKey: Data, redeemScript: Data?)]) throws -> KaspaRpcTransaction {
+        let utxos = try coins.map { coin -> UTXO in
+            guard let script = KaspaAddress.scriptPublicKey(from: coin.address) else { throw KasiaError.invalidAddress }
+            return UTXO(address: coin.address, outpoint: .init(transactionId: coin.txId, index: coin.index), amount: coin.sompi,
+                        scriptPublicKey: script, blockDaaScore: 0, isCoinbase: false)
+        }
+        let keys = try coins.map { coin -> (key: P256K.Schnorr.PrivateKey, redeemScript: Data?) in
+            guard let signer = signers[coin.address] else { throw KasiaError.keychainError("Could not derive this spending address") }
+            return (try P256K.Schnorr.PrivateKey(dataRepresentation: signer.privateKey), signer.redeemScript)
+        }
+        let unsigned = KaspaRpcTransaction(
+            version: 0,
+            inputs: utxos.map { KaspaRpcTransactionInput(previousOutpoint: $0.outpoint, signatureScript: Data(), sequence: 0, sigOpCount: 1) },
+            outputs: outputs.map { KaspaRpcTransactionOutput(value: $0.value, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: $0.script)) },
+            lockTime: 0, subnetworkId: standardSubnetworkId, gas: 0, payload: payload
+        )
+        return try signTransaction(unsigned, utxos: utxos, signers: keys)
+    }
+
+    /// The least a node relays a signed transaction for.
+    static func leastFee(of tx: KaspaRpcTransaction) -> UInt64 {
+        KaspaFeePolicy.minimumStandardFee(
+            computeMass: computeComputeMass(version: tx.version, inputs: tx.inputs, outputs: tx.outputs, payload: tx.payload),
+            estimatedTransactionBytes: estimateTransactionByteCount(version: tx.version, inputs: tx.inputs, outputs: tx.outputs, payload: tx.payload))
     }
 }
 

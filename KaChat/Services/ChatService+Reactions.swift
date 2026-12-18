@@ -225,7 +225,7 @@ extension ChatService {
         if !rpcManager.isConnected {
             try await rpcManager.connect(network: currentSettings.networkType)
         }
-        let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+        let utxos = await ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
         let candidateUtxos = prepareMessageUtxos(confirmed: utxos)
         guard !candidateUtxos.isEmpty else { throw noSpendableError(utxos) }
 
@@ -377,7 +377,7 @@ extension ChatService {
             try await rpcManager.connect(network: currentSettings.networkType)
         }
 
-        let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+        let utxos = await ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
         let candidateUtxos = prepareMessageUtxos(confirmed: utxos)
         guard !candidateUtxos.isEmpty else {
             throw noSpendableError(utxos)

@@ -196,6 +196,7 @@ final class ChessBotProgress: ObservableObject {
 
     private static let defaultsKey = "chessBotRecords"
     private static let stampedWinsKey = "chessBotStampedWins"
+    private static let maxStampedWinsPerLevel = 200
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
@@ -255,7 +256,17 @@ final class ChessBotProgress: ObservableObject {
     /// Filed under `address`, the account that played and signed the stamp.
     func addStampedWin(moves: Int, against bot: ChessBot, address: String) {
         let win = StampedWin(moves: moves, at: Int64(Date().timeIntervalSince1970 * 1000))
-        stampedWins[address, default: [:]][bot.level, default: []].append(win)
+        var wins = stampedWins[address]?[bot.level] ?? []
+        wins.append(win)
+        // Bounded (audit 2026-12-17-2): the newest 200, and the all-time best wherever it is,
+        // so both of `bestWin`'s answers stay right.
+        if wins.count > Self.maxStampedWinsPerLevel {
+            let best = wins.min { ($0.moves, $0.at) < ($1.moves, $1.at) }
+            var kept = Array(wins.sorted { $0.at < $1.at }.suffix(Self.maxStampedWinsPerLevel))
+            if let best, !kept.contains(best) { kept.insert(best, at: 0) }
+            wins = kept
+        }
+        stampedWins[address, default: [:]][bot.level] = wins
         if let data = try? JSONEncoder().encode(stampedWins) {
             UserDefaults.standard.set(data, forKey: Self.stampedWinsKey)
         }

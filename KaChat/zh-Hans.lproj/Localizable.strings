@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "有一份 Kaspa 礼物在等你。创建账户或登录即可打开。";
 "Kaspa Gifts" = "Kaspa 礼物";
 "Receive Kaspa Gift" = "领取 Kaspa 礼物";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "在 K 中用 交易 > 接收 > 领取 Kaspa 礼物 扫描，或发送链接：没有 K 也能用。谁先打开谁就得到 Kaspa。";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "在 K 中用 交易 > 接收 > Kaspa 礼物 扫描，或发送链接：没有 K 也能用。谁先打开谁就得到 Kaspa。";
 "No Gifts Yet" = "还没有礼物";
 "Give one with Send. It shows here until it's opened, or yours again." = "用 发送 送一份。打开后或重新归你后，它仍会显示在这里。";
 "Waiting to Be Opened" = "等待打开";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "显示密码短语";
 "Hide passphrase" = "隐藏密码短语";
 "host:port, grpcs:// or wss://" = "host:port、grpcs:// 或 wss://";
-"Checking sender…" = "正在核实发送者…";
-"Sender not verified" = "发送者未核实";
 "Couldn't read the network's progress. Try again in a moment." = "无法读取网络进度。请稍后再试。";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "仅其公开部分，并用账户助记词加扰。";
 "%lld addresses" = "%lld 个地址";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "保留在链上、让助记词恢复保险库的 Kaspa 及其地址。";
-"How do you want to send it?" = "你想怎么发送？";
-"Normal Send" = "普通发送";
-"From one of your addresses to one place." = "从你的一个地址发送到一处。";
-"Multi Send" = "多地址发送";
-"From several of your addresses to one place, in one transaction." = "从你的多个地址发送到一处，只用一笔交易。";
 "%lld picked" = "已选 %lld 个";
 "This is more than the addresses you picked hold." = "超出了所选地址的余额。";
 "The addresses you picked don't hold enough for this and its network fee." = "所选地址的余额不足以支付这笔金额及其网络费。";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "只有你的助记词能动用它。你的地址向它付款一次，再由它支付每枚备份币，这样你的地址不会与保险库直接关联。";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "无需交接任何东西。K 仅凭可信地址就能在 Kaspa 网络上找到保险库，并可在那里领取。";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "对方不需要你提供任何东西：K 仅凭此地址就能找到保险库。任何知道该地址的人都能看到保险库里有多少以及何时到期。";
-"Vault Options" = "保险库选项";
+"Vault Actions" = "保险库操作";
 "How Timed Vaults Work" = "定时保险库如何运作";
 "Checked In" = "已签到";
 "Claimed" = "已领取";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "持有 Kaspa";
 "All Addresses" = "所有地址";
 "Vault Addresses" = "保险库地址";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "你的其他地址";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K 找到了一个从未完成的保险库备份。其中的 Kaspa 正在退还给你。";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K 找到了一个不久前付款但尚未完成的保险库备份。如果你不是正在另一部手机上创建它，请半小时后再次扫描，其中的 Kaspa 会退还给你。";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ 将发往 %2$@，之后无法取消。这不是在这部手机上发起的。";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ 已发往 %2$@。这不是在这部手机上发起的。";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "有人留给你 %@，现在即可领取：钱包 > Covenants > 继承保险库。";
+"A send left your vault" = "有一笔转账离开了你的保险库";
+"An Inheritance Is Ready" = "一份继承已可领取";
+"Its wait is over, so it can leave at any moment." = "等待已结束，它随时可能发出。";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K 找到了一个不久前付款但尚未完成的保险库备份。如果你不是正在另一部手机上创建它，请明天再次扫描，其中的 Kaspa 会退还给你。";
+"None of your addresses hold Kaspa." = "你的地址中都没有 Kaspa。";
+"Not Sent Yet" = "尚未发送";
+"Not started on this phone" = "不是在这部手机上发起的";
+"Send It" = "发送";
+"Send This Now?" = "现在发送？";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "有些地址无法检查，因此这里可能缺少某个持有 Kaspa 的地址。";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "网络繁忙，你的付款尚未到账。它没有丢失：重试后 K 会继续等待，无需再付任何费用。";
+"The network is busy. K is waiting for it, so keep this screen open." = "网络繁忙。K 正在等待，请保持此屏幕打开。";
+"The network isn't done counting its wait yet. Try again in a minute." = "网络还没有数完等待时间。请一分钟后重试。";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "此地址属于你已删除的保险库。发送到那里的 Kaspa 将无法找回。";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "这不是在这部手机上发起的。如果不是你，请立即取消。";
+"Your payment, already on its way" = "你的付款，已在途中";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "此地址之前的一笔付款仍在等待网络确认，因此暂时无法再次付款。请稍后再试，或用其他地址付款。";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "网络目前繁忙，因此手续费比平时高。你可以等到网络较空闲时再操作，费用会低很多。";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "此保险库的备份仍在发往网络的途中。到达后，接收页面会自动打开。";
+"Add one below to receive and send from another address." = "在下方添加一个，即可用另一个地址收款和付款。";
+"Your Inheritance Vault Was Claimed" = "你的继承保险库已被领取";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "由于期限内没有签到，%@ 已发往其可信地址。";
+"Your Payment Went Through" = "您的付款已完成";
+"%1$@ to %2$@" = "%1$@ 至 %2$@";
+"Your Payment Is Still Waiting" = "您的付款仍在等待";
+"Tap to raise its fee." = "点按以提高手续费。";
+"It just went through, so its fee stays as it was." = "付款刚刚完成，因此手续费保持不变。";
+"The network needs a higher fee than that to take it instead." = "网络需要更高的手续费才能用它替换。";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "您之后发送的内容用到了这笔付款的余款，因此无法再提高手续费。";
+"There isn't enough left on this address to raise the fee that much." = "此地址的余额不足，无法将手续费提高这么多。";
+"This payment isn't waiting any more." = "这笔付款已不在等待。";
+"The network is busy, so this payment is still waiting to get into a block." = "网络繁忙，因此这笔付款仍在等待进入区块。";
+"At its fee that could take about %@." = "以当前手续费大约需要 %@。";
+"It pays %@ now. Pick a higher fee." = "目前手续费为 %@。请选择更高的手续费。";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "这笔付款没有余款，因此额外的手续费从金额中扣除。";
+"Still Waiting" = "仍在等待";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "提高手续费可更快发送，或保持不变，等网络空闲后即会完成。这笔款只会支付一次。";
+"Raise the Fee" = "提高手续费";
+"Leave It" = "保持不变";
+"This payment is still waiting. A higher fee sends it sooner." = "这笔付款仍在等待。提高手续费可更快发送。";
+"Your Payment Didn't Go Through" = "您的付款未完成";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "等待时间过长，网络已将其丢弃。Kaspa 仍在您的地址上。";
+"It left your vault. K is finding out where it went." = "它已离开您的保险库。K 正在查明去向。";
+"Chat Actions" = "聊天操作";
+"Contact Actions" = "联系人操作";
+"Portfolio Actions" = "投资组合操作";
+"Choose which addresses show on this list." = "选择在此列表中显示哪些地址。";
+"Post Actions" = "帖子操作";
+"Saved Account %@" = "已保存账户 %@";
+"On" = "开启";
+"A group can't have more than 50 members." = "群组成员不能超过 50 人。";
+"This post has already gone out, so it can't be cancelled." = "此帖子已发出，因此无法取消。";
+"This name has expired, so it can't be bought." = "此名称已过期，因此无法购买。";

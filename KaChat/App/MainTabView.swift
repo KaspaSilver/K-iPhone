@@ -376,8 +376,21 @@ struct MainTabView: View {
         var tab = asked
         if WalletOnly.isOn {
             guard let there = asked.onWalletOnly else {
-                // a link or a notification to something social: said, and whatever waited for it is dropped
-                PendingRoutes.clearForSignOut()
+                // a link or a notification to something social: said, and whatever social waited for it is dropped. Only that:
+                // `PendingRoutes.clearForSignOut` also stopped the opened-gift follow and dropped payment requests, the Explorer,
+                // vaults and Manage Addresses (audit 2026-12-17-2).
+                KaPostsDeepLink.clearPending()
+                ChatService.shared.pendingChatNavigation = nil
+                ChatService.shared.pendingProfileAddress = nil
+                GroupChatService.shared.pendingMessageRequestsOpen = false
+                GroupChatService.shared.pendingGroupNavigation = nil
+                GroupChatService.shared.pendingGroupListNavigation = false
+                PublicChatService.shared.pendingPublicChatNavigation = nil
+                PublicChatJumpRoute.pending = nil
+                ArcadeLinkRouter.shared.challenge = nil
+                ChessBotLinkRouter.shared.challenge = nil
+                if PendingTabRoute.pending?.onWalletOnly == nil { PendingTabRoute.pending = nil }
+                if asked == .kasshi { KasshiRoute.clearForSignOut() }
                 AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
                 return
             }
@@ -747,11 +760,21 @@ private struct KaPostsRoutes: ViewModifier {
             // and the target they left in `KaPostsDeepLink` is dropped, or it opened the next
             // time Posts showed (audit 2026-11-29)
             .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { _ in
-                guard KaPostsFeature.isEnabled else { KaPostsDeepLink.clearPending(); return }
+                guard KaPostsFeature.isEnabled else {
+                    KaPostsDeepLink.clearPending()
+                    // said, as for every other link to what it doesn't have (audit 2026-12-17 R6)
+                    if WalletOnly.isOn { KaChatLinkRouter.refuseOnWalletOnly() }
+                    return
+                }
                 openPosts()
             }
             .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
-                guard KaPostsFeature.isEnabled else { KaPostsDeepLink.clearPending(); return }
+                guard KaPostsFeature.isEnabled else {
+                    KaPostsDeepLink.clearPending()
+                    // said, as for every other link to what it doesn't have (audit 2026-12-17 R6)
+                    if WalletOnly.isOn { KaChatLinkRouter.refuseOnWalletOnly() }
+                    return
+                }
                 openPosts()
             }
             .onReceive(NotificationCenter.default.publisher(for: .openPublicChat)) { _ in
@@ -797,6 +820,8 @@ private struct DockBadgeSync: ViewModifier {
             .onReceive(KachatExpiredNamesModel.shared.$expired) { _ in sync() }
             // Kaspa on hold to send from a Timed Vault (owner, 2026-12-14)
             .onReceive(WaitingPeriodManager.shared.$holds) { _ in sync() }
+            .onReceive(InheritanceManager.shared.$held) { _ in sync() }
+            .onReceive(InheritanceManager.shared.$leftHeld) { _ in sync() }
             .onReceive(KachatNamesRegistry.shared.$revision.removeDuplicates()) { _ in loadExpiredNames() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 loadExpiredNames()

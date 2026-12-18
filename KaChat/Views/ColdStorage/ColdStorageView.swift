@@ -1597,8 +1597,8 @@ private struct ColdSendFlowView: View {
 
     private var recipientStep: some View {
         // an Inheritance Vault's address whose date has passed (owner, 2026-12-16)
-        let hasEnded = hasValidRecipient && InheritanceManager.shared.hasEnded(resolvedAddress ?? toAddress)
-        return SendStepScreen(title: Text(screenTitle), onCancel: { dismiss() }, canContinue: hasValidRecipient && !hasEnded) {
+        let refusal = hasValidRecipient ? InheritanceManager.shared.refusal(resolvedAddress ?? toAddress)?.localizedDescription : nil
+        return SendStepScreen(title: Text(screenTitle), onCancel: { dismiss() }, canContinue: hasValidRecipient && refusal == nil) {
             go(to: .amount)
         } content: {
             ScrollView {
@@ -1609,7 +1609,7 @@ private struct ColdSendFlowView: View {
                         isResolving: isResolvingKNS,
                         resolvedAddress: resolvedAddress,
                         resolvedName: resolvedDomain,
-                        lookupError: hasEnded ? InheritanceManager.Failure.ended.errorDescription : knsError,
+                        lookupError: refusal ?? knsError,
                         isValidAddress: isValidAddress,
                         onScan: { showRecipientScanner = true },
                         nameResolutions: nameResolutions,
@@ -1709,6 +1709,13 @@ private struct ColdSendFlowView: View {
                     .padding(14)
                     .background(sendKaspaGlass(cornerRadius: 20))
 
+                    if let note = compoundsIntoItself ? nil : InheritanceManager.shared.depositNote(effectiveAddress) {
+                        Text(verbatim: note)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if isCompoundMode {
                         Group {
                             if isQuantumSource {
@@ -2292,7 +2299,7 @@ struct CoinControlView: View {
     static func hotWalletReason(chatting: Bool) -> (UTXO, UInt64?) -> LocalizedStringKey? {
         { utxo, virtualDaaScore in
             if utxo.covenantId != nil { return "Locked by a covenant" }
-            if chatting, utxo.isCoinbase { return "Mining reward, not spendable here" }
+            if KasiaTransactionBuilder.isYoungReward(utxo, virtualDaaScore: virtualDaaScore) { return "Not spendable yet" }
             if chatting, utxo.blockDaaScore == 0 { return "Not confirmed yet" }
             if !chatting, ChatService.spendableUtxos([utxo], virtualDaaScore: virtualDaaScore).isEmpty {
                 return "Not spendable yet"

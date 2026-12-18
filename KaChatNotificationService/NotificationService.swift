@@ -58,6 +58,8 @@ class NotificationService: UNNotificationServiceExtension {
     private var partBurstOwner: String?
     /// This push's txid or id came before (`recordPushArrival`): a KaPost tip's second push.
     private var pushSeenBefore = false
+    /// A tip's other push came first: this one counts nothing.
+    private var tipIsSecond = false
     /// App Group ledger for `claimPartBurstBanner`: owner -> ["t": last push time, "q": the
     /// quiet notification ids its later pushes left].
     private let partBurstsKey = "part_push_bursts"
@@ -218,6 +220,7 @@ class NotificationService: UNNotificationServiceExtension {
         partBurstOwner = nil
         readOffChain = false
         pushSeenBefore = false
+        tipIsSecond = false
         soundChoice.contactChoseSound = false
         soundChoice.sender = nil
 
@@ -397,8 +400,8 @@ class NotificationService: UNNotificationServiceExtension {
                 if let name = kaPostsActorName(userInfo["actor_pubkey"] as? String) {
                     content.subtitle = name
                 }
-                // the icon's number from K's own count, as for a room (above); a retry adds nothing
-                if pushSeenBefore {
+                // the icon's number from K's own count, as for a room (above); a retry adds nothing, nor a tip's second push
+                if pushSeenBefore || tipIsSecond {
                     content.badge = nil
                 } else if let badge = incrementUnreadCountIfNeeded() {
                     content.badge = NSNumber(value: badge)
@@ -694,7 +697,7 @@ class NotificationService: UNNotificationServiceExtension {
             let finish = { [weak self] in
                 guard let self else { return }
                 self.finishContextual(content: content, txId: txId, senderAddress: senderAddress,
-                                      messageType: messageType, shouldIncrementUnread: shouldIncrementUnread,
+                                      messageType: messageType, shouldIncrementUnread: shouldIncrementUnread && !self.tipIsSecond,
                                       contentHandler: contentHandler)
             }
             if let postId = Self.knownTipPost(txId: txId) {
@@ -814,16 +817,35 @@ class NotificationService: UNNotificationServiceExtension {
     /// A tip comes as two pushes, its payment's and the post's, in either order: the first of them that can sound does, the other is
     /// quiet. By the tip itself, not by whether a push was seen before: one the chat's own switch had silenced, or an earlier tip on
     /// the same post, left both quiet (audit 2026-12-16 T3).
+    ///
+    /// Every first push is noted too, sounding or not (`push_tips_seen_v1`): with Play sound off, or the tipper on No Sound,
+    /// neither push was recorded, so both bannered and both counted on the icon (audit 2026-12-17-2). A second whose first was
+    /// quiet still counts nothing, and may sound.
     private func quietUnlessFirst(_ content: UNMutableNotificationContent, tipTxId: String) {
-        guard content.sound != nil, let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return }
-        let key = "push_tips_rung_v1", id = tipTxId.lowercased(), now = Date().timeIntervalSince1970
+        tipIsSecond = false
+        guard let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return }
+        let key = "push_tips_rung_v1", seenKey = "push_tips_seen_v1", id = tipTxId.lowercased(), now = Date().timeIntervalSince1970
         var rung = ((defaults.dictionary(forKey: key) as? [String: Double]) ?? [:]).filter { now - $0.value < Self.pushArrivalsWindow }
-        if rung[id] != nil {
+        var seen = ((defaults.dictionary(forKey: seenKey) as? [String: Double]) ?? [:]).filter { now - $0.value < Self.pushArrivalsWindow }
+        let quiet: () -> Void = {
             content.sound = nil
             content.badge = nil
             content.interruptionLevel = .passive
+        }
+        if rung[id] != nil {
+            tipIsSecond = true
+            quiet()
             return
         }
+        if seen[id] != nil {
+            // the other push came first but couldn't sound: it counted already; this one sounds only if it can
+            tipIsSecond = true
+            guard content.sound != nil else { quiet(); return }
+        } else {
+            seen[id] = now
+            defaults.set(seen, forKey: seenKey)
+        }
+        guard content.sound != nil else { return }
         rung[id] = now
         defaults.set(rung, forKey: key)
     }
@@ -835,6 +857,8 @@ class NotificationService: UNNotificationServiceExtension {
                                        txId: String, postId: String, senderAddress: String) {
         applyTipWording(content, userInfo: userInfo)
         quietUnlessFirst(content, tipTxId: txId)
+        // a Posts notice, not a message from the tipper: no picture, and no reply (audit 2026-12-17 R5)
+        soundChoice.sender = nil
         content.title = "KaPost"
         content.subtitle = Self.pushServerIsBuiltIn ? (knownName(of: senderAddress) ?? "") : ""
         content.threadIdentifier = "kaposts"

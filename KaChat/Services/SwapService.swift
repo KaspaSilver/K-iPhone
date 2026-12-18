@@ -1431,6 +1431,13 @@ final class SwapService: ObservableObject {
         return f.string(from: NSNumber(value: value)) ?? String(value)
     }
 
+    /// A deposit's fee was raised (`SlowSends`), from its screen or its banner: the swap names the try that counts.
+    func sendReplaced(old: String, new: String) {
+        guard let index = history.firstIndex(where: { $0.kasSendTxId?.lowercased() == old.lowercased() }) else { return }
+        history[index].kasSendTxId = new.lowercased()
+        saveHistory()
+    }
+
     /// K sent the deposit for this swap ("Send KAS from K"): kept on the swap, so the screen stops
     /// offering a second payment (audit 2026-11-27 M1).
     func recordDepositSent(swapId: String, txId: String) {
@@ -1620,11 +1627,32 @@ final class SwapService: ObservableObject {
         storeTrestlyInputs(inputs, account: owner)
     }
 
-    /// A kUSDT trade's outcome, "not accepted" only when proven by its coins (`provenOutcome`).
+    /// A kUSDT trade's outcome, "not accepted" only when proven by its coins. Its inputs include the pool's and the
+    /// token's covenant coins, which are never at the trading address, so `provenOutcome`'s "every coin listed there"
+    /// was never true and a failed trade stayed "Sending" forever (audit 2026-12-17-2). Only the address's own coins
+    /// can be checked: a trade that landed spent every input, so one of them a node (never the REST API alone) still
+    /// lists unspent at the address proves it didn't. Nothing listed, or no node answer, stays unknown.
     private func trestlyOutcome(_ swap: SwapTransaction) async -> TransactionOutcome {
         guard let account else { return .unknown }
-        return await Self.provenOutcome(txId: swap.id, spent: Self.loadTrestlyInputs(account: account)[swap.id],
-                                        address: swap.payinAddress)
+        let outcome = await Self.transactionOutcome(txId: swap.id)
+        guard outcome == .notAccepted else { return outcome }
+        let address = swap.payinAddress
+        guard let spent = Self.loadTrestlyInputs(account: account)[swap.id], !spent.isEmpty, !address.isEmpty,
+              let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]),
+              !read.fromRest else { return .unknown }
+        let listed = Set(read.utxos.map { "\($0.outpoint.transactionId.lowercased()):\($0.outpoint.index)" })
+        guard spent.contains(where: { listed.contains($0.lowercased()) }) else {
+            trestlyUnspentSince[swap.id] = nil
+            return .unknown
+        }
+        // a trade still waiting in a mempool looks the same: said on two looks ten minutes apart (audit 2026-12-17-2)
+        guard let first = trestlyUnspentSince[swap.id] else { trestlyUnspentSince[swap.id] = Date(); return .unknown }
+        return Date().timeIntervalSince(first) >= 600 ? .notAccepted : .unknown
+    }
+    private static var trestlyUnspentSinceStore: [String: Date] = [:]
+    private var trestlyUnspentSince: [String: Date] {
+        get { Self.trestlyUnspentSinceStore }
+        set { Self.trestlyUnspentSinceStore = newValue }
     }
 
     /// A kUSDT swap still "Sending" an hour on whose transaction the network doesn't have: marked

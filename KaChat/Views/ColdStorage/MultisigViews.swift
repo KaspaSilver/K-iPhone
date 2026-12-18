@@ -1553,14 +1553,14 @@ private struct MultisigSendView: View {
 
     private var recipient: some View {
         // an Inheritance Vault's address whose date has passed (owner, 2026-12-16)
-        let hasEnded = address.map { InheritanceManager.shared.hasEnded($0) } ?? false
-        return SendStepScreen(title: Text("Send from Multisig"), onCancel: { dismiss() }, canContinue: address != nil && !isResolving && !hasEnded) { go(.amount) } content: {
+        let refusal = address.flatMap { InheritanceManager.shared.refusal($0) }?.localizedDescription
+        return SendStepScreen(title: Text("Send from Multisig"), onCancel: { dismiss() }, canContinue: address != nil && !isResolving && refusal == nil) { go(.amount) } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     SendStepQuestion(text: "Who are you sending to?")
                     SendRecipientCard(
                         input: $input, isResolving: isResolving, resolvedAddress: resolved?.address, resolvedName: resolved?.display,
-                        lookupError: hasEnded ? InheritanceManager.Failure.ended.errorDescription : lookupError, isValidAddress: address != nil && resolved == nil, onScan: { scanning = true },
+                        lookupError: refusal ?? lookupError, isValidAddress: address != nil && resolved == nil, onScan: { scanning = true },
                         nameResolutions: resolutions, selectedTLD: resolved?.tld, onSelectResolution: { resolved = $0 }, focusOnAppear: true
                     )
                 }
@@ -1767,6 +1767,12 @@ private struct MultisigSummary: View {
                     Label("That's a very high fee. Check with whoever made this before you sign.", systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let note = payments.lazy.compactMap({ InheritanceManager.shared.depositNote($0.address) }).first {
+                    Text(verbatim: note)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !payments.isEmpty {

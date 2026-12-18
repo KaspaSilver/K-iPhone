@@ -24,11 +24,16 @@ final class VaultRun: ObservableObject {
     @Published private(set) var outcome: String?
     /// One got no answer: it may have gone.
     @Published private(set) var isUnsure = false
+    /// It failed, and for certain nothing went out: another address can still pay.
+    @Published private(set) var nothingWent = false
+    /// The one going out has been at it a while: a busy network.
+    @Published private(set) var isSlow = false
 
     func reset(_ plan: VaultPlan) {
         states = Array(repeating: .waiting, count: plan.steps.count)
         error = nil
         isUnsure = false
+        nothingWent = false
     }
 
     func state(_ index: Int) -> State { states.indices.contains(index) ? states[index] : .waiting }
@@ -60,6 +65,14 @@ final class VaultRun: ObservableObject {
             if plan.steps.isEmpty { plan.afterFirst?() }
             for (index, step) in plan.steps.enumerated() {
                 states[index] = .working
+                let slow = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 8_000_000_000)
+                    if !Task.isCancelled { self?.isSlow = true }
+                }
+                defer {
+                    slow.cancel()
+                    isSlow = false
+                }
                 do {
                     try await SendFailureSimulation.failIfEnabled()
                     let txId = try await step.send()
@@ -69,6 +82,7 @@ final class VaultRun: ObservableObject {
                 } catch {
                     let message = error is SendOutcomeUnknownError ? SendOutcomeUnknownError.message : UserFacingError.message(for: error)
                     if error is SendOutcomeUnknownError { isUnsure = true }
+                    if case WaitingPeriodManager.BackupFailure.stillWaiting = error { nothingWent = false } else { nothingWent = sent == 0 && !isUnsure }
                     states[index] = .failed(message)
                     self.error = message
                     if plan.isChained { break }
@@ -125,6 +139,11 @@ struct VaultActionView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             Button("Try Again") { Task { await work() } }
                                 .font(.subheadline.weight(.semibold))
+                            // nothing went out yet: another address can pay (audit 2026-12-17 T-D)
+                            if let onChangeFrom, !tried {
+                                Button("Change") { onChangeFrom() }
+                                    .font(.subheadline.weight(.semibold))
+                            }
                         } else {
                             ProgressView()
                             Text("Working out the transactions…")
@@ -178,7 +197,14 @@ struct VaultActionView: View {
             outcome: AnyView(outcome(plan)),
             working: plan.steps.isEmpty ? nil : AnyView(VaultStepsList(plan: plan, run: run)),
             // a try that failed is worked out again: what did go isn't sent twice
-            onReturn: { Task { await work() } },
+            onReturn: {
+                // refused outright: it can be paid from somewhere else, not only from the address that was refused (2026-12-17)
+                if run.nothingWent {
+                    tried = false
+                    payerTried = false
+                }
+                Task { await work() }
+            },
             onDone: { onDone(plan, run.allSent) },
             action: {
                 tried = true
@@ -406,12 +432,16 @@ struct VaultStepsList: View {
             if case .failed(let message) = run.state(step) { return message }
             return nil
         }.first
+        // it may have gone: never a failure's red cross, and the screen says why above (2026-12-17)
+        let isUnsure = failure == SendOutcomeUnknownError.message
         let isWorking = line.steps.contains { run.state($0) == .working }
         let isOpen = opened.contains(line.id)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
                 Group {
-                    if failure != nil {
+                    if isUnsure {
+                        Image(systemName: "questionmark.circle.fill").foregroundColor(.orange)
+                    } else if failure != nil {
                         Image(systemName: "xmark.circle.fill").foregroundColor(.red)
                     } else if sent.count == line.steps.count {
                         Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
@@ -449,7 +479,13 @@ struct VaultStepsList: View {
                     .tint(failure == nil ? .accentColor : .orange)
                     .animation(.easeInOut(duration: 0.25), value: sent.count)
             }
-            if let failure {
+            if isWorking, run.isSlow {
+                Text("The network is busy. K is waiting for it, so keep this screen open.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let failure, !isUnsure {
                 Text(verbatim: failure)
                     .font(.caption)
                     .foregroundColor(.red)
@@ -1084,52 +1120,39 @@ struct VaultLossWarning: View {
     }
 }
 
-/// Scan for Past Vaults (owner, 2026-12-16), under Create: the account's vaults looked for on chain now. Found, they're simply
-/// there; else it says so. `isLooking`: K is at it by itself, as it does on a phone with none.
-struct VaultScanButton: View {
+/// The room an empty vaults screen leaves under its words for the Vault Actions button (owner, 2026-12-17: one button, not
+/// Create, Vault Options and Scan under each other), saying so above it while K looks for past vaults by itself.
+struct VaultActionsRoom: View {
     let isLooking: Bool
-    let scan: () async throws -> Bool
-    let onResult: (String) -> Void
-    @State private var isScanning = false
 
     var body: some View {
-        Button {
-            Haptics.impact(.light)
-            isScanning = true
-            Task {
-                defer { isScanning = false }
-                do {
-                    if try await scan() { Haptics.success() } else { onResult(AppLocalization.string("This account has no past vaults on the Kaspa network.")) }
-                } catch { onResult(UserFacingError.message(for: error)) }
+        VStack(spacing: 0) {
+            if isLooking {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Scanning…").font(.footnote).foregroundColor(.secondary)
+                }
+                .frame(height: 24)
             }
-        } label: {
-            VaultSecondaryLabel(title: isScanning || isLooking ? "Scanning…" : "Scan for Past Vaults", icon: isScanning || isLooking ? nil : "arrow.clockwise")
+            Color.clear.frame(height: 84)
         }
-        .buttonStyle(.plain)
-        .disabled(isScanning)
+        .allowsHitTesting(false)
     }
 }
 
-/// A quieter button under the main one.
-struct VaultSecondaryLabel: View {
-    let title: LocalizedStringKey
-    /// Nil: a spinner.
-    let icon: String?
-
-    var body: some View {
-        HStack(spacing: 8) {
-            if let icon { Image(systemName: icon) } else { ProgressView() }
-            Text(title)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+/// Scan for Past Vaults (owner, 2026-12-16), in Vault Actions: the account's vaults looked for on chain now. Found, they're
+/// simply there (nil); else what to say.
+@MainActor
+func vaultScanMessage(_ scan: () async throws -> VaultScanResult) async -> String? {
+    do {
+        switch try await scan() {
+        case .found:
+            Haptics.success()
+            return nil
+        case .nothing: return AppLocalization.string("This account has no past vaults on the Kaspa network.")
+        case .returning: return AppLocalization.string("K found a vault backup that was never finished. Its Kaspa is coming back to you.")
+        case .recentDay: return AppLocalization.string("K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back.")
+        case .recent: return AppLocalization.string("K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back.")
         }
-        .font(.headline)
-        .foregroundColor(.accentColor)
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity)
-        .frame(height: 50)
-        .background(Capsule().fill(.regularMaterial))
-        .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
-        .contentShape(Capsule())
-    }
+    } catch { return UserFacingError.message(for: error) }
 }

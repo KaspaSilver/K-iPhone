@@ -36,10 +36,6 @@ extension ChatService {
             await self.fetchNewMessages(forActiveOnly: address)
         }
         loadReactions(for: address)
-        // its last day's messages still unchecked for their sender go first on the next beat, and its
-        // bubbles get their tags, the account's saved rows loaded first after a switch (audit 2026-12-10-7 review)
-        UnverifiedSenders.shared.openChatChanged()
-        scheduleSenderVerification()
         // Keep the Share Extension's "Recent" list fresh: opening a chat counts as touching it.
         let alias = ContactsManager.shared.displayName(for: address)
         SharedDataManager.recordRecentConversation(address: address, alias: alias)
@@ -325,6 +321,8 @@ extension ChatService {
             await WaitingPeriodManager.shared.run()
             await InheritanceManager.shared.run()
         }
+        // payments still waiting to get into a block
+        SlowSends.shared.run()
         AppLog.log("[ChatService] Foreground contact sweep started (%.0fs beat, cap %d)",
                    ForegroundBeat.interval, foregroundSweepMaxContacts)
         foregroundSweepTask = Task { @MainActor [weak self] in
@@ -1009,7 +1007,22 @@ extension ChatService {
         // (audit 2026-12-07-4 L14, 2026-12-08-5 L9)
         if read.fromRest { throw KasiaError.networkError(Self.noNodeAnsweredMessage) }
         updateWalletBalanceIfNeeded(address: walletAddress, utxos: read.utxos)
-        return read.utxos
+        return await ripened(read.utxos)
+    }
+
+    /// Mining rewards old enough to spend are coins like any other, the Chatting Address's too: it counted them in its balance and never
+    /// sent them (2026-12-17). Younger ones stay marked, and left out. The score is asked for only when there are any.
+    func ripened(_ utxos: [UTXO]) async -> [UTXO] {
+        guard utxos.contains(where: { $0.isCoinbase }), let score = await NodePoolService.shared.currentVirtualDaaScore() else { return utxos }
+        return Self.ripened(utxos, virtualDaaScore: score)
+    }
+    nonisolated static func ripened(_ utxos: [UTXO], virtualDaaScore: UInt64?) -> [UTXO] {
+        utxos.map { coin in
+            guard coin.isCoinbase, !KasiaTransactionBuilder.isYoungReward(coin, virtualDaaScore: virtualDaaScore) else { return coin }
+            var ripe = coin
+            ripe.isCoinbase = false
+            return ripe
+        }
     }
 
     /// Every coin read came from the REST API (no node answered): nothing can be spent, and that's the reason to give.
@@ -2130,14 +2143,14 @@ extension ChatService {
 
             // Fetch UTXOs for our address: a node's answer, never an empty REST one read as "Zero balance" (audit
             // 2026-12-08-6 L10)
-            let utxos = try await nodeAnsweredUtxos([wallet.publicAddress])
+            let utxos = await ripened(try await nodeAnsweredUtxos([wallet.publicAddress]))
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             let availableUtxos = prepareMessageUtxos(confirmed: utxos)
             guard !availableUtxos.isEmpty else {
                 // only what could ever be spent counts: a covenant-bound coin is no balance to wait on (audit
                 // 2026-12-07-4 L14)
                 if !utxos.isEmpty, utxos.allSatisfy(\.fromRest) { throw KasiaError.networkError(Self.noNodeAnsweredMessage) }
-                // mining rewards never pay for a message (the builder leaves them out): with only those, it says so instead
+                // mining rewards too young to spend don't pay for a message yet: with only those, it says so instead
                 // of waiting for ever (audit 2026-12-08-3 L9)
                 if !utxos.isEmpty, !utxos.contains(where: { $0.isPlainSpendable && !$0.isCoinbase }), pendingMessageUtxos.isEmpty {
                     throw noSpendableError(utxos)
@@ -2722,13 +2735,50 @@ extension ChatService {
 
     /// Called by `NodePoolService` for every transaction it sends (or may have sent): its inputs
     /// stay out of every coin pick (`unreservedUtxos`, `prepareMessageUtxos`) until they expire.
-    func reserveSpentOutpoints(_ outpoints: [UTXO.Outpoint]) {
+    /// `owner`: the account the send belongs to, captured before its submit (an answer can come after a switch).
+    func reserveSpentOutpoints(_ outpoints: [UTXO.Outpoint], owner: String? = nil) {
+        SlowSends.shared.noteSpent(outpoints)
         let expiration = Date().addingTimeInterval(reservedOutpointTTL)
         for outpoint in outpoints {
             let key = outpointKey(outpoint)
             if let until = reservedMessageOutpoints[key], until > expiration { continue }
             reservedMessageOutpoints[key] = expiration
             pendingMessageUtxos.removeValue(forKey: key)
+        }
+        saveSpentOutpoints(outpoints.map(outpointKey), until: expiration, owner: owner)
+    }
+
+    /// A waiting send said not to have gone through: its coins go back into the pick at once, where the unknown-outcome mark puts them
+    /// first, so a send made again spends the same coins and both can't land (audit 2026-12-17-2 H1).
+    func releaseSpentOutpoints(_ outpoints: [UTXO.Outpoint], owner: String) {
+        let keys = Set(outpoints.map(outpointKey))
+        for key in keys { reservedMessageOutpoints.removeValue(forKey: key) }
+        let name = Self.spentOutpointsKey(wallet: owner)
+        if var saved = UserDefaults.standard.dictionary(forKey: name) as? [String: Double] {
+            for key in keys { saved.removeValue(forKey: key) }
+            UserDefaults.standard.set(saved, forKey: name)
+        }
+        invalidateUtxoCache()
+    }
+
+    /// Coins of sends that went out, kept with the account for as long as they're held back: reopened on a busy network, K offered a coin one
+    /// of its own waiting sends had already spent, and the network refused what was built on it (2026-12-17). Never a send whose outcome is
+    /// unknown: that one's coins have to lead the next pick.
+    nonisolated static func spentOutpointsKey(wallet: String) -> String { "kachat_spent_outpoints_v1_\(wallet.lowercased())" }
+    private func saveSpentOutpoints(_ keys: [String], until: Date, owner: String? = nil) {
+        guard let wallet = owner ?? WalletManager.shared.currentWallet?.publicAddress, !keys.isEmpty else { return }
+        let name = Self.spentOutpointsKey(wallet: wallet)
+        let now = Date().timeIntervalSince1970
+        var saved = (UserDefaults.standard.dictionary(forKey: name) as? [String: Double] ?? [:]).filter { $0.value > now }
+        for key in keys { saved[key] = until.timeIntervalSince1970 }
+        if saved.count > 300 { saved = Dictionary(saved.sorted { $0.value > $1.value }.prefix(300).map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first }) }
+        UserDefaults.standard.set(saved, forKey: name)
+    }
+    func loadSpentOutpoints(for wallet: String) {
+        let now = Date()
+        for (key, until) in UserDefaults.standard.dictionary(forKey: Self.spentOutpointsKey(wallet: wallet)) as? [String: Double] ?? [:] {
+            let date = Date(timeIntervalSince1970: until)
+            if date > now, unknownOutcomeOutpoints[key] == nil, (reservedMessageOutpoints[key] ?? .distantPast) < date { reservedMessageOutpoints[key] = date }
         }
     }
 
@@ -2748,6 +2798,8 @@ extension ChatService {
     /// on the same coins. Returns what each key held before, for `releaseSubmitHold`; a coin
     /// already held for longer is left as it is.
     func holdOutpointsForSubmit(_ outpoints: [UTXO.Outpoint]) -> [(key: String, previous: Date?)] {
+        // a waiting payment whose change this spends can't have its fee raised any more, from the moment it goes (audit 2026-12-17-2)
+        SlowSends.shared.noteSpent(outpoints)
         let expiration = Date().addingTimeInterval(reservedOutpointTTL)
         var held: [(key: String, previous: Date?)] = []
         var seen = Set<String>()
@@ -2869,6 +2921,65 @@ extension ChatService {
     func consumePendingUtxos(_ utxos: [UTXO]) {
         for utxo in utxos {
             pendingMessageUtxos.removeValue(forKey: outpointKey(utxo.outpoint))
+        }
+    }
+
+    /// A payment's fee is being raised (`SlowSends`): what the try it replaces left over is taken off the offer before the replacement goes
+    /// out, so nothing sent meanwhile builds on change that may never exist (audit 2026-12-17-2 M3). Returns what was offered.
+    func withdrawOfferedChange(of txId: String) -> [String: (utxo: UTXO, expiresAt: Date)] {
+        let prefix = txId.lowercased() + ":"
+        let taken = pendingMessageUtxos.filter { $0.key.lowercased().hasPrefix(prefix) }
+        taken.keys.forEach { pendingMessageUtxos.removeValue(forKey: $0) }
+        if !taken.isEmpty { invalidateUtxoCache() }
+        return taken
+    }
+    /// The raise was refused: the first try still stands, and so does its change.
+    func restoreOfferedChange(_ taken: [String: (utxo: UTXO, expiresAt: Date)]) {
+        guard !taken.isEmpty else { return }
+        let now = Date()
+        for (key, entry) in taken where entry.expiresAt > now { pendingMessageUtxos[key] = entry }
+        invalidateUtxoCache()
+    }
+    /// Another try than these landed: none of their change will ever exist.
+    func dropOfferedChange(of txIds: [String]) {
+        var dropped = false
+        for txId in txIds where !withdrawOfferedChange(of: txId).isEmpty { dropped = true }
+        if dropped { invalidateUtxoCache() }
+    }
+
+    /// A payment's fee was raised and a node took the new one (`SlowSends`): the first one never lands, so what it left over follows the new
+    /// one. `hadOffered`: the first try's change was on offer (`withdrawOfferedChange`).
+    func sendReplaced(old: String, new: String, transaction: KaspaRpcTransaction, hadOffered: Bool) {
+        if hadOffered, let own = WalletManager.shared.currentWallet?.publicAddress, let script = KaspaAddress.scriptPublicKey(from: own) {
+            addPendingOutputs(from: transaction, txId: new, senderScriptPubKey: script)
+        }
+        invalidateUtxoCache()
+    }
+
+    /// The message about a chat's payment goes with the try that counts: its id, its amount where the fee came out of that, and the notice the
+    /// other person gets. Nothing about the other try stays, here or in the store.
+    func movePaymentRow(from old: String, to new: String, chat: SlowSends.Chat, was: UInt64, sompi: UInt64) {
+        guard old != new else { return }
+        if let postId = chat.tipPostId { KaPostTipLedger.shared.record(txId: new, postId: postId) }
+        if let index = conversations.firstIndex(where: { $0.messages.contains { $0.txId.lowercased() == old } }),
+           let row = conversations[index].messages.first(where: { $0.txId.lowercased() == old }) {
+            var content = row.content
+            if was != sompi, let range = content.range(of: formatKasAmount(was)) { content.replaceSubrange(range, with: formatKasAmount(sompi)) }
+            // in one go: an open chat redraws for a new id, not for a new text
+            updateConversation(at: index) { conversation in
+                conversation.messages.removeAll { $0.txId == new }
+                guard let at = conversation.messages.firstIndex(where: { $0.id == row.id }) else { return }
+                conversation.messages[at] = ChatMessage(
+                    id: row.id, txId: new, senderAddress: row.senderAddress, receiverAddress: row.receiverAddress, content: content,
+                    timestamp: row.timestamp, blockTime: row.blockTime, acceptingBlock: "mempool", isOutgoing: row.isOutgoing,
+                    messageType: row.messageType, deliveryStatus: .sent)
+            }
+            messageStore.deleteMessage(txId: row.txId)
+            saveMessages()
+        }
+        dropUnsentNotice(old)
+        if chat.tells, let contact = ContactsManager.shared.getContact(byAddress: chat.contact) {
+            sendSpendingPaymentNotice(to: contact, txId: new, amountSompi: sompi, memo: chat.memo)
         }
     }
 
@@ -3273,7 +3384,7 @@ extension ChatService {
                 try await rpcManager.connect(network: settings.networkType)
             }
 
-            let utxos = try await rpcManager.getUtxosByAddresses([sourceAddress])
+            let utxos = await ripened(try await rpcManager.getUtxosByAddresses([sourceAddress]))
             // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
             try requireNodeAnswer(utxos, for: [sourceAddress])
             // coins a send or message from this app just spent are listed until that is in a block
@@ -3430,6 +3541,9 @@ extension ChatService {
             )
             clearNoInputRetryState(for: activePendingTxId)
             saveMessages()
+            SlowSends.shared.watch(tx, txId: txId, spent: quantumCoins ?? spendable, sources: sourceSpendingIndex.map { [sourceAddress: $0] } ?? [:],
+                                   owner: wallet.publicAddress, recipient: destinationAddress,
+                                   chat: .init(contact: contact.address, memo: note, tipPostId: tipPayload == nil ? nil : tip?.postId, tells: !fromChattingAddress))
             // a tip goes to Your Address, never the chat with the poster (owner, 2026-12-14)
             if tip != nil, tipPayload != nil { moveSentTipToOwnChat(txId: txId, pendingTxId: activePendingTxId, contactAddress: contact.address) }
             if !fromChattingAddress {
@@ -3607,7 +3721,7 @@ extension ChatService {
                 try await rpcManager.connect(network: settings.networkType)
             }
 
-            let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+            let utxos = await self.ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
             // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
             try self.requireNodeAnswer(utxos, for: [wallet.publicAddress])
             self.updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
@@ -3656,6 +3770,7 @@ extension ChatService {
             // this same address) picks a coin this one already spent and is refused.
             self.recordPlainSend(tx, spent: spendable, txId: txId,
                                  changeScriptPubKey: KaspaAddress.scriptPublicKey(from: wallet.publicAddress))
+            SlowSends.shared.watch(tx, txId: txId, spent: spendable, sources: [:], owner: owner, recipient: toAddress)
             return txId
         }
     }
@@ -3775,15 +3890,18 @@ extension ChatService {
     /// lists the coins they spent, and a Max worked out from it was more than the address holds.
     /// The same filter `sendWithdrawal` builds with, so the estimate and the send agree.
     private func withdrawalSpendableUtxos(for address: String) async throws -> [UTXO] {
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        let utxos = await ripened(try await NodePoolService.shared.getUtxosByAddresses([address]))
         // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
         try requireNodeAnswer(utxos, for: [address])
         updateWalletBalanceIfNeeded(address: address, utxos: utxos)
-        return withdrawalSpendable(utxos)
+        let spendable = withdrawalSpendable(utxos)
+        // all of it is on its way somewhere: that passes by itself (2026-12-17)
+        if spendable.isEmpty, utxos.contains(where: { $0.isPlainSpendable && !$0.isCoinbase }) { throw KasiaError.networkError(noSpendableFundsYetMessage()) }
+        return spendable
     }
 
-    /// What a plain send from the chatting address may spend out of `utxos`: confirmed, not mining
-    /// rewards, not held by a scheduled KaPost and not just spent by this app (`unreservedUtxos`).
+    /// What a plain send from the chatting address may spend out of `utxos` (read through `ripened`): confirmed, not
+    /// mining rewards too young to spend, not held by a scheduled KaPost and not just spent by this app (`unreservedUtxos`).
     func withdrawalSpendable(_ utxos: [UTXO]) -> [UTXO] {
         unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
     }
@@ -3808,6 +3926,8 @@ extension ChatService {
     /// (the chatting address), its outputs back there are offered to the next message the way a
     /// message's own change is.
     func recordPlainSend(_ tx: KaspaRpcTransaction, spent candidates: [UTXO], txId: String?, changeScriptPubKey: Data?) {
+        // an address list read before this send has the old balance (2026-12-17)
+        RecentSpendingList.value = nil
         let spentUtxos = spentMessageUtxos(from: tx, candidates: candidates)
         reserveMessageOutpoints(spentUtxos)
         consumePendingUtxos(spentUtxos)
@@ -3907,7 +4027,8 @@ extension ChatService {
     /// `expectedAddress`: the address the caller shows for `index`. The send is acted on by
     /// index, so it refuses when that index is now another address (an account switched under
     /// the screen; audit 2026-11-28 L7, 2026-12-01 L1). Nil skips the check.
-    func sendFromSpendingAddress(index: Int, toAddress: String, amountSompi: UInt64, manualUtxos: [UTXO]? = nil, extraFeeSompi: UInt64 = 0, expectedFeeSompi: UInt64? = nil, expectedAddress: String? = nil) async throws -> String {
+    func sendFromSpendingAddress(index: Int, toAddress: String, amountSompi: UInt64, manualUtxos: [UTXO]? = nil, extraFeeSompi: UInt64 = 0, expectedFeeSompi: UInt64? = nil, expectedAddress: String? = nil,
+                                 isWatched: Bool = true) async throws -> String {
         // the account this send belongs to: what it writes after the network answers goes here,
         // even if another account is active by then (IOS-109)
         let owner = WalletManager.shared.currentWallet?.publicAddress
@@ -4104,6 +4225,9 @@ extension ChatService {
             // its coins stay out of the next send from this address until the spend is in a block;
             // nothing here is offered to messages, which only spend the chatting address
             self.recordPlainSend(tx, spent: spendable, txId: nil, changeScriptPubKey: nil)
+            if isWatched, let owner {
+                SlowSends.shared.watch(tx, txId: txId, spent: spendable + (resolvedManualUtxos ?? []), sources: [fromAddress: index], owner: owner, recipient: target)
+            }
             if WalletManager.isQuantumIndex(index) {
                 // the spend put this address's key on chain for good (self-sends included)
                 WalletManager.shared.markQuantumAddressSpent(fromAddress, owner: owner)
@@ -4505,6 +4629,15 @@ extension ChatService {
         }
     }
 
+    /// For an address about to be handed out as a fresh one: the history says whether it was ever used, and a node whether it holds anything
+    /// now. The history alone can be behind, or not go back far enough, and another phone with the same words may have used it (2026-12-17).
+    func freshAddressUsedState(_ address: String, skipSessionCache: Bool = false) async -> Bool? {
+        let used = await spendingAddressUsedState(address, skipSessionCache: skipSessionCache)
+        guard used != true, let coins = try? await nodeAnsweredUtxos([address]), !coins.isEmpty else { return used }
+        markSpendingAddressUsed(address)
+        return true
+    }
+
     /// `wrapReply: false` sizes the content exactly as given: a long voice note's parts never
     /// carry the reply envelope (`sendVoiceNoteParts`).
     func estimateMessageFee(to contact: Contact, content: String, feeOverride: UInt64? = nil, wrapReply: Bool = true) async throws -> UInt64 {
@@ -4704,7 +4837,7 @@ extension ChatService {
         } else {
             quantumSet = nil
             // `withdrawalSpendableUtxos`, keeping the full listing
-            listed = try await NodePoolService.shared.getUtxosByAddresses([sourceAddress])
+            listed = await ripened(try await NodePoolService.shared.getUtxosByAddresses([sourceAddress]))
             // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
             try requireNodeAnswer(listed, for: [sourceAddress])
             updateWalletBalanceIfNeeded(address: sourceAddress, utxos: listed)
@@ -4955,7 +5088,7 @@ extension ChatService {
                 try await rpcManager.connect(network: settings.networkType)
             }
 
-            let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+            let utxos = await self.ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
             // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
             try requireNodeAnswer(utxos, for: [wallet.publicAddress])
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
@@ -5400,6 +5533,8 @@ extension ChatService {
     /// unreachable indexer is asked again next time.
     func inboxSupported() async -> Bool {
         let base = apiClient.currentBaseURL ?? ""
+        // no indexer at all (testnet): no handshakes there either (owner, 2026-12-17), and a first message carries its tag, for whoever reads the chain
+        guard !base.isEmpty else { return true }
         if let known = inboxSupportByIndexer[base] { return known }
         // Not reachable: the default indexer files inbox tags, and a first message sent untagged
         // would never reach someone who has no chat with us yet.
@@ -5683,7 +5818,7 @@ extension ChatService {
             return cachedUtxos
         }
 
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        let utxos = await ripened(try await NodePoolService.shared.getUtxosByAddresses([address]))
         updateWalletBalanceIfNeeded(address: address, utxos: utxos)
         cachedUtxos = utxos
         cachedUtxosTimestamp = Date()
@@ -5701,7 +5836,7 @@ extension ChatService {
         }
 
         // getUtxosByAddresses already has REST fallback built in
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        let utxos = await ripened(try await NodePoolService.shared.getUtxosByAddresses([address]))
         updateWalletBalanceIfNeeded(address: address, utxos: utxos)
         cachedUtxos = utxos
         cachedUtxosTimestamp = Date()
@@ -5939,7 +6074,7 @@ extension ChatService {
                 try await rpcManager.connect(network: settings.networkType)
             }
 
-            let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+            let utxos = await self.ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             // Confirmed coins this app hasn't just spent: a reserved one is already in a mempool.
             let usable = unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
@@ -6372,15 +6507,20 @@ extension ChatService {
             // kept across it could clear another chat's unread count.
             guard WalletManager.shared.currentWallet?.publicAddress == owner,
                   let index = conversations.firstIndex(where: { $0.contact.address == conversation.contact.address }) else { return }
+            let targetBlockTime = max(inMemoryBlockTime, storeBlockTime)
+            // one that came in during the store read wasn't seen: it stays unread (audit 2026-12-17-2)
+            let seen = Set(conversation.messages.map(\.txId))
+            let cameIn = conversations[index].messages.filter {
+                !$0.isOutgoing && !seen.contains($0.txId) && Int64(clamping: $0.blockTime) > targetBlockTime
+            }.count
             updateConversation(at: index, persist: false) { updated in
-                updated.unreadCount = 0
+                updated.unreadCount = cameIn
             }
             // Persist unread reset immediately so reloads cannot resurrect
             // a stale unread badge when the read cursor does not advance.
-            messageStore.updateConversationUnread(contactAddress: conversation.contact.address, unreadCount: 0)
+            messageStore.updateConversationUnread(contactAddress: conversation.contact.address, unreadCount: cameIn)
 
             // Persist the read position (debounced)
-            let targetBlockTime = max(inMemoryBlockTime, storeBlockTime)
             if targetBlockTime > 0 {
                 // Keep the in-memory read cursor current so a later full re-sync doesn't re-mark
                 // these just-read messages as unread (see `readCursorByAddress`).

@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// A player's card, opened by tapping a player on a leaderboard or a result: who they are
-/// (avatar, .kachat or KNS name, address) and their record here, this month and all time.
+/// (avatar, .kachat or KNS name, address) and their record here, this month and all time. With online
+/// chess off (`ChessOnline`) the record is the bots they beat, each with their fewest moves.
 /// KaChat opened its chat contact screen (`ChatInfoView`) for this; there are no chats here.
 struct ChessPlayerView: View {
     let address: String
 
     @ObservedObject private var service = ChessTournamentService.shared
+    @ObservedObject private var botBoards = ChessBotLeaderboardService.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
@@ -15,6 +17,15 @@ struct ChessPlayerView: View {
 
     private func row(_ period: ChessLeaderboardPeriod) -> ChessLeaderboardRow? {
         service.board(for: period).first { $0.address.lowercased() == address.lowercased() }
+    }
+
+    /// The bots this player beat in `period`, with the fewest moves it took.
+    private func botWins(_ period: ChessLeaderboardPeriod) -> [(bot: ChessBot, moves: Int)] {
+        ChessBot.all.compactMap { bot in
+            botBoards.rows(for: bot, period: period)
+                .first { $0.address.lowercased() == address.lowercased() }
+                .map { (bot: bot, moves: $0.moves) }
+        }
     }
 
     var body: some View {
@@ -61,10 +72,26 @@ struct ChessPlayerView: View {
             }
 
             ForEach([ChessLeaderboardPeriod.month, .allTime]) { period in
-                Section(period == .month ? "This month" : "All time") {
-                    let record = row(period)
-                    recordLine("1v1 games", wins: record?.wins ?? 0, losses: record?.losses ?? 0)
-                    recordLine("Tournaments", wins: record?.tournamentsWon ?? 0, losses: record?.tournamentsLost ?? 0)
+                if ChessOnline.isOn {
+                    Section(period == .month ? "This month" : "All time") {
+                        let record = row(period)
+                        recordLine("1v1 games", wins: record?.wins ?? 0, losses: record?.losses ?? 0)
+                        recordLine("Tournaments", wins: record?.tournamentsWon ?? 0, losses: record?.tournamentsLost ?? 0)
+                    }
+                } else {
+                    let beaten = botWins(period)
+                    if !beaten.isEmpty {
+                        Section(period == .month ? "This month" : "All time") {
+                            ForEach(beaten, id: \.bot.level) { win in
+                                HStack {
+                                    Text(verbatim: win.bot.name)
+                                    Spacer()
+                                    Text("\(win.moves) moves").foregroundColor(.green)
+                                }
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                            }
+                        }
+                    }
                 }
             }
         }

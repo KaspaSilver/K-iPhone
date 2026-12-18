@@ -616,6 +616,17 @@ final class KaspaGiftManager: ObservableObject {
         lookSoon()
     }
 
+    /// Its fee was raised while it waited (`SlowSends`).
+    /// `sompi`: what the try that counts puts on the gift, less when its raised fee came out of the amount.
+    func sendReplaced(old: String, new: String, sompi: UInt64? = nil) {
+        load()
+        guard let item = given.first(where: { $0.txId == old.lowercased() }) else { return }
+        update(item.address) {
+            $0.txId = new.lowercased()
+            if let sompi, sompi > 0 { $0.amountSompi = sompi }
+        }
+    }
+
     /// A send whose answer was lost: its address says whether it went.
     func didLose(_ draft: KaspaGiftDraft) {
         load()

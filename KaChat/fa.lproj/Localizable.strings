@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "یک هدیه Kaspa منتظر شماست. برای باز کردنش حساب بسازید یا وارد شوید.";
 "Kaspa Gifts" = "هدیه‌های Kaspa";
 "Receive Kaspa Gift" = "دریافت هدیه Kaspa";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "در K از تراکنش > دریافت > دریافت هدیه Kaspa اسکن کنید، یا لینک را بفرستید: بدون K هم کار می‌کند. هر کس زودتر باز کند Kaspa را می‌گیرد.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "در K از تراکنش > دریافت > هدیه Kaspa اسکن کنید، یا لینک را بفرستید: بدون K هم کار می‌کند. هر کس زودتر باز کند Kaspa را می‌گیرد.";
 "No Gifts Yet" = "هنوز هدیه‌ای نیست";
 "Give one with Send. It shows here until it's opened, or yours again." = "از ارسال یکی بدهید. پس از باز شدن یا برگشتن به شما هم اینجا می‌ماند.";
 "Waiting to Be Opened" = "در انتظار باز شدن";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "نمایش عبارت عبور";
 "Hide passphrase" = "پنهان کردن عبارت عبور";
 "host:port, grpcs:// or wss://" = "host:port، grpcs:// یا wss://";
-"Checking sender…" = "در حال بررسی فرستنده…";
-"Sender not verified" = "فرستنده تأیید نشده";
 "Couldn't read the network's progress. Try again in a moment." = "پیشرفت شبکه خوانده نشد. کمی بعد دوباره امتحان کنید.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "فقط بخش عمومی آن‌ها، درهم‌شده با کلمات حساب شما.";
 "%lld addresses" = "%lld آدرس";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Kaspa شما روی زنجیره تا کلماتتان گاوصندوق‌ها را برگرداند، و آدرس‌هایش.";
-"How do you want to send it?" = "چطور می‌خواهید بفرستید؟";
-"Normal Send" = "ارسال معمولی";
-"From one of your addresses to one place." = "از یکی از آدرس‌های شما به یک جا.";
-"Multi Send" = "ارسال چندگانه";
-"From several of your addresses to one place, in one transaction." = "از چند آدرس شما به یک جا، در یک تراکنش.";
 "%lld picked" = "%lld انتخاب شد";
 "This is more than the addresses you picked hold." = "این بیشتر از موجودی آدرس‌هایی است که انتخاب کرده‌اید.";
 "The addresses you picked don't hold enough for this and its network fee." = "آدرس‌هایی که انتخاب کرده‌اید برای این مبلغ و کارمزد شبکه کافی نیستند.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "فقط کلمات شما می‌توانند از آن خرج کنند. آدرس شما یک بار به آن می‌پردازد و آن هر سکهٔ پشتیبان را می‌پردازد، پس آدرس شما مستقیم به گاوصندوق وصل نیست.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "چیزی برای تحویل دادن نیست. K گاوصندوق را فقط از آدرس مورد اعتماد در شبکهٔ Kaspa پیدا می‌کند و همان‌جا قابل دریافت است.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "به چیزی از شما نیاز ندارند: K گاوصندوق را فقط از همین آدرس پیدا می‌کند. هر کس آدرس را بداند می‌تواند موجودی گاوصندوق و زمان پایانش را ببیند.";
-"Vault Options" = "گزینه‌های گاوصندوق";
+"Vault Actions" = "کارهای گاوصندوق";
 "How Timed Vaults Work" = "گاوصندوق‌های زمان‌دار چگونه کار می‌کنند";
 "Checked In" = "حضور اعلام شد";
 "Claimed" = "گرفته شد";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "دارای Kaspa";
 "All Addresses" = "همهٔ آدرس‌ها";
 "Vault Addresses" = "آدرس‌های گاوصندوق";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "نشانی‌های دیگر شما";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K یک نسخهٔ پشتیبان گاوصندوق پیدا کرد که هرگز تمام نشده است. Kaspa آن در حال بازگشت به شماست.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K یک نسخهٔ پشتیبان ناتمام گاوصندوق پیدا کرد که کمی پیش پرداخت شده است. اگر آن را روی تلفن دیگری نمی‌سازید، نیم ساعت دیگر دوباره جستجو کنید تا Kaspa آن برگردد.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ به %2$@ می‌رود و پس از آن لغوشدنی نیست. روی این گوشی شروع نشده است.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ به %2$@ رفت. روی این گوشی شروع نشده بود.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "%@ برای شما به ارث گذاشته شده و اکنون می‌توانید آن را در کیف پول > Covenants > گاوصندوق‌های ارث دریافت کنید.";
+"A send left your vault" = "یک ارسال از گاوصندوق شما خارج شد";
+"An Inheritance Is Ready" = "یک ارث آماده است";
+"Its wait is over, so it can leave at any moment." = "زمان انتظارش تمام شده و هر لحظه ممکن است برود.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K یک نسخهٔ پشتیبان ناتمام گاوصندوق پیدا کرد که کمی پیش پرداخت شده است. اگر آن را روی تلفن دیگری نمی‌سازید، فردا دوباره جستجو کنید تا Kaspa آن برگردد.";
+"None of your addresses hold Kaspa." = "هیچ‌یک از نشانی‌های شما Kaspa ندارد.";
+"Not Sent Yet" = "هنوز ارسال نشده";
+"Not started on this phone" = "روی این گوشی شروع نشده";
+"Send It" = "ارسال کن";
+"Send This Now?" = "همین حالا ارسال شود؟";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "برخی نشانی‌ها بررسی نشدند، پس شاید نشانی دارای Kaspa اینجا نباشد.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "شبکه شلوغ است و پرداخت شما هنوز نرسیده. گم نشده است: دوباره تلاش کنید تا K همچنان منتظرش بماند، بدون پرداخت بیشتر.";
+"The network is busy. K is waiting for it, so keep this screen open." = "شبکه شلوغ است. K منتظر است، پس این صفحه را باز نگه دارید.";
+"The network isn't done counting its wait yet. Try again in a minute." = "شبکه هنوز شمارش زمان انتظار را تمام نکرده است. یک دقیقه دیگر دوباره تلاش کنید.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "این نشانی متعلق به گاوصندوقی است که حذف کرده‌اید. Kaspa ارسال‌شده به آن دیگر پیدا نمی‌شود.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "این روی این گوشی شروع نشده است. اگر شما نبودید، همین حالا لغوش کنید.";
+"Your payment, already on its way" = "پرداخت شما، از قبل در راه است";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "یک پرداخت قبلی از این نشانی هنوز منتظر شبکه است، پس فعلاً نمی‌تواند دوباره پرداخت کند. بعداً دوباره تلاش کنید یا از نشانی دیگری پرداخت کنید.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "شبکه اکنون شلوغ است، بنابراین کارمزد بیشتر از همیشه است. می‌توانید منتظر زمان خلوت‌تری بمانید و بسیار کمتر بپردازید.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "نسخهٔ پشتیبان این گاوصندوق هنوز در راه شبکه است. به‌محض رسیدن، صفحهٔ دریافت خودش باز می‌شود.";
+"Add one below to receive and send from another address." = "برای دریافت و ارسال از نشانی دیگر، یکی در پایین اضافه کنید.";
+"Your Inheritance Vault Was Claimed" = "گاوصندوق ارث شما دریافت شد";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ به آدرس مورد اعتماد آن رفت، چون مهلت بدون اعلام حضور گذشت.";
+"Your Payment Went Through" = "پرداخت شما انجام شد";
+"%1$@ to %2$@" = "%1$@ به %2$@";
+"Your Payment Is Still Waiting" = "پرداخت شما هنوز در انتظار است";
+"Tap to raise its fee." = "برای افزایش کارمزد ضربه بزنید.";
+"It just went through, so its fee stays as it was." = "همین حالا انجام شد، پس کارمزد آن همان می‌ماند.";
+"The network needs a higher fee than that to take it instead." = "شبکه برای جایگزین کردن آن به کارمزد بیشتری نیاز دارد.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "چیزی که بعد از آن فرستاده‌اید از باقی‌ماندهٔ این پرداخت استفاده می‌کند، پس کارمزد آن دیگر قابل افزایش نیست.";
+"There isn't enough left on this address to raise the fee that much." = "موجودی این آدرس برای این مقدار افزایش کارمزد کافی نیست.";
+"This payment isn't waiting any more." = "این پرداخت دیگر در انتظار نیست.";
+"The network is busy, so this payment is still waiting to get into a block." = "شبکه شلوغ است، پس این پرداخت هنوز منتظر ورود به یک بلاک است.";
+"At its fee that could take about %@." = "با این کارمزد ممکن است حدود %@ طول بکشد.";
+"It pays %@ now. Pick a higher fee." = "اکنون %@ می‌پردازد. کارمزد بیشتری انتخاب کنید.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "از این پرداخت چیزی باقی نمانده، پس کارمزد اضافه از مبلغ کم می‌شود.";
+"Still Waiting" = "هنوز در انتظار";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "برای ارسال سریع‌تر کارمزد را افزایش دهید، یا رهایش کنید تا وقتی شبکه خلوت‌تر شد انجام شود. فقط یک بار پرداخت می‌شود.";
+"Raise the Fee" = "افزایش کارمزد";
+"Leave It" = "همین‌طور بماند";
+"This payment is still waiting. A higher fee sends it sooner." = "این پرداخت هنوز در انتظار است. کارمزد بیشتر آن را زودتر می‌فرستد.";
+"Your Payment Didn't Go Through" = "پرداخت شما انجام نشد";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "بیش از حد منتظر ماند و شبکه آن را کنار گذاشت. Kaspa هنوز در آدرس شماست.";
+"It left your vault. K is finding out where it went." = "از گاوصندوق شما خارج شد. K دارد پیدا می‌کند کجا رفته است.";
+"Chat Actions" = "اقدامات گفتگو";
+"Contact Actions" = "اقدامات مخاطبین";
+"Portfolio Actions" = "اقدامات سبد دارایی";
+"Choose which addresses show on this list." = "انتخاب کنید کدام نشانی‌ها در این فهرست نمایش داده شوند.";
+"Post Actions" = "اقدامات پست";
+"Saved Account %@" = "حساب ذخیره‌شده %@";
+"On" = "روشن";
+"A group can't have more than 50 members." = "یک گروه نمی‌تواند بیش از 50 عضو داشته باشد.";
+"This post has already gone out, so it can't be cancelled." = "این پست قبلاً ارسال شده است، پس نمی‌توان آن را لغو کرد.";
+"This name has expired, so it can't be bought." = "این نام منقضی شده است، پس نمی‌توان آن را خرید.";

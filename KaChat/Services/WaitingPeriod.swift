@@ -489,34 +489,43 @@ struct WaitingPeriod: Equatable {
 
     /// What a spend that shouldn't wait pays: its least fee at the node's own rate, `feeRate` in sompi a gram (0: the least), never
     /// more than the contracts allow or a tenth of what moves (audit 2026-12-16 VA-8).
-    static func priced(_ least: UInt64, feeRate: Double, moving total: UInt64, cap: UInt64 = maxExitFeeSompi) -> UInt64 {
+    /// `storage`: its storage mass. A node ranks what waits by the fee over whichever of the two masses is larger, and a coin of 0.2 KAS
+    /// carved out of a larger one is fifteen times the size its bytes say: at the least fee it waited for hours (2026-12-17).
+    static func priced(_ least: UInt64, feeRate: Double, storage: UInt64 = 0, moving total: UInt64, cap: UInt64 = maxExitFeeSompi) -> UInt64 {
         guard least > 0, feeRate.isFinite, feeRate > 0 else { return least }
-        let wanted = Double(least) / Double(KaspaFeePolicy.minimumRelayFeePerGramSompi) * feeRate
+        let wanted = max(Double(least) / Double(KaspaFeePolicy.minimumRelayFeePerGramSompi), Double(storage)) * feeRate
         return max(least, UInt64(min(wanted, Double(min(cap, total / 10)))))
     }
 
-    private func spend(_ coins: [UTXO], payload: Data, root: Data, outputs: @escaping (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
-        try KasiaTransactionBuilder.buildContractSpend(
+    private func spend(_ coins: [UTXO], payload: Data, root: Data, feeRate: Double, outputs: @escaping (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        return try KasiaTransactionBuilder.buildContractSpend(
             coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Data(), tag: Self.spendTag, sigOps: 1,
-            lockTime: 0, sequence: 0, payload: payload, privateKey: Self.spendKey(root: root, vault: vault, index: index), outputs: outputs
-        )
+            lockTime: 0, sequence: 0, payload: payload, privateKey: Self.spendKey(root: root, vault: vault, index: index)
+        ) { least in
+            let storage = outputs(least).map { KasiaTransactionBuilder.storageMass(inputAmounts: coins.map(\.amount), outputAmounts: $0.map(\.value)) } ?? 0
+            return outputs(Self.priced(least, feeRate: feeRate, storage: storage, moving: total, cap: Self.maxFeeSompi))
+        }
     }
 
     /// Puts `amount` on hold for `recipientAddress`; the rest goes to the next rule. Nil sends everything one
     /// transaction can carry.
-    func start(amount: UInt64?, to recipientAddress: String, coins all: [UTXO], root: Data) throws -> KaspaRpcTransaction {
+    func start(amount: UInt64?, to recipientAddress: String, coins all: [UTXO], root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
         guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
         let hold = holdScript
         let payload = Self.payloadPrefix + Self.versioned(recipient)
         // every coin that fits, even when fewer would do: this spend shows the key, so nothing should stay behind it
         let coins = Self.usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        guard let amount else { return try spend(coins, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil } }
+        guard let amount else { return try spend(coins, payload: payload, root: root, feeRate: feeRate) { $0 < total ? [(total - $0, hold)] : nil } }
         guard all.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > amount else { throw Failure.notEnough }
         guard total > amount else { throw Failure.tooManyCoins(total) }
         // the fee is worked out on what's left before it; the chain's last address can leave nothing behind, only send everything
-        guard !isLast, total - amount >= Self.minimumSompi.addingSaturated(Self.maxFeeSompi / 2) else {
-            let whole = try spend(coins, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil }
+        guard !isLast, total - amount >= Self.minimumSompi.addingSaturated(feeRate > 0 ? Self.maxFeeSompi : Self.maxFeeSompi / 2) else {
+            let whole = try spend(coins, payload: payload, root: root, feeRate: feeRate) { $0 < total ? [(total - $0, hold)] : nil }
+            // Max, quoted at one rate and built at a higher one: within the most a fee can be of everything is everything
+            // (audit 2026-12-17-2)
+            if whole.outputs[0].value < amount, amount.addingSaturated(Self.maxFeeSompi) >= total { return whole }
             // a hundredth of a Kaspa more or less than everything is everything, however little that is
             guard whole.outputs[0].value >= amount, whole.outputs[0].value - amount < min(1_000_000, max(1, amount / 10)) else {
                 throw isLast ? Failure.lastAddress : amount < Self.minimumSompi ? Failure.tooSmall : Failure.leavesTooLittle
@@ -524,17 +533,17 @@ struct WaitingPeriod: Equatable {
             return whole
         }
         guard amount >= Self.minimumSompi else { throw Failure.tooSmall }
-        return try spend(coins, payload: payload, root: root) { fee in
+        return try spend(coins, payload: payload, root: root, feeRate: feeRate) { fee in
             total > amount.addingSaturated(fee) ? [(amount, hold), (total - amount - fee, next)] : nil
         }
     }
 
     /// Everything to the next rule, with no wait: for Kaspa on an address whose key has been shown.
-    func move(_ all: [UTXO], root: Data) throws -> KaspaRpcTransaction {
+    func move(_ all: [UTXO], root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
         guard !isLast else { throw Failure.notEnough }
         let coins = Self.usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        return try spend(coins, payload: Data(), root: root) { $0 < total ? [(total - $0, next)] : nil }
+        return try spend(coins, payload: Data(), root: root, feeRate: feeRate) { $0 < total ? [(total - $0, next)] : nil }
     }
 
     /// One coin on hold: `arguments`, then the signature unless there's no key.
@@ -549,9 +558,9 @@ struct WaitingPeriod: Equatable {
     }
 
     /// Past its wait: to whoever it's for, as `proof` shows. Nobody's signature is needed.
-    func send(_ coin: UTXO, to recipientAddress: String, proof: Data) throws -> KaspaRpcTransaction {
+    func send(_ coin: UTXO, to recipientAddress: String, proof: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
         guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
-        return try spendHold(coin, tag: Self.sendTag, arguments: Self.pushed(proof), sequence: waitScore, privateKey: nil, to: recipient)
+        return try spendHold(coin, tag: Self.sendTag, arguments: Self.pushed(proof), sequence: waitScore, privateKey: nil, to: recipient, feeRate: feeRate)
     }
 
     /// Speed Up: the same, at once, by the Recovery Phrase.
@@ -634,7 +643,7 @@ struct WaitingPeriod: Equatable {
     }
 
     /// Up to eight of one Safe Address's coins anywhere: the Recovery Phrase's Safe Address key (`spend`).
-    static func spendSafe(_ all: [UTXO], at place: Place, to destination: Data, safePrivateKey base: Data, trusted: Data, root: Data) throws -> KaspaRpcTransaction {
+    static func spendSafe(_ all: [UTXO], at place: Place, to destination: Data, safePrivateKey base: Data, trusted: Data, root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
         guard let safePrivateKey = placePrivateKey(base, .safe, at: place), let safeKey = publicKey(safePrivateKey),
               let escape = publicKey(safeEscapeKey(root: root, at: place)) else { throw KasiaError.invalidAddress }
         let secret = trustedSecret(root: root, at: place)
@@ -644,7 +653,10 @@ struct WaitingPeriod: Equatable {
         return try KasiaTransactionBuilder.buildContractSpend(
             coins: coins, redeem: redeem, lockingScript: KachatNames.Codec.p2shScript(redeem), arguments: Data(), tag: safeSpendTag, sigOps: 1,
             lockTime: 0, sequence: 0, payload: Data(), privateKey: safePrivateKey
-        ) { $0 < total ? [(total - $0, destination)] : nil }
+        ) { least in
+            let fee = priced(least, feeRate: feeRate, moving: total, cap: maxFeeSompi)
+            return fee < total ? [(total - fee, destination)] : nil
+        }
     }
 
     /// What a spend of one of these scripts did, by its tag; nil when it isn't one of them.

@@ -437,6 +437,40 @@ final class KeychainService {
         try deleteSensitiveDataForAccount(baseKey: .privateKey, publicAddress: publicAddress)
     }
 
+    /// Every account whose keys are on this phone, read from their items' names: the list of them is a setting, gone when K is deleted,
+    /// and the keys aren't (audit 2026-12-17). Nil when the Keychain can't say.
+    func accountsWithKeys() -> [String]? {
+        var found: Set<String> = []
+        for includeAccessGroup in [true, false] {
+            var query = genericPasswordQueryForKey("", includeAccessGroup: includeAccessGroup)
+            query[kSecAttrAccount as String] = nil
+            query[kSecMatchLimit as String] = kSecMatchLimitAll
+            query[kSecReturnAttributes as String] = true
+            var result: AnyObject?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            if status == errSecItemNotFound || (status == errSecMissingEntitlement && includeAccessGroup) { continue }
+            guard status == errSecSuccess, let items = result as? [[String: Any]] else { return nil }
+            for item in items {
+                // seed phrase . device . address
+                let parts = (item[kSecAttrAccount as String] as? String ?? "").split(separator: ".")
+                guard parts.count == 3, parts[0] == KeychainKey.seedPhrase.rawValue, let mark = parts[2].firstIndex(of: "_") else { continue }
+                found.insert(parts[2][..<mark] + ":" + parts[2][parts[2].index(after: mark)...])
+            }
+        }
+        // both of its items, and this device's
+        return found.filter { KaspaAddress.isValid($0) && (try? hasAccountSnapshot(publicAddress: $0)) == true }.sorted()
+    }
+
+    /// The accounts' names by address, for the same.
+    private static let accountNamesKey = "kachat_account_names"
+    func saveAccountNames(_ names: [String: String]) {
+        guard let data = try? JSONEncoder().encode(names) else { return }
+        if names.isEmpty { try? deleteSensitiveDataRaw(keyName: Self.accountNamesKey) } else { try? saveSensitiveDataRaw(data, keyName: Self.accountNamesKey) }
+    }
+    func loadAccountNames() -> [String: String] {
+        (try? loadSensitiveDataRaw(keyName: Self.accountNamesKey)).flatMap { $0 }.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+    }
+
     // MARK: - Group Chat Secrets (Device-specific, SE-wrapped, keyed by groupId)
     //
     // GroupBag holds a group's symmetric key material (groupSeed/groupRootEpoch/blindingKey) -

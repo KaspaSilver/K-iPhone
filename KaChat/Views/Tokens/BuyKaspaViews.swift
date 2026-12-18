@@ -9,7 +9,21 @@ enum DebitCardBuy {
     /// under way (owner, 2026-12-15).
     @MainActor static var isOffered: Bool {
         guard AppSettings.load().networkType == .mainnet else { return false }
-        return ExchangeAvailability.allows(.cardBuy) || (CardBuyTracker.shared.buy?.isFollowed ?? false)
+        return ExchangeAvailability.allows(.cardBuy) || (shownOrder?.isFollowed ?? false)
+    }
+
+    /// A new order may be started: mainnet, where Stripe's onramp may be offered. A followed order alone only lets
+    /// that order be picked up again (audit 2026-12-17-2: it made card buying offered in every storefront).
+    @MainActor static var canStartNew: Bool {
+        AppSettings.load().networkType == .mainnet && ExchangeAvailability.allows(.cardBuy)
+    }
+
+    /// Buy kUSDT with Debit Card is offered: a new order may be started, or a kUSDT order is still followed
+    /// (what `kusdtOnlyResume()` picks up). Nothing is cleared here, so it's safe in a view's body.
+    @MainActor static var offersKusdtCard: Bool {
+        if canStartNew { return true }
+        guard AppSettings.load().networkType == .mainnet, let buy = shownOrder, buy.isKusdtOnly else { return false }
+        return buy.isFollowed
     }
 
     /// Buy Kaspa with Debit Card tapped: a paid order whose kUSDT arrived goes on to Buy Kaspa with
@@ -26,10 +40,11 @@ enum DebitCardBuy {
                     return
                 }
                 CardBuyTracker.shared.clear()
-                openPage(nil)
+                if canStartNew { openPage(nil) }
                 return
             }
-            if buy.stage == .arrived, let units = buy.mintedUnits {
+            // the swap is a kUSDT pool trade: only where the pool may be offered
+            if buy.stage == .arrived, let units = buy.mintedUnits, ExchangeAvailability.allows(.kusdtPool) {
                 SwapService.shared.prepareKusdtSell(from: buy.target, units: units)
                 CardBuyTracker.shared.clear()
                 openSwap(.form)
@@ -42,7 +57,7 @@ enum DebitCardBuy {
             }
             CardBuyTracker.shared.clear()
         }
-        openPage(nil)
+        if canStartNew { openPage(nil) }
     }
 
     /// Buy kUSDT with Debit Card (owner, 2026-12-01): a kUSDT order still on its way, or
@@ -190,7 +205,7 @@ struct BuyKaspaView: View {
     }
 
     private func swap(_ buy: CardBuy) {
-        guard let units = buy.mintedUnits else { return }
+        guard let units = buy.mintedUnits, ExchangeAvailability.allows(.kusdtPool) else { return }
         SwapService.shared.prepareKusdtSell(from: buy.target, units: units)
         tracker.clear()
         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = .swap }
@@ -489,12 +504,12 @@ struct CardBuyBrowserView: View {
                 } else if !buy.isFinished {
                     ProgressView().controlSize(.small)
                 }
-                Text(verbatim: BuyKaspaStatus.line(buy, kusdtOnly: onSwap == nil))
+                Text(verbatim: BuyKaspaStatus.line(buy, kusdtOnly: onSwap == nil || !ExchangeAvailability.allows(.kusdtPool)))
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            if buy.stage == .arrived, onSwap == nil {
+            if buy.stage == .arrived, onSwap == nil || !ExchangeAvailability.allows(.kusdtPool) {
                 Button {
                     Haptics.impact(.light)
                     CardBuyTracker.shared.clear()
@@ -508,7 +523,7 @@ struct CardBuyBrowserView: View {
                         .background(Capsule().fill(Color.accentColor))
                 }
                 .buttonStyle(.plain)
-            } else if buy.stage == .arrived, let onSwap {
+            } else if buy.stage == .arrived, let onSwap, ExchangeAvailability.allows(.kusdtPool) {
                 Button {
                     Haptics.impact(.light)
                     onSwap(buy)

@@ -1278,6 +1278,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // A send on hold that can leave, or one nobody started here: Wallet > Covenants (pending first, so a
         // cold start opens it once the tabs mount).
         // an inheritance vault about to end, or one that can be claimed
+        if threadIdentifier == "slow-sends" {
+            let tapped = (response.notification.request.content.userInfo["tx_id"] as? String) ?? response.notification.request.identifier
+            SlowSends.openTapped(tapped)
+            completionHandler()
+            return
+        }
         if threadIdentifier == InheritanceManager.threadId {
             InheritanceRoute.open()
             completionHandler()
@@ -1826,6 +1832,9 @@ enum PendingRoutes {
         NotificationsRoute.pending = false
         GiftsRoute.pending = false
         InvitesRoute.pending = false
+        InheritanceRoute.pending = false
+        VaultsRoute.pending = false
+        ManageAddressesRoute.pending = false
         InsideTabRoute.pending = nil
         GiftLinkWatch.stopFollowing()
         PaymentRequestRouter.shared.pending = nil
@@ -2170,7 +2179,7 @@ enum KaChatLinkRouter {
     }
 
     @MainActor
-    private static func refuseOnWalletOnly() {
+    static func refuseOnWalletOnly() {
         AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
     }
 

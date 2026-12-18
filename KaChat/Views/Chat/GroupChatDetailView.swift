@@ -4691,9 +4691,16 @@ private struct AddGroupMembersView: View {
 
     /// Adds each picked person in turn. Each add rotates the group key and sends it to every
     /// member, so the sheet shows who is being added and which member the new key is going to.
+    /// More picked than the group has room for (audit 2026-12-17-2): creation's cap holds for adds
+    /// too, as a member's phone refuses a roster past its own limit.
+    private var overMemberCap: Bool {
+        let members = groupChatService.groups.first { $0.id == group.id }?.members ?? group.members
+        return members.filter { !$0.isAdmin }.count + selectedAddresses.count > GroupChatService.maxGroupMembers
+    }
+
     private func addSelected() {
         let addresses = Array(selectedAddresses)
-        guard !addresses.isEmpty else { return }
+        guard !addresses.isEmpty, !overMemberCap else { return }
         isAdding = true
         let steps = addresses.map { address -> GroupActionProgress.Step in
             let name = contactsManager.getContact(byAddress: address).map { contactsManager.displayName(for: $0) }
@@ -4821,7 +4828,13 @@ private struct AddGroupMembersView: View {
                     }
                 }
             } footer: {
-                Text("New members can read messages from the moment they're added, not earlier history.")
+                VStack(alignment: .leading, spacing: 6) {
+                    if overMemberCap {
+                        Text("A group can't have more than 50 members.")
+                            .foregroundColor(.red)
+                    }
+                    Text("New members can read messages from the moment they're added, not earlier history.")
+                }
             }
         }
         .navigationTitle("Add Members")
@@ -4837,7 +4850,7 @@ private struct AddGroupMembersView: View {
                     Button(selectedAddresses.isEmpty ? "Add" : "Add (\(selectedAddresses.count))") {
                         showAddConfirm = true
                     }
-                    .disabled(selectedAddresses.isEmpty)
+                    .disabled(selectedAddresses.isEmpty || overMemberCap)
                 }
             }
         }

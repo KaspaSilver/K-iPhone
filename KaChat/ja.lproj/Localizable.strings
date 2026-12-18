@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Kaspaのギフトが待っています。開けるにはアカウントを作成するか、サインインしてください。";
 "Kaspa Gifts" = "Kaspaギフト";
 "Receive Kaspa Gift" = "Kaspaギフトを受け取る";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Kの取引 > 受け取る > Kaspaギフトを受け取るでスキャンするか、リンクを送ってください。Kがなくても使えます。最初に開けた人がKaspaを受け取ります。";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Kの取引 > 受け取る > Kaspaギフトでスキャンするか、リンクを送ってください。Kがなくても使えます。最初に開けた人がKaspaを受け取ります。";
 "No Gifts Yet" = "ギフトはまだありません";
 "Give one with Send. It shows here until it's opened, or yours again." = "送信で贈れます。開けられた後や戻った後もここに残ります。";
 "Waiting to Be Opened" = "開けられるのを待っています";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "パスフレーズを表示";
 "Hide passphrase" = "パスフレーズを隠す";
 "host:port, grpcs:// or wss://" = "host:port、grpcs:// または wss://";
-"Checking sender…" = "送信者を確認中…";
-"Sender not verified" = "送信者は未確認";
 "Couldn't read the network's progress. Try again in a moment." = "ネットワークの進行状況を読み取れませんでした。少し待ってからもう一度お試しください。";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "公開部分のみを、アカウントの単語で暗号化したものです。";
 "%lld addresses" = "%lld個のアドレス";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "単語で金庫を復元するためにチェーンに置いたKaspaと、そのアドレス。";
-"How do you want to send it?" = "どのように送りますか？";
-"Normal Send" = "通常の送金";
-"From one of your addresses to one place." = "あなたのアドレス1つから1か所へ。";
-"Multi Send" = "マルチ送金";
-"From several of your addresses to one place, in one transaction." = "あなたの複数のアドレスから1か所へ、1回の取引で。";
 "%lld picked" = "%lld件選択中";
 "This is more than the addresses you picked hold." = "選んだアドレスの残高を超えています。";
 "The addresses you picked don't hold enough for this and its network fee." = "選んだアドレスの残高では、この金額とネットワーク手数料に足りません。";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "使えるのはあなたの単語だけです。あなたのアドレスはここに1回支払い、ここから各バックアップコインが支払われるので、あなたのアドレスは金庫に直接結びつきません。";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "渡すものはありません。Kは信頼できるアドレスだけからKaspaネットワーク上で金庫を見つけ、そこで受け取れます。";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "相手があなたから受け取るものはありません。Kはこのアドレスだけで金庫を見つけます。アドレスを知っている人は誰でも、金庫の中身と終了日を見られます。";
-"Vault Options" = "金庫のオプション";
+"Vault Actions" = "金庫の操作";
 "How Timed Vaults Work" = "時限金庫のしくみ";
 "Checked In" = "チェックイン済み";
 "Claimed" = "取得済み";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Kaspaあり";
 "All Addresses" = "すべてのアドレス";
 "Vault Addresses" = "金庫のアドレス";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "自分の他のアドレス";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "完了しなかった金庫のバックアップが見つかりました。そのKaspaはあなたに戻ります。";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "少し前に支払われた、未完了の金庫のバックアップが見つかりました。別の端末で作成中でなければ、30分後にもう一度スキャンすると、そのKaspaが戻ります。";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@が%2$@へ送られ、その後はキャンセルできません。この電話で始めたものではありません。";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@が%2$@へ送られました。この電話で始めたものではありません。";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "%@があなたに遺され、今すぐ受け取れます（ウォレット > Covenants > 相続金庫）。";
+"A send left your vault" = "金庫から送金が出ていきました";
+"An Inheritance Is Ready" = "相続を受け取れます";
+"Its wait is over, so it can leave at any moment." = "待機時間が終わったため、いつでも出ていく可能性があります。";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "少し前に支払われた、未完了の金庫のバックアップが見つかりました。別の端末で作成中でなければ、明日もう一度スキャンすると、そのKaspaが戻ります。";
+"None of your addresses hold Kaspa." = "Kaspaが入っているアドレスはありません。";
+"Not Sent Yet" = "まだ送信されていません";
+"Not started on this phone" = "この電話で始めたものではありません";
+"Send It" = "送信する";
+"Send This Now?" = "今すぐ送信しますか？";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "確認できなかったアドレスがあるため、Kaspaが入っているアドレスがここに出ていない可能性があります。";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "ネットワークが混雑していて、支払いがまだ届いていません。失われてはいません。もう一度お試しいただくとKが引き続き待ち、追加の支払いはありません。";
+"The network is busy. K is waiting for it, so keep this screen open." = "ネットワークが混雑しています。Kが待っているので、この画面を開いたままにしてください。";
+"The network isn't done counting its wait yet. Try again in a minute." = "ネットワークがまだ待機時間を数え終えていません。1分後にもう一度お試しください。";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "このアドレスは削除した金庫のものです。ここに送ったKaspaは二度と見つけられません。";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "この電話で始めたものではありません。心当たりがなければ、今すぐキャンセルしてください。";
+"Your payment, already on its way" = "支払い済み（到着待ち）";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "このアドレスからの以前の支払いがまだネットワークを待っているため、まだ次の支払いはできません。後でもう一度試すか、別のアドレスから支払ってください。";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "現在ネットワークが混雑しているため、手数料が通常より高くなっています。空いている時間まで待てば、ずっと安く済みます。";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "この金庫のバックアップはまだネットワークへ向かっている途中です。届きしだい、受け取り画面が自動で開きます。";
+"Add one below to receive and send from another address." = "下から追加すると、別のアドレスで受け取りと送金ができます。";
+"Your Inheritance Vault Was Claimed" = "相続金庫が受け取られました";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "チェックインのないまま期限が過ぎたため、%@が信頼できるアドレスへ送られました。";
+"Your Payment Went Through" = "支払いが完了しました";
+"%1$@ to %2$@" = "%1$@ → %2$@";
+"Your Payment Is Still Waiting" = "支払いはまだ待機中です";
+"Tap to raise its fee." = "タップして手数料を上げます。";
+"It just went through, so its fee stays as it was." = "ちょうど完了したため、手数料は元のままです。";
+"The network needs a higher fee than that to take it instead." = "置き換えるには、もっと高い手数料が必要です。";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "その後に送ったものがこの支払いの残りを使っているため、手数料はもう上げられません。";
+"There isn't enough left on this address to raise the fee that much." = "このアドレスの残りでは、そこまで手数料を上げられません。";
+"This payment isn't waiting any more." = "この支払いはもう待機していません。";
+"The network is busy, so this payment is still waiting to get into a block." = "ネットワークが混雑しているため、この支払いはまだブロックに入るのを待っています。";
+"At its fee that could take about %@." = "この手数料では約%@かかる可能性があります。";
+"It pays %@ now. Pick a higher fee." = "現在の手数料は%@です。もっと高い手数料を選んでください。";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "この支払いには残りがないため、追加の手数料は金額から引かれます。";
+"Still Waiting" = "まだ待機中";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "手数料を上げると早く送れます。そのままにしても、ネットワークが空けば完了します。支払われるのは一度だけです。";
+"Raise the Fee" = "手数料を上げる";
+"Leave It" = "そのままにする";
+"This payment is still waiting. A higher fee sends it sooner." = "この支払いはまだ待機中です。手数料を上げると早く送れます。";
+"Your Payment Didn't Go Through" = "支払いは完了しませんでした";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "待ち時間が長すぎたため、ネットワークが取り消しました。Kaspa はあなたのアドレスに残っています。";
+"It left your vault. K is finding out where it went." = "金庫から出ました。K が送り先を調べています。";
+"Chat Actions" = "チャットの操作";
+"Contact Actions" = "連絡先の操作";
+"Portfolio Actions" = "ポートフォリオの操作";
+"Choose which addresses show on this list." = "このリストに表示するアドレスを選びます。";
+"Post Actions" = "投稿の操作";
+"Saved Account %@" = "保存済みアカウント %@";
+"On" = "オン";
+"A group can't have more than 50 members." = "グループのメンバーは50人までです。";
+"This post has already gone out, so it can't be cancelled." = "この投稿はすでに送信されたため、キャンセルできません。";
+"This name has expired, so it can't be bought." = "この名前は期限切れのため、購入できません。";

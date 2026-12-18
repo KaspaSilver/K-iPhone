@@ -238,6 +238,9 @@ enum InheritanceSelfTest {
                     return InheritanceData.decode(amounts, root: root, item) == a && InheritanceData.decode(amounts, root: other, item) == nil
                         && InheritanceData.decode(amounts, root: root, .reset(3)) == nil && InheritanceData.decode(amounts, root: root, .trusted(ids[0])) == nil
                         && InheritanceData.decode(nudged, root: root, item) == nil
+                        // strangers' coins at some of the places, before the own ones or after (audit 2026-12-17 I1)
+                        && InheritanceData.read(amounts.enumerated().map { $0 % 4 == 0 ? [InheritanceData.base + 77, $1, InheritanceData.base + 9, 5] : [$1, InheritanceData.base + 3] }, root: root, item) == a
+                        && InheritanceData.read(amounts.enumerated().map { $0 == 2 ? [InheritanceData.base + 77] : [$1] }, root: root, item) == nil
                 }
             }
             // each limit at least as long as its months, and a day's address is its own
@@ -247,11 +250,17 @@ enum InheritanceSelfTest {
                 let exact = Int((to.timeIntervalSince(from) / 86_400).rounded())
                 return abs(InheritanceID.limitDays(months: months) - exact) <= 4
             }
+            // whoever it's left to can put Kaspa on any day's address: the next deposit never ends with theirs (audit 2026-12-17 I4)
+            let coinOf1: UInt64 = 100_000_000
+            func deposit(_ held: [Int: UInt64], whole: Int = 366, isTest: Bool = false) -> Int { InheritanceManager.depositDay(held, today: 1_000, whole: whole, isTest: isTest) }
+            let deposits = deposit([:]) == 1_366 && deposit([1_001: coinOf1 / 2]) == 1_366 && deposit([1_001: coinOf1]) == 1_366 && deposit([1_001: 5_000 * coinOf1]) == 1_366
+                && deposit([1_182: 50 * coinOf1]) == 1_366 && deposit([1_300: 50 * coinOf1]) == 1_300 && deposit([1_300: 50 * coinOf1, 1_001: coinOf1]) == 1_300
+                && deposit([1_300: 50 * coinOf1, 1_360: coinOf1 / 4]) == 1_300 && deposit([900: 50 * coinOf1]) == 1_366 && deposit([1_300: 50 * coinOf1], isTest: true) == 1_366
             let began = Date()
             let addresses = contract.addresses(days: today...today + 3_652)
             let took = Date().timeIntervalSince(began)
             try JSONSerialization.data(withJSONObject: ["cases": cases], options: .prettyPrinted).write(to: URL(fileURLWithPath: path))
-            AppLog.log("%@", "INHERIT scripts \(matches) of \(compiled.count) goes \(goes) named \(named) markers \(markers) data \(data) finds \(finds) quiet \(quiet) exact \(exact) both \(both) crowded \(crowded) stands \(stands) refuses \(refuses) spread \(spread) apart \(apart) day \(testOnly) minutes \(quickOnes) limits \(limits) "
+            AppLog.log("%@", "INHERIT scripts \(matches) of \(compiled.count) goes \(goes) named \(named) markers \(markers) data \(data) finds \(finds) quiet \(quiet) exact \(exact) both \(both) crowded \(crowded) stands \(stands) refuses \(refuses) spread \(spread) apart \(apart) day \(testOnly) minutes \(quickOnes) limits \(limits) deposits \(deposits) "
                 + "addresses \(addresses.count) in \(String(format: "%.2f", took)) s cases \(cases.count)")
         } catch {
             AppLog.log("%@", "INHERIT failed \(error)")

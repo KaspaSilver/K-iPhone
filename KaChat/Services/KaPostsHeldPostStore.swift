@@ -33,17 +33,19 @@ final class KaPostsHeldPostStore {
         return Self.key(address)
     }
 
-    private func load(_ key: String) -> [Entry] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let entries = try? JSONDecoder().decode([Entry].self, from: data) else { return [] }
-        return entries
+    /// One entry at a time (`SavedList`): an entry this build can't read is kept as it was, and a
+    /// blob that isn't a list is set aside before anything writes over it (audit 2026-12-17-2).
+    private func load(_ key: String) -> (items: [Entry], unreadable: [Data]) {
+        SavedList.load(Entry.self, key: key) ?? (items: [], unreadable: [])
     }
 
-    private func store(_ entries: [Entry], _ key: String) {
-        if entries.isEmpty {
+    /// Writes `entries` back with the unreadable ones `load` found; the key goes only when
+    /// neither is left.
+    private func store(_ entries: [Entry], keeping unreadable: [Data], _ key: String) {
+        if entries.isEmpty, unreadable.isEmpty {
             UserDefaults.standard.removeObject(forKey: key)
-        } else if let data = try? JSONEncoder().encode(entries) {
-            UserDefaults.standard.set(data, forKey: key)
+        } else {
+            SavedList.save(entries, keeping: unreadable, key: key)
         }
     }
 
@@ -51,10 +53,11 @@ final class KaPostsHeldPostStore {
     func hold(_ id: UUID, text: String, threadSegments: [String] = [], quotedRemoteId: String? = nil, replyRemoteId: String? = nil) {
         guard let key = active[id] ?? currentKey else { return }
         active[id] = key
-        var entries = load(key)
+        let saved = load(key)
+        var entries = saved.items
         entries.removeAll { $0.id == id }
         entries.append(Entry(id: id, text: text, threadSegments: threadSegments, quotedRemoteId: quotedRemoteId, replyRemoteId: replyRemoteId))
-        store(entries, key)
+        store(entries, keeping: saved.unreadable, key)
     }
 
     /// A thread's unposted segments, held the way the composer holds them: the last one is the
@@ -67,7 +70,8 @@ final class KaPostsHeldPostStore {
     /// The post landed, or was taken back: nothing left to keep.
     func release(_ id: UUID) {
         guard let key = active.removeValue(forKey: id) ?? left.removeValue(forKey: id) else { return }
-        store(load(key).filter { $0.id != id }, key)
+        let saved = load(key)
+        store(saved.items.filter { $0.id != id }, keeping: saved.unreadable, key)
     }
 
     /// A sign-out takes the cards with it: what they held is found by `recover` at the next sign-in, not only after
@@ -79,7 +83,7 @@ final class KaPostsHeldPostStore {
 
     /// Hands one kept post to the Drafts screen now. Stays kept if its account isn't the open one.
     func saveAsDraft(_ id: UUID) {
-        guard let key = active[id], key == currentKey, let entry = load(key).first(where: { $0.id == id }) else { return }
+        guard let key = active[id], key == currentKey, let entry = load(key).items.first(where: { $0.id == id }) else { return }
         saveDraft(entry)
         release(id)
     }
@@ -87,12 +91,13 @@ final class KaPostsHeldPostStore {
     /// What an earlier run left behind becomes drafts. Posts this run still has on screen stay.
     func recover() {
         guard let key = currentKey else { return }
-        let entries = load(key)
+        let saved = load(key)
+        let entries = saved.items
         let leftovers = entries.filter { active[$0.id] == nil }
         guard !leftovers.isEmpty else { return }
         KaPostsDraftStore.shared.reloadForCurrentWallet()
         for entry in leftovers { saveDraft(entry) }
-        store(entries.filter { active[$0.id] != nil }, key)
+        store(entries.filter { active[$0.id] != nil }, keeping: saved.unreadable, key)
     }
 
     private func saveDraft(_ entry: Entry) {

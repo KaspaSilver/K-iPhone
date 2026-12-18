@@ -549,7 +549,7 @@ final class PushNotificationManager: ObservableObject {
             path: registrationEndpoint,
             deviceToken: token,
             watchedAddresses: watchedAddresses,
-            watchedGroupIds: watchedGroupIds,
+            watchedGroupIds: groupIdsToSend(watchedGroupIds),
             primaryAddress: primaryAddress,
             aliases: aliases
         )
@@ -567,7 +567,7 @@ final class PushNotificationManager: ObservableObject {
             deviceToken: token,
             platform: platform,
             watchedAddresses: watchedAddresses,
-            watchedGroupIds: watchedGroupIds,
+            watchedGroupIds: groupIdsToSend(watchedGroupIds),
             // Public Chats and KaPosts (back since 2026-11-21): the rooms whose bell is on, and
             // this account's KaPosts key with its per-kind switches, as KaPost registers them.
             watchedPublicChatChannels: collectWatchedPublicChatChannels(),
@@ -659,10 +659,13 @@ final class PushNotificationManager: ObservableObject {
                 method: "DELETE",
                 path: unregisterEndpoint,
                 deviceToken: token,
-                watchedAddresses: watchedAddresses,
-                watchedGroupIds: [],
+                // exactly what the service's unregister checks: no addresses, no group line, no primary, no aliases
+                // (`authenticate_unregister_request`, the legacy form). Signed with these, the wallet binding never matched
+                // (audit 2026-12-17-2).
+                watchedAddresses: [],
+                watchedGroupIds: nil,
                 primaryAddress: nil,
-                aliases: aliases
+                aliases: []
             )
         } catch {
             AppLog.log("[Push] Recovery unregister auth build failed: %@", error.localizedDescription)
@@ -875,7 +878,7 @@ final class PushNotificationManager: ObservableObject {
                 path: updateEndpoint,
                 deviceToken: token,
                 watchedAddresses: watchedAddresses,
-                watchedGroupIds: watchedGroupIds,
+                watchedGroupIds: groupIdsToSend(watchedGroupIds),
                 primaryAddress: primaryAddress,
                 aliases: aliases
             )
@@ -893,7 +896,7 @@ final class PushNotificationManager: ObservableObject {
         let request = PushUpdateRequest(
             deviceToken: token,
             watchedAddresses: watchedAddresses,
-            watchedGroupIds: watchedGroupIds,
+            watchedGroupIds: groupIdsToSend(watchedGroupIds),
             // Public Chats and KaPosts (back since 2026-11-21): the rooms whose bell is on, and
             // this account's KaPosts key with its per-kind switches, as KaPost registers them.
             watchedPublicChatChannels: collectWatchedPublicChatChannels(),
@@ -1287,7 +1290,9 @@ final class PushNotificationManager: ObservableObject {
                     path: unregisterEndpoint,
                     deviceToken: token,
                     watchedAddresses: [],
-                    watchedGroupIds: [],
+                    // no group line: the service checks an unregister in the legacy form (`authenticate_unregister_request`;
+                    // audit 2026-12-17-2)
+                    watchedGroupIds: nil,
                     primaryAddress: nil,
                     aliases: []
                 )
@@ -2049,12 +2054,18 @@ final class PushNotificationManager: ObservableObject {
         WalletOnly.isOn ? nil : WalletManager.shared.currentWallet?.publicAddress
     }
 
+    /// The service takes group ids, even none, only with the account's own address as `primary_address`, and a wallet-only account sends
+    /// none (strangers' messages are pushed to it): with both in, every registration of one was refused and it got no pushes at all
+    /// (audit 2026-12-17 R1). Left out, the service reads the request, and its signature, as the form without groups.
+    private func groupIdsToSend(_ ids: [String]) -> [String]? { WalletOnly.isOn ? nil : ids }
+
     private func buildPushAuth(
         method: String,
         path: String,
         deviceToken: String,
         watchedAddresses: [String],
-        watchedGroupIds: [String],
+        /// Nil for a wallet-only account (`groupIdsToSend`).
+        watchedGroupIds: [String]?,
         primaryAddress: String?,
         aliases: [String]
     ) async throws -> PushAuthRequest {
@@ -2195,7 +2206,7 @@ final class PushNotificationManager: ObservableObject {
         path: String,
         deviceToken: String,
         watchedAddresses: [String],
-        watchedGroupIds: [String],
+        watchedGroupIds: [String]?,
         primaryAddress: String,
         aliases: [String],
         walletPubkey: String,
@@ -2204,7 +2215,7 @@ final class PushNotificationManager: ObservableObject {
         expiresAtMs: UInt64
     ) -> String {
         let watchedHash = sha256Hex(canonicalizeWatchedAddressesForAuth(watchedAddresses).joined(separator: "\n"))
-        let watchedGroupIdsHash = sha256Hex(canonicalizeWatchedGroupIdsForAuth(watchedGroupIds).joined(separator: "\n"))
+        let watchedGroupIdsHash = watchedGroupIds.map { sha256Hex(canonicalizeWatchedGroupIdsForAuth($0).joined(separator: "\n")) }
         let aliasesHash = sha256Hex(canonicalizeAliasesForAuth(aliases).joined(separator: "\n"))
         let deviceTokenHash = sha256Hex(deviceToken)
 
@@ -2214,8 +2225,8 @@ final class PushNotificationManager: ObservableObject {
             "method=\(method)",
             "path=\(path)",
             "device_token_hash=\(deviceTokenHash)",
-            "watched_addresses_hash=\(watchedHash)",
-            "watched_group_ids_hash=\(watchedGroupIdsHash)",
+            "watched_addresses_hash=\(watchedHash)"
+        ] + (watchedGroupIdsHash.map { ["watched_group_ids_hash=\($0)"] } ?? []) + [
             "primary_address=\(primaryAddress)",
             "aliases_hash=\(aliasesHash)",
             "wallet_pubkey=\(walletPubkey)",
@@ -2689,7 +2700,7 @@ struct PushRegistrationRequest: Codable {
     let deviceToken: String
     let platform: String
     let watchedAddresses: [String]
-    let watchedGroupIds: [String]
+    let watchedGroupIds: [String]?
     let watchedPublicChatChannels: [String]
     let hiddenPublicChatSenders: [String: [String]]
     /// The Public Chats and KaPosts fields below: the rooms whose bell is on and the account's
@@ -2768,7 +2779,7 @@ struct PushRegistrationRequest: Codable {
 struct PushUpdateRequest: Codable {
     let deviceToken: String
     let watchedAddresses: [String]
-    let watchedGroupIds: [String]
+    let watchedGroupIds: [String]?
     let watchedPublicChatChannels: [String]
     let hiddenPublicChatSenders: [String: [String]]
     let kapostsPubkey: String?

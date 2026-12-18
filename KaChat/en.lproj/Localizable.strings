@@ -3607,7 +3607,7 @@
 "A Kaspa gift is waiting for you. Create an account or sign in to open it." = "A Kaspa gift is waiting for you. Create an account or sign in to open it.";
 "Kaspa Gifts" = "Kaspa Gifts";
 "Receive Kaspa Gift" = "Receive Kaspa Gift";
-"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.";
+"Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.";
 "No Gifts Yet" = "No Gifts Yet";
 "Give one with Send. It shows here until it's opened, or yours again." = "Give one with Send. It shows here until it's opened, or yours again.";
 "Waiting to Be Opened" = "Waiting to Be Opened";
@@ -4050,8 +4050,6 @@
 "Show passphrase" = "Show passphrase";
 "Hide passphrase" = "Hide passphrase";
 "host:port, grpcs:// or wss://" = "host:port, grpcs:// or wss://";
-"Checking sender…" = "Checking sender…";
-"Sender not verified" = "Sender not verified";
 "Couldn't read the network's progress. Try again in a moment." = "Couldn't read the network's progress. Try again in a moment.";
 
 /* Receive: what you want to receive first (owner, 2026-12-12) */
@@ -4228,11 +4226,6 @@
 "Only their public part, scrambled with your account's words." = "Only their public part, scrambled with your account's words.";
 "%lld addresses" = "%lld addresses";
 "Your Kaspa kept on chain so your words restore your vaults, and its addresses." = "Your Kaspa kept on chain so your words restore your vaults, and its addresses.";
-"How do you want to send it?" = "How do you want to send it?";
-"Normal Send" = "Normal Send";
-"From one of your addresses to one place." = "From one of your addresses to one place.";
-"Multi Send" = "Multi Send";
-"From several of your addresses to one place, in one transaction." = "From several of your addresses to one place, in one transaction.";
 "%lld picked" = "%lld picked";
 "This is more than the addresses you picked hold." = "This is more than the addresses you picked hold.";
 "The addresses you picked don't hold enough for this and its network fee." = "The addresses you picked don't hold enough for this and its network fee.";
@@ -4330,7 +4323,7 @@
 "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault." = "Only your words can spend from it. Your address pays it once, and it pays each backup coin, so your address isn't tied directly to your vault.";
 "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there." = "There's nothing to hand over. K finds the vault from the Trusted Address alone, on the Kaspa network, and it can be claimed there.";
 "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends." = "They don't need anything from you: K finds the vault from this address alone. Anyone who knows the address can see what the vault holds and when it ends.";
-"Vault Options" = "Vault Options";
+"Vault Actions" = "Vault Actions";
 "How Timed Vaults Work" = "How Timed Vaults Work";
 "Checked In" = "Checked In";
 "Claimed" = "Claimed";
@@ -4445,3 +4438,66 @@
 "Holding Kaspa" = "Holding Kaspa";
 "All Addresses" = "All Addresses";
 "Vault Addresses" = "Vault Addresses";
+
+/* Send Kaspa, Who are you sending to?: a dropdown of your own addresses */
+"Your Other Addresses" = "Your Other Addresses";
+
+/* Scan for Past Vaults: a backup that stopped halfway */
+"K found a vault backup that was never finished. Its Kaspa is coming back to you." = "K found a vault backup that was never finished. Its Kaspa is coming back to you.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back." = "K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again in half an hour and its Kaspa comes back.";
+"%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone." = "%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone.";
+"%1$@ went to %2$@. It wasn't started on this phone." = "%1$@ went to %2$@. It wasn't started on this phone.";
+"%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults." = "%@ was left to you and can be claimed now, in Wallet > Covenants > Inheritance Vaults.";
+"A send left your vault" = "A send left your vault";
+"An Inheritance Is Ready" = "An Inheritance Is Ready";
+"Its wait is over, so it can leave at any moment." = "Its wait is over, so it can leave at any moment.";
+"K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back." = "K found a vault backup that isn't finished, paid for a short while ago. If you're not making it on another phone, scan again tomorrow and its Kaspa comes back.";
+"None of your addresses hold Kaspa." = "None of your addresses hold Kaspa.";
+"Not Sent Yet" = "Not Sent Yet";
+"Not started on this phone" = "Not started on this phone";
+"Send It" = "Send It";
+"Send This Now?" = "Send This Now?";
+"Some addresses couldn't be checked, so one holding Kaspa may be missing here." = "Some addresses couldn't be checked, so one holding Kaspa may be missing here.";
+"The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay." = "The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay.";
+"The network is busy. K is waiting for it, so keep this screen open." = "The network is busy. K is waiting for it, so keep this screen open.";
+"The network isn't done counting its wait yet. Try again in a minute." = "The network isn't done counting its wait yet. Try again in a minute.";
+"This address belongs to a vault you deleted. Kaspa sent there can't be found again." = "This address belongs to a vault you deleted. Kaspa sent there can't be found again.";
+"This wasn't started on this phone. If it wasn't you, cancel it now." = "This wasn't started on this phone. If it wasn't you, cancel it now.";
+"Your payment, already on its way" = "Your payment, already on its way";
+"An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address." = "An earlier payment from this address is still waiting for the network, so it can't pay again yet. Try again later, or pay from another address.";
+"The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less." = "The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less.";
+"This vault's backup is still on its way to the network. Receive opens by itself once it's there." = "This vault's backup is still on its way to the network. Receive opens by itself once it's there.";
+"Add one below to receive and send from another address." = "Add one below to receive and send from another address.";
+"Your Inheritance Vault Was Claimed" = "Your Inheritance Vault Was Claimed";
+"%@ went to its Trusted Address, because its limit passed without a check-in." = "%@ went to its Trusted Address, because its limit passed without a check-in.";
+"Your Payment Went Through" = "Your Payment Went Through";
+"%1$@ to %2$@" = "%1$@ to %2$@";
+"Your Payment Is Still Waiting" = "Your Payment Is Still Waiting";
+"Tap to raise its fee." = "Tap to raise its fee.";
+"It just went through, so its fee stays as it was." = "It just went through, so its fee stays as it was.";
+"The network needs a higher fee than that to take it instead." = "The network needs a higher fee than that to take it instead.";
+"Something you sent after it uses what's left over from it, so its fee can't be raised any more." = "Something you sent after it uses what's left over from it, so its fee can't be raised any more.";
+"There isn't enough left on this address to raise the fee that much." = "There isn't enough left on this address to raise the fee that much.";
+"This payment isn't waiting any more." = "This payment isn't waiting any more.";
+"The network is busy, so this payment is still waiting to get into a block." = "The network is busy, so this payment is still waiting to get into a block.";
+"At its fee that could take about %@." = "At its fee that could take about %@.";
+"It pays %@ now. Pick a higher fee." = "It pays %@ now. Pick a higher fee.";
+"Nothing was left over from this payment, so the extra fee comes out of the amount." = "Nothing was left over from this payment, so the extra fee comes out of the amount.";
+"Still Waiting" = "Still Waiting";
+"Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once." = "Raise its fee to send it sooner, or leave it and it goes through once the network is quieter. It can only be paid once.";
+"Raise the Fee" = "Raise the Fee";
+"Leave It" = "Leave It";
+"This payment is still waiting. A higher fee sends it sooner." = "This payment is still waiting. A higher fee sends it sooner.";
+"Your Payment Didn't Go Through" = "Your Payment Didn't Go Through";
+"It waited too long, so the network dropped it. The Kaspa is still on your address." = "It waited too long, so the network dropped it. The Kaspa is still on your address.";
+"It left your vault. K is finding out where it went." = "It left your vault. K is finding out where it went.";
+"Chat Actions" = "Chat Actions";
+"Contact Actions" = "Contact Actions";
+"Portfolio Actions" = "Portfolio Actions";
+"Choose which addresses show on this list." = "Choose which addresses show on this list.";
+"Post Actions" = "Post Actions";
+"Saved Account %@" = "Saved Account %@";
+"On" = "On";
+"A group can't have more than 50 members." = "A group can't have more than 50 members.";
+"This post has already gone out, so it can't be cancelled." = "This post has already gone out, so it can't be cancelled.";
+"This name has expired, so it can't be bought." = "This name has expired, so it can't be bought.";

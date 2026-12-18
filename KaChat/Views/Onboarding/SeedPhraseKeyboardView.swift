@@ -37,7 +37,7 @@ struct SeedPhraseKeyboardView: View {
         let idx = p.count
         var set = Set<Character>()
         for w in source where w.count > idx {
-            set.insert(Array(w)[idx])
+            set.insert(w[w.index(w.startIndex, offsetBy: idx)])
         }
         return set
     }
@@ -84,11 +84,12 @@ struct SeedPhraseKeyboardView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 9)
-        .background(isActive ? Color.accentColor.opacity(0.15) : Color(.systemGray6))
+        // a fill and an edge of its own: gray 6 is the sheet's own color in Dark, so the boxes couldn't be seen (2026-12-17)
+        .background(isActive ? Color.accentColor.opacity(0.15) : Color(.tertiarySystemFill))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(isActive ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                .stroke(isActive ? Color.accentColor : KPalette.hairline, lineWidth: isActive ? 1.5 : 1)
         )
         .contentShape(Rectangle())
         .onTapGesture { activeSlot = i }
@@ -125,12 +126,14 @@ struct SeedPhraseKeyboardView: View {
     // MARK: - Keyboard
 
     private var keyboard: some View {
-        VStack(spacing: 7) {
+        // once for all the keys: each one going through the word list again held up the next letter, and one typed fast was lost (2026-12-17)
+        let enabled = enabledKeys
+        return VStack(spacing: 7) {
             ForEach(keyRows.indices, id: \.self) { r in
                 HStack(spacing: 5) {
                     if r == 1 { Spacer(minLength: 14) }
                     ForEach(Array(keyRows[r]), id: \.self) { ch in
-                        key(ch)
+                        key(ch, enabled: enabled.contains(ch))
                     }
                     if r == 1 { Spacer(minLength: 14) }
                     if r == 2 { backspaceKey }
@@ -139,9 +142,8 @@ struct SeedPhraseKeyboardView: View {
         }
     }
 
-    private func key(_ ch: Character) -> some View {
-        let enabled = enabledKeys.contains(ch)
-        return Button {
+    private func key(_ ch: Character, enabled: Bool) -> some View {
+        Button {
             press(ch)
         } label: {
             Text(String(ch))

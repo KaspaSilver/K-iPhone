@@ -197,6 +197,7 @@ final class ChessTournamentService: ObservableObject {
 
     /// A chess screen came on: keep the arena scanned and polled while any is up.
     func acquire() {
+        guard ChessOnline.isOn else { return }
         refCount += 1
         guard refCount == 1 else { return }
         let publicChat = PublicChatService.shared
@@ -279,6 +280,7 @@ final class ChessTournamentService: ObservableObject {
     }
 
     func release() {
+        guard ChessOnline.isOn else { return }
         refCount = max(0, refCount - 1)
         guard refCount == 0 else { return }
         PublicChatService.shared.release(ChessTournamentCodec.arenaChannel)

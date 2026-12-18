@@ -304,8 +304,10 @@ struct AccountBackupView: View {
                         }
                         .padding(.vertical, 12)
                         .padding(.horizontal, 14)
-                        .background(Color(.systemGray6))
+                        // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                        .background(Color(.tertiarySystemFill))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(KPalette.hairline, lineWidth: 1))
                     }
                 }
             }
@@ -401,8 +403,10 @@ struct AccountBackupView: View {
                     .font(.system(.title3, design: .monospaced).weight(.semibold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
-                    .background(Color(.systemGray6))
+                    // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                    .background(Color(.tertiarySystemFill))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(KPalette.hairline, lineWidth: 1))
             }
         }
     }
@@ -440,8 +444,10 @@ struct AccountBackupView: View {
                 .accessibilityLabel(Text(revealPassphraseAnswer ? "Hide passphrase" : "Show passphrase"))
             }
             .padding(12)
-            .background(Color(.systemGray6))
+            // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+            .background(Color(.tertiarySystemFill))
             .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(KPalette.hairline, lineWidth: 1))
             .onChange(of: passphraseAnswer) { _ in passphraseWrong = false }
             if passphraseWrong {
                 Text("That doesn't match. Check your paper, or go back to see it again.")
@@ -671,8 +677,10 @@ struct BackupHygieneView: View {
                     .accessibilityLabel(Text(revealPassphraseAnswer ? "Hide passphrase" : "Show passphrase"))
                 }
                 .padding(12)
-                .background(Color(.systemGray6))
+                // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                .background(Color(.tertiarySystemFill))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(KPalette.hairline, lineWidth: 1))
                 .onChange(of: passphraseAnswer) { _ in wrong = false }
 
                 if wrong {

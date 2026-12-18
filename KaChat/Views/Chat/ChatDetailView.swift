@@ -85,10 +85,6 @@ struct ChatDetailView: View {
     @ObservedObject private var giftCards = GiftRequestCards.shared
     /// Your own gift request's countdown, on its message in this chat.
     @ObservedObject private var giftCountdown = GiftRequestCountdown.shared
-    /// Incoming messages shown before their sender was checked: each bubble gets its tag as a value
-    /// (audit 2026-12-10-7). Publishes only the open chat's rows, at most once a second and only when
-    /// they changed (audit 2026-12-10-7 review).
-    @ObservedObject private var senderChecks = UnverifiedSenders.shared
     /// The request a Send a Gift opened the Send KAS sheet for: marked Gifted once that payment goes out.
     @State private var giftingRequestId: String?
     @StateObject private var fiatAmountState = KaspaFiatAmountState()
@@ -3794,6 +3790,17 @@ struct ChatDetailView: View {
             .padding(.top, 24)
             .padding(.bottom, 4)
 
+            // out, and not in a block yet (owner, 2026-12-17)
+            if let slow = SlowSends.shared.peek(message.txId), slow.startedAt.timeIntervalSinceNow < -10 {
+                ActionSheetRow(
+                    title: "Raise the Fee",
+                    subtitle: "This payment is still waiting. A higher fee sends it sooner.",
+                    systemImage: "hourglass"
+                ) {
+                    paymentDetailMessage = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { SlowSends.open(slow.id) }
+                }
+            }
             if let explorerURL {
                 ActionSheetRow(
                     title: "View in Explorer",
@@ -5029,6 +5036,7 @@ struct ChatDetailView: View {
                 await MainActor.run {
                     guard paymentMaxRequest == request else { return }
                     isEstimatingPaymentMax = false
+                    showToast(displayErrorMessage(error), style: .error)
                 }
             }
         }
@@ -5476,16 +5484,6 @@ struct ChatDetailView: View {
         }
     }
 
-    /// "Checking sender…" until settled, then "Sender not verified" if it couldn't be proven, under an
-    /// incoming message shown before its sender was checked, for a day (audit 2026-12-10-7 review). A
-    /// multi-part voice note or photo shows the worst of its parts' tags. Dictionary lookups: cheap
-    /// while scrolling.
-    private func senderCheckTag(for message: ChatMessage, parts: [ChatMessage]? = nil) -> UnverifiedSenders.Tag? {
-        guard !message.isOutgoing, !senderChecks.openChatInfo.isEmpty else { return nil }
-        guard let parts, !parts.isEmpty else { return senderChecks.tag(txId: message.txId) }
-        return parts.compactMap { $0.isOutgoing ? nil : senderChecks.tag(txId: $0.txId) }.max()
-    }
-
     /// The owner's card for a request nobody answered yet.
     private func giftCardWaits(_ card: GiftRequestChat.Card?) -> Bool {
         if case .waiting = card { return true }
@@ -5591,8 +5589,7 @@ struct ChatDetailView: View {
             onIgnoreGift: giftCardWaits(giftCard) ? {
                 let id = message.txId
                 withAnimation(.easeOut(duration: 0.2)) { GiftRequestManager.shared.answer(id, .ignored) }
-            } : nil,
-            senderCheckTag: senderCheckTag(for: bubbleMessage, parts: voiceGroup?.parts)
+            } : nil
         )
         let bubble = rawBubble
             .equatable()

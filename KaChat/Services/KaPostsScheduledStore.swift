@@ -16,8 +16,10 @@ struct KaPostScheduledEntry: Codable, Identifiable, Equatable {
     /// "txid:index" of every coin the transaction spends - kept out of every other spend
     /// until the post is on chain, or the transaction would be invalid when its time comes.
     var spentOutpoints: [String]
-    /// The signed transaction, for the local fallback submission.
-    var transaction: TransactionSnapshot
+    /// The signed transaction, for the local fallback submission. Dropped once the post leaves
+    /// `scheduled` (audit 2026-12-17-2): nothing sends a settled one again. Optional, so entries
+    /// saved before decode.
+    var transaction: TransactionSnapshot?
     /// Whether the indexer accepted it for submission; false = this phone must submit it.
     var onServer: Bool
     var status: Status
@@ -193,6 +195,10 @@ final class KaPostsScheduledStore: ObservableObject {
 
     private func persist() {
         guard let key = loadedKey else { return }
+        // A settled post (sent, failed or cancelled) keeps no signed transaction (audit 2026-12-17-2).
+        for index in entries.indices where entries[index].status != .scheduled && entries[index].transaction != nil {
+            entries[index].transaction = nil
+        }
         SavedList.save(entries, keeping: unreadableEntries, key: key)
         publishReserved()
     }
@@ -248,7 +254,7 @@ final class KaPostsScheduledStore: ObservableObject {
         if loadedWallet != WalletManager.shared.currentWallet?.publicAddress { reloadForCurrentWallet() }
         var entry = KaPostScheduledEntry(
             id: scheduled.txId, text: text, notBefore: notBefore, createdAt: Date(),
-            spentOutpoints: scheduled.spentOutpoints, transaction: .init(scheduled.transaction),
+            spentOutpoints: scheduled.spentOutpoints, transaction: KaPostScheduledEntry.TransactionSnapshot(scheduled.transaction),
             onServer: false, status: .scheduled, error: nil, submittedAt: nil,
             previousIds: (previousIds?.isEmpty ?? true) ? nil : previousIds
         )
@@ -313,9 +319,28 @@ final class KaPostsScheduledStore: ObservableObject {
             do {
                 try await KaPostsAPIClient.shared.cancelScheduledOnServer(txId: entry.id)
             } catch let apiError as KaPostsAPIClient.KaPostsAPIError where apiError.isNotFound {
-                // The indexer said it holds no such scheduled post: nothing there to cancel.
-                // Any other answer (rate limit, bad signature, a 5xx with a body) leaves it
-                // able to send the post, so it falls to the branch below.
+                // The indexer said it holds no such scheduled post. For one it held, that may
+                // mean it just sent it: the node is asked, as an edit's cancel does (audit
+                // 2026-12-17-2 M6). Any other answer (rate limit, bad signature, a 5xx with a
+                // body) leaves it able to send the post, so it falls to the branch below.
+                if current.onServer, let wallet {
+                    switch await hasGoneOut(current, address: wallet) {
+                    case .some(true):
+                        if stillLoaded(wallet), let index = entries.firstIndex(where: { $0.id == entry.id }),
+                           entries[index].status == .scheduled {
+                            ChatService.shared.reserveOutpointKeys(entries[index].spentOutpoints)
+                            entries[index].status = .submitted
+                            entries[index].submittedAt = Date()
+                            persist()
+                            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.reminderId(entry.id)])
+                        }
+                        return AppLocalization.string("This post has already gone out, so it can't be cancelled.")
+                    case .some(false):
+                        break
+                    case .none:
+                        return AppLocalization.string("Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment.")
+                    }
+                }
             } catch {
                 AppLog.log("[KaPosts] Cancelling a scheduled post failed: %@", error.localizedDescription)
                 if current.onServer {
@@ -663,12 +688,14 @@ final class KaPostsScheduledStore: ObservableObject {
             // The indexer's to send until it has had its tick. After that an indexer that's
             // down would strand the post, so the phone sends the same signed transaction.
             if entry.onServer, entry.notBefore.addingTimeInterval(Self.indexerGrace) > now { continue }
+            // A scheduled post always has its signed transaction (it's dropped only once settled).
+            guard let signed = entry.transaction?.transaction else { continue }
             inFlight.insert(id)
             defer { inFlight.remove(id) }
             if entry.notBefore <= now {
                 var updated = entry
                 do {
-                    let txId = try await KaPostsAPIClient.shared.submitScheduledLocally(entry.transaction.transaction)
+                    let txId = try await KaPostsAPIClient.shared.submitScheduledLocally(signed)
                     updated.status = .submitted
                     updated.submittedAt = Date()
                     AppLog.log("[KaPosts] Scheduled post submitted from the phone: %@", String(txId.prefix(12)))
@@ -696,8 +723,8 @@ final class KaPostsScheduledStore: ObservableObject {
                 // Still in the future and still only here: try the indexer again.
                 let scheduled = KaPostsAPIClient.ScheduledTransaction(
                     txId: entry.id, payload: "", spentOutpoints: entry.spentOutpoints,
-                    restJSON: KaPostsAPIClient.restJSON(for: entry.transaction.transaction),
-                    transaction: entry.transaction.transaction
+                    restJSON: KaPostsAPIClient.restJSON(for: signed),
+                    transaction: signed
                 )
                 if (try? await KaPostsAPIClient.shared.scheduleOnServer(scheduled, notBefore: entry.notBefore)) != nil {
                     guard stillLoaded(wallet) else { return }

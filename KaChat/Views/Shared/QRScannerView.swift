@@ -87,6 +87,8 @@ struct QRScannerView: View {
                                 UIApplication.shared.open(url)
                             }
                         }
+                        // black on the accent, as every button
+                        .foregroundColor(.black)
                         .buttonStyle(.borderedProminent)
 
                         // Paste works without the camera

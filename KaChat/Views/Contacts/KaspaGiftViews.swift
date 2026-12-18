@@ -78,10 +78,32 @@ enum KaspaGiftText {
 /// A gift's QR code and its link to copy: for someone beside you with K, and for anyone else.
 struct KaspaGiftQR: View {
     let link: KaspaGiftLink
+    @ObservedObject private var slow = SlowSends.shared
 
     var body: some View {
-        GiftLinkQR(url: link.url, label: "Gift Link",
-                   note: "Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.")
+        VStack(spacing: 16) {
+            // its Kaspa isn't in a block yet, so nobody can open it (owner, 2026-12-17)
+            if let item = slow.waiting.last(where: { $0.isTold && $0.recipient == link.gift.address }) {
+                Button { SlowSends.open(item.id) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "hourglass").font(.title3).foregroundColor(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Raise the Fee").font(.subheadline.weight(.semibold)).foregroundColor(.primary)
+                            Text("This payment is still waiting. A higher fee sends it sooner.").font(.caption).foregroundColor(.secondary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                    }
+                    .padding(14)
+                    .background(sendKaspaGlass(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+            }
+            GiftLinkQR(url: link.url, label: "Gift Link",
+                       note: "Scan it in K with Transact > Receive > Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.")
+        }
     }
 }
 

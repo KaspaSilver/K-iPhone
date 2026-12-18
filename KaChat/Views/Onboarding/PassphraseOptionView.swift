@@ -41,6 +41,7 @@ struct PassphraseOptionView: View {
     /// Set on import: the preview searches every wallet type for these words and writes the
     /// choice here.
     var importChoice: Binding<ImportAccountChoice>?
+    var isWalletOnly = false
     /// Performs the create/import commit with the chosen passphrase ("" = none). Throwing surfaces
     /// an inline error here and re-enables the buttons; on success the app router swaps onboarding
     /// for the main app, so this view is torn down automatically.
@@ -63,11 +64,13 @@ struct PassphraseOptionView: View {
         mode: Mode,
         seedWords: [String] = [],
         importChoice: Binding<ImportAccountChoice>? = nil,
+        isWalletOnly: Bool = false,
         onProceed: @escaping (String) async throws -> Void
     ) {
         self.mode = mode
         self.seedWords = seedWords
         self.importChoice = importChoice
+        self.isWalletOnly = isWalletOnly
         self.onProceed = onProceed
         // Creating only reaches here through Advanced > "Create with a Passphrase", which has
         // already answered the question.
@@ -200,6 +203,7 @@ struct PassphraseOptionView: View {
                     passphrase: passphrase,
                     family: .kaspaStandard,
                     showsFundsHint: mode == .importExisting,
+                    isWalletOnly: isWalletOnly,
                     selection: importChoice,
                     isSearching: importChoice == nil ? nil : $isSearchingAddresses
                 )
@@ -271,6 +275,7 @@ struct PassphraseOptionView: View {
                     passphrase: "",
                     family: .kaspaStandard,
                     showsFundsHint: true,
+                    isWalletOnly: isWalletOnly,
                     selection: importChoice,
                     isSearching: $isSearchingAddresses
                 )
@@ -498,6 +503,8 @@ struct PassphraseAddressPreview: View {
     var chattingIndex: UInt32 = 0
     let family: WalletSourceFamily
     let showsFundsHint: Bool
+    /// Coming in as a wallet-only account, which has no Chatting Address.
+    var isWalletOnly = false
     /// Set when the account isn't known yet: the preview searches every wallet type, picks the
     /// likeliest account, and lets the user pick another.
     var selection: Binding<ImportAccountChoice>?
@@ -526,7 +533,7 @@ struct PassphraseAddressPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Your chatting address")
+            Text(isWalletOnly ? "Your Main Address" : "Your chatting address")
                 .font(.caption)
                 .foregroundColor(.secondary)
             // Every character, wrapped over as many lines as it takes. This is the one place the

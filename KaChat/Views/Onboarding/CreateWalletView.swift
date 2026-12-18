@@ -186,6 +186,9 @@ struct CheckboxToggleStyle: ToggleStyle {
             }
         }
         .buttonStyle(.plain)
+        // VoiceOver says whether it's ticked
+        .accessibilityValue(Text(configuration.isOn ? "On" : "Off"))
+        .accessibilityAddTraits(configuration.isOn ? [.isButton, .isSelected] : .isButton)
     }
 }
 

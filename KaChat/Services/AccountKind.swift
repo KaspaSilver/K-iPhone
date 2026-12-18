@@ -29,7 +29,46 @@ enum WalletOnly {
 
     @MainActor
     private static func names(_ address: String) -> [String] { WalletManager.accountAddressVariants(address).map { $0.lowercased() } }
-    private static var saved: Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+    /// In the Keychain too, as the account's keys are: deleting K and putting it back signs the account in again with the settings gone,
+    /// and a wallet-only one came back social (audit 2026-12-17 R2).
+    private static var saved: Set<String> {
+        if let list = UserDefaults.standard.stringArray(forKey: key) {
+            let known = Set(list)
+            // Once per launch: an account made wallet only before the Keychain copy existed was never copied there
+            // (audit 2026-12-17-2). One look a launch: a Keychain that can't say is tried again next launch.
+            if !keptChecked {
+                keptChecked = true
+                if let kept = readKept(), kept != known { keep(known) }
+            }
+            return known
+        }
+        guard let kept = readKept() else { return [] }
+        UserDefaults.standard.set(kept.sorted(), forKey: key)
+        return kept
+    }
+    /// Whether this launch has made the Keychain copy match UserDefaults' list (`saved`).
+    private static var keptChecked = false
+    private static let keptQuery: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kachat.app.accountkinds",
+                                                   kSecAttrAccount as String: "wallet-only"]
+    /// Nil when the Keychain can't say.
+    private static func readKept() -> Set<String>? {
+        var item = keptQuery
+        item[kSecReturnData as String] = true
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(item as CFDictionary, &found)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let data = found as? Data else { return nil }
+        return (try? JSONDecoder().decode([String].self, from: data)).map { Set($0) }
+    }
+    private static func keep(_ all: Set<String>) {
+        guard let data = try? JSONEncoder().encode(all.sorted()) else { return }
+        if SecItemUpdate(keptQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return }
+        guard !all.isEmpty else { return }
+        var item = keptQuery
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
 
     @MainActor
     static func contains(_ address: String) -> Bool { !saved.isDisjoint(with: names(address)) }
@@ -40,6 +79,7 @@ enum WalletOnly {
         var all = saved
         if kind == .walletOnly { all.formUnion(names(address)) } else { all.subtract(names(address)) }
         UserDefaults.standard.set(all.sorted(), forKey: key)
+        keep(all)
         if active == address { activate(address, again: true) }
     }
 
@@ -62,6 +102,8 @@ enum WalletOnly {
 
     private static let words: [String: String] = [
         "Chatting Address": "Main Address",
+        "Generate one below to start sending payments from a separate address than the one you chat from.":
+            "Add one below to receive and send from another address.",
         "Your Chatting Address": "Your Main Address",
         "Chatting address balance": "Main Address balance",
         "Send to Chatting Address": "Send to Main Address",

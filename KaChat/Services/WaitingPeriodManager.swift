@@ -50,6 +50,13 @@ final class WaitingPeriodManager: ObservableObject {
         var pendingAt: Date?
         /// The rule's coins it used: given back if it never lands.
         var spent: [String]?
+        /// Started on this phone: the only ones K lets through by itself. Nil for one saved before 2026-12-17.
+        var startedHere: Bool?
+        var wasStartedHere: Bool { startedHere ?? (spent != nil) }
+        /// Since when a node no longer has it: it has left, and it's being found out where to (2026-12-17: it still offered Cancel).
+        var goneAt: Date?
+        /// Its warning was given, or isn't news (a vault found again): one that left before anyone saw it is told once.
+        var warned: Bool?
         var id: String { txId }
 
         /// What became of it, as far as is known.
@@ -72,12 +79,19 @@ final class WaitingPeriodManager: ObservableObject {
     /// What each holds, on hold left out; nil until read.
     @Published private(set) var balances: [VaultID: UInt64] = [:]
     @Published private(set) var holds: [Hold] = []
+    /// What the Safe Addresses hold, kept across launches: after a sweep the vault reads 0, and where it went has to show
+    /// (audit 2026-12-17).
+    @Published private(set) var onSafe: UInt64 = 0
+    private var isSafeRead = false
+    /// Timed Vaults is on screen: the Kaspa Is on Hold banner has nothing to add, and covered its Back button.
+    @Published var isListShown = false
     /// Saved holds this build couldn't read, written back unchanged on every save (audit 2026-12-10-3 M1).
     private var unreadableHolds: [Data] = []
     /// Being cancelled or pushed through.
     @Published private(set) var busy: Set<String> = []
     /// Marker coins sent or moved and not yet seen on chain, by vault: never twice (owner, 2026-12-15).
-    private var markerSentAt: [VaultID: Date] = [:]
+    /// Kept through a relaunch (`keepSentAt`), so coins still on their way aren't paid for again (audit 2026-12-17-2).
+    private var markerSentAt: [VaultID: Date] = [:] { didSet { keepSentAt() } }
     /// Part of the backup (a marker or a data coin) isn't on chain: the account's words alone wouldn't bring every vault back.
     /// Never paid for by itself (owner, 2026-12-15: nothing leaves an address without its Review): Back Up Again asks.
     @Published private(set) var needsBackup = false
@@ -86,7 +100,7 @@ final class WaitingPeriodManager: ObservableObject {
     @Published private(set) var isBackupGone = false
     private var missingMarkers: Set<VaultID> = []
     /// Data coins sent and not yet seen, by setup and coin.
-    private var dataSentAt: [Int: Date] = [:]
+    private var dataSentAt: [Int: Date] = [:] { didSet { keepSentAt() } }
     /// What each setup's backup looked like last time. `since`: when a piece was first seen missing, as a moment is only the
     /// network catching up.
     private struct BackupLook {
@@ -143,11 +157,21 @@ final class WaitingPeriodManager: ObservableObject {
     private var lookUp: [String: Date] = [:]
     /// When each was last asked about, so one that can't be answered isn't asked on every beat (audit 2026-12-16 BAT-5).
     private var lookUpTriedAt: [String: Date] = [:]
+    /// Holds whose coin a node's answer didn't have, by txid, and since when: `settleByNode` closes one for good only once a read
+    /// minutes later says the same (audit 2026-12-17-2).
+    private var absentSince: [String: Date] = [:]
     /// The last address `discover` read for each vault: it goes on from there.
     private var discovered: [VaultID: Int] = [:]
     private var followedAt: [VaultID: Date] = [:]
     /// When the transaction that started a hold was last looked for.
     private var startReadAt: [String: Date] = [:]
+    /// When a vault that reads as empty was last looked through, all 1,000 addresses.
+    private var lookedThroughAt: [VaultID: Date] = [:]
+    private var fundsCheckedAt: Date?
+    /// How long a fee waits, as a node last said it (`networkRate`).
+    private var market: (scale: Double, at: Date)?
+    /// Vaults whose whole backup has been seen on chain: the only ones that take Kaspa in (2026-12-17).
+    private var backedUp: Set<Int> = []
     private var reminded: Set<String> = []
     private var runningFor: String?
     /// When the vault's record was last looked for, by account, and last tried on chain.
@@ -156,16 +180,31 @@ final class WaitingPeriodManager: ObservableObject {
     static func holdsKey(_ wallet: String) -> String { "kachat_vault_holds_v4_\(wallet.lowercased())" }
     /// The vaults, the deleted ones, and what's still to be done for them (`Saved`).
     static func vaultsKey(_ wallet: String) -> String { "kachat_vaults_v4_\(wallet.lowercased())" }
+    static func onSafeKey(_ wallet: String) -> String { "kachat_vault_safe_v4_\(wallet.lowercased())" }
     static func coinsKey(_ wallet: String) -> String { "kachat_vault_coins_v4_\(wallet.lowercased())" }
     static func currentKey(_ wallet: String) -> String { "kachat_vault_current_v4_\(wallet.lowercased())" }
     static func addressesKey(_ wallet: String) -> String { "kachat_vault_addresses_v4_\(wallet.lowercased())" }
     static func lookUpKey(_ wallet: String) -> String { "kachat_vault_lookup_v4_\(wallet.lowercased())" }
+    static func sentAtKey(_ wallet: String) -> String { "kachat_vault_sent_v4_\(wallet.lowercased())" }
     /// From contracts K doesn't have any more: removed, never read.
     private static func oldKeys(_ wallet: String) -> [String] {
         ["kachat_waiting_waits_", "kachat_waiting_looked_v2_", "kachat_waiting_coins_", "kachat_waiting_current_", "kachat_waiting_lookup_",
          "kachat_vault_closed_", "kachat_waiting_holds_", "kachat_vaults_v1_", "kachat_vaults_v2_", "kachat_vault_coins_v2_", "kachat_vault_current_v2_",
          "kachat_waiting_addresses_", "kachat_vault_lookup_v2_", "kachat_vault_coins_v1_", "kachat_vault_current_v1_", "kachat_vault_lookup_v1_"].map { $0 + wallet.lowercased() }
     }
+
+    /// A payment to a temporary address that went out and isn't there yet.
+    private struct Funding: Codable {
+        /// Nil when the network gave no answer.
+        var txId: String?
+        let sompi: UInt64
+        let at: Date
+    }
+    /// By temporary address, Inheritance Vaults' too (`pay`): a busy network can take minutes, and a try again must wait for the same
+    /// payment, never make a second one (audit 2026-12-17 T-A).
+    private var fundings: [String: Funding] = [:]
+    /// Every address of a deleted vault that was ever handed out: nothing finds Kaspa sent there again (audit 2026-12-17 V3).
+    private var goneAddresses: Set<String> = []
 
     private struct Saved: Codable {
         var open: [Int] = []
@@ -178,8 +217,11 @@ final class WaitingPeriodManager: ObservableObject {
         var unread: [Int] = []
         var unfinished: [String: Double] = [:]
         var stopped: [Int] = []
+        var fundings: [String: Funding] = [:]
+        var gone: [String] = []
 
-        init(open: [Int], deleted: [Int], owedMarkers: [Int], owedSetups: [Int], safeFirst: [Int], unread: [Int], unfinished: [String: Double], stopped: [Int]) {
+        init(open: [Int], deleted: [Int], owedMarkers: [Int], owedSetups: [Int], safeFirst: [Int], unread: [Int], unfinished: [String: Double], stopped: [Int],
+             fundings: [String: Funding], gone: [String]) {
             self.open = open
             self.deleted = deleted
             self.owedMarkers = owedMarkers
@@ -188,6 +230,8 @@ final class WaitingPeriodManager: ObservableObject {
             self.unread = unread
             self.unfinished = unfinished
             self.stopped = stopped
+            self.fundings = fundings
+            self.gone = gone
         }
 
         /// Field by field: one a later or earlier K doesn't write never loses the list of vaults (audit 2026-12-16 VA-7).
@@ -202,6 +246,8 @@ final class WaitingPeriodManager: ObservableObject {
             unread = try box.decodeIfPresent([Int].self, forKey: .unread) ?? []
             unfinished = try box.decodeIfPresent([String: Double].self, forKey: .unfinished) ?? [:]
             stopped = try box.decodeIfPresent([Int].self, forKey: .stopped) ?? []
+            fundings = try box.decodeIfPresent([String: Funding].self, forKey: .fundings) ?? [:]
+            gone = try box.decodeIfPresent([String].self, forKey: .gone) ?? []
         }
     }
 
@@ -219,6 +265,8 @@ final class WaitingPeriodManager: ObservableObject {
         ownScripts = [:]
         chainTasks = [:]
         balances = [:]
+        onSafe = 0
+        isSafeRead = false
         busy = []
         spentHere = []
         movedAt = [:]
@@ -241,8 +289,15 @@ final class WaitingPeriodManager: ObservableObject {
         missingMarkers = []
         unfinished = [:]
         stopped = []
+        fundings = [:]
+        goneAddresses = []
+        lookedThroughAt = [:]
+        fundsCheckedAt = nil
+        market = nil
+        backedUp = []
         notVaults = [:]
         lookUpTriedAt = [:]
+        absentSince = [:]
         discovered = [:]
         // signed in again, it looks at once
         restoreLook = VaultLook()
@@ -277,15 +332,32 @@ final class WaitingPeriodManager: ObservableObject {
             unread = Set(saved.unread)
             unfinished = saved.unfinished
             stopped = Set(saved.stopped)
+            fundings = saved.fundings
+            goneAddresses = Set(saved.gone)
         }
         // entry by entry: one hold this build can't read no longer empties the list for the next save (audit 2026-12-10-3 M1)
         let savedHolds = current.flatMap { SavedList.load(Hold.self, key: Self.holdsKey($0)) }
         holds = savedHolds?.items ?? []
         unreadableHolds = savedHolds?.unreadable ?? []
+        onSafe = current.flatMap { defaults.string(forKey: Self.onSafeKey($0)) }.flatMap(UInt64.init) ?? 0
         ruleAddresses = Set(current.flatMap { defaults.stringArray(forKey: Self.addressesKey($0)) } ?? [])
         seenCoins = current.flatMap { defaults.dictionary(forKey: Self.coinsKey($0)) as? [String: String] } ?? [:]
         self.current = current.flatMap { defaults.dictionary(forKey: Self.currentKey($0)) as? [String: Int] } ?? [:]
         lookUp = current.flatMap { defaults.dictionary(forKey: Self.lookUpKey($0)) as? [String: Date] } ?? [:]
+        if let current, let sent = defaults.dictionary(forKey: Self.sentAtKey(current)) as? [String: Double] {
+            let now = Date().timeIntervalSince1970
+            var markers: [VaultID: Date] = [:]
+            var data: [Int: Date] = [:]
+            for (key, at) in sent where now - at < 86_400 {
+                if key.hasPrefix("m"), let raw = Int(key.dropFirst()) {
+                    markers[VaultID(raw: raw)] = Date(timeIntervalSince1970: at)
+                } else if key.hasPrefix("d"), let index = Int(key.dropFirst()) {
+                    data[index] = Date(timeIntervalSince1970: at)
+                }
+            }
+            markerSentAt = markers
+            dataSentAt = data
+        }
         // a vault of earlier contracts: not read any more. What ended stays as history
         if let current {
             for key in Self.oldKeys(current) where defaults.object(forKey: key) != nil { defaults.removeObject(forKey: key) }
@@ -350,6 +422,9 @@ final class WaitingPeriodManager: ObservableObject {
         case usedUp
         /// Its backup isn't on chain, so the words alone wouldn't find what's put in (audit 2026-12-16 VA-14).
         case notBackedUp
+        /// Paid for, and not all of it in a block yet: nothing goes in before it is (2026-12-17: a busy network left one out for an hour,
+        /// and the vault couldn't be found after a reinstall).
+        case backingUp
     }
 
     /// The address a vault is on now, for its history's card (owner, 2026-12-15): to look at, never handed out from here
@@ -384,12 +459,19 @@ final class WaitingPeriodManager: ObservableObject {
         // the last address's key is on chain and nothing follows it: never handed out again (owner, 2026-12-14)
         if addressesLeft(vault) == 0 { return .usedUp }
         // part of its backup seen missing: looked for again now, and nothing is put in until it's there
-        if !Self.isFake, isUnsafe(vault) {
+        // looked at again after a minute: another phone may have deleted it since (2026-12-17)
+        func isFresh() -> Bool { Date().timeIntervalSince(backupLooks[vault.generation]?.at ?? .distantPast) < 60 }
+        if !Self.isFake, isUnsafe(vault) || !backedUp.contains(vault.raw) || !isFresh() {
+            // a look already under way (`run`'s) is waited for, not taken for none
+            for _ in 0..<40 where isMarking { try? await Task.sleep(nanoseconds: 250_000_000) }
+            guard owner == account else { return .signedOut }
             backupLooks[vault.generation]?.at = .distantPast
             await checkBackup()
             guard owner == account else { return .signedOut }
             // still missing, or nobody answered just now
             if isUnsafe(vault) || backupLooks[vault.generation]?.since != nil { return .notBackedUp }
+            // no look could be had just now (no node answered): said so, never "on its way" (audit 2026-12-17-2)
+            guard backedUp.contains(vault.raw), isFresh() else { return isFresh() ? .backingUp : .unreachable }
         }
         guard let address = rules[currentIndex(vault)].address else { return .signedOut }
         // known before anything goes there: its send is never just "Sent"
@@ -401,12 +483,24 @@ final class WaitingPeriodManager: ObservableObject {
         missingMarkers.contains(vault) || backupLooks[vault.generation].map { $0.isGone || $0.isSure } ?? false
     }
 
+    /// The "just sent" graces, by account, a day at most. Never while an account is being left: `clear` runs before `account`
+    /// changes, and would empty the one left.
+    private func keepSentAt() {
+        guard let account, account == WalletManager.shared.currentWallet?.publicAddress else { return }
+        let now = Date()
+        var all: [String: Double] = [:]
+        for (vault, at) in markerSentAt where now.timeIntervalSince(at) < 86_400 { all["m\(vault.raw)"] = at.timeIntervalSince1970 }
+        for (index, at) in dataSentAt where now.timeIntervalSince(at) < 86_400 { all["d\(index)"] = at.timeIntervalSince1970 }
+        UserDefaults.standard.set(all, forKey: Self.sentAtKey(account))
+    }
+
     private func save() {
         guard let account else { return }
         let defaults = UserDefaults.standard
         let saved = Saved(open: vaults.map(\.raw),
                           deleted: Array(deleted), owedMarkers: Array(owedMarkers), owedSetups: Array(owedSetups),
-                          safeFirst: Array(safeFirst), unread: Array(unread), unfinished: unfinished, stopped: Array(stopped))
+                          safeFirst: Array(safeFirst), unread: Array(unread), unfinished: unfinished, stopped: Array(stopped),
+                          fundings: fundings, gone: Array(goneAddresses))
         if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.vaultsKey(account)) }
         SavedList.save(holds, keeping: unreadableHolds, key: Self.holdsKey(account))
         defaults.set(seenCoins, forKey: Self.coinsKey(account))
@@ -422,14 +516,16 @@ final class WaitingPeriodManager: ObservableObject {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
-        for key in [vaultsKey(address), vaultsKey(address) + "_unreadable", holdsKey(address), holdsKey(address) + "_unreadable", coinsKey(address), currentKey(address), lookUpKey(address),
-                    addressesKey(address)] + oldKeys(address) {
+        for key in [vaultsKey(address), vaultsKey(address) + "_unreadable", holdsKey(address), holdsKey(address) + "_unreadable", coinsKey(address), onSafeKey(address), currentKey(address), lookUpKey(address),
+                    addressesKey(address), sentAtKey(address)] + oldKeys(address) {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
 
     /// The ones still waiting, the next to leave first.
-    var waiting: [Hold] { holds.filter { $0.outcome == nil }.sorted { $0.leavesAt < $1.leavesAt } }
+    var waiting: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt == nil }.sorted { $0.leavesAt < $1.leavesAt } }
+    /// Left, and not known yet where to.
+    var left: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt != nil }.sorted { $0.leavesAt < $1.leavesAt } }
     var past: [Hold] { holds.filter { $0.outcome != nil }.sorted { ($0.endedAt ?? $0.startedAt) > ($1.endedAt ?? $1.startedAt) } }
 
     /// The Vault (owner, 2026-12-14; Waiting Period was Coming Soon and nobody used it): on testnet first, while it's
@@ -439,9 +535,9 @@ final class WaitingPeriodManager: ObservableObject {
     /// Someone who tried one before still has Kaspa in it, or may have: it's shown to them, to send or take out.
     var hasKaspaUnderRules: Bool { !waiting.isEmpty || vaults.contains { balances[$0] != 0 } }
 
-    /// Everything under a rule, on hold or not.
+    /// Everything under a rule, on hold or not, and on the Safe Addresses.
     var totalSompi: UInt64 {
-        balances.values.reduce(UInt64(0)) { $0.addingSaturated($1) }.addingSaturated(waiting.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) })
+        balances.values.reduce(onSafe) { $0.addingSaturated($1) }.addingSaturated(waiting.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) })
     }
 
     // MARK: What a vault holds (audit 2026-12-16 VA-1, VA-2)
@@ -456,6 +552,11 @@ final class WaitingPeriodManager: ObservableObject {
     /// for one, and whoever has the words can bind it, which would hide it from everything here (audit 2026-12-16 V4).
     private func ownCoins(_ addresses: [String]) async throws -> [UTXO] {
         Self.unbound(try await ChatService.shared.nodeAnsweredUtxos(addresses))
+    }
+    /// Without mined coins too young to spend: one would stop the whole transaction (audit 2026-12-17 V9).
+    private func ripe(_ coins: [UTXO]) async -> [UTXO] {
+        guard coins.contains(where: \.isCoinbase) else { return coins }
+        return KasiaTransactionBuilder.spendableForBuild(coins, virtualDaaScore: await NodePoolService.shared.currentVirtualDaaScore())
     }
     private static func unbound(_ coins: [UTXO]) -> [UTXO] {
         coins.map { coin in
@@ -553,7 +654,7 @@ final class WaitingPeriodManager: ObservableObject {
         if (balances[vault] ?? 0) > Self.speckSompi { await refresh() }
         guard owner == account else { throw Failure.signedOut }
         guard (balances[vault] ?? 0) <= Self.speckSompi else { throw ActionFailure.holdsKaspa }
-        guard !lookUp.keys.contains(where: { $0.hasPrefix("\(vault.raw):") && $0.split(separator: ":").count == 4 }) else { throw ActionFailure.notSeenLeaving }
+        guard !isMissingKaspa(vault) else { throw ActionFailure.notSeenLeaving }
     }
 
     /// Vault Addresses (owner, 2026-12-16): all 1,000 of them, in order, and where a vault is on them. Never through here to put
@@ -600,6 +701,10 @@ final class WaitingPeriodManager: ObservableObject {
     /// A vault off this phone for good: its marker coin is owed back, and the last of its setup takes the setup with it
     /// (its Recovery Phrase, Trusted Address and data coins) unless its Safe Address still holds Kaspa.
     private func forgetVault(_ vault: VaultID, isLast: Bool, safeHolds: UInt64) {
+        // Receive, its Safe Addresses: whoever still has one is told it's gone
+        for rule in (chains[vault] ?? []).prefix(currentIndex(vault) + 2) {
+            goneAddresses.formUnion([rule.address, rule.holdAddress, rule.safeAddress].compactMap { $0?.lowercased() })
+        }
         vaults.removeAll { $0 == vault }
         balances[vault] = nil
         retiredSafe[vault] = nil
@@ -670,8 +775,14 @@ final class WaitingPeriodManager: ObservableObject {
     /// The Safe Addresses holding Kaspa, for Timed Vault Details. Nil when no node answered.
     func safeHoldings() async -> [(address: String, sompi: UInt64)]? {
         load()
-        guard keys(generation) != nil else { return [] }
-        return (try? await safeCoins(generation))?.map { ($0.address, Self.sum([$0])) }
+        guard let owner = account, keys(generation) != nil else { return [] }
+        guard let places = try? await safeCoins(generation) else { return nil }
+        let total = Self.sum(places)
+        if owner == account, total != onSafe {
+            onSafe = total
+            UserDefaults.standard.set(String(total), forKey: Self.onSafeKey(owner))
+        }
+        return places.map { ($0.address, Self.sum([$0])) }
     }
 
     /// A setup let go of: its keys go from this phone and its coins come back (`settleReturns`). The
@@ -687,6 +798,9 @@ final class WaitingPeriodManager: ObservableObject {
             needsBackup = false
             isBackupGone = false
             dataSentAt = [:]
+            // let go of only once it's empty, and with its keys gone nothing reads it again
+            onSafe = 0
+            UserDefaults.standard.removeObject(forKey: Self.onSafeKey(owner))
         }
         backupLooks[setup] = nil
         save()
@@ -702,9 +816,12 @@ final class WaitingPeriodManager: ObservableObject {
         case ownAddress
         /// An Inheritance Vault's address has an end date of its own (owner, 2026-12-16): it could pass before the wait does.
         case inheritance
+        /// An address of a vault deleted for good.
+        case deletedVault
 
         var errorDescription: String? {
             switch self {
+            case .deletedVault: return AppLocalization.string("This address belongs to a vault you deleted. Kaspa sent there can't be found again.")
             case .inheritance: return AppLocalization.string("A Timed Vault can't send to an Inheritance Vault, because that address could end before the wait is over. Take the Kaspa out first, then add it there.")
             case .ownAddress: return AppLocalization.string("That's one of this vault's own addresses. Pick an address outside it.")
             case .signedOut: return AppLocalization.string("Sign in again to do this.")
@@ -719,7 +836,7 @@ final class WaitingPeriodManager: ObservableObject {
         return movedAt[name].map { Date().timeIntervalSince($0) < 180 } ?? true
     }
 
-    static func name(_ coin: UTXO) -> String { "\(coin.outpoint.transactionId.lowercased()):\(coin.outpoint.index)" }
+    nonisolated static func name(_ coin: UTXO) -> String { "\(coin.outpoint.transactionId.lowercased()):\(coin.outpoint.index)" }
 
     #if DEBUG
     /// Debug builds launched with `KACHAT_FAKE_WAITING=1`: 100 KAS that isn't there under every rule, to see the screens.
@@ -744,7 +861,7 @@ final class WaitingPeriodManager: ObservableObject {
         for rule in rules.prefix(currentIndex(vault) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
         // only the backup server answered: say so, never "not enough" (audit 2026-12-08-2 L21), told by the read itself
         // (2026-12-08-5 L26)
-        let read = try await ownCoins(Array(byAddress.keys))
+        let read = await ripe(try await ownCoins(Array(byAddress.keys)))
         let coins = ChatService.shared.unreservedUtxos(read)
             .filter { $0.amount >= 1_000_000 && $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
         // by the address each was read for: the node pool can leave a coin's own address empty (audit 2026-12-10-6 MO7)
@@ -766,7 +883,10 @@ final class WaitingPeriodManager: ObservableObject {
     /// Where a withdrawal can't go: refused before anything is built.
     private func checkRecipient(_ address: String, of vault: VaultID) throws {
         guard !isOwn(address, of: vault) else { throw Failure.ownAddress }
+        guard !isGone(address) else { throw Failure.deletedVault }
         guard !InheritanceManager.shared.isVaultAddress(address) else { throw Failure.inheritance }
+        // a deleted Inheritance Vault's address too (audit 2026-12-17-2)
+        if let refusal = InheritanceManager.shared.refusal(address) { throw refusal }
     }
 
     /// Whether a withdrawal still on hold, or sent a moment ago, is for one of these places: a vault isn't deleted before it's in.
@@ -787,16 +907,17 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     /// The transaction a send would be, and what it pays the network. `amount` nil is everything one send can carry.
-    func quote(_ vault: VaultID, amount: UInt64?, to address: String) async throws -> (amount: UInt64, fee: UInt64) {
+    func quote(_ vault: VaultID, amount: UInt64?, to address: String) async throws -> (amount: UInt64, fee: UInt64, feeRate: Double) {
         load()
         guard let root = CovenantKeys.root() else { throw Failure.signedOut }
         guard let source = try await source(vault) else { throw WaitingPeriod.Failure.notEnough }
         try checkRecipient(address, of: vault)
-        let transaction = try source.rule.start(amount: amount, to: address, coins: source.coins, root: root)
-        return (transaction.outputs[0].value, Self.fee(of: transaction, coins: source.coins))
+        let rate = await networkRate()
+        let transaction = try source.rule.start(amount: amount, to: address, coins: source.coins, root: root, feeRate: rate)
+        return (transaction.outputs[0].value, Self.fee(of: transaction, coins: source.coins), rate)
     }
 
-    static func fee(of transaction: KaspaRpcTransaction, coins: [UTXO]) -> UInt64 {
+    nonisolated static func fee(of transaction: KaspaRpcTransaction, coins: [UTXO]) -> UInt64 {
         let spent = Set(transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" })
         let total = coins.filter { spent.contains(name($0)) }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         let paid = transaction.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
@@ -804,7 +925,7 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     /// Puts it on hold. Saved before it goes: whatever happens next, K knows where the Kaspa is.
-    func start(_ vault: VaultID, amount: UInt64, to address: String, name: String?, expectedFee: UInt64?) async throws -> Hold {
+    func start(_ vault: VaultID, amount: UInt64, to address: String, name: String?, expectedFee: UInt64?, feeRate: Double?) async throws -> Hold {
         load()
         guard let root = CovenantKeys.root(), let owner = account else { throw Failure.signedOut }
         guard let source = try await source(vault) else { throw WaitingPeriod.Failure.notEnough }
@@ -812,7 +933,11 @@ final class WaitingPeriodManager: ObservableObject {
         let rule = source.rule
         let coins = source.coins
         guard owner == account, let holdAddress = rule.holdAddress?.lowercased() else { throw Failure.signedOut }
-        let transaction = try rule.start(amount: amount, to: address, coins: coins, root: root)
+        // the Review's own rate, so the same transaction
+        var rate = feeRate ?? 0
+        if feeRate == nil { rate = await networkRate() }
+        guard owner == account else { throw Failure.signedOut }
+        let transaction = try rule.start(amount: amount, to: address, coins: coins, root: root, feeRate: rate)
         // what the Review showed, or the Review again
         if let expectedFee, Self.fee(of: transaction, coins: coins) > expectedFee { throw SendFeeChangedError(feeSompi: Self.fee(of: transaction, coins: coins)) }
         let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
@@ -820,7 +945,7 @@ final class WaitingPeriodManager: ObservableObject {
         // unsure until the node has answered: K closed in between can't tell
         var hold = Hold(txId: txId, wait: vault.wait, vaultRaw: vault.raw, index: rule.index, address: holdAddress, to: address.lowercased(), proof: WaitingPeriod.proof(of: transaction)?.hexString,
                         name: name, sompi: transaction.outputs[0].value, startedAt: Date(),
-                        isUnsure: !Self.isFake, spent: spent)
+                        isUnsure: !Self.isFake, spent: spent, startedHere: true)
         holds.removeAll { $0.txId == txId }
         holds.append(hold)
         spentHere.formUnion(spent)
@@ -899,7 +1024,8 @@ final class WaitingPeriodManager: ObservableObject {
     func pushAddresses() -> [String] {
         guard let owner = account ?? WalletManager.shared.currentWallet?.publicAddress, owner == account else { return [] }
         var addresses: [String] = []
-        for vault in vaults {
+        // the service takes so many: the ones with the most in them first
+        for vault in vaults.sorted(by: { (balances[$0] ?? 0) > (balances[$1] ?? 0) }) {
             guard let rules = chains[vault], !rules.isEmpty else { continue }
             let at = currentIndex(vault)
             for rule in rules[at..<min(at + 2, rules.count)] { if let address = rule.address { addresses.append(address.lowercased()) } }
@@ -946,11 +1072,13 @@ final class WaitingPeriodManager: ObservableObject {
         }
         forgetReminder(txId)
         if end == .sent, Date().timeIntervalSince(date) < 24 * 60 * 60, let hold = holds.first(where: { $0.txId == txId }) {
-            GlobalNotificationCenter.shared.record(
-                id: "waiting-sent-\(txId)", source: .wallet, title: AppLocalization.string("Your send left"),
-                body: String(format: AppLocalization.string("%1$@ is on its way to %2$@."), "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold)),
-                timestamp: Int64(date.timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget
-            )
+            let amount = "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)"
+            let title = AppLocalization.string(hold.wasStartedHere ? "Your send left" : "A send left your vault")
+            let body = String(format: AppLocalization.string(hold.wasStartedHere ? "%1$@ is on its way to %2$@." : "%1$@ went to %2$@. It wasn't started on this phone."), amount, Self.title(of: hold))
+            GlobalNotificationCenter.shared.record(id: "waiting-sent-\(txId)", source: .wallet, title: title, body: body,
+                                                   timestamp: Int64(date.timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+            // gone before this phone ever saw it on hold: told now (audit 2026-12-17 V1)
+            if !hold.wasStartedHere, hold.warned != true { ring(title, body, id: "waiting-foreign-\(txId)") }
         }
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
     }
@@ -973,22 +1101,41 @@ final class WaitingPeriodManager: ObservableObject {
     private func letThrough() async {
         guard !isActing, let owner = account else { return }
         // one nobody knows the recipient of can't leave: it's never due (audit 2026-12-16 BAT-7)
-        let due = waiting.filter { $0.isKnown && $0.proof != nil && $0.leavesAt.timeIntervalSinceNow < 60 }
+        // and one nobody started on this phone waits for its Send It: it could be a thief's (audit 2026-12-17 V1)
+        let due = waiting.filter { $0.wasStartedHere && $0.isKnown && $0.proof != nil && $0.leavesAt.timeIntervalSinceNow < 60 }
         guard !due.isEmpty, let score = await NodePoolService.shared.currentVirtualDaaScore() else { return }
         for hold in due {
-            guard let proof = hold.proof.flatMap({ Data(hexString: $0) }), hold.isKnown,
-                  let rule = await rule(of: hold), owner == account, !busy.contains(hold.txId) else { continue }
-            guard let coin = try? await coin(of: hold), owner == account else { continue }
-            guard coin.blockDaaScore > 0, score > coin.blockDaaScore + rule.waitScore + 5 else { continue }
-            guard holds.contains(where: { $0.txId == hold.txId && $0.outcome == nil }), busy.insert(hold.txId).inserted else { continue }
-            defer { busy.remove(hold.txId) }
-            do {
-                let txId = try await submit(try rule.send(coin, to: hold.to, proof: proof), leaves: true)
-                guard owner == account else { return }
-                close(hold.txId, .sent, txId)
-            } catch {
+            guard owner == account else { return }
+            do { _ = try await send(hold, owner: owner, score: score) } catch {
                 AppLog.log("[Rules] letting one through: %@", error.localizedDescription)
             }
+        }
+    }
+
+    /// False when the network doesn't count its wait as over yet, or another pass is at it.
+    private func send(_ hold: Hold, owner: String, score: UInt64) async throws -> Bool {
+        guard let proof = hold.proof.flatMap({ Data(hexString: $0) }), hold.isKnown else { throw ActionFailure.unknownRecipient }
+        guard let rule = await rule(of: hold), owner == account else { throw Failure.signedOut }
+        guard !busy.contains(hold.txId) else { return false }
+        guard let coin = try await coin(of: hold) else { throw Failure.gone }
+        let rate = await networkRate()
+        guard owner == account else { throw Failure.signedOut }
+        guard coin.blockDaaScore > 0, score > coin.blockDaaScore.addingSaturated(rule.waitScore).addingSaturated(5) else { return false }
+        guard holds.contains(where: { $0.txId == hold.txId && $0.outcome == nil }), busy.insert(hold.txId).inserted else { return false }
+        defer { busy.remove(hold.txId) }
+        let txId = try await submit(try rule.send(coin, to: hold.to, proof: proof, feeRate: rate), leaves: true)
+        if owner == account { close(hold.txId, .sent, txId) }
+        return true
+    }
+
+    /// Send It, on one whose wait is over that this phone didn't start: what to say when it can't go yet.
+    func sendNow(_ hold: Hold) async -> String? {
+        load()
+        guard let owner = account, !isActing else { return nil }
+        guard let score = await NodePoolService.shared.currentVirtualDaaScore() else { return ActionFailure.noNode.localizedDescription }
+        do { return try await send(hold, owner: owner, score: score) ? nil : AppLocalization.string("The network isn't done counting its wait yet. Try again in a minute.") } catch {
+            Task { await refresh() }
+            return error is SendOutcomeUnknownError ? SendOutcomeUnknownError.message : UserFacingError.message(for: error)
         }
     }
 
@@ -1003,7 +1150,7 @@ final class WaitingPeriodManager: ObservableObject {
     // MARK: Reading
 
     /// What the network says: what each rule holds, and what became of each send.
-    func refresh() async {
+    func refresh(again: Bool = false) async {
         load()
         if Self.isFake {
             balances = Dictionary(all.map { ($0, 10_000_000_000) }, uniquingKeysWith: { first, _ in first })
@@ -1109,6 +1256,7 @@ final class WaitingPeriodManager: ObservableObject {
                 $0.score = coin.blockDaaScore
                 $0.sompi = coin.amount
                 $0.isUnsure = false
+                $0.goneAt = nil
                 // still there two minutes after it was cancelled or let through: it wasn't
                 if let at = $0.pendingAt, Date().timeIntervalSince(at) > 120 {
                     $0.pending = nil
@@ -1121,6 +1269,8 @@ final class WaitingPeriodManager: ObservableObject {
         await letThrough()
         guard owner == account else { return }
         for hold in gone {
+            // a node had it and doesn't any more: no history is needed to say it has left
+            if !partial, hold.score != nil, hold.pending == nil, hold.goneAt == nil { update(hold.txId) { $0.goneAt = Date() } }
             if hold.pending != nil || Date().timeIntervalSince(hold.startedAt) > 60 {
                 // ten minutes on, with every coin it used still under the rule: it never went
                 let used = hold.spent ?? []
@@ -1145,7 +1295,27 @@ final class WaitingPeriodManager: ObservableObject {
             await follow(vault, from: currentIndex(vault), coins: coins)
             guard owner == account else { return }
         }
+        // and on any full node, with no history to say: every one of its addresses. Soon when Kaspa that was there is gone and where
+        // to isn't known, else once an hour (audit 2026-12-17 V2)
+        var isFurther = false
+        for vault in vaults where !again && !partial && held[vault] == 0 && !isLookingThrough && !isActing {
+            guard Date().timeIntervalSince(lookedThroughAt[vault] ?? .distantPast) > (isMissingKaspa(vault) ? 60 : 3_600) else { continue }
+            lookedThroughAt[vault] = Date()
+            let rules = await chain(vault)
+            guard let found = try? await contents(of: rules), owner == account else { continue }
+            if found.last > currentIndex(vault) {
+                advance(vault, to: found.last)
+                isFurther = true
+            }
+        }
+        guard owner == account else { return }
+        if isFurther { return await refresh(again: true) }
         for (rule, coins) in stale where rule.index < currentIndex(rule.vault) { await moveOn(rule, coins) }
+    }
+
+    /// Kaspa that was in it is gone, not by anything done here, and where it went hasn't been found.
+    func isMissingKaspa(_ vault: VaultID) -> Bool {
+        lookUp.keys.contains { $0.hasPrefix("\(vault.raw):") && $0.split(separator: ":").count == 4 }
     }
 
     /// Withdrawals on hold the node shows: one K doesn't know is looked up (who it's for is only in the transaction that
@@ -1171,11 +1341,21 @@ final class WaitingPeriodManager: ObservableObject {
                 guard owner == account, !holds.contains(where: { $0.txId == txId }) else { return }
                 let age = score.map { $0 > coin.blockDaaScore ? TimeInterval(($0 - coin.blockDaaScore) / WaitingPeriod.scorePerSecond) : 0 } ?? 0
                 let hold = Hold(txId: txId, wait: rule.wait, vaultRaw: rule.vault.raw, index: rule.index, address: address, to: "",
-                                sompi: coin.amount, startedAt: Date().addingTimeInterval(-age), score: coin.blockDaaScore)
+                                sompi: coin.amount, startedAt: Date().addingTimeInterval(-age), score: coin.blockDaaScore, startedHere: false, warned: isOld ? true : nil)
                 holds.append(hold)
                 advance(rule.vault, to: rule.index + 1)
                 save()
-                if !isOld { warn(about: hold) }
+                guard !isOld else { continue }
+                // anyone can send Kaspa to an address that's been on chain: no alarm for what didn't come from the vault (audit
+                // 2026-12-17 V4). Not known: the alarm
+                let tx = await ChatService.shared.fetchFullTransaction(txId: txId)
+                guard owner == account else { return }
+                let from = (tx?.inputs ?? []).compactMap { $0.previousOutpointAddress?.lowercased() }
+                if let tx, !from.isEmpty, from.count == tx.inputs?.count, let own = rule.address?.lowercased(), !from.contains(own) {
+                    update(txId) { $0.warned = true }
+                } else {
+                    warn(about: hold)
+                }
             }
         }
     }
@@ -1193,6 +1373,8 @@ final class WaitingPeriodManager: ObservableObject {
         lookUpTriedAt = [:]
         followedAt = [:]
         startReadAt = [:]
+        lookedThroughAt = [:]
+        fundsCheckedAt = nil
         for setup in backupLooks.keys { backupLooks[setup]?.at = .distantPast }
         await run()
     }
@@ -1254,13 +1436,15 @@ final class WaitingPeriodManager: ObservableObject {
         guard !isActing, !isLookingThrough, let owner = account, let root = CovenantKeys.root() else { return }
         // never a coin another refresh or a send is already spending from here (audit 2026-12-07 L20)
         // never coins only the REST API listed: it can't say whether one is still there (audit 2026-12-08-2 L21)
-        let free = ChatService.shared.unreservedUtxos(coins).filter { $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
+        let rate = await networkRate()
+        guard owner == account, !isActing, !isLookingThrough else { return }
+        let free = ChatService.shared.unreservedUtxos(coins).filter { $0.isPlainSpendable && !$0.isCoinbase && !isSpentHere(Self.name($0)) }
         // Down to the least a cancelled send comes back as (a hold is at least the minimum, its
         // cancel leaves at most MAX_FEE to the miners): 2 × the minimum left cancelled holds under
         // 0.4 KAS behind a shown key. `move` itself refuses when the coins can't pay its fee or
         // storage mass (audit 2026-12-07 L21).
         guard free.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) >= WaitingPeriod.minimumSompi - WaitingPeriod.maxFeeSompi,
-              let transaction = try? rule.move(free, root: root) else { return }
+              let transaction = try? rule.move(free, root: root, feeRate: rate) else { return }
         let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
         // A failure takes back only the marks this call added: an overlapping refresh's move of
         // the same coins failed as a double spend and cleared the one that went out (L20).
@@ -1289,8 +1473,7 @@ final class WaitingPeriodManager: ObservableObject {
         let history = await ChatService.shared.fetchFullTransactionsResult(for: hold.address, pageSize: 50, maxTransactions: 1_000)
         guard owner == account else { return }
         guard history.complete else {
-            // no history to say: what was done here an hour ago, gone from the node since, was done
-            if let end = hold.pending, let at = hold.pendingAt, let txId = hold.endTxId, Date().timeIntervalSince(at) > 3600 { finish(hold.txId, end, txId, at: at) }
+            await settleByNode(hold, after: 3_600)
             return
         }
         let rule = await rule(of: hold)
@@ -1299,7 +1482,10 @@ final class WaitingPeriodManager: ObservableObject {
             tx.isAccepted != false && (tx.inputs ?? []).contains { $0.previousOutpointHash?.lowercased() == hold.txId && $0.previousOutpointIndex == "0" }
         }
         if let spend {
-            let went = spend.outputs.first?.scriptPublicKeyAddress?.lowercased()
+            // each one spent with others pays at its own place (audit 2026-12-17 V7)
+            let inputs = spend.inputs ?? []
+            let place = inputs.firstIndex { $0.previousOutpointHash?.lowercased() == hold.txId && $0.previousOutpointIndex == "0" }.map { inputs[$0].index ?? $0 } ?? 0
+            let went = (spend.outputs.first { $0.index == place } ?? spend.outputs.first)?.scriptPublicKeyAddress?.lowercased()
             // a 0 block time is now, never 1970 (audit 2026-12-08-6 M8)
             let end: Hold.End
             if went == rule?.safeAddress?.lowercased() { end = .cancelled }
@@ -1314,7 +1500,45 @@ final class WaitingPeriodManager: ObservableObject {
                   Date().timeIntervalSince(hold.startedAt) > 30 * 60 {
             // it never got there: no node ever showed it either (one that did, and a history that's behind, is still a send)
             drop(hold)
+        } else { await settleByNode(hold, after: 600) }
+    }
+
+    /// No history says where one that left went (2026-12-17): its Kaspa, less a fee, is looked for at the places the contract lets it go, on a
+    /// node. Found at none of them after a while, it left for somebody else: said, never left offering a Cancel that can't work.
+    private func settleByNode(_ hold: Hold, after wait: TimeInterval) async {
+        // what was done here an hour ago, gone from the node since, was done
+        if let end = hold.pending, let at = hold.pendingAt, let txId = hold.endTxId, Date().timeIntervalSince(at) > 3_600 { return finish(hold.txId, end, txId, at: at) }
+        guard let goneAt = holds.first(where: { $0.txId == hold.txId })?.goneAt, hold.pending == nil, let score = hold.score,
+              Date().timeIntervalSince(goneAt) > 60, let rule = await rule(of: hold) else { return }
+        let owner = account
+        // who it's for first: that can be the Trusted Address too, and a send to it is a send
+        let places: [(address: String?, end: Hold.End)] = [(hold.isKnown ? hold.to : nil, .sent), (rule.safeAddress, .cancelled),
+                                                           (rule.nextAddress, .back), (trustedAddress(of: hold.vault), .escaped)]
+        let asked = places.compactMap { $0.address?.lowercased() } + [hold.address.lowercased()]
+        guard let coins = try? await ChatService.shared.nodeAnsweredUtxos(asked), owner == account,
+              holds.contains(where: { $0.txId == hold.txId && $0.outcome == nil && $0.goneAt != nil }) else { return }
+        let found = UTXOsByAddress.group(coins, asked: asked)
+        guard !(found[hold.address.lowercased()] ?? []).contains(where: { $0.outpoint.transactionId.lowercased() == hold.txId && $0.outpoint.index == 0 }) else {
+            absentSince[hold.txId] = nil
+            return
         }
+        for place in places {
+            guard let address = place.address?.lowercased() else { continue }
+            // less than it was by a fee: never a deposit of the same amount, nor what the withdrawal itself left in the vault
+            if let coin = (found[address] ?? []).first(where: {
+                $0.outpoint.transactionId.lowercased() != hold.txId && $0.blockDaaScore >= score && $0.amount < hold.sompi && $0.amount.addingSaturated(5_000_000) >= hold.sompi
+            }) {
+                AppLog.log("[Vault] one that left was found by a node alone: %@", place.end.rawValue)
+                return finish(hold.txId, place.end, coin.outpoint.transactionId.lowercased(), at: goneAt)
+            }
+        }
+        guard Date().timeIntervalSince(goneAt) > wait else { return }
+        // one node's answer alone never closes it for good: the coin's absence seen again by a read minutes later
+        guard let firstAbsent = absentSince[hold.txId] else { absentSince[hold.txId] = Date(); return }
+        guard Date().timeIntervalSince(firstAbsent) > 180 else { return }
+        absentSince[hold.txId] = nil
+        AppLog.log("[Vault] one left, and nothing says where to")
+        finish(hold.txId, .sent, hold.txId, at: goneAt)
     }
 
     /// One rule's history: the coins it received and the ones spent from it. The sends it started that this phone didn't are
@@ -1349,18 +1573,29 @@ final class WaitingPeriodManager: ObservableObject {
                     $0.to = to
                     $0.proof = proof
                 }
-                if let hold = holds.first(where: { $0.txId == txId }), hold.outcome == nil { remind(about: hold) }
+                if let hold = holds.first(where: { $0.txId == txId }), hold.outcome == nil, hold.wasStartedHere { remind(about: hold) }
                 continue
             }
             // a 0 block time is now, never 1970: dated 1970 it read as already over and never warned (audit 2026-12-08-6 M8)
             let at = GiftRequestManager.when(tx)
-            let hold = Hold(txId: txId, wait: vault.wait, vaultRaw: vault.raw, index: index, address: holdAddress, to: to, proof: proof, sompi: output.amount, startedAt: at)
+            var hold = Hold(txId: txId, wait: vault.wait, vaultRaw: vault.raw, index: index, address: holdAddress, to: to, proof: proof, sompi: output.amount, startedAt: at,
+                            startedHere: false, warned: isNews ? nil : true)
+            // a history says it began, not whether it's still there: one put back or sent long ago came up as waiting again
+            // (2026-12-17). No answer: taken as there
+            var isThere = true
+            do { isThere = try await coin(of: hold) != nil } catch {}
+            guard owner == account else { return nil }
+            guard !holds.contains(where: { $0.txId == txId }) else { continue }
+            if !isThere {
+                // what became of it, from its own history, right away
+                hold.pending = .sent
+                hold.pendingAt = Date()
+            }
             holds.append(hold)
             save()
-            if hold.leavesAt > Date() {
-                remind(about: hold)
-                if isNews { warn(about: hold) }
-            }
+            // its wait may be over and the Kaspa still there: there's time to stop it (audit 2026-12-17 V1)
+            if !isThere { await settle(hold) } else if isNews { warn(about: hold) }
+            guard owner == account else { return nil }
         }
         if !spent.isEmpty { advance(vault, to: index + 1) }
         return (received, spent)
@@ -1424,6 +1659,8 @@ final class WaitingPeriodManager: ObservableObject {
         defer { if runningFor == owner { runningFor = nil } }
         if !unfinished.isEmpty { await settleUnfinished() }
         guard owner == account else { return }
+        await checkFunds()
+        guard owner == account else { return }
         if !owedMarkers.isEmpty || !owedSetups.isEmpty || !safeFirst.isEmpty { await settleReturns() }
         guard owner == account else { return }
         // no setup on this phone: the account's data coins bring every vault back from the UTXO set alone (owner, 2026-12-15).
@@ -1458,6 +1695,8 @@ final class WaitingPeriodManager: ObservableObject {
         await checkBackup()
         guard owner == account, !all.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
         await refresh()
+        // once a launch: Covenants counts it with no screen of its open
+        if !isSafeRead, owner == account, await safeHoldings() != nil { isSafeRead = true }
         for vault in all where isRetired(vault) {
             guard let places = try? await safeCoins(vault.generation, only: vault), owner == account else { break }
             let sompi = Self.sum(places)
@@ -1494,7 +1733,7 @@ final class WaitingPeriodManager: ObservableObject {
     /// The next moment K could let one through, for a wake-up in the background.
     var nextLeavesAt: Date? {
         load()
-        return waiting.first(where: \.isKnown)?.leavesAt
+        return waiting.first { $0.isKnown && $0.wasStartedHere }?.leavesAt
     }
 
     // MARK: Telling
@@ -1510,7 +1749,7 @@ final class WaitingPeriodManager: ObservableObject {
         guard !Self.isFake else { return }
         load()
         if again { reminded = [] }
-        let open = waiting.filter { !$0.isUnsure && $0.isKnown }
+        let open = waiting.filter { !$0.isUnsure && $0.isKnown && $0.wasStartedHere }
         guard AppSettings.load().notificationsEnabled else {
             for hold in open { forgetReminder(hold.txId) }
             return
@@ -1521,7 +1760,7 @@ final class WaitingPeriodManager: ObservableObject {
     /// The network lets it through, but something has to ask it to: K, when it's open. This says when to open it.
     private func remind(about hold: Hold) {
         // one K can't send has nothing to open it for
-        guard AppSettings.load().notificationsEnabled, hold.isKnown else { return }
+        guard AppSettings.load().notificationsEnabled, hold.isKnown, hold.wasStartedHere else { return }
         reminded.insert(hold.txId)
         let content = UNMutableNotificationContent()
         content.title = AppLocalization.string("Your send can leave now")
@@ -1536,17 +1775,23 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// A send nobody started here: there's time to stop it.
     private func warn(about hold: Hold) {
+        update(hold.txId) { $0.warned = true }
+        let title = AppLocalization.string("A send was started")
         let body = String(format: AppLocalization.string("%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants."),
                           "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold))
-        GlobalNotificationCenter.shared.record(id: "waiting-foreign-\(hold.txId)", source: .wallet, title: AppLocalization.string("A send was started"), body: body,
+        GlobalNotificationCenter.shared.record(id: "waiting-foreign-\(hold.txId)", source: .wallet, title: title, body: body,
                                                timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+        ring(title, body, id: "waiting-foreign-\(hold.txId)")
+    }
+
+    private func ring(_ title: String, _ body: String, id: String) {
         guard AppSettings.load().notificationsEnabled else { return }
         let content = UNMutableNotificationContent()
-        content.title = AppLocalization.string("A send was started")
+        content.title = title
         content.body = body
         content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
         content.threadIdentifier = Self.threadId
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "waiting-foreign-\(hold.txId)", content: content, trigger: nil))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }
 
@@ -1559,6 +1804,15 @@ final class WaitingPeriodManager: ObservableObject {
 /// `closed` still reads those, and nothing makes one.
 /// Each address is quantum resistant (KIP-22: a key behind its hash) until its coin moves. Every setup is a generation of its
 /// own (`WaitingPeriodManager.generation`): new addresses and new masks, so nothing links one setup to the next.
+/// What Scan for Past Vaults found, of either kind.
+enum VaultScanResult {
+    case found, nothing
+    /// A backup that was never finished: its Kaspa is on its way back.
+    case returning
+    /// One too new to take back: another phone may still be making it. Half an hour for a Timed Vault's, a day for an Inheritance Vault's.
+    case recent, recentDay
+}
+
 enum VaultMarker {
     static let slots = VaultRecovery.maxVaults
     static let base: UInt64 = 20_000_000
@@ -1594,6 +1848,15 @@ enum VaultMarker {
 extension WaitingPeriodManager {
     /// One of this account's vault addresses: Wallet's Send leaves the Chatting Address out for it.
     func isVaultAddress(_ address: String) -> Bool { ruleAddresses.contains(address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }
+
+    /// Of a vault deleted for good: Kaspa sent there is lost, so no send goes to it (audit 2026-12-17 V3).
+    func isGone(_ address: String) -> Bool {
+        load()
+        let typed = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard goneAddresses.contains(typed) else { return false }
+        // found again since: it's a vault's once more
+        return !vaults.contains { isOwn(typed, of: $0) }
+    }
 
     /// Any address of a vault's on this phone: its own, on hold, or a Safe Address.
     func isOwnPlace(_ address: String, script: Data) -> Bool {
@@ -1702,8 +1965,8 @@ extension WaitingPeriodManager {
     /// The most a first vault's backup can cost (owner, 2026-12-15): 35 data coins at their largest, their fees, the payment
     /// that fills the temporary address, and the first vault's marker. What the paying address must hold before setup goes on; about 10 KAS of it is what stays.
     nonisolated static let backupMostSompi: UInt64 = {
-        let most = UInt64(VaultData.coins) * (VaultData.base + (1 << 24) - 1 + 300_000) + VaultMarker.base + (1 << 24) - 1 + 2_000_000 + 5_000_000
-        // up to the next tenth of a Kaspa: 13.5 KAS, a number people can read
+        let most = UInt64(VaultData.coins) * (VaultData.base + (1 << 24) - 1 + VaultPayment.usualFeeSompi) + VaultMarker.base + (1 << 24) - 1 + 2_000_000 + 5_000_000
+        // up to the next tenth of a Kaspa, a number people can read
         return (most + 9_999_999) / 10_000_000 * 10_000_000
     }()
 
@@ -1724,7 +1987,11 @@ extension WaitingPeriodManager {
         if let saved = UserDefaults.standard.string(forKey: Self.takeOutKey(owner)), KaspaAddress.isValidOnActiveNetwork(saved),
            !holds.contains(where: { $0.to.lowercased() == saved.lowercased() }),
            ChatService.shared.cachedSpendingAddressUsedState(saved) != true {
-            return saved
+            // coins that came back there by themselves leave no trace on this phone: a node says (audit 2026-12-17)
+            // a failed read says nothing: never handed out again on it (audit 2026-12-17-2)
+            let sompi = try? await held(on: saved)
+            guard owner == account else { return nil }
+            if sompi == 0 { return saved }
         }
         guard let fresh = await WalletManager.shared.reserveFreshSpendingAddresses(count: 1).first?.address, owner == account else { return nil }
         UserDefaults.standard.set(fresh, forKey: Self.takeOutKey(owner))
@@ -1769,6 +2036,8 @@ extension WaitingPeriodManager {
     enum BackupFailure: LocalizedError {
         case notEnough
         case notAllSent
+        /// Paid, and not in a block yet.
+        case stillWaiting
         case tooMany
         /// The account's own vaults turned up while a first one was being made.
         case foundEarlier
@@ -1785,6 +2054,7 @@ extension WaitingPeriodManager {
             case .madeWithNewer: return AppLocalization.string("This backup can't be read. It may have been made by a newer version of K.")
             case .noSetupsLeft: return AppLocalization.string("This account has used every vault setup it can have. Use another account for new Timed Vaults.")
             case .notEnough: return AppLocalization.string("That address doesn't hold enough. Pick another, or add Kaspa to it.")
+            case .stillWaiting: return AppLocalization.string("The network is busy, and your payment isn't in yet. It isn't lost: try again and K keeps waiting for it, with nothing more to pay.")
             case .notAllSent: return AppLocalization.string("Not every part of the backup went out. Try again: what went is kept.")
             case .tooMany: return AppLocalization.string("You have as many vaults as K can keep. Delete an empty one first.")
             }
@@ -1808,8 +2078,11 @@ extension WaitingPeriodManager {
         let chatting = manager.currentWallet?.publicAddress.lowercased()
         let regular = await manager.getSpendingAddressList().filter { !$0.isQuantum && $0.address.lowercased() != chatting }
         if let picked, !WalletManager.isQuantumIndex(picked), let paid = regular.first(where: { $0.index == picked }) { return paid.address }
-        if (picked.map { WalletManager.isQuantumIndex($0) } ?? false) || regular.isEmpty, let fresh = await freshTakeOutAddress() {
-            return fresh
+        // a payer nobody remembers (K was reinstalled) too: never the fullest regular address, which tied it all together (audit 2026-12-17)
+        if (picked.map { WalletManager.isQuantumIndex($0) } ?? true) || regular.isEmpty {
+            if let fresh = await freshTakeOutAddress() { return fresh }
+            // none could be checked right now: tried again later, never a regular one instead
+            if manager.spendingAddress(at: WalletManager.quantumIndexBase) != nil { return nil }
         }
         return regular.max(by: { $0.balanceSompi < $1.balanceSompi })?.address ?? manager.spendingAddress(at: 0)
     }
@@ -2034,6 +2307,8 @@ extension WaitingPeriodManager {
                 let before = held.filter { $0.amount != expected[index] && $0.blockDaaScore <= own && !isSpentHere(Self.name($0)) }
                 if !before.isEmpty { older.append((index, setup, before)) }
             }
+            let these = all.filter { $0.generation == setup }.map(\.raw)
+            if !missing, !look.isSettling { backedUp.formUnion(these) } else if missing { backedUp.subtract(these) }
             look.isGone = data.coins.isEmpty && missing
             if missing { look.since = backupLooks[setup]?.since ?? Date() }
             backupLooks[setup] = look
@@ -2077,8 +2352,34 @@ extension WaitingPeriodManager {
                 save()
                 objectWillChange.send()
             } else if Date().timeIntervalSince1970 - since > 600 {
+                // what it was paid with isn't there yet
+                if let fund = fund(root: root, generation: setup), await isFundingComing(to: fund.address) { continue }
+                guard owner == account, !isActing, !isSettingUp else { return }
                 giveUp(setup)
             }
+        }
+    }
+
+    /// Kaspa on the temporary address of a setup that's over: a payment a busy network let in long after the try was given up (2026-12-17:
+    /// one still waited an hour later). Once an hour, one question to a node, and it comes back.
+    private func checkFunds() async {
+        guard !Self.isFake, !isActing, !isSettingUp, generation > 0, Date().timeIntervalSince(fundsCheckedAt ?? .distantPast) > 3_600,
+              let owner = account, let root = CovenantKeys.root() else { return }
+        let kept = VaultRecovery.setups(account: owner)
+        var setupOf: [String: Int] = [:]
+        for setup in 0..<min(generation, VaultData.generations) where kept[setup] == nil && !owedSetups.contains(setup) && unfinished["\(setup)"] == nil {
+            if let fund = fund(root: root, generation: setup) { setupOf[fund.address.lowercased()] = setup }
+        }
+        guard !setupOf.isEmpty, let coins = try? await ChatService.shared.nodeAnsweredUtxos(Array(setupOf.keys)),
+              let score = await NodePoolService.shared.currentVirtualDaaScore(), owner == account, !isActing, !isSettingUp else { return }
+        fundsCheckedAt = Date()
+        for (address, held) in UTXOsByAddress.group(coins, asked: Array(setupOf.keys)) {
+            guard let setup = setupOf[address], held.filter(\.isPlainSpendable).reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > 3_000_000,
+                  // half an hour old: another phone with the same words may be making its backup there right now
+                  held.allSatisfy({ $0.blockDaaScore > 0 && $0.blockDaaScore.addingSaturated(18_000) < score }) else { continue }
+            owedSetups.insert(setup)
+            stopped.insert(setup)
+            save()
         }
     }
 
@@ -2096,6 +2397,9 @@ extension WaitingPeriodManager {
     /// What the paying address must hold for a setup to go on: less what a try that stopped left on the temporary address. Coins of
     /// one that went further belong to a phrase nobody has any more, and are sent back at once.
     func backupNeeds() async -> UInt64 {
+        (await leastNeeded()).addingSaturated(await busyExtra(payments: VaultData.coins + 1))
+    }
+    private func leastNeeded() async -> UInt64 {
         load()
         let setup = generation
         guard let owner = account, let root = CovenantKeys.root(), unfinished["\(setup)"] != nil,
@@ -2108,7 +2412,8 @@ extension WaitingPeriodManager {
             Task { await run() }
             return Self.backupMostSompi
         }
-        guard let fund = fund(root: root, generation: setup), let left = try? await held(on: fund.address) else { return Self.backupMostSompi }
+        guard let fund = fund(root: root, generation: setup), let coming = try? await onItsWay(to: fund.address),
+              let left = try? await held(on: fund.address).addingSaturated(coming) else { return Self.backupMostSompi }
         return max(Self.backupMostSompi > left ? Self.backupMostSompi - left : 0, Self.markerPayerSompi)
     }
 
@@ -2149,6 +2454,21 @@ extension WaitingPeriodManager {
         for setup in owedSetups {
             guard let coins = try? await readMarkers(root: root, generation: setup), let data = try? await readData(root: root, generation: setup),
                   let fund = fund(root: root, generation: setup), let onFund = try? await held(on: fund.address), owner == account else { continue }
+            // finished after all, on another phone: it's a vault's backup, not a try to give back (audit 2026-12-17 V6)
+            if stopped.contains(setup) {
+                var isWhole = Self.isMostlyThere(data) && coins.contains { $0.vault != nil }
+                if !isWhole, case .keys = await Self.reading(data.coins, root: root, generation: setup) { isWhole = true }
+                guard owner == account else { return }
+                if isWhole {
+                    owedSetups.remove(setup)
+                    stopped.remove(setup)
+                    restoreLook = VaultLook()
+                    save()
+                    continue
+                }
+            }
+            let isComing = await isFundingComing(to: fund.address)
+            guard owner == account else { return }
             let markers = coins.filter { $0.coin.amount > 3_000_000 }
             // a stranger's speck that can't be moved never keeps it open
             let dataLeft = data.coins.filter { $0.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } > 3_000_000 }
@@ -2159,7 +2479,7 @@ extension WaitingPeriodManager {
                     returned = before
                 }
             }
-            if markers.isEmpty, dataLeft.isEmpty, onFund <= 3_000_000 {
+            if markers.isEmpty, dataLeft.isEmpty, onFund <= 3_000_000, !isComing {
                 owedSetups.remove(setup)
                 deleted = deleted.filter { VaultID(raw: $0).generation != setup }
                 continue
@@ -2186,15 +2506,66 @@ extension WaitingPeriodManager {
     // MARK: Restoring (owner, 2026-12-15): from the account's words and the UTXO set alone
 
     /// Scan for Past Vaults (owner, 2026-12-16): looks now, whenever it last did. Throws when no node answered.
-    func scanForPast() async throws -> Bool {
+    func scanForPast() async throws -> VaultScanResult {
         load()
         guard let owner = account else { throw Failure.signedOut }
-        guard VaultRecovery.setups(account: owner).isEmpty else { return !vaults.isEmpty }
+        guard VaultRecovery.setups(account: owner).isEmpty else { return vaults.isEmpty ? .nothing : .found }
         let found = try await restoreFromData()
         guard owner == account else { throw Failure.signedOut }
         hasLooked = true
-        if found { Task { await run() } }
-        return found
+        let result = found ? VaultScanResult.found : try await noteUnfinishedSetups()
+        if result == .found || result == .returning { Task { await run() } }
+        return result
+    }
+
+    /// A backup another phone, or K before it was deleted here, stopped paying for halfway (owner, 2026-12-17): this phone has no
+    /// note of it (`unfinished`), so its coins and what its temporary address holds are looked for, and come back
+    /// (`settleReturns`). Only when asked to scan, and half an hour after the last of it: another phone may be at it now.
+    private func noteUnfinishedSetups() async throws -> VaultScanResult {
+        guard let owner = account, let root = CovenantKeys.root() else { throw Failure.signedOut }
+        var setupOf: [String: Int] = [:]
+        for setup in 0..<VaultData.generations where !owedSetups.contains(setup) && unfinished["\(setup)"] == nil {
+            for coin in 0..<3 { if let address = VaultData.address(root: root, generation: setup, coin: coin) { setupOf[address.lowercased()] = setup } }
+            if let fund = fund(root: root, generation: setup) { setupOf[fund.address.lowercased()] = setup }
+        }
+        let first = try await ChatService.shared.nodeAnsweredUtxos(Array(setupOf.keys))
+        let there = Set(UTXOsByAddress.group(first, asked: Array(setupOf.keys)).compactMap { $0.value.contains { $0.isPlainSpendable } ? setupOf[$0.key] : nil })
+        var isRecent = false
+        if !there.isEmpty {
+            guard let score = await NodePoolService.shared.currentVirtualDaaScore() else { throw ActionFailure.noNode }
+            for setup in there.sorted() {
+                let data = try await readData(root: root, generation: setup)
+                let markers = try await readMarkers(root: root, generation: setup)
+                guard let fund = fund(root: root, generation: setup) else { continue }
+                let onFund = try await ChatService.shared.nodeAnsweredUtxos([fund.address]).filter { $0.isPlainSpendable }
+                let coins = data.coins.values.flatMap { $0 } + onFund
+                // a stranger's speck isn't a backup
+                guard coins.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > 3_000_000 else { continue }
+                // a vault is only made once all 35 are out: with a marker that names one, or with all of them there, it's never this
+                guard !markers.contains(where: { $0.vault != nil }) else { continue }
+                if !data.coins.isEmpty {
+                    guard await Self.reading(data.coins, root: root, generation: setup) == .incomplete else { continue }
+                }
+                // most of it there could be a finished one that lost a piece: only when no marker was ever sent, and the history says so
+                if Self.isMostlyThere(data) {
+                    let places = (0..<VaultMarker.slots).flatMap { slot in
+                        [false, true].compactMap { VaultMarker.address(root: root, generation: setup, slot: slot, closed: $0) }
+                    }
+                    guard let activity = await AddressActivityService.lastActivity(for: places) else { throw ActionFailure.noNode }
+                    guard activity.isEmpty else { continue }
+                }
+                guard owner == account, !isActing, !isSettingUp else { throw Failure.signedOut }
+                guard coins.allSatisfy({ $0.blockDaaScore > 0 && $0.blockDaaScore.addingSaturated(18_000) < score }) else {
+                    isRecent = true
+                    continue
+                }
+                AppLog.log("[Vault] scan: setup %d was never finished (%d data coins), given back", setup, data.coins.count)
+                giveUp(setup)
+            }
+        }
+        guard owner == account else { throw Failure.signedOut }
+        if !stopped.isEmpty || !unfinished.isEmpty { return .returning }
+        return isRecent ? .recent : .nothing
     }
 
     /// Every setup whose data coins are all there: its keys and Trusted Address, then the vaults its markers name, each put where
@@ -2369,8 +2740,44 @@ extension WaitingPeriodManager {
     /// What the network asks of a transaction that shouldn't wait, sompi a gram, as a node says: 0, the least, when none does. In a
     /// rush, a cancel at the least could still be waiting when the withdrawal leaves (audit 2026-12-16 VA-8).
     func urgentRate() async -> Double {
-        guard let rate = try? await NodePoolService.shared.feeEstimate().priority.feerate, rate.isFinite, rate >= 0, rate <= KachatNames.maxFeerate else { return 0 }
-        return rate
+        guard let rate = try? await NodePoolService.shared.feeEstimate().priority.feerate, rate.isFinite, rate >= 0 else { return 0 }
+        // the contracts cap what it comes to (audit 2026-12-17 V5: one above this read as the least)
+        return min(rate, KachatNames.maxFeerate)
+    }
+
+    /// What gets a transaction in within about `seconds`, sompi for each gram of its larger mass: 0, the least, when the network is quiet or
+    /// no node says. A node's estimate is a curve, the wait falling with the cube of the rate (rusty-kaspa's feerate estimator): two
+    /// points of it give the rest. Asked for once a minute (audit 2026-12-17 T-A, V5).
+    func networkRate(within seconds: Double = 15) async -> Double {
+        if market == nil || Date().timeIntervalSince(market?.at ?? .distantPast) > 60 {
+            guard let found = try? await NodePoolService.shared.feeEstimate() else { return 0 }
+            let (fast, slow) = (found.priority, found.normal)
+            guard [fast.feerate, fast.seconds, slow.feerate, slow.seconds].allSatisfy({ $0.isFinite && $0 >= 0 }) else { return 0 }
+            var scale = 0.0
+            // the same rate for both: nothing waits
+            if slow.feerate > 1, fast.feerate > slow.feerate * 1.001, slow.seconds > fast.seconds {
+                scale = (slow.seconds - fast.seconds) / (pow(slow.feerate, -3) - pow(fast.feerate, -3))
+            }
+            market = (scale, Date())
+        }
+        guard let scale = market?.scale, scale.isFinite, scale > 0 else { return 0 }
+        return min(pow(scale / max(seconds, 0.5), 1 / 3), KachatNames.maxFeerate)
+    }
+    /// About how long one paying `rate` a gram waits, by the same curve; nil when the network is quiet or no node says.
+    func networkWait(atRate rate: Double) async -> Double? {
+        _ = await networkRate()
+        guard let scale = market?.scale, scale.isFinite, scale > 0, rate > 0 else { return nil }
+        return scale / pow(rate, 3)
+    }
+    /// Each of a chain of payments waits for the one before it, so each has to be quick.
+    static let chainedSeconds = 4.0
+
+    /// What coins of a backup can cost over the usual while the network is busy.
+    func busyExtra(payments: Int) async -> UInt64 {
+        let rate = await networkRate(within: Self.chainedSeconds)
+        // a coin at its smallest
+        let each = min(VaultPayment.mostFeeSompi, UInt64(50_000 * rate))
+        return each > VaultPayment.usualFeeSompi ? UInt64(payments) * (each - VaultPayment.usualFeeSompi) : 0
     }
 
     // MARK: The backup, listed (owner, 2026-12-15: its addresses could be found nowhere)
@@ -2605,9 +3012,14 @@ extension WaitingPeriodManager {
         }
         let amount = VaultMarker.amount(vault, root: root, closed: false)
         guard let payer = WalletManager.shared.spendingAddress(at: index), payer.lowercased() != owner.lowercased() else { throw Failure.signedOut }
-        guard try await held(on: payer) > amount.addingSaturated(2_000_000) else { throw BackupFailure.notEnough }
+        let paying = try await held(on: payer)
+        guard paying > amount.addingSaturated(2_000_000) else { throw BackupFailure.notEnough }
+        let rate = await networkRate(within: 5)
         guard owner == account else { throw Failure.signedOut }
-        let fee = try await ChatService.shared.estimateSpendingAddressWithdrawalFee(index: index, toAddress: address, amountSompi: amount).total(extra: 0)
+        let least = try await ChatService.shared.estimateSpendingAddressWithdrawalFee(index: index, toAddress: address, amountSompi: amount).total(extra: 0)
+        // enough left to be a coin of its own after it too
+        let extra = paying - amount > 30_000_000 ? Self.extraFee(least, rate, moving: amount, left: paying - amount) : 0
+        let fee = least.addingSaturated(extra)
         var plan = VaultPlan(
             headline: "Create a Timed Vault",
             note: AppLocalization.string("This small coin stays on chain so your account's words can always find this vault. It comes back when you delete the vault."),
@@ -2628,7 +3040,7 @@ extension WaitingPeriodManager {
             self.markerSentAt[vault] = Date()
             self.save()
             do {
-                return try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: address, amountSompi: amount, expectedFeeSompi: fee, expectedAddress: payer)
+                return try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: address, amountSompi: amount, extraFeeSompi: extra, expectedFeeSompi: fee, expectedAddress: payer, isWatched: false)
             } catch {
                 if self.account == owner {
                     self.markerSentAt[vault] = nil
@@ -2738,7 +3150,10 @@ extension WaitingPeriodManager {
                 // strangers' coins on an old setup's addresses, most likely: left alone, and the next setup is used
                 return false
             }
-            return reading == .incomplete
+            guard reading == .incomplete else { return false }
+            // another phone may be at it this minute (audit 2026-12-17 V6): then the next setup is used, and this one left alone
+            guard let score = await NodePoolService.shared.currentVirtualDaaScore() else { throw ActionFailure.noNode }
+            return data.coins.values.allSatisfy { $0.allSatisfy { $0.blockDaaScore > 0 && $0.blockDaaScore.addingSaturated(18_000) < score } }
         }
     }
 
@@ -2801,45 +3216,82 @@ extension WaitingPeriodManager {
     func pay(_ sends: [VaultPayment], from fund: (address: String, key: Data, redeem: Data),
              into plan: inout VaultPlan, payerIndex picked: Int?, owner: String) async throws {
         guard let fundScript = KaspaAddress.scriptPublicKey(from: fund.address) else { throw Failure.signedOut }
+        let rate = await networkRate(within: Self.chainedSeconds)
         // what each of them pays the network
         let trial = UTXO(address: fund.address, outpoint: .init(transactionId: String(repeating: "00", count: 32), index: 0), amount: 10_000_000_000,
                          scriptPublicKey: fundScript, blockDaaScore: 0, isCoinbase: false)
-        var fees: UInt64 = 0
-        for send in sends { fees = fees.addingSaturated(Self.fee(of: try send.transaction(from: fund, script: fundScript, utxos: [trial]), coins: [trial])) }
+        let each = try sends.map { try $0.fee(from: fund, script: fundScript, trial: trial, feeRate: rate) }
+        let fees = each.reduce(UInt64(0)) { $0.addingSaturated($1) }
         let coins = sends.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) }
-        let onFund = try await held(on: fund.address)
         let needed = coins.addingSaturated(fees)
-        let short = needed > onFund ? max(needed - onFund, 20_000_000) : 0
+        // a payment for it that went out and isn't there yet counts: never paid twice (audit 2026-12-17 T-A)
+        let coming = try await onItsWay(to: fund.address)
+        let onFund = try await held(on: fund.address)
+        let have = onFund.addingSaturated(coming)
+        // never one on top of a payment still coming: the two could land apart, the first unaccounted for. Short once it's there (fees went
+        // up meanwhile), the next try pays the rest
+        let short = needed > have && coming == 0 ? max(needed - have, 20_000_000) : 0
         plan.sompi = coins
         plan.fee = fees
         plan.through = fund.address
+        if fees > 50_000_000 {
+            plan.note = AppLocalization.string("The network is busy right now, so the fee is higher than usual. You can wait for a quieter time and pay much less.") + (plan.note.isEmpty ? "" : "\n\n" + plan.note)
+        }
         if short > 0 {
             var index = picked
             if index == nil { index = await self.payerIndex(needed: short.addingSaturated(5_000_000)) }
             guard let index, let payer = WalletManager.shared.spendingAddress(at: index), owner == account else { throw BackupFailure.notEnough }
             let paying = try await held(on: payer)
             guard paying > short else { throw BackupFailure.notEnough }
-            let fee = try await ChatService.shared.estimateSpendingAddressWithdrawalFee(index: index, toAddress: fund.address, amountSompi: short).total(extra: 0)
+            let least = try await ChatService.shared.estimateSpendingAddressWithdrawalFee(index: index, toAddress: fund.address, amountSompi: short).total(extra: 0)
+            let extra = Self.extraFee(least, rate, moving: short, left: paying - short)
+            let fee = least.addingSaturated(extra)
             guard owner == account else { throw Failure.signedOut }
             plan.fee = plan.fee.addingSaturated(fee)
             plan.from = [.init(name: WalletManager.shared.ownAddressLabel(for: payer) ?? "", address: payer, icon: "wallet.pass.fill")]
             plan.fromCanChange = true
             plan.steps.append(VaultPlan.Step(group: 0) { [weak self] in
                 guard let self, self.account == owner else { throw Failure.signedOut }
-                let txId = try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: fund.address, amountSompi: short, expectedFeeSompi: fee, expectedAddress: payer)
-                // the rest is paid from it
-                for _ in 0..<30 {
-                    guard self.account == owner else { throw Failure.signedOut }
-                    if let now = try? await self.held(on: fund.address), now >= needed { return txId }
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                let key = fund.address.lowercased()
+                let before = self.fundings[key]
+                // kept before it goes: K closed in between still knows there's one
+                self.fundings[key] = Funding(txId: nil, sompi: short.addingSaturated(coming), at: Date())
+                self.save()
+                let txId: String
+                do {
+                    txId = try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: fund.address, amountSompi: short, extraFeeSompi: extra,
+                                                                                expectedFeeSompi: fee, expectedAddress: payer, isWatched: false)
+                } catch {
+                    if self.account == owner {
+                        // no answer: followed by its id, so another address never pays for the same again
+                        if let lost = error as? SendOutcomeUnknownError { self.fundings[key]?.txId = lost.txId.lowercased() } else { self.fundings[key] = before }
+                        self.save()
+                    }
+                    throw error
                 }
-                throw BackupFailure.notAllSent
+                if self.account == owner {
+                    self.fundings[key]?.txId = txId.lowercased()
+                    self.save()
+                }
+                // the rest is paid from it
+                try await self.waitForFunding(fund.address, needed: needed, owner: owner)
+                return txId
+            })
+        } else if coming > 0 {
+            let needed = min(needed, have)
+            let txId = fundings[fund.address.lowercased()]?.txId ?? ""
+            plan.from = [.init(name: AppLocalization.string("Your payment, already on its way"), address: fund.address, icon: "lock.shield.fill")]
+            plan.leavesYou = false
+            plan.steps.append(VaultPlan.Step(group: 0) { [weak self] in
+                guard let self, self.account == owner else { throw Failure.signedOut }
+                try await self.waitForFunding(fund.address, needed: needed, owner: owner)
+                return txId
             })
         } else {
             plan.from = [.init(name: AppLocalization.string("What's left of your last try"), address: fund.address, icon: "lock.shield.fill")]
         }
         let change = FundChange()
-        for send in sends {
+        for (send, fee) in zip(sends, each) {
             plan.steps.append(VaultPlan.Step(group: 1) { [weak self] in
                 guard let self, self.account == owner else { throw Failure.signedOut }
                 // a node that hasn't seen the one before it yet refuses this one: a moment, then again
@@ -2849,7 +3301,7 @@ extension WaitingPeriodManager {
                         let node = ChatService.shared.unreservedUtxos(try await NodePoolService.shared.getUtxosByAddresses([fund.address])).filter { $0.isPlainSpendable && !self.isSpentHere(Self.name($0)) }
                         let known = Set(node.map { Self.name($0) })
                         let utxos = node + change.coins.filter { !known.contains(Self.name($0)) && !self.isSpentHere(Self.name($0)) }
-                        let transaction = try send.transaction(from: fund, script: fundScript, utxos: utxos)
+                        let transaction = try send.transaction(from: fund, script: fundScript, utxos: utxos, fee: fee)
                         let txId = try await self.submit(transaction, leaves: false)
                         self.markSpent(transaction)
                         // its change pays for the next one before any node lists it
@@ -2862,12 +3314,74 @@ extension WaitingPeriodManager {
                     } catch {
                         tries += 1
                         // no answer says nothing: never a second one beside it
-                        guard tries < 5, !(error is SendOutcomeUnknownError), self.account == owner else { throw error }
+                        guard tries < 8, !(error is SendOutcomeUnknownError), self.account == owner else { throw error }
                         try? await Task.sleep(nanoseconds: 1_500_000_000)
                     }
                 }
             })
         }
+    }
+
+    /// What an ordinary send pays over the least to go in at the network's rate: at most 0.1 KAS, and only when its address has
+    /// that left.
+    private static func extraFee(_ least: UInt64, _ rate: Double, moving sompi: UInt64, left: UInt64) -> UInt64 {
+        let storage = KasiaTransactionBuilder.storageMass(inputAmounts: [sompi.addingSaturated(left)], outputAmounts: left > least ? [sompi, left - least] : [sompi])
+        let extra = WaitingPeriod.priced(least, feeRate: rate, storage: storage, moving: .max, cap: max(least, VaultPayment.mostFeeSompi)) - least
+        return left > least.addingSaturated(extra) ? extra : 0
+    }
+
+    /// What was paid to a temporary address and isn't there yet. 0 once it landed, or when the network doesn't have it any more.
+    /// Throws when no node answered.
+    func onItsWay(to address: String) async throws -> UInt64 {
+        load()
+        let key = address.lowercased()
+        guard let owner = account, let funding = fundings[key] else { return 0 }
+        func hasLanded() async throws -> Bool {
+            try await ChatService.shared.nodeAnsweredUtxos([address]).contains { coin in
+                funding.txId.map { coin.outpoint.transactionId.lowercased() == $0 } ?? (coin.amount == funding.sompi)
+            }
+        }
+        func forget() {
+            guard owner == account, fundings[key]?.txId == funding.txId else { return }
+            fundings[key] = nil
+            save()
+        }
+        if try await hasLanded() { forget(); return 0 }
+        guard owner == account else { throw Failure.signedOut }
+        let age = Date().timeIntervalSince(funding.at)
+        guard let txId = funding.txId else {
+            // no answer, or K closed before it came: nothing may have marked its coins, so a new one could land beside it. Still
+            // coming for ten minutes (audit 2026-12-17-2)
+            if age > 600 { forget(); return 0 }
+            return funding.sompi
+        }
+        if age < 120 { return funding.sompi }
+        if await NodePoolService.shared.getMempoolEntry(txId: txId) != nil { return funding.sompi }
+        // into a block between the two looks
+        if try await hasLanded() { forget(); return 0 }
+        guard age > 900 else { return funding.sompi }
+        forget()
+        return 0
+    }
+    /// Whether one is, as far as anybody can tell: nothing is let go of before it's there.
+    func isFundingComing(to address: String) async -> Bool {
+        guard fundings[address.lowercased()] != nil else { return false }
+        guard let sompi = try? await onItsWay(to: address) else { return true }
+        return sompi > 0 || fundings[address.lowercased()] != nil
+    }
+
+    /// Until the payment is in a block, however busy the network is: ten minutes, then it's said, and a try again goes on waiting.
+    private func waitForFunding(_ address: String, needed: UInt64, owner: String) async throws {
+        for _ in 0..<300 {
+            guard account == owner else { throw Failure.signedOut }
+            if let now = try? await held(on: address), now >= needed {
+                fundings[address.lowercased()] = nil
+                save()
+                return
+            }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+        }
+        throw BackupFailure.stillWaiting
     }
 
     /// Everything on a vault's addresses handed out so far, as spends of at most eight coins of one address.
@@ -2877,7 +3391,7 @@ extension WaitingPeriodManager {
         // what isn't held at the current one (more coins than a spend takes, something added late) is on one before it
         var byAddress: [String: WaitingPeriod] = [:]
         for rule in rules.prefix(currentIndex(vault) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
-        let coins = try await ownCoins(Array(byAddress.keys)).filter { $0.isPlainSpendable && $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
+        let coins = await ripe(try await ownCoins(Array(byAddress.keys))).filter { $0.isPlainSpendable && $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
         var found: [(rule: WaitingPeriod, coins: [UTXO])] = []
         for (address, held) in UTXOsByAddress.group(coins, asked: Array(byAddress.keys)) {
             guard let rule = byAddress[address] else { continue }
@@ -3064,18 +3578,19 @@ extension WaitingPeriodManager {
         guard let owner = account, let keys = keys(setup), let root = CovenantKeys.root() else { throw Failure.signedOut }
         guard let key = VaultRecovery.safeKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
         guard KaspaAddress.isValidOnActiveNetwork(destination), let to = KaspaAddress.scriptPublicKey(from: destination) else { throw KasiaError.invalidAddress }
-        guard !InheritanceManager.shared.hasEnded(destination) else { throw InheritanceManager.Failure.ended }
+        if let refusal = InheritanceManager.shared.refusal(destination) { throw refusal }
         let places = try await safeCoins(setup)
         guard owner == account else { throw Failure.signedOut }
         guard !places.isEmpty else { throw ActionFailure.nothingToMove }
-        var plan = VaultPlan(headline: "Move from Safe Address", note: "",
+        let rate = await networkRate()
+        var plan = VaultPlan(headline: "Move from Safe Address", note: InheritanceManager.shared.depositNote(destination) ?? "",
                              to: .init(name: WalletManager.shared.ownAddressLabel(for: destination) ?? "", address: destination, icon: "wallet.pass.fill"))
         plan.groups = [AppLocalization.string("Safe Address")]
         for place in places {
             for start in stride(from: 0, to: place.coins.count, by: WaitingPeriod.maxCoins) {
                 let batch = Array(place.coins[start..<min(start + WaitingPeriod.maxCoins, place.coins.count)])
                 guard Self.isWorthMoving(batch) else { continue }
-                let transaction = try WaitingPeriod.spendSafe(batch, at: place.place, to: to, safePrivateKey: key, trusted: keys.trusted, root: root)
+                let transaction = try WaitingPeriod.spendSafe(batch, at: place.place, to: to, safePrivateKey: key, trusted: keys.trusted, root: root, feeRate: rate)
                 plan.add(transaction, fee: Self.fee(of: transaction, coins: batch))
                 plan.steps.append(step(0, transaction, owner: owner, leaves: true))
             }
@@ -3114,6 +3629,10 @@ struct VaultLook {
 
 /// One transaction of a backup: coins of exact amounts, paid from its temporary address.
 struct VaultPayment {
+    /// On a busy network one can pay ten times the usual, and no more.
+    static let mostFeeSompi: UInt64 = 10_000_000
+    static let usualFeeSompi: UInt64 = 300_000
+
     let outputs: [(address: String, amount: UInt64)]
     let sent: @MainActor () -> Void
 
@@ -3128,10 +3647,27 @@ struct VaultPayment {
     var sompi: UInt64 { outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
 
     /// Its change, when there's enough to be a coin of its own, is the last output.
-    func transaction(from fund: (address: String, key: Data, redeem: Data), script: Data, utxos: [UTXO]) throws -> KaspaRpcTransaction {
+    /// What it pays at the network's own rate (0: the least), worked out on `trial`, a coin with plenty on it: the same is paid when its
+    /// turn comes, or the last of them would find too little left.
+    func fee(from fund: (address: String, key: Data, redeem: Data), script: Data, trial: UTXO, feeRate: Double) throws -> UInt64 {
+        let made = try transaction(from: fund, script: script, utxos: [trial])
+        let least = WaitingPeriodManager.fee(of: made, coins: [trial])
+        let storage = KasiaTransactionBuilder.storageMass(inputAmounts: [trial.amount], outputAmounts: made.outputs.map(\.value))
+        return WaitingPeriod.priced(least, feeRate: feeRate, storage: storage, moving: .max, cap: max(least, Self.mostFeeSompi * UInt64(outputs.count)))
+    }
+
+    /// `fee`: what `fee(from:script:trial:feeRate:)` said, at least (0: the least).
+    func transaction(from fund: (address: String, key: Data, redeem: Data), script: Data, utxos: [UTXO], fee planned: UInt64 = 0) throws -> KaspaRpcTransaction {
         if outputs.count == 1 {
-            return try KasiaTransactionBuilder.buildPlainTransferTx(from: fund.address, to: outputs[0].address, amount: outputs[0].amount, senderPrivateKey: fund.key,
-                                                                    utxos: utxos, senderRedeemScript: fund.redeem)
+            func made(extra: UInt64) throws -> KaspaRpcTransaction {
+                try KasiaTransactionBuilder.buildPlainTransferTx(from: fund.address, to: outputs[0].address, amount: outputs[0].amount, senderPrivateKey: fund.key,
+                                                                 utxos: utxos, extraFeeSompi: extra, senderRedeemScript: fund.redeem)
+            }
+            let least = try made(extra: 0)
+            // none left over, so there's nothing to pay it with
+            guard least.outputs.count > 1 else { return least }
+            let paid = WaitingPeriodManager.fee(of: least, coins: utxos)
+            return planned <= paid ? least : (try? made(extra: planned - paid)) ?? least
         }
         let paid = try outputs.map { output -> (value: UInt64, script: Data) in
             guard let script = KaspaAddress.scriptPublicKey(from: output.address) else { throw KasiaError.invalidAddress }
@@ -3139,12 +3675,13 @@ struct VaultPayment {
         }
         // the largest first, as many as it takes
         var coins: [UTXO] = []
-        for coin in utxos.sorted(by: { $0.amount > $1.amount }) where coins.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) < sompi.addingSaturated(2_000_000) { coins.append(coin) }
+        for coin in utxos.sorted(by: { $0.amount > $1.amount }) where coins.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) < sompi.addingSaturated(max(2_000_000, planned)) { coins.append(coin) }
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         return try KasiaTransactionBuilder.buildContractSpend(
             coins: coins.map { ($0, fund.redeem, script) }, arguments: Data(), tag: Data(), sigOps: 1, lockTime: 0, sequence: 0, payload: Data(), privateKey: fund.key
-        ) { fee in
-            guard total >= sompi.addingSaturated(fee) else { return nil }
+        ) { least in
+            guard total >= sompi.addingSaturated(least) else { return nil }
+            let fee = least == 0 ? 0 : min(max(least, planned), total - sompi)
             let rest = total - sompi - fee
             // a change too small for the network to keep goes to its fee
             let keeps = rest >= 20_000_000 && KasiaTransactionBuilder.fitsStorageMass(inputAmounts: coins.map(\.amount), outputAmounts: paid.map(\.value) + [rest])

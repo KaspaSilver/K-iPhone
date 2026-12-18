@@ -19,7 +19,7 @@ extension ChatService {
             if pick == .chatting {
                 updateWalletBalanceIfNeeded(address: address, utxos: coins)
                 return MultiSendSource(address: address, isQuantum: false, isChatting: true,
-                                       coins: KasiaTransactionBuilder.spendableForBuild(withdrawalSpendable(coins), virtualDaaScore: nil))
+                                       coins: KasiaTransactionBuilder.spendableForBuild(withdrawalSpendable(Self.ripened(coins, virtualDaaScore: vds)), virtualDaaScore: nil))
             }
             let free = unreservedUtxos(coins)
             let usable = KasiaTransactionBuilder.spendableForBuild(free, virtualDaaScore: vds)
@@ -45,7 +45,7 @@ extension ChatService {
     /// Sends it. Same rules as `sendFromSpendingAddress`: queued, refused after an account switch, never change back onto a
     /// quantum-protected address this send reveals, and that address is replaced by the one its change went to.
     func sendMulti(from picks: [SendSource], to recipient: String, amountSompi: UInt64, extraFeeSompi: UInt64 = 0,
-                   expectedFeeSompi: UInt64? = nil) async throws -> String {
+                   expectedFeeSompi: UInt64? = nil, expectedFrom: Set<String>? = nil) async throws -> String {
         let owner = WalletManager.shared.currentWallet?.publicAddress
         guard amountSompi > 0 else { throw KasiaError.networkError("Amount must be greater than zero") }
         if let reason = KaspaAddress.otherNetworkReason(recipient) { throw KasiaError.networkError(reason) }
@@ -84,6 +84,8 @@ extension ChatService {
             let plan = try KasiaTransactionBuilder.planMultiSend(sources: read.sources, amount: amountSompi,
                                                                  recipientScriptPubKey: recipientScript, extraFeeSompi: extraFeeSompi)
             let used = Set(plan.coins.map(\.address))
+            // the Review lists who pays: other addresses than those, and it's shown again first (audit 2026-12-17 M3)
+            if let expectedFrom, expectedFrom != used { throw SendFeeChangedError(feeSompi: plan.estimate.total(extra: extraFeeSompi)) }
             let revealed = picks.filter { WalletManager.isQuantumIndex($0.spendingIndex ?? -1) && used.contains($0.address ?? "") }
             // a quantum-protected address can't pay itself: the send puts its key on chain
             guard !revealed.contains(where: { $0.address?.lowercased() == recipient.lowercased() }) else {
@@ -121,6 +123,9 @@ extension ChatService {
             let toChatting = plan.change > 0 && plan.changeOwner == owner
             self.recordPlainSend(tx, spent: candidates, txId: toChatting ? txId : nil,
                                  changeScriptPubKey: toChatting ? KaspaAddress.scriptPublicKey(from: owner) : nil)
+            SlowSends.shared.watch(tx, txId: txId, spent: candidates,
+                                   sources: Dictionary(picks.compactMap { pick in pick.address.flatMap { address in pick.spendingIndex.map { (address, $0) } } }, uniquingKeysWith: { first, _ in first }),
+                                   owner: owner, recipient: recipient)
             for pick in revealed { if let address = pick.address { wallet.markQuantumAddressSpent(address, owner: owner) } }
             if let fresh, let from = picks.first(where: { $0.address == plan.changeOwner }), let index = from.spendingIndex {
                 let onIt = read.listed.filter { $0.scriptPublicKey == KaspaAddress.scriptPublicKey(from: from.address ?? "") }
