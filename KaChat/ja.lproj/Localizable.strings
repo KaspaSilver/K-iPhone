@@ -4088,3 +4088,5 @@
 "Receive kUSDT" = "kUSDT を受け取る";
 "Buying isn't offered in your App Store country." = "お使いの App Store の国では購入を利用できません。";
 "Swap uses a service K doesn't run. Read and agree before you continue." = "スワップは K が運営していないサービスを使います。続ける前に読んで同意してください。";
+"Trestly's kUSDT website, with one of your addresses connected." = "TrestlyのkUSDTサイト。あなたのアドレスを1つ接続します。";
+"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa上のkUSDTのためのTrestly自身のサイトです。接続するアドレスを選んでください。サイトに見えるのはそのアドレスだけで、そこから何かを送る前にKが必ず確認します。";

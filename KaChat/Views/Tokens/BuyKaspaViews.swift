@@ -9,7 +9,8 @@ enum DebitCardBuy {
     /// under way (owner, 2026-12-15).
     @MainActor static var isOffered: Bool {
         guard AppSettings.load().networkType == .mainnet else { return false }
-        return ExchangeAvailability.allows(.cardBuy) || (CardBuyTracker.shared.buy?.isFollowed ?? false)
+        // nothing reopens it, not even an order under way (owner, 2026-12-17: App Review 3.1.5(iii))
+        return ExchangeAvailability.allows(.cardBuy)
     }
 
     /// Buy Kaspa with Debit Card tapped: a paid order whose kUSDT arrived goes on to Buy Kaspa with

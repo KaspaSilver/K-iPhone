@@ -39,7 +39,10 @@ final class DockLayout: ObservableObject {
     }
 
     /// The sections the Hub's page shows. One: a Kaspa Hub tap opens it, no page. None: no Kaspa Hub.
-    var visibleHub: [AppTab] { hub.filter { !hidden.contains($0) } }
+    var visibleHub: [AppTab] {
+        // Trestly's site only where Trestly may operate (App Review 3.1.5(iii), owner 2026-12-17)
+        hub.filter { !hidden.contains($0) && ($0 != .trestly || ExchangeAvailability.allows(.trestlySite)) }
+    }
 
     private init() {
         // The dock is always `AppTab.defaultDock` (Customize Dock was removed on 2026-11-23); an
@@ -241,6 +244,8 @@ struct AppTabContent: View {
             // A Kasshi link tapped in K opens it on that page (`KasshiRoute`, owner 2026-12-10).
             KasshiSection(onClose: onClose)
                 .toolbar(.hidden, for: .tabBar)
+        case .trestly:
+            TrestlySection()
         case .apps:
             NavigationStack {
                 // ProfileAppsView sets its own title; only the shared header items are added.
@@ -252,6 +257,53 @@ struct AppTabContent: View {
                     }
             }
         }
+    }
+}
+
+/// Trestly's own website (owner, 2026-12-17): K offers no exchange of its own any more (App Review 3.1.5(iii)), only
+/// this. One of your addresses is connected to the site (`TrestlyConnectSheet`), and every trade it asks for is
+/// approved in K first (`TrestlyApprovalSheet`).
+private struct TrestlySection: View {
+    @State private var connecting = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                Spacer()
+                Image(systemName: AppTab.trestly.icon)
+                    .font(.system(size: 54, weight: .regular))
+                    .foregroundColor(.accentColor)
+                Text(verbatim: "Trestly")
+                    .font(.title2.weight(.bold))
+                Text("Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 28)
+                Spacer()
+                Button {
+                    Haptics.impact(.light)
+                    connecting = true
+                } label: {
+                    Text("Open Trestly")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .toolbar {
+                ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .sheet(isPresented: $connecting) { TrestlyConnectSheet(token: .kusdt) }
+        .closesOnRoute { connecting = false }
     }
 }
 

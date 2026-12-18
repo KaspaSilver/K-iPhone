@@ -4088,3 +4088,5 @@
 "Receive kUSDT" = "接收 kUSDT";
 "Buying isn't offered in your App Store country." = "你的 App Store 所在国家或地区不提供购买。";
 "Swap uses a service K doesn't run. Read and agree before you continue." = "兑换使用一项并非由 K 运营的服务。继续之前请阅读并同意。";
+"Trestly's kUSDT website, with one of your addresses connected." = "Trestly 的 kUSDT 网站，连接你的一个地址。";
+"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Trestly 自己的网站，用于 Kaspa 上的 kUSDT。选择要连接的地址：网站只能看到这一个地址，从它发出任何东西之前 K 都会先询问你。";

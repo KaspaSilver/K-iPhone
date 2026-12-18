@@ -4088,3 +4088,5 @@
 "Receive kUSDT" = "دریافت kUSDT";
 "Buying isn't offered in your App Store country." = "خرید در کشور App Store شما ارائه نمی‌شود.";
 "Swap uses a service K doesn't run. Read and agree before you continue." = "تبادل از سرویسی استفاده می‌کند که K آن را اداره نمی‌کند. پیش از ادامه بخوانید و بپذیرید.";
+"Trestly's kUSDT website, with one of your addresses connected." = "وب‌سایت kUSDT ‏Trestly، با یکی از آدرس‌های شما متصل.";
+"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "وب‌سایت خود Trestly، برای kUSDT روی Kaspa. انتخاب کنید کدام آدرس متصل شود: سایت فقط همان را می‌بیند و K پیش از ارسال هر چیزی از آن از شما می‌پرسد.";

@@ -2657,6 +2657,10 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// Covenants (owner, 2026-12-07; a Wallet square before): rules for your Kaspa that the network itself keeps,
     /// Kaspa Gifts first.
     case covenants
+    /// Trestly (owner, 2026-12-17): Trestly's own kUSDT website in K's browser, one of your addresses connected. K's only
+    /// way to it since the native kUSDT swap, card buying and ChangeNOW left (App Review 3.1.5(iii)). Not where Trestly
+    /// may not operate (`ExchangeAvailability.trestlySite`).
+    case trestly
 
     var id: String { rawValue }
 
@@ -2681,6 +2685,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .explorer: return "Explorer"
         case .kasshi: return "Kasshi"
         case .covenants: return "Covenants"
+        case .trestly: return "Trestly"
         }
     }
 
@@ -2705,6 +2710,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .explorer: return "cube.transparent"
         case .kasshi: return "play.rectangle.fill"
         case .covenants: return "checkmark.seal"
+        case .trestly: return "dollarsign.arrow.circlepath"
         }
     }
 
@@ -2726,6 +2732,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .explorer: return 24
         case .kasshi: return 26
         case .covenants: return 28
+        case .trestly: return 30
         }
     }
 

@@ -11,6 +11,10 @@ import StoreKit
 /// - The kUSDT pool (Swap's kUSDT, Trestly's site): not in the UK, Russia or Belarus (Trestly's terms, section 5).
 ///
 /// The UK has none (FCA crypto promotion rules). No answer (no Apple ID) offers nothing. Hidden, never greyed out.
+///
+/// **Since App Review's second 3.1.5(iii) round (owner, 2026-12-17) K offers no exchange of its own**: ChangeNOW is off
+/// everywhere, and so are the native kUSDT pool swap and the debit card buy (`nativeExchanges`). What's left is Trestly's
+/// own website, a Kaspa Hub section, with one address connected (`trestlySite`, where Trestly's terms let it operate).
 /// An order already under way can still be followed (`DebitCardBuy.isOffered`); history always shows.
 /// Debug builds launched with `KACHAT_STOREFRONT=GBR` (any ISO alpha-3 code) act as that country.
 @MainActor
@@ -20,8 +24,14 @@ final class ExchangeAvailability: ObservableObject {
     enum Feature {
         case changeNow
         case cardBuy
+        /// The native kUSDT ⇄ KAS swap and the screens that open Trestly from inside K's own flows.
         case kusdtPool
+        /// Trestly's website in Kaspa Hub.
+        case trestlySite
     }
+
+    /// ChangeNOW, the native kUSDT swap and card buying (owner, 2026-12-17): off for every country.
+    static let nativeExchanges = false
 
     /// ISO 3166-1 alpha-3, as StoreKit gives it ("USA", "GBR").
     @Published private(set) var country: String?
@@ -48,9 +58,10 @@ final class ExchangeAvailability: ObservableObject {
     func allows(_ feature: Feature) -> Bool {
         guard let country else { return false }
         switch feature {
-        case .changeNow: return !Self.changeNowBlocked.contains(country)
-        case .cardBuy: return Self.cardBuyAllowed.contains(country)
-        case .kusdtPool: return !Self.kusdtPoolBlocked.contains(country)
+        case .changeNow: return Self.nativeExchanges && !Self.changeNowBlocked.contains(country)
+        case .cardBuy: return Self.nativeExchanges && Self.cardBuyAllowed.contains(country)
+        case .kusdtPool: return Self.nativeExchanges && !Self.kusdtPoolBlocked.contains(country)
+        case .trestlySite: return !Self.kusdtPoolBlocked.contains(country)
         }
     }
 

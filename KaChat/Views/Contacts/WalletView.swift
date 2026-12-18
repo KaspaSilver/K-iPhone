@@ -324,7 +324,7 @@ struct WalletView: View {
         if ExchangeAvailability.allows(.kusdtPool) || (AppSettings.activeNetwork == .mainnet && ExchangeAvailability.allows(.changeNow)) {
             items.append(.init(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true })
         }
-        if AppSettings.activeNetwork != .mainnet || DebitCardBuy.isOffered {
+        if DebitCardBuy.isOffered {
             items.append(.init(title: "Buy with Debit Card", icon: "creditcard") { showSwapChoice = true })
         }
         return items
