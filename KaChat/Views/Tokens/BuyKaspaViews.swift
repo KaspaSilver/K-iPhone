@@ -9,21 +9,19 @@ enum DebitCardBuy {
     /// under way (owner, 2026-12-15).
     @MainActor static var isOffered: Bool {
         guard AppSettings.load().networkType == .mainnet else { return false }
-        return ExchangeAvailability.allows(.cardBuy) || (shownOrder?.isFollowed ?? false)
+        // nothing reopens it, not even an order under way (owner, 2026-12-17: App Review 3.1.5(iii))
+        return ExchangeAvailability.allows(.cardBuy)
     }
 
-    /// A new order may be started: mainnet, where Stripe's onramp may be offered. A followed order alone only lets
-    /// that order be picked up again (audit 2026-12-17-2: it made card buying offered in every storefront).
+    /// A new order may be started: mainnet, where Stripe's onramp may be offered (none since 2026-12-17).
     @MainActor static var canStartNew: Bool {
         AppSettings.load().networkType == .mainnet && ExchangeAvailability.allows(.cardBuy)
     }
 
-    /// Buy kUSDT with Debit Card is offered: a new order may be started, or a kUSDT order is still followed
-    /// (what `kusdtOnlyResume()` picks up). Nothing is cleared here, so it's safe in a view's body.
+    /// Buy kUSDT with Debit Card is offered: only when a new order may be started (owner, 2026-12-17: an order under
+    /// way no longer brings it back). Nothing is cleared here, so it's safe in a view's body.
     @MainActor static var offersKusdtCard: Bool {
-        if canStartNew { return true }
-        guard AppSettings.load().networkType == .mainnet, let buy = shownOrder, buy.isKusdtOnly else { return false }
-        return buy.isFollowed
+        canStartNew
     }
 
     /// Buy Kaspa with Debit Card tapped: a paid order whose kUSDT arrived goes on to Buy Kaspa with

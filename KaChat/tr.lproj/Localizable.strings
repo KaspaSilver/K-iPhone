@@ -4501,3 +4501,5 @@
 "A group can't have more than 50 members." = "Bir grupta en fazla 50 üye olabilir.";
 "This post has already gone out, so it can't be cancelled." = "Bu gönderi zaten yayınlandı, bu yüzden iptal edilemez.";
 "This name has expired, so it can't be bought." = "Bu adın süresi doldu, bu yüzden satın alınamaz.";
+"Trestly's kUSDT website, with one of your addresses connected." = "Trestly'nin kUSDT sitesi, adreslerinizden biri bağlı olarak.";
+"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Trestly'nin Kaspa üzerindeki kUSDT için kendi sitesi. Hangi adresinizin bağlanacağını seçin: site yalnızca onu görür ve ondan bir şey gönderilmeden önce K size sorar.";

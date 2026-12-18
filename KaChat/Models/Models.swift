@@ -2661,6 +2661,10 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     case covenants
     /// Every notification, as a tab: a wallet-only account's dock (owner, 2026-12-16). Behind Profile's bell otherwise.
     case notifications
+    /// Trestly (owner, 2026-12-17): Trestly's own kUSDT website in K's browser, one of your addresses connected. K's only
+    /// way to it since the native kUSDT swap, card buying and ChangeNOW left (App Review 3.1.5(iii)). Not where Trestly
+    /// may not operate (`ExchangeAvailability.trestlySite`).
+    case trestly
 
     var id: String { rawValue }
 
@@ -2686,6 +2690,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .kasshi: return "Kasshi"
         case .covenants: return "Covenants"
         case .notifications: return "Notifications"
+        case .trestly: return "Trestly"
         }
     }
 
@@ -2711,6 +2716,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .kasshi: return "play.rectangle.fill"
         case .covenants: return "checkmark.seal"
         case .notifications: return "bell"
+        case .trestly: return "dollarsign.arrow.circlepath"
         }
     }
 
@@ -2733,6 +2739,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .kasshi: return 26
         case .covenants: return 28
         case .notifications: return 30
+        case .trestly: return 32
         }
     }
 

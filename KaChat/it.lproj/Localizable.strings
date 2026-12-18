@@ -4501,3 +4501,5 @@
 "A group can't have more than 50 members." = "Un gruppo non può avere più di 50 membri.";
 "This post has already gone out, so it can't be cancelled." = "Questo post è già stato pubblicato, quindi non può essere annullato.";
 "This name has expired, so it can't be bought." = "Questo nome è scaduto, quindi non può essere acquistato.";
+"Trestly's kUSDT website, with one of your addresses connected." = "Il sito kUSDT di Trestly, con uno dei tuoi indirizzi collegato.";
+"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Il sito di Trestly, per kUSDT su Kaspa. Scegli quale dei tuoi indirizzi collegare: il sito vede solo quello, e K ti chiede conferma prima che venga inviato qualcosa da esso.";

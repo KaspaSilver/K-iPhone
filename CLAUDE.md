@@ -2434,6 +2434,12 @@ Change these pieces rather than one screen, so the screens stay matched.
 
 ### Swap
 
+**K offers no exchange of its own** (owner, 2026-12-17, App Review's second 3.1.5(iii) round, 5.5.1 and 5.6): ChangeNOW, the
+native kUSDT swap and card buying are off everywhere (`ExchangeAvailability.nativeExchanges = false`; an order under way no longer
+brings card buying back), so Transact has no Swap or Buy. Trestly's own site is a Kaspa Hub section (`AppTab.trestly`, Open Trestly →
+`TrestlyConnectSheet`, one address connected, every trade approved in K), hidden where Trestly's terms say it can't operate
+(`.trestlySite`: not the UK, Russia, Belarus). What follows describes the gating as it was, kept for when they come back.
+
 **By App Store country** (owner, 2026-12-15, App Review 3.1.5(iii) for 5.5.1): `ExchangeAvailability` reads the Apple ID's
 App Store country (StoreKit `Storefront`, remembered in `kachat_storefront_country_v1`) and each exchange feature shows only
 where its provider may be offered. Hidden, never greyed out; no answer offers nothing (debug builds act as the US, or
