@@ -25,6 +25,8 @@ extension ChatService {
         }
         activeConversationAddress = address
         AppLog.log("[ChatService] Entered conversation for %@", String(address.suffix(12)))
+        // their quantum-safe key, ahead of the next text (which then carries the setup without waiting on a read)
+        prefetchQuantumSafeKey(for: address)
         startActiveChatPoll(for: address)
         loadFullHistory(for: address)
         // Straight away, not on the poll's first tick two seconds out: a chat opened from a
@@ -665,6 +667,8 @@ extension ChatService {
 
         // Try to flush pending self-stash transactions if any
         await attemptPendingSelfStashSends()
+        // this account's quantum-safe key record, once (off until `QuantumSafe.sends`); not waited for
+        if QuantumSafe.sends { Task { await self.publishQuantumSafeKeyIfNeeded() } }
 
         await seedReadCursorsIfNeeded()
 
@@ -2171,18 +2175,31 @@ extension ChatService {
 
             // a typed fee, or the speed's fee once priced from this transaction below
             var speedFee = feeOverride
+            // a text to someone with a published quantum-safe key, in a chat that has none yet, carries its setup
+            // (QUANTUM_SAFE_CHATS.md, section 6); a send that can't pay for it goes the old way
+            var setupOffer = quantumSafeSetupOffer(for: contact.address, content: content, messageType: messageType)
             let buildMessageTransaction: ([UTXO]) throws -> KaspaRpcTransaction = { candidateUtxos in
-                try KasiaTransactionBuilder.buildContextualMessageTx(
-                    from: wallet.publicAddress,
-                    to: contact.address,
-                    alias: alias,
-                    message: content,
-                    senderPrivateKey: privateKey,
-                    recipientPublicKey: recipientPublicKey,
-                    utxos: candidateUtxos,
-                    feeOverride: speedFee,
-                    inboxTag: inboxTag
-                )
+                let build = {
+                    try KasiaTransactionBuilder.buildContextualMessageTx(
+                        from: wallet.publicAddress,
+                        to: contact.address,
+                        alias: alias,
+                        message: content,
+                        senderPrivateKey: privateKey,
+                        recipientPublicKey: recipientPublicKey,
+                        utxos: candidateUtxos,
+                        feeOverride: speedFee,
+                        inboxTag: inboxTag
+                    )
+                }
+                guard let offer = setupOffer else { return try build() }
+                do {
+                    return try QuantumSafeSetupOffer.$current.withValue(offer) { try build() }
+                } catch {
+                    AppLog.log("%@", "[QuantumSafe] the setup didn't fit this send: sent the old way, next text tries again")
+                    setupOffer = nil
+                    return try build()
+                }
             }
 
             var candidateUtxos = availableUtxos
@@ -2329,6 +2346,11 @@ extension ChatService {
             }
 
             AppLog.log("%@", "[ChatService] Transaction submitted: \(txId.prefix(12))… via \(endpoint)")
+            // the setup that went out, if this text carried one: its chat key seals everything after it
+            if let setupOffer, let chatKey = setupOffer.chatKey(sentIn: transaction.payload) {
+                QuantumSafeChatKeyStore.shared.add(chatKey)
+                AppLog.log("%@", "[QuantumSafe] chat with \(contact.address.suffix(10)) is quantum-safe from here on")
+            }
             OutgoingMessageFees.forget(activePendingTxId)
             // what follows is this account's bookkeeping: after a switch it would land in the other one (audit 2026-12-08-3 L8)
             let stillThisAccount = isActiveWallet(wallet.publicAddress)
@@ -5698,7 +5720,7 @@ extension ChatService {
         let isNewSender = routingStates[sender] == nil
         _ = contactsManager.getOrCreateContact(address: sender)
         if let privateKey = WalletManager.shared.getPrivateKey(),
-           let text = await decryptContextualMessageFromRawPayload(tx.payloadHex, privateKey: privateKey) {
+           let text = await decryptContextualMessageFromRawPayload(tx.payloadHex, privateKey: privateKey, counterpart: sender, txId: tx.txId) {
             await addMessageFromPush(txId: tx.txId, sender: sender, content: text, timestamp: tx.blockTime, owner: wallet)
         }
         if isNewSender { await syncContactHistoryFromGenesis(sender) }

@@ -1,6 +1,6 @@
 # Quantum-safe chats (design, not built)
 
-Status: **planning**. Nothing here is implemented. iOS is the reference; Android, Desktop and the
+Status: **being built on the `pq-k` branch** (2026-12-18; build plan in QUANTUM_SAFE_CHATS_BUILD.md). iOS is the reference; Android, Desktop and the
 extension must follow the wire formats exactly, and must ship the **read** side before iOS sends
 anything new (section 12).
 
@@ -83,20 +83,23 @@ chatting private key. A quantum computer can recover the chatting private key fr
 but not the seed, so nothing derived from the seed falls with it.
 
 ```
-acct      = UTF8(network hrp, e.g. "kaspa") || u32le(chatting address index) || u8(wallet family)
-K_self    = HKDF-SHA256(ikm = seed64, salt = "kachat-self-v1",   info = acct,              32 bytes)
-pqSeed(k) = HKDF-SHA256(ikm = seed64, salt = "kachat-pq-kem-v1", info = acct || u32le(k), 32 bytes)
-pqKey(k)  = XWingMLKEM768X25519.PrivateKey(seedRepresentation: pqSeed(k), publicKey: nil)
-sigSeed(k) = HKDF-SHA256(ikm = seed64, salt = "kachat-pq-sig-v1", info = acct || u32le(k), 32 bytes)
+root       = HKDF-SHA256(ikm = seed64, salt = "kachat-pq-v1",     info = UTF8(chatting address, lowercase), 32 bytes)
+K_self     = HKDF-SHA256(ikm = root,   salt = "kachat-self-v1",   info = "",        32 bytes)
+pqSeed(k)  = HKDF-SHA256(ikm = root,   salt = "kachat-pq-kem-v1", info = u32le(k),  32 bytes)
+sigSeed(k) = HKDF-SHA256(ikm = root,   salt = "kachat-pq-sig-v1", info = u32le(k),  32 bytes)
+pqKey(k)   = X-Wing key from the 32-byte seed pqSeed(k)
 sigKey(k)  = ML-DSA-65 key from the 32-byte seed sigSeed(k) (FIPS 204 KeyGen_internal, xi = sigSeed(k))
 ```
 
 Both keys come from a 32-byte seed, and every library tested (section 13.4) makes the same public key
 from the same seed. That's what lets a restored seed, or another client, rebuild them.
 
+The chatting address (built, 2026-12-18) replaced "hrp, chatting index, wallet family" here: K iPhone
+keeps the index and family in settings a reinstall clears, while the address is the account itself.
+It still keeps two accounts on one seed, and mainnet and testnet, apart. Every value here is in
+`QUANTUM_SAFE_VECTORS.json`.
+
 - `k` is the key id (`kid`), starting at 0. A new `kid` only on a deliberate key change (section 5.3).
-- `acct` keeps two accounts on one seed, and mainnet and testnet, from sharing a key (a shared key
-  would link them).
 - Every KaChat account today is created or imported from a seed. If a client ever adds key-only
   import, that account can't use quantum-safe chats (it shows "Needs a seed phrase").
 
@@ -124,7 +127,7 @@ Optional, low priority: the Nextcloud backup envelope's key comes from the chatt
 A self-stash transaction from the chatting address back to itself:
 
 ```
-kchat:1:self_stash:pq_key:<base64(record)>
+kchat:1:self_stash:pq_key:<record bytes>   (raw, as every self-stash note's bytes are; built 2026-12-18)
 ```
 
 `record` (binary, 6558 bytes for kid 0):
@@ -149,7 +152,7 @@ signed into `m`, so a record can't be replayed under another address.
   the real owner can always make it. After quantum computers exist Schnorr can be forged, but this
   can't: a key change without a valid `prev_qsig` is refused (5.3).
 - ML-DSA signing may be randomized (hedged); only verification has to agree across clients.
-- Size: the payload is about 8.8 KB in base64, about 0.018 KAS once per account (section 10). It goes
+- Size: the payload is about 6.6 KB (raw, not base64), about 0.013 KAS once per account (section 10). It goes
   through the self-stash send path, not the composer, so `MessageFeeLimit`'s "Use a High Fee?" (above
   0.01 KAS) must not apply to it. A key change adds `prev_qsig`, about 4.4 KB more.
 - Why in v1 and not later: a record published without `spk` can never get one that readers trust once
@@ -235,18 +238,12 @@ nonce (12) || body || tag (16)            the actual message, sealed as in secti
 - **A's other devices** (and A after a seed restore) open `wrap` with `K_self`. ML-KEM encapsulation is
   random, so this wrap is the only way the initiator gets `CK` back.
 
-### 6.3 Responder's first reply carries a wrap too
+### 6.3 No first-reply copy (dropped, 2026-12-18)
 
-B's first message in the conversation uses type `0x04` (a type-2 message plus a `K_self` wrap of `CK`
-for B's own devices):
-
-```
-0xFF 0x4B 0x51 0x04 || conv_id (8) || wrap_nonce (12) || wrap (48) || nonce (12) || body || tag (16)
-```
-
-After that, every device on both sides gets `CK` with symmetric crypto only. Only the device that first
-decapsulates needs X-Wing, so the push extension and a restored device never run it for a chat that
-already has a wrap.
+An earlier draft had the responder's first reply carry a `K_self` copy of `CK` (type 4), so only one
+of B's devices would need X-Wing. Every device K supports can decapsulate (section 13), the push
+extension included if it ever needs to, so B's devices each get `CK` from A's setup on chain, and
+type 4 doesn't exist. Types are 1 (setup), 2 (message) and 3 (self-sealed).
 
 ### 6.4 Both start at once
 
@@ -295,7 +292,7 @@ costs only one extra failed check.
 
 A type-2 message whose `conv_id` isn't known yet (the setup hasn't been fetched) waits as
 "Waiting for keys…", is retried after the next history fetch, and never becomes a lasting failure on
-its own. A full history fetch processes setups (type 1) and wraps (type 4) before type-2 messages.
+its own. A full history fetch processes setups (type 1) before type-2 messages.
 
 ## 8. Requests and payments
 
@@ -497,7 +494,7 @@ gets the label "Quantum-safe". The system lines are read as one element. Nothing
 Every phase ships on iOS first and is then ported, per the existing cross-client rule. A phase that
 **sends** something new waits until every KaChat client **reads** it.
 
-1. **Readers everywhere:** the magic, types 1 to 4, `K_self`, `pq_key` verification, the "Update KaChat to
+1. **Readers everywhere:** the magic, types 1 to 3, `K_self`, `pq_key` verification, the "Update KaChat to
    read this message" bubble. Nothing new is sent yet.
 2. **Self-sealed data:** new `self_stash` notes and the admin recovery copy sealed with `K_self`. Safe
    once Android and Desktop read it, because the same seed may be open there.
@@ -592,8 +589,11 @@ Done in the session scratchpad on this Mac; nothing was added to any repo.
 - Each one encapsulated to that key, and every other one opened it to the same 32-byte secret: all
   twelve pairs.
 - ML-DSA-65: CryptoKit and noble made the same public key (1952 bytes) from the same seed and verified
-  each other's 3309-byte signatures (context "K"). BouncyCastle's and BoringSSL's ML-DSA weren't tried
-  yet; that's the first thing the shared vectors should cover.
+  each other's 3309-byte signatures (context "K"). BoringSSL's (K's own copy, `LocalPackages/KPostQuantum`)
+  matched CryptoKit both ways on 2026-12-18. BouncyCastle's isn't tried yet.
+- **The shared vectors** (2026-12-18): `QUANTUM_SAFE_VECTORS.json`, written by `QuantumSafeSelfTest`.
+  K iPhone passes them on both paths (CryptoKit and K's own BoringSSL copy, 30 of 30), and noble
+  opens all of them (`scripts/quantum_safe_check/check_vectors.mjs`, 18 of 18).
 
 ## 14. Later (not v1)
 

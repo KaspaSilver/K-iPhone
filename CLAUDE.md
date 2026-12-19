@@ -649,6 +649,18 @@ looks for its Kaspa at the places the contract lets it go.
 **Mining rewards** (2026-12-17): the Chatting Address spends ones old enough. Read its coins through `ChatService.ripened(_:)`, which unmarks those; any still marked
 `isCoinbase` is too young and is left out.
 
+**Quantum-safe private chats** (pq-k, owner, 2026-12-19: sending on, mainnet and testnet; QUANTUM_SAFE_CHATS_BUILD.md):
+- Keys come from the words, tied to the chatting address (`QuantumSafeKeys`); each account puts one key record on chain, once,
+  silently (`publishQuantumSafeKeyIfNeeded`, about 0.013 KAS). The next text to someone with a pinned record carries a setup;
+  from then on everything in that chat, both ways, is sealed with its key (`QuantumSafeSealing`, inside the builder's one
+  sealing point). **Never back**: once a chat has a key, K never sends that person today's encryption again.
+- Every 1:1 decrypt goes through `ChatService.openSealed` / `openSealedSent` (a quantum-safe type first, then ECIES), with the
+  other side as `counterpart:` and the transaction's `txId:` (`QuantumSafeLedger`, what the chat shows). A new decrypt path
+  passes both.
+- K Android, K Desktop and the extension don't read them yet: there they're "[Encrypted message]" until they do.
+- Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
+  `scripts/quantum_safe_check`.
+
 **Rules from the whole-app audit of 2026-12-17 evening (fixed the same evening, AUDIT_2026-12-17-2.md; code only, nothing run):**
 - A waiting payment is called dropped (`SlowSends.dropped`) only after several looks over more than 15 minutes, and its coins are released
   (`releaseSpentOutpoints`) before they're marked to lead the next pick. Never decide a payment is gone on one read.
@@ -2665,7 +2677,7 @@ quantum-resistant one (`freshQuantumReceiveSlot` / `handOutQuantumReceive`, its 
 | `TRESTLY_QUANTUM_ADDRESSES.md` | For Trestly: the request to support kUSDT on quantum-resistant (KIP-22, P2SH) addresses: the KCC-2 `0x03` owner rule, the API, `kusdt-wallet.js`, results to a fresh owner, the pool, test vectors. Until then K never puts kUSDT on a quantum address |
 | `TRESTLY_APPLE_PAY.md` | For Trestly: K opens each card order's hosted Stripe page (`stripePage` in the `purchase` answer) in Apple's Safari view so Apple Pay shows; asks only that they keep sending it. Google Pay isn't offered in iOS web views |
 | `INVITES.md` | Invites: username owners make links that a shared pot pays for (one a week, up to 5 saved), 0.2 KAS for someone new. The rules, the numbers, why the pot stays small, and what it was tried against |
-| `QUANTUM_SAFE_CHATS.md` | Plan, not built: hybrid post-quantum (X-Wing) chats against harvest-now-decrypt-later, with seed-derived self-sealing, per-conversation setup, groups, UI and rollout |
+| `QUANTUM_SAFE_CHATS.md` | The design: hybrid post-quantum (X-Wing, ML-DSA-65) private chats against harvest-now-decrypt-later, with seed-derived self-sealing, per-conversation setup, UI and rollout. Built for 1:1 chats on `pq-k` (groups not yet); what was built and each platform's reader list are in `QUANTUM_SAFE_CHATS_BUILD.md` |
 
 Historical plan/design documents were removed from the repo in the 4.0 hygiene pass; shipped code is the source of truth for those features.
 

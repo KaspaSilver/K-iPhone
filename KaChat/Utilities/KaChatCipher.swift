@@ -261,7 +261,8 @@ struct KasiaCipher {
 
     /// Perform ECDH key exchange using secp256k1
     /// Returns the raw x-coordinate (32 bytes) for HKDF derivation
-    private static func performECDH(privateKey: Data, ephemeralPublicKey: Data) throws -> Data {
+    /// Internal for quantum-safe chats' setup, which mixes today's secp256k1 shared secret in (`QuantumSafeCipher`).
+    static func performECDH(privateKey: Data, ephemeralPublicKey: Data) throws -> Data {
         // Create P256K private key
         let privKey: P256K.KeyAgreement.PrivateKey
         do {

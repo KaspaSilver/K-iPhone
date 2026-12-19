@@ -3093,6 +3093,13 @@ struct HelpGuidesSection: View {
                                  subtitle: "What kUSDT is, where it lives, and how sending and swapping work.",
                                  showsChevron: false)
                 }
+                NavigationLink {
+                    QuantumSafeChatsView()
+                } label: {
+                    helpRowLabel(icon: "lock.shield", title: "Quantum-Safe Chats",
+                                 subtitle: "How private chats are kept safe from quantum computers.",
+                                 showsChevron: false)
+                }
             }
     }
 

@@ -558,6 +558,22 @@ struct WhoCanMessageView: View {
                     AccountKpubView()
                 }
             }
+            // quantum-safe private chats: where this account stands, how it works (QuantumSafeViews.swift)
+            if !WalletOnly.isOn {
+                Section {
+                    NavigationLink {
+                        QuantumSafeChatsView()
+                    } label: {
+                        Label {
+                            Text("Quantum-Safe Chats")
+                                .foregroundColor(.primary)
+                        } icon: {
+                            Image(systemName: "lock.shield")
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+                }
+            }
             SecuritySection()
             deleteAccountSection
         }

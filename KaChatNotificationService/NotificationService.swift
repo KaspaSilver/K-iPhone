@@ -2762,6 +2762,23 @@ class NotificationService: UNNotificationServiceExtension {
             storeLastPushDecryptStatus("missing_private_key")
             return .unreadable
         }
+        // quantum-safe first: an ECIES try on one of its blobs would fail as "not for this account"
+        if let sealed = NotificationCipher.sealedBytes(payloadHex), sealed.prefix(3) == NotificationQuantumSafe.magic {
+            let account = getWalletAddress() ?? ""
+            switch NotificationQuantumSafe.open(sealed, account: account, chatKeys: loadQuantumSafeChatKeys(account: account)) {
+            case .message(let plain):
+                if let text = NotificationCipher.mediaFrameEnvelope(plain) ?? String(data: plain, encoding: .utf8) {
+                    storeLastPushDecryptStatus("ok_quantum_safe")
+                    return .message(text)
+                }
+                return .unreadable
+            case .unreadable:
+                storeLastPushDecryptStatus("quantum_safe_waiting")
+                return .unreadable
+            case .notQuantumSafe:
+                break
+            }
+        }
         let (message, error) = NotificationCipher.decryptContextualPayloadDebug(
             payloadHex,
             privateKey: privateKey
@@ -2775,6 +2792,13 @@ class NotificationService: UNNotificationServiceExtension {
         }
         if let message { return .message(message) }
         return error == NotificationCipher.notForThisKey ? .notForThisAccount : .unreadable
+    }
+
+    /// The app's quantum-safe chat keys for `account` (`QuantumSafeChatKeyStore`), Secure Enclave-wrapped as group bags are.
+    private func loadQuantumSafeChatKeys(account: String) -> [NotificationQuantumSafe.ChatKey] {
+        guard !account.isEmpty, let deviceId = deviceIdentifier(),
+              let data = loadPrivateKeyWithAccount(account: "kachat_pq_chats.\(deviceId).\(account.lowercased())") else { return [] }
+        return NotificationQuantumSafe.decodeChatKeys(data)
     }
 
     private func loadPrivateKey() -> Data? {
@@ -2988,6 +3012,27 @@ private struct NotificationCipher {
     /// open. Only that framing counts: the raw fallbacks below try bytes that may not be a
     /// message at all, so a failure there proves nothing.
     static let notForThisKey = "payload_not_for_this_key"
+
+    /// The sealed bytes in a contextual payload, in any of the forms `decryptContextualPayloadDebug` reads (the
+    /// `kchat:1:comm:` payload, base64, hex), for the quantum-safe check.
+    static func sealedBytes(_ payloadHex: String) -> Data? {
+        var candidates: [Data?] = []
+        if let payloadString = decodePayloadString(from: payloadHex).map(normalizedFirstContact) {
+            if payloadString.hasPrefix("kchat:1:comm:") || payloadString.hasPrefix("ciph_msg:1:comm:") {
+                let parts = payloadString.split(separator: ":", maxSplits: 4, omittingEmptySubsequences: false)
+                if parts.count >= 5 { candidates.append(Data(base64Encoded: String(parts[4]))) }
+            } else {
+                // the indexer's hex(base64(sealed))
+                candidates.append(Data(base64Encoded: payloadString))
+            }
+        }
+        if let data = Data(base64Encoded: payloadHex) {
+            candidates.append(data)
+            candidates.append(String(data: data, encoding: .utf8).flatMap { Data(hexString: $0) })
+        }
+        candidates.append(Data(hexString: payloadHex))
+        return candidates.compactMap { $0 }.first { $0.prefix(3) == NotificationQuantumSafe.magic }
+    }
 
     static func decryptContextualPayloadDebug(_ payloadHex: String, privateKey: Data) -> (String?, String?) {
         var firstError: String?

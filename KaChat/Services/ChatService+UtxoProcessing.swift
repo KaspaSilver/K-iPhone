@@ -978,7 +978,7 @@ extension ChatService {
             if let privateKey,
                let senderAddress,
                shouldAttemptSelfStashDecryption(payloadHex: payloadHex, contactAddress: senderAddress),
-               let decrypted = await decryptContextualMessageFromRawPayload(payloadHex, privateKey: privateKey) {
+               let decrypted = await decryptContextualMessageFromRawPayload(payloadHex, privateKey: privateKey, counterpart: senderAddress, txId: txId) {
                 let ts = Int64(blockTimeMs > 0 ? blockTimeMs : UInt64(Date().timeIntervalSince1970 * 1000))
                 await addMessageFromPush(txId: txId, sender: senderAddress, content: decrypted, timestamp: ts, owner: myAddress)
             }
@@ -1498,7 +1498,7 @@ extension ChatService {
         }
 
         // Try to decrypt the payload
-        if let decrypted = await decryptContextualMessageFromRawPayload(payloadHex, privateKey: privateKey) {
+        if let decrypted = await decryptContextualMessageFromRawPayload(payloadHex, privateKey: privateKey, counterpart: contactAddress, txId: txId) {
             // Skip if already processed. Checked here (not inside MainActor.run) because
             // findLocalMessage is async and MainActor.run's body must be synchronous.
             if await findLocalMessage(txId: txId) != nil { return }

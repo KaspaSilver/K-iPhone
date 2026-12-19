@@ -95,6 +95,9 @@ struct MessageBubbleView: View, Equatable {
     var giftRequest: GiftRequestChat.Card? = nil
     var onGift: (() -> Void)? = nil
     var onIgnoreGift: (() -> Void)? = nil
+    /// Sealed the quantum-safe way (`QuantumSafeLedger`): its held menu says so, opening how it works.
+    var quantumSafe: Bool = false
+    var onQuantumSafeInfo: (() -> Void)? = nil
     @State private var showFullText = false
     /// Long-pressing a link surfaces this instead of the bubble's message sheet:
     /// `LinkifiedMessageTextView`'s own long-press recognizer fires first on a link and marks
@@ -136,11 +139,15 @@ struct MessageBubbleView: View, Equatable {
         photoParts: PhotoPartsInput? = nil,
         giftRequest: GiftRequestChat.Card? = nil,
         onGift: (() -> Void)? = nil,
-        onIgnoreGift: (() -> Void)? = nil
+        onIgnoreGift: (() -> Void)? = nil,
+        quantumSafe: Bool = false,
+        onQuantumSafeInfo: (() -> Void)? = nil
     ) {
         self.giftRequest = giftRequest
         self.onGift = onGift
         self.onIgnoreGift = onIgnoreGift
+        self.quantumSafe = quantumSafe
+        self.onQuantumSafeInfo = onQuantumSafeInfo
         self.voiceParts = voiceParts
         self.photoParts = photoParts
         self.message = message
@@ -194,6 +201,7 @@ struct MessageBubbleView: View, Equatable {
               a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
         guard a.giftRequest == b.giftRequest, (a.onGift == nil) == (b.onGift == nil),
               (a.onIgnoreGift == nil) == (b.onIgnoreGift == nil) else { return false }
+        guard a.quantumSafe == b.quantumSafe else { return false }
         return b.internalLink == nil
     }
 
@@ -214,6 +222,8 @@ struct MessageBubbleView: View, Equatable {
 
     var body: some View {
         messageContent(media: mediaFile, isSingleEmojiOnly: isSingleEmojiOnlyMessage(displayText))
+            // a photo's or voice note's own menu reads it (`quantumSafeInfo`)
+            .environment(\.quantumSafeInfo, quantumSafe ? onQuantumSafeInfo : nil)
     }
 
     private var avatarView: some View {
@@ -624,6 +634,7 @@ struct MessageBubbleView: View, Equatable {
                 if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: message.txId) {
                     actions.append(.explorer(url))
                 }
+                if quantumSafe, let onQuantumSafeInfo { actions.append(.quantumSafe(onQuantumSafeInfo)) }
                 // The pill on the bubble shows WHICH emoji are on it; it has no room to say how
                 // many or from whom. This does.
                 if !reactions.isEmpty, let onShowReactions {
@@ -1300,6 +1311,7 @@ struct MessageBubbleView: View, Equatable {
             if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: message.txId) {
                 actions.append(.explorer(url))
             }
+            if quantumSafe, let onQuantumSafeInfo { actions.append(.quantumSafe(onQuantumSafeInfo)) }
             if let onReply { actions.append(.reply(onReply)) }
             if let onSelect { actions.append(.select(onSelect)) }
             return actions
@@ -1997,6 +2009,7 @@ private struct ShimmerOverlay: View {
 /// Not `private` - reused by `GroupChatDetailView` so group photo messages render identically
 /// to 1:1 ones instead of duplicating this (thumbnail caching, reveal-gating, share sheet) logic.
 struct LazyImageBubble: View {
+    @Environment(\.quantumSafeInfo) private var quantumSafeInfo
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     // Fixed size for the placeholder / hidden states (no image loaded yet). Once the image
     // is loaded, the bubble takes the image's natural aspect ratio within these max bounds — so a
@@ -2167,6 +2180,7 @@ struct LazyImageBubble: View {
             if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {
                 actions.append(.explorer(url))
             }
+            if let quantumSafeInfo { actions.append(.quantumSafe(quantumSafeInfo)) }
             if let onReply { actions.append(.reply(onReply)) }
             if shouldShowRetry { actions.append(.retry { onRetry?() }) }
             if let onSelect { actions.append(.select(onSelect)) }
@@ -2948,6 +2962,7 @@ struct LazyAudioBubble: View {
 }
 
 private struct AudioBubble: View {
+    @Environment(\.quantumSafeInfo) private var quantumSafeInfo
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject var helper: AudioPlaybackHelper
     let data: Data
@@ -3003,6 +3018,7 @@ private struct AudioBubble: View {
             if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {
                 actions.append(.explorer(url))
             }
+            if let quantumSafeInfo { actions.append(.quantumSafe(quantumSafeInfo)) }
             if let onReply { actions.append(.reply(onReply)) }
             if let onRetry { actions.append(.retry(onRetry)) }
             if let onSelect { actions.append(.select(onSelect)) }
@@ -3403,6 +3419,7 @@ struct LazyMultipartAudioBubble: View {
 }
 
 private struct MultipartAudioBubble: View {
+    @Environment(\.quantumSafeInfo) private var quantumSafeInfo
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject var helper: MultipartAudioPlaybackHelper
     let input: VoiceNotePartsInput
@@ -3475,6 +3492,7 @@ private struct MultipartAudioBubble: View {
             if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {
                 actions.append(.explorer(url))
             }
+            if let quantumSafeInfo { actions.append(.quantumSafe(quantumSafeInfo)) }
             if let onReply { actions.append(.reply(onReply)) }
             if let onRetry { actions.append(.retry(onRetry)) }
             if let onSelect { actions.append(.select(onSelect)) }

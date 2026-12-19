@@ -198,6 +198,7 @@
 		SHSH00010001000100000002 /* SharedOutboundShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = SHSH00010001000000000001 /* SharedOutboundShare.swift */; };
 		SPMGRPC000100010001 /* GRPC in Frameworks */ = {isa = PBXBuildFile; productRef = SPMGRPC000100010002 /* GRPC */; };
 		SPMP256K000100010001 /* P256K in Frameworks */ = {isa = PBXBuildFile; productRef = SPMP256K000100010003 /* P256K */; };
+		KPQ000000010001000100 /* KPostQuantum in Frameworks */ = {isa = PBXBuildFile; productRef = KPQ000000010001000200 /* KPostQuantum */; };
 		SPMP256K000100010002 /* P256K in Frameworks */ = {isa = PBXBuildFile; productRef = SPMP256K000100010003 /* P256K */; };
 		SPMPB000100010001 /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = SPMPB000100010002 /* SwiftProtobuf */; };
 		WLCM0000000000000001 /* WelcomeGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = WLCM0000000000000002 /* WelcomeGuideView.swift */; };
@@ -327,6 +328,19 @@
 		SWPBD93D0F6CD77A964D7D40 /* ExplorerChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFD93D0F6CD77A964D7D40 /* ExplorerChartView.swift */; };
 		SWPB0F69A96E0A1F1F5F9DB7 /* ExplorerAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF0F69A96E0A1F1F5F9DB7 /* ExplorerAPI.swift */; };
 		SWPB9E12E3C0839271BA3918 /* ForegroundBeat.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF9E12E3C0839271BA3918 /* ForegroundBeat.swift */; };
+		KPQ789F9B56A090A739FFD1F /* QuantumSafeCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ163413E729FAE8E9D6D3D /* QuantumSafeCrypto.swift */; };
+		KPQ90CB4F0DC39A9DB1C922E /* QuantumSafeKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQAAF22A18763C5902CDCAC /* QuantumSafeKeys.swift */; };
+		KPQ287E2800704C33CA3D486 /* QuantumSafeCipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQBB3D877C92D0D01C3CA36 /* QuantumSafeCipher.swift */; };
+		KPQ84DD687B2A7912B6F78F9 /* QuantumSafeKeyRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ1A6F9CA6FD64FF4274557 /* QuantumSafeKeyRecord.swift */; };
+		KPQ027A6AD3EBFDE1671EAAF /* QuantumSafeSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQF33122B6F4AE45E676429 /* QuantumSafeSelfTest.swift */; };
+		KPQDBB430E19C927C965EC24 /* QuantumSafeAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ91B76CEE3355CB73382A6 /* QuantumSafeAccount.swift */; };
+		KPQA6D0278C9A3604D1BFF51 /* QuantumSafeChatKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ72C68ED97D6011213869E /* QuantumSafeChatKeyStore.swift */; };
+		KPQ2DD9A1F16620D9480DC32 /* QuantumSafeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ7342DB0A1E4A5CAA9D37C /* QuantumSafeReader.swift */; };
+		KPQ238527A0DA287EA5786C6 /* ChatService+QuantumSafe.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ2C552B509C05AF42B75D8 /* ChatService+QuantumSafe.swift */; };
+		KPQ6BFCF3E134764D9815009 /* QuantumSafeKeyDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQF6D4A4574D812BDA77BC5 /* QuantumSafeKeyDirectory.swift */; };
+		KPQ7B475955506257D237D17 /* QuantumSafeSealing.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ0F3DAA85E7D22FAF03FF5 /* QuantumSafeSealing.swift */; };
+		KPQB274112B7B70C3FD72E24 /* QuantumSafeLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ3FA0778842976068B7CC8 /* QuantumSafeLedger.swift */; };
+		KPQ7D2BE04396F070316B638 /* QuantumSafeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ5D2DC7D9CB859CABE35D2 /* QuantumSafeViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -721,6 +735,19 @@
 		SWPFD93D0F6CD77A964D7D40 /* ExplorerChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerChartView.swift; sourceTree = "<group>"; };
 		SWPF0F69A96E0A1F1F5F9DB7 /* ExplorerAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerAPI.swift; sourceTree = "<group>"; };
 		SWPF9E12E3C0839271BA3918 /* ForegroundBeat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundBeat.swift; sourceTree = "<group>"; };
+		KPQ163413E729FAE8E9D6D3D /* QuantumSafeCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeCrypto.swift; sourceTree = "<group>"; };
+		KPQAAF22A18763C5902CDCAC /* QuantumSafeKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeKeys.swift; sourceTree = "<group>"; };
+		KPQBB3D877C92D0D01C3CA36 /* QuantumSafeCipher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeCipher.swift; sourceTree = "<group>"; };
+		KPQ1A6F9CA6FD64FF4274557 /* QuantumSafeKeyRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeKeyRecord.swift; sourceTree = "<group>"; };
+		KPQF33122B6F4AE45E676429 /* QuantumSafeSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeSelfTest.swift; sourceTree = "<group>"; };
+		KPQ91B76CEE3355CB73382A6 /* QuantumSafeAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeAccount.swift; sourceTree = "<group>"; };
+		KPQ72C68ED97D6011213869E /* QuantumSafeChatKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeChatKeyStore.swift; sourceTree = "<group>"; };
+		KPQ7342DB0A1E4A5CAA9D37C /* QuantumSafeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuantumSafeReader.swift; sourceTree = "<group>"; };
+		KPQ2C552B509C05AF42B75D8 /* ChatService+QuantumSafe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatService+QuantumSafe.swift"; sourceTree = "<group>"; };
+		KPQF6D4A4574D812BDA77BC5 /* QuantumSafeKeyDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeKeyDirectory.swift"; sourceTree = "<group>"; };
+		KPQ0F3DAA85E7D22FAF03FF5 /* QuantumSafeSealing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeSealing.swift"; sourceTree = "<group>"; };
+		KPQ3FA0778842976068B7CC8 /* QuantumSafeLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeLedger.swift"; sourceTree = "<group>"; };
+		KPQ5D2DC7D9CB859CABE35D2 /* QuantumSafeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeViews.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -761,6 +788,7 @@
 				SPMGRPC000100010001 /* GRPC in Frameworks */,
 				SPMPB000100010001 /* SwiftProtobuf in Frameworks */,
 				SPMP256K000100010001 /* P256K in Frameworks */,
+				KPQ000000010001000100 /* KPostQuantum in Frameworks */,
 				E8F1A0062F4B000100000006 /* external/opus/Opus.xcframework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -913,6 +941,8 @@
 		E80000132D4C000000000013 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				KPQ2C552B509C05AF42B75D8 /* ChatService+QuantumSafe.swift */,
+				KPQE26CAAB973058EFEEB803 /* QuantumSafe */,
 				SWPFACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift */,
 				GFTF00000000000000000001 /* KaspaGift.swift */,
 				GRQF00000000000000000002 /* GiftRequestPot.swift */,
@@ -1038,6 +1068,7 @@
 		E80000162D4C000000000016 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
+				KPQF33122B6F4AE45E676429 /* QuantumSafeSelfTest.swift */,
 				P4F9D7AE343E9081E7890299 /* ChessBotEngine.swift */,
 				KPSTF30B7CA192AEFB929B20 /* KaPostsMarkdown.swift */,
 				CSTOF113F6FBA40129F280F2 /* QrFrameChunker.swift */,
@@ -1118,6 +1149,7 @@
 		E80000192D4C000000000019 /* Chat */ = {
 			isa = PBXGroup;
 			children = (
+				KPQ5D2DC7D9CB859CABE35D2 /* QuantumSafeViews.swift */,
 				SWPF3EE11F0DD5AA53DABDED /* GroupActionSheets.swift */,
 				PUBCF4D1618A0B10D36051F3 /* HiddenPublicChatSendersView.swift */,
 				PUBCF99C413063431EA3C463 /* PublicChatRoomInfoView.swift */,
@@ -1338,6 +1370,23 @@
 			path = Explorer;
 			sourceTree = "<group>";
 		};
+		KPQE26CAAB973058EFEEB803 /* QuantumSafe */ = {
+			isa = PBXGroup;
+			children = (
+				KPQ3FA0778842976068B7CC8 /* QuantumSafeLedger.swift */,
+				KPQ0F3DAA85E7D22FAF03FF5 /* QuantumSafeSealing.swift */,
+				KPQF6D4A4574D812BDA77BC5 /* QuantumSafeKeyDirectory.swift */,
+				KPQ7342DB0A1E4A5CAA9D37C /* QuantumSafeReader.swift */,
+				KPQ72C68ED97D6011213869E /* QuantumSafeChatKeyStore.swift */,
+				KPQ91B76CEE3355CB73382A6 /* QuantumSafeAccount.swift */,
+				KPQ1A6F9CA6FD64FF4274557 /* QuantumSafeKeyRecord.swift */,
+				KPQBB3D877C92D0D01C3CA36 /* QuantumSafeCipher.swift */,
+				KPQAAF22A18763C5902CDCAC /* QuantumSafeKeys.swift */,
+				KPQ163413E729FAE8E9D6D3D /* QuantumSafeCrypto.swift */,
+			);
+			path = QuantumSafe;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1387,6 +1436,7 @@
 				SPMGRPC000100010002 /* GRPC */,
 				SPMPB000100010002 /* SwiftProtobuf */,
 				SPMP256K000100010003 /* P256K */,
+				KPQ000000010001000200 /* KPostQuantum */,
 			);
 			productName = KaChat;
 			productReference = E80000002D4C000000000000 /* KaChat.app */;
@@ -1465,6 +1515,7 @@
 				SPMGRPC000100010003 /* XCRemoteSwiftPackageReference "grpc-swift" */,
 				SPMPB000100010003 /* XCRemoteSwiftPackageReference "swift-protobuf" */,
 				SPMP256K000100010004 /* XCRemoteSwiftPackageReference "swift-secp256k1" */,
+				KPQ000000010001000300 /* XCLocalSwiftPackageReference "LocalPackages/KPostQuantum" */,
 			);
 			productRefGroup = E80000022D4C000000000002 /* Products */;
 			projectDirPath = "";
@@ -1614,6 +1665,19 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				KPQ7D2BE04396F070316B638 /* QuantumSafeViews.swift in Sources */,
+				KPQB274112B7B70C3FD72E24 /* QuantumSafeLedger.swift in Sources */,
+				KPQ7B475955506257D237D17 /* QuantumSafeSealing.swift in Sources */,
+				KPQ6BFCF3E134764D9815009 /* QuantumSafeKeyDirectory.swift in Sources */,
+				KPQ238527A0DA287EA5786C6 /* ChatService+QuantumSafe.swift in Sources */,
+				KPQ2DD9A1F16620D9480DC32 /* QuantumSafeReader.swift in Sources */,
+				KPQA6D0278C9A3604D1BFF51 /* QuantumSafeChatKeyStore.swift in Sources */,
+				KPQDBB430E19C927C965EC24 /* QuantumSafeAccount.swift in Sources */,
+				KPQ027A6AD3EBFDE1671EAAF /* QuantumSafeSelfTest.swift in Sources */,
+				KPQ84DD687B2A7912B6F78F9 /* QuantumSafeKeyRecord.swift in Sources */,
+				KPQ287E2800704C33CA3D486 /* QuantumSafeCipher.swift in Sources */,
+				KPQ90CB4F0DC39A9DB1C922E /* QuantumSafeKeys.swift in Sources */,
+				KPQ789F9B56A090A739FFD1F /* QuantumSafeCrypto.swift in Sources */,
 				MSGN00000000000000000001 /* MessageNotification.swift in Sources */,
 				SWPB9E12E3C0839271BA3918 /* ForegroundBeat.swift in Sources */,
 				SWPB0F69A96E0A1F1F5F9DB7 /* ExplorerAPI.swift in Sources */,
@@ -2397,6 +2461,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		KPQ000000010001000300 /* XCLocalSwiftPackageReference "LocalPackages/KPostQuantum" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/KPostQuantum;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		SPMGRPC000100010003 /* XCRemoteSwiftPackageReference "grpc-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -2434,6 +2505,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = SPMP256K000100010004 /* XCRemoteSwiftPackageReference "swift-secp256k1" */;
 			productName = P256K;
+		};
+		KPQ000000010001000200 /* KPostQuantum */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KPostQuantum;
 		};
 		SPMPB000100010002 /* SwiftProtobuf */ = {
 			isa = XCSwiftPackageProductDependency;

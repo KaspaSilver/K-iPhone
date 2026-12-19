@@ -1022,6 +1022,10 @@ final class WalletManager: ObservableObject {
                 ArcadeProgress.shared.removeAll(forAddress: variant)
             }
             for variant in Self.accountAddressVariants(owned) {
+                // its quantum-safe chat keys, which chats were quantum-safe, and whether its key record went out
+                QuantumSafeChatKeyStore.shared.removeAll(forAccount: variant)
+                QuantumSafeLedger.shared.removeAll(forAccount: variant)
+                UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeKeyPublishedKey(variant))
                 ChatListSnapshotStore.clear(walletAddress: variant)
                 SenderPictureSync.shared.forget(wallet: variant)
                 ChatService.shared.discardDrafts(forWallet: variant)
@@ -1641,6 +1645,7 @@ final class WalletManager: ObservableObject {
 
     private static func resetCovenants() {
         CovenantKeys.reset()
+        QuantumSafeAccount.reset()
         // the spending and quantum chain nodes held a minute (audit 2026-12-10-2 L11)
         DerivedNodeCache.reset()
         // the card buy's Ethereum address is the account's too (audit 2026-12-10)

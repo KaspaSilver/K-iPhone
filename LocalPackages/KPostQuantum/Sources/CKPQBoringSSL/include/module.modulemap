@@ -1,0 +1,4 @@
+module CKPQBoringSSL {
+    header "CKPQBoringSSL.h"
+    export *
+}

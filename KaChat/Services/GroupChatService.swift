@@ -1257,6 +1257,9 @@ final class GroupChatService: ObservableObject {
         currentWalletAddress = walletAddress
         walletGeneration &+= 1
         keychain.setGroupBagWallet(walletAddress)
+        // quantum-safe chat keys follow the same account (nil for a wallet-only one, as here): a send right after launch
+        // is sealed with a chat's key before anything was read
+        QuantumSafeChatKeyStore.shared.setAccount(walletAddress)
         // Another wallet's store: what this one handled says nothing about it.
         handledGroupTxIds.removeAll()
         groupEditsWaitingForTarget.removeAll()

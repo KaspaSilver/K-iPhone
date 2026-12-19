@@ -1079,8 +1079,15 @@ struct KasiaTransactionBuilder {
             throw KasiaError.encryptionError("Failed to encode self-stash payload")
         }
 
-        let encrypted = try KasiaCipher.encrypt(payloadString, recipientPublicKey: senderPubKey)
-        let encryptedHex = encrypted.toBytes().hexString
+        // sealed with the account's own key from its words when quantum-safe sending is on (type 3): only this account's
+        // devices read it, and a quantum computer can't
+        let encryptedHex: String
+        if QuantumSafe.sends, let selfKey = QuantumSafeAccount.selfKey(for: senderAddress),
+           let sealed = try? QuantumSafeCipher.sealSelf(payloadData, selfKey: selfKey) {
+            encryptedHex = sealed.hexString
+        } else {
+            encryptedHex = try KasiaCipher.encrypt(payloadString, recipientPublicKey: senderPubKey).toBytes().hexString
+        }
 
         // Payload format: hex("kchat:1:self_stash:") + hex("saved_handshake:") + <hex encrypted bytes>
         // (`ciph_msg:1:` is the legacy root: read, never written)
@@ -1088,7 +1095,17 @@ struct KasiaTransactionBuilder {
         let scopeHex = hexString(from: "\(selfStashScope):")
         let payloadHex = prefixHex + scopeHex + encryptedHex
         let payload = Data(hexString: payloadHex) ?? Data()
+        return try buildSelfStashPayloadTx(payload: payload, from: senderAddress, senderPrivateKey: senderPrivateKey, utxos: utxos)
+    }
 
+    /// A self-send carrying `payload` (a self-stash note: a saved handshake, or a quantum-safe key record), fee only,
+    /// everything back to `senderAddress`.
+    static func buildSelfStashPayloadTx(
+        payload: Data,
+        from senderAddress: String,
+        senderPrivateKey: Data,
+        utxos: [UTXO]
+    ) throws -> KaspaRpcTransaction {
         // UTXO selection (no amount spend, just fee)
         let (selectedUtxos, totalInput) = try selectUtxos(utxos, requiredAmount: 1)
         guard let senderScriptPubKey = KaspaAddress.scriptPublicKey(from: senderAddress) else {
@@ -1442,6 +1459,12 @@ struct KasiaTransactionBuilder {
         // A photo or voice note (media-file JSON with a base64 data URL) travels as the binary
         // media frame - raw bytes, one base64 layer instead of two; everything else as UTF-8
         // text (external client behavior).
+        // quantum-safe when the chat has a key, or this text carries its setup (QuantumSafeSealing); the same base64
+        // field either way
+        let plain = ContextualMediaFrame.frame(forEnvelope: content) ?? Data(content.utf8)
+        if let blob = try QuantumSafeSealing.seal(plain, recipientPublicKey: recipientPublicKey, senderPrivateKey: senderPrivateKey) {
+            return Data(blob.base64EncodedString().utf8)
+        }
         let encrypted: KasiaCipher.EncryptedMessage
         if let frame = ContextualMediaFrame.frame(forEnvelope: content) {
             encrypted = try KasiaCipher.encrypt(data: frame, recipientPublicKey: recipientPublicKey, senderPrivateKey: senderPrivateKey)
@@ -1851,6 +1874,10 @@ struct KasiaTransactionBuilder {
         let json = try JSONEncoder().encode(payload)
         guard let jsonString = String(data: json, encoding: .utf8) else {
             throw KasiaError.encryptionError("Failed to encode payment payload")
+        }
+        // a chat with a quantum-safe key seals its payments' records with it too (never a setup)
+        if let blob = try QuantumSafeSealing.seal(Data(jsonString.utf8), recipientPublicKey: recipientPublicKey, senderPrivateKey: senderPrivateKey) {
+            return blob.hexString
         }
         let encrypted = try KasiaCipher.encrypt(jsonString, recipientPublicKey: recipientPublicKey, senderPrivateKey: senderPrivateKey)
         return encrypted.toBytes().hexString
