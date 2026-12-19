@@ -444,6 +444,10 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
     func getSelfStashReportingEnd(owner: String, scope: String, limit: Int = 50, startBlockTime: UInt64 = 0) async throws -> (items: [SelfStashResponse], reachedEnd: Bool) {
         let scopeHex = scope.data(using: .utf8)?.map { String(format: "%02x", $0) }.joined() ?? ""
         var reachedEnd = false
+        // a network with no indexer (testnet) reads its notes and key records from the chain
+        guard hasIndexer else {
+            return (try await chainSelfStash(owner: owner, scope: scope, since: startBlockTime), false)
+        }
         let items: [SelfStashResponse] = try await fromIndexerOrChain {
             try await getPaginated(
                 endpoint: "/self-stash/by-owner",

@@ -187,6 +187,18 @@ enum QuantumSafeSelfTest {
                 check("send: B's reply is protected", QuantumSafeCipher.kind(of: Data(base64Encoded: String(String(decoding: back, as: UTF8.self).split(separator: ":").last!)) ?? Data()) == 2)
                 store.setAccount(addrA)
                 check("send: A reads the reply", ChatService.decryptContextualMessageFromRawPayloadSync(back.hexString, privateKey: privA, quantumSafe: context(keysA, privA, addrB)) == "reply")
+                // both started one: A then seals with the one B started, which B is sure to hold
+                check("send: with two keys, the one they started", {
+                    guard let pkA = try? QuantumSafeKEM.publicKey(seed: keysA.kemSeed(kid: 0)),
+                          let (ctB, ssXB) = try? QuantumSafeKEM.encapsulate(to: pkA),
+                          let (_, keyFromB) = try? QuantumSafeCipher.makeSetup(plaintext: Data("x".utf8), kid: 0, ciphertext: ctB, ssX: ssXB,
+                                                                               ssEc: Data(repeating: 1, count: 32), sender: addrB,
+                                                                               recipient: addrA, senderSelfKey: keysB.selfKey) else { return false }
+                    store.add(keyFromB)
+                    guard let third = try? KasiaTransactionBuilder.buildContextualMessagePayload(alias: "abc", message: "third", recipientPublicKey: pubB, senderPrivateKey: privA),
+                          let blob = Data(base64Encoded: String(String(decoding: third, as: UTF8.self).split(separator: ":").last!)) else { return false }
+                    return QuantumSafeCipher.messageConvId(blob) == keyFromB.convId
+                }())
                 check("send: a photo goes protected too", {
                     let media = #"{"type":"media","mime":"image/jpeg","data":"data:image/jpeg;base64,AAAA"}"#
                     guard let p = try? KasiaTransactionBuilder.buildContextualMessagePayload(alias: "abc", message: media, recipientPublicKey: pubB, senderPrivateKey: privA) else { return false }

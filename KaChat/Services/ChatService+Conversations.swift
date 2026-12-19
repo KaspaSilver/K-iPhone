@@ -658,6 +658,9 @@ extension ChatService {
             AppLog.log("%@", "[ChatService] Skipping fetch - API not configured")
             return
         }
+        // this account's quantum-safe key record, once; not waited for. With no indexer too (testnet): whether one is
+        // already there is read from the chain then
+        if QuantumSafe.sends { Task { await self.publishQuantumSafeKeyIfNeeded() } }
         guard apiClient.hasIndexer else {
             // Messages still arrive live over the node subscription; only the indexer catch-up
             // is skipped until this network gets an indexer address.
@@ -667,8 +670,6 @@ extension ChatService {
 
         // Try to flush pending self-stash transactions if any
         await attemptPendingSelfStashSends()
-        // this account's quantum-safe key record, once (off until `QuantumSafe.sends`); not waited for
-        if QuantumSafe.sends { Task { await self.publishQuantumSafeKeyIfNeeded() } }
 
         await seedReadCursorsIfNeeded()
 

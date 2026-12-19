@@ -42,8 +42,10 @@ enum QuantumSafeSealing {
     static func seal(_ plaintext: Data, recipientPublicKey: Data, senderPrivateKey: Data?) throws -> Data? {
         guard QuantumSafe.sends, let account = QuantumSafeChatKeyStore.shared.currentAccount,
               let recipient = address(of: recipientPublicKey, like: account), recipient != account else { return nil }
-        // once a chat has a key, never back to today's way (section 7)
-        if let chatKey = QuantumSafeChatKeyStore.shared.keys(with: recipient).first {
+        // once a chat has a key, never back to today's way (section 7). With two (both sides started one), the one
+        // they started: they're sure to have it, while ours reached them only if they read our setup
+        let known = QuantumSafeChatKeyStore.shared.keys(with: recipient)
+        if let chatKey = known.first(where: { $0.initiator == recipient }) ?? known.first {
             return try QuantumSafeCipher.sealMessage(plaintext, chatKey: chatKey, sender: account)
         }
         guard let offer = QuantumSafeSetupOffer.current, offer.account == account, offer.peer == recipient else { return nil }
