@@ -826,7 +826,7 @@ final class KaPostsScheduledStore: ObservableObject {
         content.threadIdentifier = "kaposts-scheduled"
         let seconds = max(1, entry.notBefore.timeIntervalSinceNow)
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-        let request = UNNotificationRequest(identifier: Self.reminderId(entry.id), content: content, trigger: trigger)
+        let request = UNNotificationRequest(identifier: Self.reminderId(entry.id), content: NotificationPrivacy.inApp(content), trigger: trigger)
         UNUserNotificationCenter.current().add(request) { error in
             if let error { AppLog.log("[KaPosts] Scheduled-post reminder failed: %@", error.localizedDescription) }
         }

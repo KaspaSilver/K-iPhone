@@ -33,6 +33,16 @@ final class GroupActionProgress: ObservableObject, Identifiable {
     }
 
     var failedCount: Int { steps.filter { if case .failed = $0.state { return true } else { return false } }.count }
+    /// Whether sending again could help: not when every failure is a quantum-safe group refusing someone without a key,
+    /// which only their updating K changes (live test 2026-12-19: the sheet said to resend).
+    var resendCanHelp: Bool {
+        let template = AppLocalization.string("%@ can't join this quantum-safe group until they update K.")
+        let part = template.components(separatedBy: "%@").max(by: { $0.count < $1.count })?.trimmingCharacters(in: .whitespaces) ?? ""
+        return steps.contains { step in
+            guard case .failed(let message) = step.state else { return false }
+            return part.isEmpty || !message.contains(part)
+        }
+    }
     /// False only for a creation whose setup step didn't finish: there's no group to resend from.
     @MainActor var groupExists: Bool {
         guard let setUp = steps.first(where: { $0.id == GroupChatService.GroupActionStep.setUp }) else { return true }
@@ -149,7 +159,7 @@ struct GroupActionProgressSheet: View {
     private var footer: some View {
         if progress.isFinished {
             // only when the group exists: a creation whose setup failed has no Group Info (audit 2026-12-10-4 L5)
-            if progress.failedCount > 0, progress.groupExists {
+            if progress.failedCount > 0, progress.groupExists, progress.resendCanHelp {
                 Text("Some steps didn't go through. You can send them again from Group Info > Resend invites to all.")
                     .font(.footnote)
                     .foregroundColor(.secondary)

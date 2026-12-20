@@ -34,10 +34,11 @@ final class QuantumSafeKeyDirectory {
     private let pinsKey = "kachat_pq_key_pins_v1"
     private var pins: [String: QuantumSafeKeyRecord] = [:]
     private var pinsLoaded = false
-    /// Addresses read with no record, and when: asked again after a day.
+    /// Addresses read with no record, and when: asked again after an hour (a day until the live test of 2026-12-19: an admin
+    /// whose K stayed open didn't upgrade a group, nor a text start a setup, for a day after the other side updated).
     private var noneAt: [String: Date] = [:]
     private var inFlight: [String: Task<Lookup, Never>] = [:]
-    private static let recheckNone: TimeInterval = 24 * 3600
+    private static let recheckNone: TimeInterval = 3600
 
     /// `address`'s key, from the pin when there is one (`refresh` reads the chain again for a key change).
     func lookup(_ address: String, refresh: Bool = false) async -> Lookup {
@@ -138,6 +139,9 @@ extension ChatService {
     /// Puts this account's key record on chain, once, silently (owner, 2026-12-18), when `QuantumSafe.sends` is on:
     /// never when one is already there (a second phone, a restore), never on a read that failed. Paid from the chatting
     /// address, about 0.013 KAS. Retried on the next sync until it goes.
+    /// What the record's coins should hold: its fee (about 0.014 KAS at the least) with room for change worth keeping.
+    nonisolated static let quantumSafeKeyRecordBudget: UInt64 = 10_000_000
+
     func publishQuantumSafeKeyIfNeeded() async {
         guard QuantumSafe.sends, !WalletOnly.isOn, let wallet = WalletManager.shared.currentWallet,
               let keys = QuantumSafeAccount.keys(), let privateKey = WalletManager.shared.getPrivateKey(),
@@ -166,12 +170,23 @@ extension ChatService {
                                                        chattingPrivateKey: privateKey)
             let rpc = NodePoolService.shared
             let utxos = await ripened(try await rpc.getUtxosByAddresses([account]))
-            let usable = unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
+            let confirmed = unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
+            // only the coins it needs, the largest first (audit 2026-12-19: it took every coin on the Chatting Address, so a
+            // record waiting at the least fee on a busy network held every message back, and merged coins nobody asked to)
+            var usable: [UTXO] = []
+            var held: UInt64 = 0
+            for coin in confirmed.sorted(by: { $0.amount > $1.amount }) where held < Self.quantumSafeKeyRecordBudget {
+                usable.append(coin)
+                held = held.addingSaturated(coin.amount)
+            }
             guard !usable.isEmpty, isActiveWallet(account) else { return }
             let tx = try KasiaTransactionBuilder.buildSelfStashPayloadTx(payload: record.payload, from: account,
                                                                           senderPrivateKey: privateKey, utxos: usable)
             let (txId, _) = try await rpc.submitTransaction(tx, allowOrphan: false)
-            recordPlainSend(tx, spent: usable, txId: nil, changeScriptPubKey: nil)
+            // its change goes on to the next message, as a message's own does
+            recordPlainSend(tx, spent: usable, txId: txId, changeScriptPubKey: KaspaAddress.scriptPublicKey(from: account))
+            // the "no key" this publish's own read left behind goes: a gift link turns quantum-safe without waiting a day
+            QuantumSafeKeyDirectory.shared.forgetNone(account)
             AddressActivityNotifier.shared.markOwnTransaction(txId)
             UserDefaults.standard.set(true, forKey: doneKey)
             AppLog.log("%@", "[QuantumSafe] key record published: \(txId.prefix(12))…")

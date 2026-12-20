@@ -551,16 +551,25 @@ final class GroupChatService: ObservableObject {
     /// Estimated total on-chain fee (KAS string) for a group action that sends `controlTx` small
     /// control messages and `photoTx` (larger) gctl_photo messages. Pure mass computation (no
     /// network), returning the policy fee this device actually pays. nil on failure.
-    func estimateGroupActionFeeKas(groupId: String, controlTx: Int, photoTx: Int) -> String? {
+    /// In a quantum-safe group (or a new one that will be, `newGroupIsQuantumSafe`: one of `controlTx` is the admin's own
+    /// copy) every member's copy is a box, about 1,160 bytes more, twice that in hex (`quantumSafeBoxHexBytes`).
+    func estimateGroupActionFeeKas(groupId: String, controlTx: Int, photoTx: Int, newGroupIsQuantumSafe: Bool = false) -> String? {
         guard let addr = WalletManager.shared.currentWallet?.publicAddress,
               let scriptPubKey = KaspaAddress.scriptPublicKey(from: addr) else { return nil }
+        let boxed = groupId.isEmpty ? newGroupIsQuantumSafe : isQuantumSafe(groupId)
         var totalSompi: UInt64 = 0
         if controlTx > 0 {
             let per = KasiaTransactionBuilder.estimateGroupPayloadFee(payload: Data(count: 1600), inputCount: 1, senderScriptPubKey: scriptPubKey)
-            totalSompi += per * UInt64(controlTx)
+            let boxes = boxed ? (groupId.isEmpty ? max(0, controlTx - 1) : controlTx) : 0
+            totalSompi += per * UInt64(controlTx - boxes)
+            if boxes > 0 {
+                let perBox = KasiaTransactionBuilder.estimateGroupPayloadFee(payload: Data(count: 1600 + Self.quantumSafeBoxHexBytes), inputCount: 1,
+                                                                             senderScriptPubKey: scriptPubKey)
+                totalSompi += perBox * UInt64(boxes)
+            }
         }
         if photoTx > 0 {
-            let photoBytes = 2 * ((groupPhotos[groupId]?.count ?? 0) + 300)   // gctl_photo wire ≈
+            let photoBytes = 2 * ((groupPhotos[groupId]?.count ?? 0) + 300) + (boxed ? Self.quantumSafeBoxHexBytes : 0)   // gctl_photo wire ≈
             let per = KasiaTransactionBuilder.estimateGroupPayloadFee(payload: Data(count: photoBytes), inputCount: 1, senderScriptPubKey: scriptPubKey)
             totalSompi += per * UInt64(photoTx)
         }
@@ -569,11 +578,22 @@ final class GroupChatService: ObservableObject {
 
     /// Estimated total fee (KAS string) for sending a NEW group photo of `hexLength` hex chars to
     /// `txCount` members — used to confirm a photo change before the photo is stored.
-    func estimateGroupPhotoFeeKas(hexLength: Int, txCount: Int) -> String? {
+    func estimateGroupPhotoFeeKas(hexLength: Int, txCount: Int, groupId: String? = nil) -> String? {
         guard txCount > 0, let addr = WalletManager.shared.currentWallet?.publicAddress,
               let scriptPubKey = KaspaAddress.scriptPublicKey(from: addr) else { return nil }
-        let per = KasiaTransactionBuilder.estimateGroupPayloadFee(payload: Data(count: 2 * (hexLength + 300)), inputCount: 1, senderScriptPubKey: scriptPubKey)
+        let boxed = groupId.map(isQuantumSafe) ?? false
+        let per = KasiaTransactionBuilder.estimateGroupPayloadFee(payload: Data(count: 2 * (hexLength + 300) + (boxed ? Self.quantumSafeBoxHexBytes : 0)),
+                                                                  inputCount: 1, senderScriptPubKey: scriptPubKey)
         return String(format: "%.6f", Double(per * UInt64(txCount)) / 100_000_000.0)
+    }
+
+    /// What a box adds to a control message's hex: header and kid (8), X-Wing's ciphertext (1,120), nonce and tag (28).
+    private static let quantumSafeBoxHexBytes = 2 * (8 + 1_120 + 28)
+
+    /// Whether a group made now with these members would be quantum-safe: sending on and every member's key already known
+    /// here (the creation reads any it doesn't know; an estimate never waits for that).
+    func newGroupWouldBeQuantumSafe(members: [String]) -> Bool {
+        QuantumSafe.sends && !members.isEmpty && members.allSatisfy { QuantumSafeKeyDirectory.shared.pinned($0) != nil }
     }
 
     // nonisolated: pure constants/helpers with no actor state, referenced from the off-main
@@ -1995,6 +2015,9 @@ final class GroupChatService: ObservableObject {
         guard let bag = try keychain.loadGroupBag(groupId: groupId) else { throw KasiaError.networkError("Missing admin group secrets.") }
         guard let wallet = WalletManager.shared.currentWallet, let privateKey = WalletManager.shared.getPrivateKey() else { throw KasiaError.walletNotFound }
         guard address != wallet.publicAddress else { return }
+        // only someone still in the group: a row left on a screen opened before they were removed never sends them the
+        // key again (audit 2026-12-19)
+        guard group.members.contains(where: { $0.address.lowercased() == address.lowercased() }) else { return }
         try beginMemberChange(groupId)
         defer { memberChangesInFlight.remove(groupId) }
         try await sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
@@ -3891,10 +3914,14 @@ final class GroupChatService: ObservableObject {
         let hexPayload = String(payloadString.dropFirst(Self.gctlPrefix.count))
         // a quantum-safe group's: a box to this account's published key, or its own copy sealed with its words' key
         var openedQuantumSafe = false
+        /// Which quantum-safe type it came as: the admin's own devices count only their own copy (type 3, which needs the
+        /// admin's words), never a box, which anyone can seal around a root the admin signed (audit 2026-12-19).
+        var openedKind: UInt8?
         let jsonData: Data
         if let sealed = Data(hexString: hexPayload), QuantumSafeCipher.kind(of: sealed) != nil,
            case .opened(let plain) = QuantumSafeReader.open(sealed, context: ChatService.shared.quantumSafeContext(privateKey: privateKey, counterpart: nil)) {
             openedQuantumSafe = true
+            openedKind = QuantumSafeCipher.kind(of: sealed)
             jsonData = plain
         } else {
             guard let plaintext = try? KasiaCipher.decryptHex(hexPayload, privateKey: privateKey),
@@ -4009,7 +4036,9 @@ final class GroupChatService: ObservableObject {
             let isNewGroup = store.group(id: rootPayload.groupId) == nil
             // its keys came the quantum-safe way: that epoch is noted (a held invite's too, for when it's accepted)
             let wasQuantumSafe = !isNewGroup && isQuantumSafe(rootPayload.groupId)
-            if openedQuantumSafe {
+            let isAdminHere = rootPayload.adminSigningPub == (try? schnorrXOnlyPublicKey(from: privateKey))?.hexString.lowercased()
+            if openedQuantumSafe,
+               openedKind == (isAdminHere ? QuantumSafeCipher.Kind.selfSealed.rawValue : QuantumSafeCipher.Kind.box.rawValue) {
                 QuantumSafeGroupEpochs.note(rootPayload.groupId, epoch: rootPayload.epoch, account: wallet.publicAddress)
             }
             // Nobody joins a group by being added to it: a group this device doesn't hold waits in

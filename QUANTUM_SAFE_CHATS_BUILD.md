@@ -1,8 +1,10 @@
 # Quantum-safe private chats: build plan
 
-Status: **built on `pq-k`, sending on, mainnet and testnet** (owner, 2026-12-19: "Finish building everything. Also go ahead
-and start this on mainnet."). Steps 1 to 5 are done; step 6 (two phones on testnet, by hand) is the owner's. Nothing
-committed yet. Sending is on ahead of K Android, K Desktop and the extension reading the new messages (the owner's call,
+Status: **built, on main, sending on, mainnet and testnet** (owner, 2026-12-19: "Finish building everything. Also go ahead
+and start this on mainnet."). Steps 1 to 5 are done; 1:1 and group chats were tried live on mainnet with two simulators.
+Since the merge: gift request notes go to a quantum-safe version 2 pot (`contracts/gift_request_pot_v2.sil`, CLAUDE.md),
+group fee estimates count the boxes, and the push extension rings a gift request box rather than silencing it. The whole-
+app audit of 2026-12-19 (AUDIT_2026-12-19.md) changed how keys are kept and trusted: see CLAUDE.md. Sending is on ahead of K Android, K Desktop and the extension reading the new messages (the owner's call,
 replacing decision 3 below): until they do, a quantum-safe message is "[Encrypted message]" there, the same person's other
 devices included. A chat only turns quantum-safe with someone whose updated iPhone K published a key record.
 

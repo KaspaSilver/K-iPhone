@@ -1491,6 +1491,7 @@ struct NotificationsHubPage: View {
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
+    @State private var preview = NotificationPrivacy.current
 
     private var pushEnabled: Bool {
         settingsViewModel.settings.notificationMode == .remotePush
@@ -1521,6 +1522,18 @@ struct NotificationsHubPage: View {
                     }
                 }
                 .disabled(isEnablingPush)
+            }
+
+            // how much a notification shows (owner, 2026-12-19): for every kind, pushes and K's own alike
+            Section {
+                Picker("Show in Notifications", selection: $preview) {
+                    ForEach(NotificationPreview.allCases, id: \.self) { option in
+                        Text(LocalizedStringKey(option.label)).tag(option)
+                    }
+                }
+                .onChange(of: preview) { NotificationPrivacy.set($0) }
+            } footer: {
+                Text("What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new.")
             }
 
             SoundNotificationSection()

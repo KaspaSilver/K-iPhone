@@ -775,7 +775,7 @@ final class AddressActivityNotifier: ObservableObject {
             // or this address's switch off, old, or the push told them) never buzzes (R1).
             applySoundPreference(to: content)
             let center = UNUserNotificationCenter.current()
-            let request = UNNotificationRequest(identifier: "addr-activity-\(dedupeKey)", content: content, trigger: nil)
+            let request = UNNotificationRequest(identifier: "addr-activity-\(dedupeKey)", content: NotificationPrivacy.inApp(content), trigger: nil)
             let txId = dedupeKey.lowercased()
             center.getDeliveredNotifications { delivered in
                 let pushShown = delivered.contains { ($0.request.content.userInfo["tx_id"] as? String)?.lowercased() == txId }

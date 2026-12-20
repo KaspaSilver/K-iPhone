@@ -373,6 +373,8 @@ struct MainTabView: View {
     /// Puts `tab` on screen: its dock slot, or Kaspa Hub with it open there. `asTap`: on the tab already
     /// showing it does what tapping it again does (Chats closes back to its list).
     private func show(_ asked: AppTab, asTap: Bool) {
+        // Trestly's site only where its terms let it operate, links included, as Kaspa Hub's own list (audit 2026-12-19)
+        if asked == .trestly, !ExchangeAvailability.allows(.trestlySite) { return }
         var tab = asked
         if WalletOnly.isOn {
             guard let there = asked.onWalletOnly else {
@@ -430,6 +432,7 @@ struct MainTabView: View {
     /// Not as a tap on Kaspa Hub: from inside the Hub (KaPlay's Share to KaPost) that read as "Hub
     /// tapped again" and closed the section just opened.
     private func openHubSection(_ tab: AppTab) {
+        if tab == .trestly, !ExchangeAvailability.allows(.trestlySite) { return }
         // a Hub pick is a move of the person's own: a link waiting a moment (the Explorer's) gives way (audit 2026-12-08-5
         // L16)
         RouteTick.count &+= 1

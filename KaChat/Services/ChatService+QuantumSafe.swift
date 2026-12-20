@@ -54,3 +54,78 @@ extension ChatService {
         Task { _ = await QuantumSafeKeyDirectory.shared.lookup(peer) }
     }
 }
+
+/// Setups this phone sent, followed until their transaction is on chain (audit 2026-12-19): a node took one, but it never
+/// landed (two phones with the same words spent the coin, or it was evicted). Its chat key would then seal everything after
+/// it with a key nobody else can ever have, so it goes, and the next text starts a new setup. Saved per account, so a
+/// restart keeps following.
+@MainActor
+enum QuantumSafeSetupWatch {
+    struct Sent: Codable, Equatable {
+        let convId: String
+        let txId: String
+        let at: Date
+        var misses: Int = 0
+        /// The coins it spent ("txid:index"): still unspent on a node, it can't have landed. Nil from before this was kept.
+        var inputs: [String]? = nil
+    }
+
+    private static func key(_ account: String) -> String { "kachat_pq_setups_sent_\(account.lowercased())" }
+    private static var checking = false
+
+    private static func load(_ account: String) -> [Sent] {
+        UserDefaults.standard.data(forKey: key(account)).flatMap { try? JSONDecoder().decode([Sent].self, from: $0) } ?? []
+    }
+
+    private static func save(_ list: [Sent], _ account: String) {
+        if list.isEmpty { UserDefaults.standard.removeObject(forKey: key(account)); return }
+        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key(account)) }
+    }
+
+    /// A setup went out with `txId`: looked at again in ten minutes, and on every sync after.
+    static func sent(convId: Data, txId: String, inputs: [String], account: String) {
+        var list = load(account).filter { $0.txId != txId.lowercased() }
+        list.append(Sent(convId: convId.hexString, txId: txId.lowercased(), at: Date(), inputs: inputs.map { $0.lowercased() }))
+        save(Array(list.suffix(200)), account)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000_000)
+            await check(account: account)
+        }
+    }
+
+    /// Each setup still followed: on chain, done; held by a node, still waiting. Only proof that it didn't land is a miss: the
+    /// REST API answering that it isn't there AND a node (never the REST API) still listing a coin it spent as unspent, which a
+    /// landed transaction can't leave (audit 2026-12-19: absence alone, a REST API behind, would have cost a good key). Three
+    /// misses, at least half an hour after it went, and its key goes. Anything that can't be read says nothing.
+    static func check(account: String) async {
+        guard !checking, ChatService.shared.isActiveWallet(account) else { return }
+        let list = load(account)
+        guard !list.isEmpty else { return }
+        checking = true
+        defer { checking = false }
+        var kept: [Sent] = []
+        for var item in list {
+            guard Date().timeIntervalSince(item.at) >= 600 else { kept.append(item); continue }
+            // on chain: done. Unaskable (the REST API down): nothing learned, and never a miss
+            guard let onChain = await ChatService.shared.restHasAcceptedTransaction(txId: item.txId) else { kept.append(item); continue }
+            if onChain { continue }
+            guard NodePoolService.shared.isConnected, let inputs = item.inputs, !inputs.isEmpty else { kept.append(item); continue }
+            if await NodePoolService.shared.getMempoolEntry(txId: item.txId) != nil { kept.append(item); continue }
+            guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([account]), !read.fromRest else {
+                kept.append(item); continue
+            }
+            let unspent = Set(read.utxos.map { "\($0.outpoint.transactionId.lowercased()):\($0.outpoint.index)" })
+            guard inputs.contains(where: unspent.contains) else { kept.append(item); continue }
+            item.misses += 1
+            if item.misses >= 3, Date().timeIntervalSince(item.at) >= 1_800, let convId = Data(hexString: item.convId) {
+                guard ChatService.shared.isActiveWallet(account) else { return }
+                QuantumSafeChatKeyStore.shared.remove(convId: convId)
+                AppLog.log("%@", "[QuantumSafe] a setup never landed (\(item.txId.prefix(12))…): its chat key goes, the next text starts again")
+                continue
+            }
+            kept.append(item)
+        }
+        guard ChatService.shared.isActiveWallet(account) else { return }
+        save(kept, account)
+    }
+}

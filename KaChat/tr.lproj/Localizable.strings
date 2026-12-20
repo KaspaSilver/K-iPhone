@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "%@ kuantuma dayanıklı anahtarları alabiliyor mu kontrol edilemedi. Tekrar dene.";
 "This group is quantum-safe, and this phone can't seal its keys." = "Bu grup kuantuma dayanıklı ve bu telefon anahtarlarını mühürleyemiyor.";
 "Becomes quantum-safe by itself once every member has updated K." = "Her üye K'yı güncellediğinde kendiliğinden kuantuma dayanıklı olur.";
+"K couldn't check this link just now. Try again in a moment." = "K bu bağlantıyı şu anda kontrol edemedi. Birazdan tekrar dene.";
+"Show in Notifications" = "Bildirimlerde Göster";
+"Name and Message" = "Ad ve Mesaj";
+"Name Only" = "Yalnızca Ad";
+"Nothing" = "Hiçbir Şey";
+"New message" = "Yeni mesaj";
+"New notification" = "Yeni bildirim";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Bir bildirimin gösterdiği şey kilit ekranında görünebilir ve telefonunun bildirim geçmişinde kalır. \"Yalnızca Ad\" kimden geldiğini, \"Hiçbir Şey\" ise yalnızca K'de yeni bir şey olduğunu gösterir.";

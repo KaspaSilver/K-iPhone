@@ -1089,7 +1089,7 @@ final class PushNotificationManager: ObservableObject {
     /// This account's gift request pot, once it has held Kaspa (`gift_request_pots`): a `gift_request` push for each
     /// request while K is closed (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
     private func collectGiftRequestPots() -> [String] {
-        WalletOnly.isOn ? [] : GiftRequestManager.registeredPot().map { [$0] } ?? []
+        WalletOnly.isOn ? [] : GiftRequestManager.registeredPots()
     }
 
     /// The vault addresses a withdrawal would be spent from (`vault_addresses`).

@@ -786,6 +786,15 @@ multiplies what spam can burn (at most 250,000 sompi per coin every ten minutes,
 owner stops spam by taking the pot out, which closes the link. Older clients merge the pot into one coin; either is
 valid, and a client remakes the coins only when one is unusable or the count is off by two.
 
+**Version 2, quantum-safe (owner, 2026-12-19).** `contracts/gift_request_pot_v2.sil` is version 1 with MAX_FEE 500,000
+sompi (its script pushes `20a107` where version 1 pushes `90d003`; the tags are the same), with the same owner key, so a
+link has two pots. Its notes are the same JSON, signed the same way (over version 2's pot address), but the payload is
+`kchat:1:giftask:` followed by a quantum-safe box (`FF 4B 51 04`, QUANTUM_SAFE_CHATS.md section 9) to the owner's published
+key record, at most 1,900 bytes in all. Someone asking uses version 2 when the owner has a key record, else version 1 (an
+owner without one can't open a box). The owner's client turns its link to version 2 once its own key record is readable on
+chain, reads both pots' histories, moves version 1's Kaspa to version 2 with `takeOut`, and keeps version 2 as up to 5 coins.
+Clients that don't know version 2 keep asking version 1, which is then empty: they say the link isn't taking requests.
+
 **The request.** An `ask` transaction whose payload is `kchat:1:giftask:` followed by the raw bytes of a KasiaCipher
 message (nonce, ephemeral key, ciphertext) sealed to the owner's chatting key, sent with the asker's chatting key as
 `senderPrivateKey` so their words read it back. The plaintext is JSON: `a` the asker's chatting address (where a gift

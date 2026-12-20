@@ -1265,6 +1265,13 @@ struct TrestlyWebView: UIViewRepresentable {
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let url = navigationAction.request.url
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+            // Trestly's card purchase only where K offers card buying (nowhere since 3.1.5(iii), audit 2026-12-19): the
+            // site linking to it doesn't bring it into K
+            if mainFrame, isTrestly(url), let path = url?.path.lowercased(), path == "/buy" || path.hasPrefix("/buy/") || path.hasPrefix("/buy-api"),
+               !MainActor.assumeIsolated({ ExchangeAvailability.allows(.cardBuy) }) {
+                decisionHandler(.cancel)
+                return
+            }
             if !mainFrame || isTrestly(url) || url?.scheme == "about" {
                 decisionHandler(.allow)
                 return

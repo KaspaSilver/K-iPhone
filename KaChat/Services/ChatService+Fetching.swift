@@ -630,6 +630,18 @@ extension ChatService {
     private static var quantumNotSpentCheckedAt: [String: Date] = [:]
 
     /// One transaction from the Kaspa REST API by id; nil when it can't be read.
+    /// Whether the Kaspa REST API has a transaction: true accepted, false when it answered that it doesn't (404, or held
+    /// unaccepted), nil when it couldn't be asked. Only an answer counts as "not there".
+    func restHasAcceptedTransaction(txId: String) async -> Bool? {
+        guard let url = kaspaRestURL(path: "/transactions/\(txId)", queryItems: []),
+              let (data, response) = try? await URLSession.shared.data(for: Self.timedRequest(url)),
+              let http = response as? HTTPURLResponse else { return nil }
+        if http.statusCode == 404 { return false }
+        guard (200...299).contains(http.statusCode),
+              let tx = try? JSONDecoder().decode(KaspaFullTransactionResponse.self, from: data) else { return nil }
+        return tx.isAccepted != false
+    }
+
     func fetchFullTransaction(txId: String, resolvePrevious: Bool = true) async -> KaspaFullTransactionResponse? {
         let query = resolvePrevious ? [URLQueryItem(name: "resolve_previous_outpoints", value: "light")] : []
         guard let url = kaspaRestURL(path: "/transactions/\(txId)", queryItems: query),

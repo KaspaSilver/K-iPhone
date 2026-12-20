@@ -80,8 +80,7 @@ enum CovenantReader {
             }
             if let move = WaitingPeriod.move(redeem: redeem, tag: tag, payloadHex: payloadHex) { return move }
             if let move = Inheritance.move(redeem: redeem, tag: tag) { return move }
-            if redeem.count == GiftRequestPot.head.count + 32 + GiftRequestPot.tail.count, redeem.starts(with: GiftRequestPot.head),
-               redeem.suffix(GiftRequestPot.tail.count) == GiftRequestPot.tail {
+            if GiftRequestPot.version(ofRedeem: redeem) != nil {
                 if tag == GiftRequestPot.Entry.ask.tag { return .giftRequest }
                 if tag == GiftRequestPot.Entry.takeOut.tag { return .giftRequestTakenOut }
             }

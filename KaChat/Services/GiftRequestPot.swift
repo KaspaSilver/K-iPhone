@@ -15,10 +15,19 @@ struct GiftRequestPot: Equatable {
     /// The owner's chatting key (x-only): the pot's address comes from their chatting address alone, so the link needs
     /// nothing more.
     let owner: Data
+    /// 1: contracts/gift_request_pot.sil, notes sealed today's way. 2 (owner, 2026-12-19): contracts/gift_request_pot_v2.sil,
+    /// the same with room for a note sealed to the owner's quantum-safe key (a box). One link, two pots: someone asking
+    /// uses version 2 when the owner has published a quantum-safe key, and the owner's K reads both and moves version 1's
+    /// Kaspa over (`GiftRequestManager`).
+    let version: Int
 
-    /// What one request may cost the pot at most, how often each coin can be asked with (DAA score, ten a second), and
-    /// the least a request leaves on a coin: all as the contract has them.
-    static let maxFee: UInt64 = 250_000
+    /// What one request may cost the pot at most (as its version's contract has it), how often each coin can be asked
+    /// with (DAA score, ten a second), and the least a request leaves on a coin.
+    var maxFee: UInt64 { version == 2 ? Self.maxFeeV2 : Self.maxFeeV1 }
+    static let maxFeeV1: UInt64 = 250_000
+    static let maxFeeV2: UInt64 = 500_000
+    /// The larger of the two: what a coin needs to take a request in either pot.
+    static let maxFee: UInt64 = maxFeeV2
     static let gap: UInt64 = 6_000
     static let least: UInt64 = 10_000_000
 
@@ -40,35 +49,62 @@ struct GiftRequestPot: Equatable {
         0x8e, 0x53, 0xbe, 0xf6, 0x87, 0x63, 0x75, 0x76, 0x82, 0x01, 0x41, 0x9d, 0x75, 0x76, 0x20,
     ])
     static let tail = Data([0xac, 0x69, 0x75, 0x51, 0x67, 0x6a, 0x68, 0x68])
+    /// Version 2's script is version 1's with MAX_FEE pushed as 500,000 instead of 250,000 (checked against silverc by
+    /// `GiftRequestSelfTest`).
+    static let headV2: Data = {
+        let old = Data([0x03, 0x90, 0xd0, 0x03]), new = Data([0x03, 0x20, 0xa1, 0x07])
+        guard let at = head.range(of: old) else { return head }
+        var made = head
+        made.replaceSubrange(at, with: new)
+        return made
+    }()
 
-    init?(owner: Data) {
-        guard owner.count == 32 else { return nil }
+    /// The version of a pot's script, or nil when it isn't one.
+    static func version(ofRedeem redeem: Data) -> Int? {
+        guard redeem.count == head.count + 32 + tail.count, redeem.suffix(tail.count) == tail else { return nil }
+        if redeem.starts(with: head) { return 1 }
+        if redeem.starts(with: headV2) { return 2 }
+        return nil
+    }
+
+    init?(owner: Data, version: Int = 1) {
+        guard owner.count == 32, version == 1 || version == 2 else { return nil }
         self.owner = owner
+        self.version = version
     }
 
     /// The pot of whoever's chatting address this is.
-    init?(ownerAddress: String) {
+    init?(ownerAddress: String, version: Int = 1) {
         guard let parsed = KaspaAddress(address: ownerAddress.lowercased()), parsed.type == .pubKey else { return nil }
-        self.init(owner: parsed.payload)
+        self.init(owner: parsed.payload, version: version)
     }
 
+    /// The same owner's pot of the other version.
+    var other: GiftRequestPot { GiftRequestPot(owner: owner, version: version == 2 ? 1 : 2)! }
+
+    /// What a link's phone records are kept by (asked before, its mark): version 1's address, whichever pot is asked, so
+    /// the same phone asking both shows as Asked Before.
+    var linkKey: String? { version == 1 ? address : other.address }
+
     var ownerAddress: String { KaspaAddress(hrp: KachatNamesService.addressPrefix, type: .pubKey, payload: owner).address }
-    var redeem: Data { Self.head + owner + Self.tail }
+    var redeem: Data { (version == 2 ? Self.headV2 : Self.head) + owner + Self.tail }
     var lockingScript: Data { KachatNames.Codec.p2shScript(redeem) }
     var address: String? { KachatNamesService.p2shAddress(script: lockingScript) }
 
     /// A coin a request can use: ordinary, and able to pay one.
-    static func takesRequests(_ coin: UTXO) -> Bool { coin.isPlainSpendable && coin.amount >= least + maxFee }
+    /// Each pot by its own contract's cap: version 1's as K Android and K Desktop judge it too.
+    func takesRequests(_ coin: UTXO) -> Bool { coin.isPlainSpendable && coin.amount >= Self.least + maxFee }
 
     /// A request: the coin back to the pot, less the network fee, with the sealed note. No key has a part in it.
     func ask(coin: UTXO, payload: Data) throws -> KaspaRpcTransaction {
         let script = lockingScript
+        let cap = maxFee
         return try KasiaTransactionBuilder.buildContractSpend(
             coins: [coin], redeem: redeem, lockingScript: script, arguments: Data(), tag: Entry.ask.tag, sigOps: 0,
             // the contract asks the coin to be GAP old
             lockTime: 0, sequence: Self.gap, payload: payload, privateKey: nil
         ) { fee in
-            fee <= Self.maxFee && coin.amount >= fee + Self.least ? [(value: coin.amount - fee, script: script)] : nil
+            fee <= cap && coin.amount >= fee + Self.least ? [(value: coin.amount - fee, script: script)] : nil
         }
     }
 
@@ -122,8 +158,9 @@ struct GiftRequestPot: Equatable {
     }
 }
 
-/// What someone new tells the owner, sealed to the owner's chatting key and readable by the sender's words too, and
-/// signed by the asker's chatting key, so a request can't claim someone else's address (audit 2026-12-05-2 M3).
+/// What someone new tells the owner, signed by the asker's chatting key, so a request can't claim someone else's address
+/// (audit 2026-12-05-2 M3). To a version 2 pot it's sealed to the owner's published quantum-safe key (a box: only the
+/// owner's words open it, and a quantum computer can't); to version 1, to the owner's chatting key as before.
 struct GiftRequestNote: Codable, Equatable {
     /// Their Chatting Address, where a gift goes.
     let a: String
@@ -138,6 +175,9 @@ struct GiftRequestNote: Codable, Equatable {
     /// So that a request always costs the pot less than the contract's MAX_FEE (audit 2026-12-05-2 L5).
     static let messageBytes = 300
     static let maxPayloadBytes = 700
+    /// A box is about 1,160 bytes more: version 2's request then costs about 0.0045 KAS at most, under its 0.005.
+    static let maxPayloadBytesV2 = 1_900
+    static func maxPayloadBytes(version: Int) -> Int { version == 2 ? maxPayloadBytesV2 : maxPayloadBytes }
     static let prefix = Data("kchat:1:giftask:".utf8)
 
     enum Failure: LocalizedError {
@@ -163,22 +203,42 @@ struct GiftRequestNote: Codable, Equatable {
         return note
     }
 
-    func sealed(to owner: Data, senderKey: Data) throws -> Data {
+    /// Sealed for `pot`: to `ownerKey` (the owner's published quantum-safe key) for version 2, which needs it, else to the
+    /// owner's chatting key.
+    func sealed(for pot: GiftRequestPot, ownerKey: QuantumSafeKeyRecord?, senderKey: Data) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         let json = try encoder.encode(self)
-        let payload = Self.prefix + (try KasiaCipher.encrypt(data: json, recipientPublicKey: owner, senderPrivateKey: senderKey)).toBytes()
-        guard payload.count <= Self.maxPayloadBytes else { throw Failure.tooLong }
+        let sealed: Data
+        if pot.version == 2 {
+            guard let ownerKey else { throw GiftRequestAsker.Failure.unchecked }
+            let (ciphertext, ssX) = try QuantumSafeKEM.encapsulate(to: ownerKey.kemPublicKey)
+            sealed = try QuantumSafeCipher.sealBox(json, kid: ownerKey.kid, ciphertext: ciphertext, ssX: ssX,
+                                                    recipient: pot.ownerAddress.lowercased())
+        } else {
+            sealed = try KasiaCipher.encrypt(data: json, recipientPublicKey: pot.owner, senderPrivateKey: senderKey).toBytes()
+        }
+        let payload = Self.prefix + sealed
+        guard payload.count <= Self.maxPayloadBytes(version: pot.version) else { throw Failure.tooLong }
         return payload
     }
 
-    /// The note in a request's payload to `pot`, opened with the owner's key: nil for anything else, a note on another
-    /// network, or one its address didn't sign.
-    static func open(payloadHex: String, privateKey: Data, pot: String) -> GiftRequestNote? {
-        guard payloadHex.count <= maxPayloadBytes * 4, let payload = Data(hexString: payloadHex), payload.starts(with: prefix),
-              let sealed = KasiaCipher.EncryptedMessage(fromBytes: payload.dropFirst(prefix.count)),
-              let text = try? KasiaCipher.decrypt(sealed, privateKey: privateKey),
-              let note = try? JSONDecoder().decode(GiftRequestNote.self, from: Data(text.utf8)),
+    /// The note in a request's payload to `pot`, opened with the owner's key: a box with the owner's quantum-safe keys
+    /// (`quantumSafe`), anything else today's way. Nil for anything else, a note on another network, or one its address
+    /// didn't sign.
+    static func open(payloadHex: String, privateKey: Data, pot: String, quantumSafe: QuantumSafeReader.Context? = nil) -> GiftRequestNote? {
+        guard payloadHex.count <= maxPayloadBytesV2 * 4, let payload = Data(hexString: payloadHex), payload.starts(with: prefix) else { return nil }
+        let sealed = Data(payload.dropFirst(prefix.count))
+        var opened: Data?
+        if QuantumSafeCipher.kind(of: sealed) == QuantumSafeCipher.Kind.box.rawValue,
+           case .opened(let plain) = QuantumSafeReader.open(sealed, context: quantumSafe) {
+            opened = plain
+        } else if let message = KasiaCipher.EncryptedMessage(fromBytes: sealed),
+                  let text = try? KasiaCipher.decrypt(message, privateKey: privateKey) {
+            opened = Data(text.utf8)
+        }
+        guard let opened,
+              let note = try? JSONDecoder().decode(GiftRequestNote.self, from: opened),
               let address = KaspaAddress.onActiveNetwork(note.a)?.lowercased(),
               let parsed = KaspaAddress(address: address), parsed.type == .pubKey,
               let signature = Data(hexString: note.s),
@@ -247,7 +307,7 @@ enum GiftRequestAsker {
     enum Status: Equatable { case checking, open, closed, unknown }
 
     enum Failure: LocalizedError {
-        case closed, busy, signedOut, ownLink, alreadyAsked, phoneRecords, anotherWaiting
+        case closed, busy, signedOut, ownLink, alreadyAsked, phoneRecords, anotherWaiting, unchecked
 
         var errorDescription: String? {
             switch self {
@@ -258,6 +318,7 @@ enum GiftRequestAsker {
             case .alreadyAsked: return AppLocalization.string("You've already asked for a gift with this link.")
             case .phoneRecords: return AppLocalization.string("K couldn't read this phone's records. Unlock your phone and try again.")
             case .anotherWaiting: return AppLocalization.string("Your other gift request is still waiting for its turn. Try again once it's sent.")
+            case .unchecked: return AppLocalization.string("K couldn't check this link just now. Try again in a moment.")
             }
         }
     }
@@ -273,6 +334,9 @@ enum GiftRequestAsker {
         var sentTxId: String? = nil
         /// Every transaction tried for it, so a later try doesn't hide an earlier one that landed (audit 2026-12-07-2 L12).
         var triedTxIds: [String]? = nil
+        /// The pot it was asked of (nil: version 1, from before there were two): a resume keeps to it, so one request
+        /// never goes to both.
+        var potVersion: Int? = nil
 
         var allTried: [String] { Array(Set((triedTxIds ?? []) + [sentTxId].compactMap { $0 }).map { $0.lowercased() }) }
     }
@@ -322,13 +386,48 @@ enum GiftRequestAsker {
         }
     }
 
+    /// The pot each link was found to use this run (`pot(for:)`): what `prepare` seals for.
+    private static var chosen: [String: GiftRequestPot] = [:]
+
+    /// Which of a link's two pots to ask (owner, 2026-12-19): version 2, the note sealed to the owner's quantum-safe key, once
+    /// they have published one; version 1 when a read says they haven't (they can't open a box). Nil when that couldn't be
+    /// read: nothing goes the old way by mistake. A request already started keeps to its pot.
+    static func pot(for link: GiftAskLink, keeping version: Int? = nil) async -> GiftRequestPot? {
+        let owner = link.address.lowercased()
+        let found: GiftRequestPot?
+        if let version, version == 1 || !QuantumSafe.sends {
+            found = GiftRequestPot(ownerAddress: owner, version: version)
+        } else if !QuantumSafe.sends {
+            found = GiftRequestPot(ownerAddress: owner)
+        } else {
+            switch await QuantumSafeKeyDirectory.shared.lookup(owner) {
+            case .key: found = GiftRequestPot(ownerAddress: owner, version: 2)
+            case .none: found = version == 2 ? nil : GiftRequestPot(ownerAddress: owner)
+            case .unknown: found = nil
+            }
+        }
+        if let found { chosen[owner] = found }
+        return found
+    }
+
     /// Whether the pot behind a link can pay for a request, and when its next turn is if not now.
     static func status(of link: GiftAskLink) async -> (status: Status, readyAt: Date?) {
         // only the REST API answered, empty or not: it can't say which coins can take a request, so nothing is known yet
         // (audit 2026-12-08 M12, 2026-12-08-3 L16, 2026-12-08-4 L13)
-        guard let pot = GiftRequestPot(ownerAddress: link.address), let address = pot.address,
-              let coins = try? await ChatService.shared.nodeAnsweredUtxos([address]) else { return (.unknown, nil) }
-        let usable = coins.filter(GiftRequestPot.takesRequests)
+        let keeping = pending.flatMap { $0.owner == link.address ? ($0.potVersion ?? 1) : nil }
+        guard var pot = await pot(for: link, keeping: keeping), var address = pot.address,
+              var coins = try? await ChatService.shared.nodeAnsweredUtxos([address]) else { return (.unknown, nil) }
+        // version 1 closed while no key was known: the owner may have published one since (a "no key" is kept a day), and
+        // moved the pot to version 2 (audit 2026-12-19)
+        if pot.version == 1, keeping == nil, QuantumSafe.sends, !coins.contains(where: pot.takesRequests),
+           case .key = await QuantumSafeKeyDirectory.shared.lookup(link.address, refresh: true),
+           let fresh = GiftRequestPot(ownerAddress: link.address, version: 2), let freshAddress = fresh.address,
+           let freshCoins = try? await ChatService.shared.nodeAnsweredUtxos([freshAddress]) {
+            chosen[link.address.lowercased()] = fresh
+            (pot, address, coins) = (fresh, freshAddress, freshCoins)
+        }
+        _ = address
+        let usable = coins.filter(pot.takesRequests)
         guard !usable.isEmpty else { return (.closed, nil) }
         guard let daa = await NodePoolService.shared.currentVirtualDaaScore() else { return (.open, nil) }
         return (.open, readyAt(usable, daa: daa))
@@ -355,13 +454,15 @@ enum GiftRequestAsker {
     }
 
     /// Everything that can be told before anything waits: whose link, which account, asked before, the note sealed.
+    /// The pot is the one `pot(for:)` found this run (the screen's check, or a resume): not read yet, it says so.
     static func prepare(_ link: GiftAskLink, message: String) throws -> Prepared {
-        guard let pot = GiftRequestPot(ownerAddress: link.address), let potAddress = pot.address else { throw Failure.closed }
+        guard let pot = chosen[link.address.lowercased()] else { throw Failure.unchecked }
+        guard let potAddress = pot.address, let linkKey = pot.linkKey else { throw Failure.closed }
         guard let me = WalletManager.shared.currentWallet?.publicAddress.lowercased(), let key = WalletManager.shared.getPrivateKey() else {
             throw Failure.signedOut
         }
         guard me != pot.ownerAddress.lowercased() else { throw Failure.ownLink }
-        guard !GiftRequestPhone.hasAsked(potAddress) else { throw Failure.alreadyAsked }
+        guard !GiftRequestPhone.hasAsked(linkKey) else { throw Failure.alreadyAsked }
         // one at a time: a second one while another waits was dropped, or took its place (audit 2026-12-06 M3)
         if running { throw Failure.anotherWaiting }
         if let waiting = pending(for: me), waiting.owner != link.address, Date().timeIntervalSince(waiting.since) < 86_400 {
@@ -373,9 +474,11 @@ enum GiftRequestAsker {
            Date().timeIntervalSince(waiting.since) < 86_400 {
             throw Failure.anotherWaiting
         }
-        guard let mark = GiftRequestPhone.mark(for: potAddress) else { throw Failure.phoneRecords }
+        guard let mark = GiftRequestPhone.mark(for: linkKey) else { throw Failure.phoneRecords }
         let note = try GiftRequestNote.make(pot: potAddress, address: me, message: message, mark: mark, key: key)
-        let payload = try note.sealed(to: pot.owner, senderKey: key)
+        let ownerKey = pot.version == 2 ? QuantumSafeKeyDirectory.shared.pinned(link.address) : nil
+        if pot.version == 2, ownerKey == nil { throw Failure.unchecked }
+        let payload = try note.sealed(for: pot, ownerKey: ownerKey, senderKey: key)
         return Prepared(link: link, message: message, pot: pot, potAddress: potAddress, account: me, payload: payload)
     }
 
@@ -408,10 +511,10 @@ enum GiftRequestAsker {
         let since = earlier?.since ?? Date()
         var tried = earlier?.allTried ?? []
         setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since,
-                           sentTxId: earlier?.sentTxId, triedTxIds: tried), for: me)
+                           sentTxId: earlier?.sentTxId, triedTxIds: tried, potVersion: pot.version), for: me)
         // what a request that went out does, once
         func finish(_ id: String) -> String {
-            GiftRequestPhone.noteAsked(potAddress)
+            GiftRequestPhone.noteAsked(pot.linkKey ?? potAddress)
             setPending(nil, for: me)
             addOwnersChat(request.link.address, account: me)
             let row = GiftRequestChat.askId(account: me, owner: request.link.address, message: request.message)
@@ -476,7 +579,7 @@ enum GiftRequestAsker {
                 try await Task.sleep(nanoseconds: 3_000_000_000)
                 continue
             }
-            let coins = read.filter(GiftRequestPot.takesRequests)
+            let coins = read.filter(pot.takesRequests)
             guard !coins.isEmpty else {
                 // closed only when a node says so twice: an empty REST answer or one lagging node never ends the request
                 // (audit 2026-12-08-2 L22)
@@ -516,7 +619,7 @@ enum GiftRequestAsker {
             // saved before it goes: a resume after K closed looks for this on the pot before asking again
             if !tried.contains(id.lowercased()) { tried.append(id.lowercased()) }
             setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since, sentTxId: id,
-                               triedTxIds: tried), for: me)
+                               triedTxIds: tried, potVersion: pot.version), for: me)
             do {
                 // never into a node's orphan pool (audit 2026-12-10-2 L7)
                 _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
@@ -607,7 +710,8 @@ enum GiftRequestAsker {
             // one sent before K closed may have gone: the pot says so first, never failed and asked again (audit
             // 2026-12-08-3 L18)
             let tried = saved.allTried
-            guard !tried.isEmpty, let potAddress = GiftRequestPot(ownerAddress: saved.owner)?.address else {
+            let savedPot = GiftRequestPot(ownerAddress: saved.owner, version: saved.potVersion ?? 1)
+            guard !tried.isEmpty, let potAddress = savedPot?.address else {
                 setPending(nil, for: me)
                 GiftRequestChat.markFailed(row, why: AppLocalization.string("This request couldn't go out. Ask again from the link."), account: me)
                 return
@@ -631,7 +735,7 @@ enum GiftRequestAsker {
                 switch went {
                 case .went(let id):
                     GiftRequestCountdown.shared.settled(row)
-                    GiftRequestPhone.noteAsked(potAddress)
+                    GiftRequestPhone.noteAsked(savedPot?.linkKey ?? potAddress)
                     setPending(nil, for: me)
                     addOwnersChat(saved.owner, account: me)
                     GiftRequestChat.clearFailure(row, account: me)
@@ -648,16 +752,22 @@ enum GiftRequestAsker {
             }
             return
         }
-        do {
-            // counted down on its message in the owner's chat, as when it was asked (owner, 2026-12-06)
-            let request = try prepare(GiftAskLink(address: saved.owner), message: saved.message)
-            GiftRequestCountdown.shared.start(request)
-        } catch {
-            // signed out, another going, or the phone's records locked: it waits for the next time; anything else
-            // (asked already, its own link, a message that can't go) has nothing left to send
-            if let failure = error as? Failure, [.signedOut, .anotherWaiting, .phoneRecords].contains(failure) { return }
-            setPending(nil, for: me)
-            GiftRequestChat.markFailed(row, why: UserFacingError.message(for: error), account: me)
+        Task { @MainActor in
+            // the pot it was asked of (a request from before two pots is version 1's); not readable now, the next time
+            let link = GiftAskLink(address: saved.owner)
+            guard await pot(for: link, keeping: saved.potVersion ?? 1) != nil, !running,
+                  WalletManager.shared.currentWallet?.publicAddress.lowercased() == me else { return }
+            do {
+                // counted down on its message in the owner's chat, as when it was asked (owner, 2026-12-06)
+                let request = try prepare(link, message: saved.message)
+                GiftRequestCountdown.shared.start(request)
+            } catch {
+                // signed out, another going, the phone's records locked or the owner's key not read: it waits for the next
+                // time; anything else (asked already, its own link, a message that can't go) has nothing left to send
+                if let failure = error as? Failure, [.signedOut, .anotherWaiting, .phoneRecords, .unchecked].contains(failure) { return }
+                setPending(nil, for: me)
+                GiftRequestChat.markFailed(row, why: UserFacingError.message(for: error), account: me)
+            }
         }
     }
 }
@@ -738,13 +848,40 @@ final class GiftRequestManager: ObservableObject {
     /// The pot, once it has held Kaspa: what the push registration sends.
     static func potKey(_ wallet: String) -> String { "kachat_gift_request_pot_\(wallet.lowercased())" }
 
-    /// This account's pot for the push service, if it was ever used.
-    static func registeredPot() -> String? {
-        guard let wallet = WalletManager.shared.currentWallet?.publicAddress else { return nil }
-        return UserDefaults.standard.string(forKey: potKey(wallet))
+    /// This account's pots for the push service, once one was ever used: both versions, since requests can still come to
+    /// version 1 from K before 5.6, K Android and K Desktop.
+    static func registeredPots() -> [String] {
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress,
+              UserDefaults.standard.string(forKey: potKey(wallet)) != nil else { return [] }
+        return [1, 2].compactMap { GiftRequestPot(ownerAddress: wallet, version: $0)?.address }
     }
 
-    var pot: GiftRequestPot? { WalletManager.shared.currentWallet.flatMap { GiftRequestPot(ownerAddress: $0.publicAddress) } }
+    /// Accounts whose own quantum-safe key a read found on chain: only then does their link turn to version 2 and the old
+    /// pot's Kaspa move over, so nobody asking meets an empty pot while the record is still on its way to the indexer.
+    private var quantumSafeConfirmed = Set<String>()
+    private var quantumSafeConfirmTried: [String: Date] = [:]
+
+    /// The pot this account's link takes requests in now: version 2 once its quantum-safe key is on chain, else version 1.
+    var pot: GiftRequestPot? {
+        guard let owner = WalletManager.shared.currentWallet?.publicAddress else { return nil }
+        let version = QuantumSafe.sends && quantumSafeConfirmed.contains(owner.lowercased()) ? 2 : 1
+        return GiftRequestPot(ownerAddress: owner, version: version)
+    }
+
+    /// Whether this account's own key record is on chain, read once a run after it was published.
+    private func confirmQuantumSafe(_ owner: String) async {
+        let account = owner.lowercased()
+        guard QuantumSafe.sends, !quantumSafeConfirmed.contains(account), ChatService.isQuantumSafeKeyPublished(account),
+              let keys = QuantumSafeAccount.keys(), keys.account == account else { return }
+        // read fresh (the publish's own read left a day's "no key" behind), at most every five minutes until it's there
+        if let tried = quantumSafeConfirmTried[account], Date().timeIntervalSince(tried) < 300 { return }
+        quantumSafeConfirmTried[account] = Date()
+        guard case .key(let record) = await QuantumSafeKeyDirectory.shared.lookup(account, refresh: true) else { return }
+        // the key these words make, never someone's forgery
+        if (try? QuantumSafeKEM.publicKey(seed: keys.kemSeed(kid: record.kid))) == record.kemPublicKey {
+            quantumSafeConfirmed.insert(account)
+        }
+    }
     var link: GiftAskLink? { WalletManager.shared.currentWallet.map { GiftAskLink(address: $0.publicAddress) } }
     var waiting: [Request] { requests.filter(\.isWaiting) }
 
@@ -875,7 +1012,7 @@ final class GiftRequestManager: ObservableObject {
         guard UIApplication.shared.applicationState == .active,
               let me = WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return }
         let firstTime = checkedOnce.insert(me).inserted
-        guard firstTime || Self.registeredPot() != nil else { return }
+        guard firstTime || !Self.registeredPots().isEmpty else { return }
         let gap: TimeInterval = (potSompi == 0 && account == me) ? 1_800 : 110
         if !firstTime, let lastBackgroundCheck, Date().timeIntervalSince(lastBackgroundCheck) < gap { return }
         lastBackgroundCheck = Date()
@@ -989,7 +1126,9 @@ final class GiftRequestManager: ObservableObject {
     /// so the 10-minute rule for people's histories holds (audit 2026-12-08-3 L20).
     func refresh(force: Bool = false, scansGifts: Bool = true) async {
         load()
-        guard let owner = account, let pot, let address = pot.address else { return }
+        guard let owner = account else { return }
+        await confirmQuantumSafe(owner)
+        guard owner == account, let pot, let address = pot.address, let otherAddress = pot.other.address else { return }
         // a forced read (a push tapped) waits for one already running, then reads, never dropped: the asker's chat it opens
         // needs what's new (audit 2026-12-08-5 L23)
         if refreshingFor == owner {
@@ -1003,15 +1142,23 @@ final class GiftRequestManager: ObservableObject {
             if refreshingFor == owner { refreshingFor = nil }
         }
         // the REST API alone is no read of the pot: nothing it says is stored (audit 2026-12-08-4 L7)
-        if let sourced = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]), !sourced.fromRest, owner == account {
-            let coins = sourced.utxos
+        // both pots: the one the link uses now and the other (version 1's Kaspa moves to version 2, `moveOver`)
+        if let sourced = try? await NodePoolService.shared.getUtxosByAddressesSourced([address, otherAddress]), !sourced.fromRest, owner == account {
+            let coins = sourced.utxos.filter { $0.scriptPublicKey == pot.lockingScript }
+            let otherCoins = sourced.utxos.filter { $0.scriptPublicKey == pot.other.lockingScript }
             let ordinary = coins.filter { $0.covenantId == nil }
-            potSompi = ordinary.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            let otherOrdinary = otherCoins.filter { $0.covenantId == nil }
+            potSompi = (ordinary + otherOrdinary).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             // the REST API alone can't say: the last answer stands (M12)
-            if coins.isEmpty || !coins.allSatisfy(\.fromRest) { isTaking = coins.contains(where: GiftRequestPot.takesRequests) }
+            if coins.isEmpty || !coins.allSatisfy(\.fromRest) { isTaking = coins.contains(where: pot.takesRequests) }
             if (potSompi ?? 0) > 0, UserDefaults.standard.string(forKey: Self.potKey(owner)) != address {
                 UserDefaults.standard.set(address, forKey: Self.potKey(owner))
                 Task { await PushNotificationManager.shared.updateWatchedAddresses() }
+            }
+            // the old pot's Kaspa, once the link is version 2's (owner, 2026-12-19): moved over whole, with the owner's key
+            let otherWorth = otherOrdinary.filter { $0.amount >= 1_000_000 }
+            if pot.version == 2, !otherWorth.isEmpty {
+                await moveOver(otherWorth, from: pot.other, to: address, owner: owner)
             }
             // Kept as up to five coins (`GiftRequestPot.mostCoins`): each takes a request every ten minutes and can lose
             // MAX_FEE to spam each time, so five cap spam at about 1.8 KAS a day (owner, 2026-12-06; one coin before,
@@ -1029,9 +1176,19 @@ final class GiftRequestManager: ObservableObject {
         let stop = from.map { $0 > 900_000 ? $0 - 900_000 : 0 } ?? 0
         // up to 5,000 back: a spammed pot takes about 720 asks a day, so a week away reads in full (audit 2026-12-08-3 M10:
         // 1,000 lost every request older than the newest thousand); a read that stops there still says so in the log
-        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 5_000)
+        // both pots' histories: a request to either is one (version 1's from K before 5.6, K Android and K Desktop)
+        let current = await ChatService.shared.fetchFullTransactionsResult(for: address, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 5_000)
+        let older = await ChatService.shared.fetchFullTransactionsResult(for: otherAddress, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 5_000)
+        let history = (transactions: current.transactions + older.transactions, complete: current.complete && older.complete,
+                       hitCap: current.hitCap || older.hitCap)
         if history.hitCap { AppLog.log("[GiftRequests] pot history read stopped at 5,000 transactions; older requests unread") }
         guard owner == account, let key = WalletManager.shared.getPrivateKey() else { return }
+        let potAddresses: Set<String> = [address.lowercased(), otherAddress.lowercased()]
+        // a version 2 note is a box to the owner's quantum-safe key
+        let quantumSafe = QuantumSafeAccount.keys().flatMap { keys in
+            keys.account == owner.lowercased()
+                ? QuantumSafeReader.Context(account: keys.account, keys: keys, privateKey: key, counterpart: nil) : nil
+        }
         var known = Set(requests.map(\.id))
         var found: [Request] = []
         // a read that failed part way adds nothing and isn't counted: a request in the part it missed would be older
@@ -1050,7 +1207,7 @@ final class GiftRequestManager: ObservableObject {
         var asks: [KaspaFullTransactionResponse] = []
         for tx in history.transactions where history.complete && tx.isAccepted != false && !known.contains(tx.transactionId)
             && !deletedSet.contains(tx.transactionId) && !unopenable.contains(tx.transactionId) {
-            guard let input = (tx.inputs ?? []).first(where: { $0.previousOutpointAddress?.lowercased() == address }),
+            guard let input = (tx.inputs ?? []).first(where: { potAddresses.contains($0.previousOutpointAddress?.lowercased() ?? "") }),
                   GiftRequestPot.entry(signatureScriptHex: input.signatureScript ?? "") == .ask else { continue }
             asks.append(tx)
         }
@@ -1058,10 +1215,14 @@ final class GiftRequestManager: ObservableObject {
         while start < asks.count {
             let chunk = Array(asks[start..<min(start + 100, asks.count)])
             start += chunk.count
-            let payloads = chunk.map { $0.payload ?? "" }
-            let potAddress = address
+            // each note is signed for the pot it went to
+            let asked = chunk.map { tx in
+                (payload: tx.payload ?? "",
+                 pot: (tx.inputs ?? []).first(where: { potAddresses.contains($0.previousOutpointAddress?.lowercased() ?? "") })?
+                    .previousOutpointAddress?.lowercased() ?? address)
+            }
             let notes = await Task.detached(priority: .userInitiated) {
-                payloads.map { GiftRequestNote.open(payloadHex: $0, privateKey: key, pot: potAddress) }
+                asked.map { GiftRequestNote.open(payloadHex: $0.payload, privateKey: key, pot: $0.pot, quantumSafe: quantumSafe) }
             }.value
             guard owner == account else { return }
             for (tx, note) in zip(chunk, notes) {
@@ -1135,7 +1296,7 @@ final class GiftRequestManager: ObservableObject {
         guard !coins.contains(where: \.fromRest) else { return }
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         let target = GiftRequestPot.coinCount(for: total)
-        let usable = coins.filter(GiftRequestPot.takesRequests)
+        let usable = coins.filter(pot.takesRequests)
         // left alone unless a coin can't take a request, there are too many, or clearly too few for its size: a split's
         // own fee can't set off another split
         guard usable.count < coins.count || coins.count > GiftRequestPot.mostCoins || coins.count < target - 1 else { return }
@@ -1189,6 +1350,20 @@ final class GiftRequestManager: ObservableObject {
         // never into a node's orphan pool (audit 2026-12-10-2 L7)
         if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)) != nil, parts > 1 {
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: splitKey)
+        }
+    }
+
+    /// Version 1's Kaspa into version 2 (owner, 2026-12-19): taken out whole with the owner's key, to the new pot, where
+    /// `keepCoins` splits it. Never beside a rebuild or Take Out; a try that fails is tried again on the next read.
+    private func moveOver(_ coins: [UTXO], from old: GiftRequestPot, to address: String, owner: String) async {
+        guard !isMerging, !isTakingOut, !coins.contains(where: \.fromRest), let key = WalletManager.shared.getPrivateKey() else { return }
+        isMerging = true
+        defer { isMerging = false }
+        guard let transaction = try? old.takeOut(coins: Array(coins.prefix(40)), to: address, privateKey: key), owner == account else { return }
+        let id = KasiaTransactionBuilder.computeTransactionId(transaction)
+        AddressActivityNotifier.shared.markOwnTransaction(id)
+        if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)) != nil {
+            AppLog.log("[GiftRequests] the old pot's Kaspa moved to the quantum-safe one: %@", String(id.prefix(12)))
         }
     }
 
@@ -1350,7 +1525,7 @@ final class GiftRequestManager: ObservableObject {
     /// taking requests. What's left is read again after, never assumed.
     func takeOut() async throws {
         load()
-        guard let owner = account, let pot, let address = pot.address, let key = WalletManager.shared.getPrivateKey() else {
+        guard let owner = account, let current = pot, let key = WalletManager.shared.getPrivateKey() else {
             throw GiftRequestAsker.Failure.signedOut
         }
         // one at a time, and never racing the pot's own rebuild for the same coins: a second tap does nothing, and a
@@ -1361,6 +1536,9 @@ final class GiftRequestManager: ObservableObject {
         for _ in 0..<60 where isMerging { try await Task.sleep(nanoseconds: 500_000_000) }
         guard !isMerging, owner == account else { throw GiftRequestAsker.Failure.busy }
         var spent = Set<String>()
+        // both pots: what's left in version 1 comes out too
+        for pot in [current, current.other] {
+        guard let address = pot.address else { continue }
         for _ in 0..<5 {
             let sourced = try await NodePoolService.shared.getUtxosByAddressesSourced([address])
             // no node answered: said so, never a Take Out that moved nothing and reported success (M12); once something
@@ -1369,7 +1547,7 @@ final class GiftRequestManager: ObservableObject {
                 if spent.isEmpty { throw KasiaError.networkError(ChatService.noNodeAnsweredMessage) }
                 break
             }
-            let read = sourced.utxos
+            let read = sourced.utxos.filter { $0.scriptPublicKey == pot.lockingScript }
             let coins = Array(read
                 .filter { $0.isPlainSpendable && !spent.contains($0.outpoint.transactionId + ":\($0.outpoint.index)") }
                 .sorted { $0.amount > $1.amount }
@@ -1386,6 +1564,7 @@ final class GiftRequestManager: ObservableObject {
                 guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
             }
             for coin in coins { spent.insert(coin.outpoint.transactionId + ":\(coin.outpoint.index)") }
+        }
         }
         guard owner == account else { return }
         // what went is gone from it: unknown until a node reads it again, never the figure from before (audit 2026-12-08-5

@@ -2183,7 +2183,7 @@ final class KaPostsNotificationService {
 
         let request = UNNotificationRequest(
             identifier: KaPostsBannerLedger.localIdentifierPrefix + notification.id,
-            content: content,
+            content: NotificationPrivacy.inApp(content),
             trigger: nil
         )
         do {

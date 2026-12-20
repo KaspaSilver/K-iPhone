@@ -3548,7 +3548,7 @@ struct GroupChatInfoView: View {
     /// Fee suffix for setting a NEW photo (estimated from its own size, not the stored one).
     private func groupPhotoFeeSuffix(hexLength: Int) -> String {
         let n = otherMemberCount
-        let kas = n > 0 ? groupChatService.estimateGroupPhotoFeeKas(hexLength: hexLength, txCount: n) : nil
+        let kas = n > 0 ? groupChatService.estimateGroupPhotoFeeKas(hexLength: hexLength, txCount: n, groupId: group.id) : nil
         return Self.feeSuffix(transactions: n, kas: kas)
     }
 

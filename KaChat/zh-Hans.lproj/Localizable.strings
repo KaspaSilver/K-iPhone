@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "无法确认 %@ 能否接收抗量子密钥。请重试。";
 "This group is quantum-safe, and this phone can't seal its keys." = "这个群组是抗量子的，但这部手机无法密封它的密钥。";
 "Becomes quantum-safe by itself once every member has updated K." = "所有成员都更新 K 后，会自动变为抗量子。";
+"K couldn't check this link just now. Try again in a moment." = "K 暂时无法检查此链接。请稍后再试。";
+"Show in Notifications" = "在通知中显示";
+"Name and Message" = "名字和消息";
+"Name Only" = "仅名字";
+"Nothing" = "不显示";
+"New message" = "新消息";
+"New notification" = "新通知";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "通知显示的内容可能出现在锁定屏幕上，并保留在手机的通知历史中。“仅名字”只显示来自谁，“不显示”只表明 K 有新内容。";

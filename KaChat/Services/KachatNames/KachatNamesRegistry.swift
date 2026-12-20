@@ -2781,7 +2781,7 @@ enum KachatNameReminders {
             content.userInfo = ["name": r.name]
             let seconds = max(1, TimeInterval(r.date - now) / 1000)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+            try? await center.add(UNNotificationRequest(identifier: id, content: NotificationPrivacy.inApp(content), trigger: trigger))
         }
     }
 }

@@ -9,7 +9,11 @@ import Foundation
 @MainActor
 enum NextcloudRetirement {
     private static let triesKey = "kachat_nextcloud_retire_tries"
+    private static let lastTryKey = "kachat_nextcloud_retire_last_try"
     private static let maxTries = 5
+    /// At most one try counted a day: background launches and a phone offline for an afternoon don't use the five up
+    /// (audit 2026-12-19).
+    private static let tryGap: TimeInterval = 20 * 3600
     private static var running = false
 
     /// The saved login: only what a revoke needs.
@@ -27,8 +31,13 @@ enum NextcloudRetirement {
             return
         }
         running = true
-        let tries = UserDefaults.standard.integer(forKey: triesKey) + 1
-        UserDefaults.standard.set(tries, forKey: triesKey)
+        let defaults = UserDefaults.standard
+        var tries = defaults.integer(forKey: triesKey)
+        if Date().timeIntervalSince1970 - defaults.double(forKey: lastTryKey) >= tryGap {
+            tries += 1
+            defaults.set(tries, forKey: triesKey)
+            defaults.set(Date().timeIntervalSince1970, forKey: lastTryKey)
+        }
         Task {
             var left = 0
             for login in logins {
@@ -44,10 +53,12 @@ enum NextcloudRetirement {
     }
 
     /// True when the server confirmed it (200) or answered 401 (that password no longer works). A login that
-    /// can't be read has nothing to revoke.
+    /// can't be read has nothing to revoke, and one that isn't https is forgotten unsent: the password never goes in the
+    /// clear, nor along a redirect (audit 2026-12-19).
     private static func revoke(_ data: Data) async -> Bool {
         guard let login = try? JSONDecoder().decode(Login.self, from: data),
               let server = URL(string: login.serverURLString), server.host != nil else { return true }
+        guard server.scheme?.lowercased() == "https" else { return true }
         var request = URLRequest(url: server.appendingPathComponent("ocs/v2.php/core/apppassword"))
         request.httpMethod = "DELETE"
         request.timeoutInterval = 20
@@ -55,13 +66,23 @@ enum NextcloudRetirement {
         let token = Data("\(login.username):\(login.appPassword)".utf8).base64EncodedString()
         request.setValue("Basic \(token)", forHTTPHeaderField: "Authorization")
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
+            let (_, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
             AppLog.log("%@", "[Nextcloud] Retiring: app password revoke answered HTTP \(status)")
             return status == 200 || status == 401
         } catch {
             AppLog.log("%@", "[Nextcloud] Retiring: app password revoke failed: \(error.localizedDescription)")
             return false
+        }
+    }
+
+    /// No cookies or cache, and redirects refused, so the Authorization header goes only to the server named.
+    private static let session = URLSession(configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
+
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
         }
     }
 

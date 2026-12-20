@@ -1,0 +1,37 @@
+pragma silverscript ^0.1.0;
+
+// K: Gift Request Pot, version 2 (owner, 2026-12-19): version 1 with room for a quantum-safe note.
+// Version 1 (contracts/gift_request_pot.sil, 2026-12-05) stays as it is: pots made on it keep their rules.
+//
+// A pot behind a link for a bio. Someone new to K has no Kaspa, so the pot pays the network fee of their request: a
+// transaction that spends one of the pot's coins straight back to the pot, carrying their sealed note (who they are,
+// a message) for the pot's owner to read. Asking needs no key, and nothing but the fee ever leaves: the coin goes back
+// whole, minus at most MAX_FEE, and each coin can be asked with once every GAP. Spam can burn at most MAX_FEE a GAP from
+// each coin (0.72 KAS a day), and the owner's K keeps the pot one coin: it can never take any. Only the owner, with their key, takes
+// the Kaspa out, to anywhere. A pot holding less than LEAST takes no requests: an empty pot is a closed link.
+contract GiftRequestPot(pubkey owner) {
+    // what one request may cost the pot, at most (0.005 KAS): a note sealed to the owner's quantum-safe key (an X-Wing box,
+    // about 1,160 bytes more than version 1's) costs about 0.0045 at most
+    int constant MAX_FEE = 500000;
+    // one request every ten minutes from each of the pot's coins (DAA score counts ten a second)
+    int constant GAP = 6000;
+    // requests never take a coin below this (0.1 KAS)
+    int constant LEAST = 10000000;
+
+    entry ask() {
+        // this coin alone pays, and comes back to the pot alone
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(this.ageDaa >= GAP);
+        byte[] own = tx.inputs[this.activeInputIndex].scriptPubKey;
+        require(tx.outputs[0].scriptPubKey == own);
+        // an ordinary coin: one marked as some covenant's would be passed over by wallets
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - MAX_FEE);
+        require(tx.outputs[0].value >= LEAST);
+    }
+
+    entry takeOut(sig ownerSig) {
+        require(checkSig(ownerSig, owner));
+    }
+}

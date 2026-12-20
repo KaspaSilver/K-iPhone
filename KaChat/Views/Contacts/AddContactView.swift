@@ -576,6 +576,13 @@ struct AddContactView: View {
             Text("Add people to the group. You control the membership as the group admin.")
                 .font(.caption)
                 .foregroundColor(.secondary)
+                // each member's quantum-safe key read ahead, so Create's fee counts their boxes
+                .task(id: selectedMemberAddresses) {
+                    guard QuantumSafe.sends else { return }
+                    for address in selectedMemberAddresses where !Task.isCancelled {
+                        _ = await QuantumSafeKeyDirectory.shared.lookup(address)
+                    }
+                }
 
             // A collapsed drawer: the roster can run to dozens of rows, and open it would push the
             // address field below out of sight.
@@ -822,7 +829,9 @@ struct AddContactView: View {
         let message = k == 1
             ? String(format: AppLocalization.string("Create \"%@\" and invite 1 member?"), name)
             : String(format: AppLocalization.string("Create \"%@\" and invite %lld members?"), name, k)
-        let feeLine = groupChatService.estimateGroupActionFeeKas(groupId: "", controlTx: txCount, photoTx: 0)
+        let feeLine = groupChatService.estimateGroupActionFeeKas(
+            groupId: "", controlTx: txCount, photoTx: 0,
+            newGroupIsQuantumSafe: groupChatService.newGroupWouldBeQuantumSafe(members: Array(selectedMemberAddresses)))
             .map { String(format: AppLocalization.string("Estimated network fee ≈ %@ %@ across %lld transactions."), $0, KaspaUnit.symbol, txCount) }
             ?? String(format: AppLocalization.string("(%lld network transactions.)"), txCount)
         return message + "\n\n" + feeLine

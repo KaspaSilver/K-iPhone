@@ -140,7 +140,8 @@ final class SharedDataManager {
                 // name says it, not their address.
                 alias: extensionAlias(for: contact, ownAddress: ownAddress),
                 notificationModeOverride: contact.notificationModeOverride,
-                accepted: isAcceptedForExtension(contact, ownAddress: ownAddress, acceptedChats: acceptedChats)
+                accepted: isAcceptedForExtension(contact, ownAddress: ownAddress, acceptedChats: acceptedChats),
+                incomingAliases: ChatService.shared.incomingAliases(for: contact.address).sorted()
             )
         }
 
@@ -671,12 +672,17 @@ struct SharedContact: Codable {
     /// list written before this field: read as accepted, so nothing changes until the next sync
     /// rewrites it.
     let accepted: Bool
+    /// The aliases their messages to this account come on (`ChatService.incomingAliases(for:)`): the push extension
+    /// tells a quantum-safe message to someone else by it (audit 2026-12-19). Nil from an older list.
+    let incomingAliases: [String]?
 
-    init(address: String, alias: String, notificationModeOverride: ContactNotificationMode?, accepted: Bool) {
+    init(address: String, alias: String, notificationModeOverride: ContactNotificationMode?, accepted: Bool,
+         incomingAliases: [String]? = nil) {
         self.address = address
         self.alias = alias
         self.notificationModeOverride = notificationModeOverride
         self.accepted = accepted
+        self.incomingAliases = incomingAliases
     }
 
     init(from decoder: Decoder) throws {
@@ -685,6 +691,7 @@ struct SharedContact: Codable {
         alias = try container.decode(String.self, forKey: .alias)
         notificationModeOverride = try container.decodeIfPresent(ContactNotificationMode.self, forKey: .notificationModeOverride)
         accepted = try container.decodeIfPresent(Bool.self, forKey: .accepted) ?? true
+        incomingAliases = try container.decodeIfPresent([String].self, forKey: .incomingAliases)
     }
 }
 

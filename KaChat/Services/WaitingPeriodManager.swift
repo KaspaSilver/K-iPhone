@@ -1770,7 +1770,7 @@ final class WaitingPeriodManager: ObservableObject {
         content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
         content.threadIdentifier = Self.threadId
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, hold.leavesAt.timeIntervalSinceNow + 60), repeats: false)
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.reminderId(hold.txId), content: content, trigger: trigger))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.reminderId(hold.txId), content: NotificationPrivacy.inApp(content), trigger: trigger))
     }
 
     /// A send nobody started here: there's time to stop it.
@@ -1791,7 +1791,7 @@ final class WaitingPeriodManager: ObservableObject {
         content.body = body
         content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
         content.threadIdentifier = Self.threadId
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: NotificationPrivacy.inApp(content), trigger: nil))
     }
 }
 
@@ -2184,7 +2184,7 @@ extension WaitingPeriodManager {
         content.body = body
         content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
         content.threadIdentifier = Self.threadId
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: NotificationPrivacy.inApp(content), trigger: nil))
     }
 
     // MARK: Marker coins

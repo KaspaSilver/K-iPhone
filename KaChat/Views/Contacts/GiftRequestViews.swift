@@ -19,6 +19,8 @@ enum GiftRequests {
     /// About what a request costs the pot, for "About N requests": a note of a few words is 0.0011 KAS at the network's
     /// least, a full one about 0.002.
     static let usualFeeSompi: UInt64 = 150_000
+    /// Version 2's note is a quantum-safe box, about 1,160 bytes more: about 0.0037 KAS a request.
+    static func usualFeeSompi(version: Int) -> UInt64 { version == 2 ? 375_000 : usualFeeSompi }
 
     static func short(_ address: String) -> String {
         let bare = address.hasPrefix("kaspa:") ? String(address.dropFirst(6)) : address
@@ -210,7 +212,7 @@ struct GiftRequestsView: View {
                 }
                 Spacer(minLength: 8)
                 if let pot = store.potSompi, store.isTaking {
-                    Text(verbatim: Lf("About %@ requests", (pot / GiftRequests.usualFeeSompi).formatted()))
+                    Text(verbatim: Lf("About %@ requests", (pot / GiftRequests.usualFeeSompi(version: store.pot?.version ?? 1)).formatted()))
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.accentColor)
                         .padding(.horizontal, 10)

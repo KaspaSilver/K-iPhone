@@ -771,7 +771,7 @@ final class ChatService: ObservableObject {
             // Play sound, as the extension would have rung it (audit 2026-11-24 notifications)
             content.sound = settings.shouldPlayIncomingNotificationSound(for: nil) ? .default : nil
             UNUserNotificationCenter.current().add(UNNotificationRequest(
-                identifier: "message-request-\(address)", content: content, trigger: nil
+                identifier: "message-request-\(address)", content: NotificationPrivacy.inApp(content), trigger: nil
             ))
         }
         guard changed else { return }

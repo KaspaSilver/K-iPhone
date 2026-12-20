@@ -4460,3 +4460,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "Konnte nicht prüfen, ob %@ quantensichere Schlüssel erhalten kann. Versuch es erneut.";
 "This group is quantum-safe, and this phone can't seal its keys." = "Diese Gruppe ist quantensicher, und dieses Telefon kann ihre Schlüssel nicht versiegeln.";
 "Becomes quantum-safe by itself once every member has updated K." = "Wird von selbst quantensicher, sobald jedes Mitglied K aktualisiert hat.";
+"K couldn't check this link just now. Try again in a moment." = "K konnte diesen Link gerade nicht prüfen. Versuche es gleich noch einmal.";
+"Show in Notifications" = "In Mitteilungen zeigen";
+"Name and Message" = "Name und Nachricht";
+"Name Only" = "Nur Name";
+"Nothing" = "Nichts";
+"New message" = "Neue Nachricht";
+"New notification" = "Neue Mitteilung";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Was eine Mitteilung zeigt, kann auf deinem Sperrbildschirm erscheinen und bleibt im Mitteilungsverlauf deines Telefons. „Nur Name“ zeigt, von wem sie ist, und „Nichts“ nur, dass K etwas Neues hat.";

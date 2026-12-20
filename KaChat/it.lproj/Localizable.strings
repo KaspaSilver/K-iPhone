@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "Impossibile verificare se %@ può ricevere chiavi a prova di quantistico. Riprova.";
 "This group is quantum-safe, and this phone can't seal its keys." = "Questo gruppo è a prova di quantistico e questo telefono non può sigillarne le chiavi.";
 "Becomes quantum-safe by itself once every member has updated K." = "Diventa a prova di quantistico da solo quando ogni membro ha aggiornato K.";
+"K couldn't check this link just now. Try again in a moment." = "K non è riuscito a controllare questo link adesso. Riprova tra un momento.";
+"Show in Notifications" = "Mostra nelle notifiche";
+"Name and Message" = "Nome e messaggio";
+"Name Only" = "Solo il nome";
+"Nothing" = "Niente";
+"New message" = "Nuovo messaggio";
+"New notification" = "Nuova notifica";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Quello che mostra una notifica può apparire sulla schermata di blocco e resta nella cronologia delle notifiche del telefono. «Solo il nome» mostra da chi arriva, e «Niente» solo che K ha qualcosa di nuovo.";

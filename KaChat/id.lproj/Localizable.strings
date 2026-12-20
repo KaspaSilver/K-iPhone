@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "Tidak bisa memeriksa apakah %@ bisa menerima kunci aman kuantum. Coba lagi.";
 "This group is quantum-safe, and this phone can't seal its keys." = "Grup ini aman kuantum, dan ponsel ini tidak bisa menyegel kuncinya.";
 "Becomes quantum-safe by itself once every member has updated K." = "Menjadi aman kuantum dengan sendirinya setelah semua anggota memperbarui K.";
+"K couldn't check this link just now. Try again in a moment." = "K tidak dapat memeriksa tautan ini sekarang. Coba lagi sebentar lagi.";
+"Show in Notifications" = "Tampilkan di Notifikasi";
+"Name and Message" = "Nama dan Pesan";
+"Name Only" = "Nama Saja";
+"Nothing" = "Tidak Ada";
+"New message" = "Pesan baru";
+"New notification" = "Notifikasi baru";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Isi notifikasi bisa muncul di layar kunci dan tersimpan di riwayat notifikasi ponselmu. \"Nama Saja\" menampilkan dari siapa, dan \"Tidak Ada\" hanya bahwa K punya sesuatu yang baru.";

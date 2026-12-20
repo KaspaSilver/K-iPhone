@@ -650,7 +650,7 @@ looks for its Kaspa at the places the contract lets it go.
 **Mining rewards** (2026-12-17): the Chatting Address spends ones old enough. Read its coins through `ChatService.ripened(_:)`, which unmarks those; any still marked
 `isCoinbase` is too young and is left out.
 
-**Quantum-safe private chats** (pq-k, owner, 2026-12-19: sending on, mainnet and testnet; QUANTUM_SAFE_CHATS_BUILD.md):
+**Quantum-safe private chats** (owner, 2026-12-19: sending on, mainnet and testnet; on main since the merge; QUANTUM_SAFE_CHATS_BUILD.md):
 - Keys come from the words, tied to the chatting address (`QuantumSafeKeys`); each account puts one key record on chain, once,
   silently (`publishQuantumSafeKeyIfNeeded`, about 0.013 KAS). The next text to someone with a pinned record carries a setup;
   from then on everything in that chat, both ways, is sealed with its key (`QuantumSafeSealing`, inside the builder's one
@@ -663,6 +663,29 @@ looks for its Kaspa at the places the contract lets it go.
   self-sealed, a random root (never from the seed). New groups are when every member has a key; the admin's others turn
   so by themselves once everyone has one (`upgradeGroupsToQuantumSafeIfReady`); a quantum-safe group refuses anyone
   without a key. A new group control message goes through `sendControlPayload(group:)`.
+- A group is marked quantum-safe only from what only its admin could have sent the way only a quantum-safe group sends it:
+  on the admin's own devices its own self-sealed copy (type 3), on members' a box (type 4), never a box on the admin's
+  (anyone can box a root the admin signed; audit 2026-12-19). In a group that isn't quantum-safe, control messages to this
+  account itself stay today's way: K Desktop and K Android on the same words read them (sealing them type 3 was tried and
+  undone the same day, as it marked ordinary groups quantum-safe and locked the admin out of membership changes).
+- Messages in your own chat (Your Address) are self-sealed (type 3). While the saved chat keys can't be read (locked),
+  nothing to one person is sealed: the send fails with "Unlock your phone" rather than go today's way
+  (`QuantumSafeChatKeyStore.cannotReadNow`). A sent setup is followed until it's on chain (`QuantumSafeSetupWatch`): one proven
+  not to have landed (the REST API says it isn't there, no node holds it, and a node still lists a coin it spent as unspent;
+  three times over at least half an hour) takes its key with it. Absence alone never does: a REST API behind would cost a good key.
+- The push extension tells a quantum-safe message to someone else by its alias: the app shares each contact's incoming
+  aliases (`SharedContact.incomingAliases`), and one on another alias stays silent, as today's way always was.
+- **Gift request notes** (owner, 2026-12-19: "should close that gap"): a box to the owner's published key no longer fit
+  under version 1's 0.0025 KAS fee cap, so links have a second pot, `contracts/gift_request_pot_v2.sil` (MAX_FEE 0.005 KAS,
+  nothing else changed; `GiftRequestPot(version: 2)`, `headV2`). Someone asking uses version 2, the note a box, when the owner
+  has a key record, else version 1 (`GiftRequestAsker.pot(for:)`; a request already started keeps to its pot, `potVersion`).
+  The owner's K turns its link to version 2 once a read finds its own key on chain (`confirmQuantumSafe`), reads both pots,
+  and moves version 1's Kaspa over (`moveOver`); Take Out empties both. Phone marks and Asked Before stay keyed by version 1's
+  address (`linkKey`). The push extension can't open a box: a version 2 note rings the generic line. Spam can now burn about
+  3.6 KAS a day at most. Check changes with `GiftRequestSelfTest` (it compares both versions to silverc) and
+  `scripts/gift_request_check`. K Android and K Desktop ask version 1 only, so they meet an empty pot until they learn version 2.
+- Not covered, by design: handshakes and chat aliases come from today's chatting keys (`DeterministicAlias`), so who talks to
+  whom isn't hidden from a quantum computer; what is said is.
 - K Android, K Desktop and the extension don't read them yet: there they're "[Encrypted message]" until they do.
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
@@ -1888,7 +1911,12 @@ of these pages, not in a row of its own on Settings:
   (m/44'/111111'/0', standard-path accounts only) and Other Addresses (m/44'/111111'/1', Manage Addresses' regular ones); never
   quantum ones. Each is checked before it shows: its addresses must be the account's own. The parent fingerprint uses `RIPEMD160`
   (scripts/test_ripemd160.swift).
-- **Notifications** (`NotificationsHubPage`): one page, no sub-pages: the master switch, sound and vibration, Wallet, Posts.
+- **Notifications** (`NotificationsHubPage`): one page, no sub-pages: the master switch, Show in Notifications, sound and vibration, Wallet, Posts.
+  **Show in Notifications** (owner, 2026-12-19, `NotificationPrivacy`, shared by the app and the push extension, App Group
+  `shared_notification_preview`): Name and Message, **Name Only** (the default: the title and a group's or room's sender stay,
+  the body is "New message" or "New notification") or Nothing ("K", "New message", no sender picture). Every notification passes
+  it: the extension's one `contentHandler`, `InAppBanner.post`, and every local notification K adds (`NotificationPrivacy.inApp`).
+  A new one goes through it too.
 - **Chats & Posts**: Who Can Message You?, Quick Reactions, Tipping, the cool down, Muted, Blocked.
 - **Appearance**: Theme, Language, Currency, Show Fee Estimate, Show Profile Badge, Kaspa Hub.
 - **Storage**: message retention, Cache & Photos, chat history export / import, Wipe and re-sync.
@@ -2227,7 +2255,7 @@ Change these pieces rather than one screen, so the screens stay matched.
 - **Gift Requests** (owner, 2026-12-05): a permanent "request a gift" link for a bio (`https://share.kdigitalfreedom.app/ask/<chatting address>`,
   `kachat://ask/`, `GiftAskLink`). Someone new taps it, makes an account and asks (`GiftAskView`, also the Welcome Guide's gift step); the owner
   sees each request with what K knows (New Account, Username, Asked Before) and gifts with Send Kaspa (any address, any amount) or ignores it
-  (`GiftRequestsView`: Profile's **Referral Link** button, at the right under the banner, owner 2026-12-06; a Wallet square for a day before). **Its request pot is a covenant** (`contracts/gift_request_pot.sil`,
+  (`GiftRequestsView`: Profile's **Referral Link** button, at the right under the banner, owner 2026-12-06; a Wallet square for a day before). **Its request pot is a covenant** (`contracts/gift_request_pot.sil`, and since 2026-12-19 a quantum-safe version 2 beside it: see "Quantum-safe private chats";
   `GiftRequestPot` in Services/GiftRequestPot.swift): its address comes from the owner's chatting key alone (a deliberate exception to the
   covenant key rule, as gifts: the link is just the address); `ask` needs no key and must send the coin straight back to the pot, less at
   most 0.0025 KAS, at most once every **ten minutes** per coin, never below 0.1 KAS, carrying the note sealed to the owner and **signed by the

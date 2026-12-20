@@ -660,7 +660,12 @@ extension ChatService {
         }
         // this account's quantum-safe key record, once; not waited for. With no indexer too (testnet): whether one is
         // already there is read from the chain then
-        if QuantumSafe.sends { Task { await self.publishQuantumSafeKeyIfNeeded() } }
+        if QuantumSafe.sends {
+            Task { await self.publishQuantumSafeKeyIfNeeded() }
+            if let account = WalletManager.shared.currentWallet?.publicAddress {
+                Task { await QuantumSafeSetupWatch.check(account: account) }
+            }
+        }
         guard apiClient.hasIndexer else {
             // Messages still arrive live over the node subscription; only the indexer catch-up
             // is skipped until this network gets an indexer address.
@@ -2350,6 +2355,10 @@ extension ChatService {
             // the setup that went out, if this text carried one: its chat key seals everything after it
             if let setupOffer, let chatKey = setupOffer.chatKey(sentIn: transaction.payload) {
                 QuantumSafeChatKeyStore.shared.add(chatKey)
+                // followed until it's on chain: one that never lands takes its key with it (audit 2026-12-19)
+                QuantumSafeSetupWatch.sent(convId: chatKey.convId, txId: txId,
+                                           inputs: transaction.inputs.map { "\($0.previousOutpoint.transactionId):\($0.previousOutpoint.index)" },
+                                           account: wallet.publicAddress)
                 AppLog.log("%@", "[QuantumSafe] chat with \(contact.address.suffix(10)) is quantum-safe from here on")
             }
             OutgoingMessageFees.forget(activePendingTxId)

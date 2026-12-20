@@ -21,6 +21,8 @@
 		WOKAB0000000000000000001 /* AccountKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = WOKAF0000000000000000001 /* AccountKind.swift */; };
 		INHAB0000000000000000001 /* Inheritance.swift in Sources */ = {isa = PBXBuildFile; fileRef = INHAF0000000000000000001 /* Inheritance.swift */; };
 		MSGN00000000000000000001 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGNF0000000000000000001 /* MessageNotification.swift */; };
+		NPRV00000000000000000001 /* NotificationPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = NPRVF0000000000000000001 /* NotificationPrivacy.swift */; };
+		NPRV00000000000000000002 /* NotificationPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = NPRVF0000000000000000001 /* NotificationPrivacy.swift */; };
 		MSGN00000000000000000002 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGNF0000000000000000001 /* MessageNotification.swift */; };
 		KUSDTBFIL000000000000902 /* AddressBalanceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000901 /* AddressBalanceCard.swift */; };
 		KUSDTBFIL000000000000003 /* Kusdt.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000002 /* Kusdt.swift */; };
@@ -391,6 +393,7 @@
 		WOKAF0000000000000000001 /* AccountKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountKind.swift; sourceTree = "<group>"; };
 		INHAF0000000000000000001 /* Inheritance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inheritance.swift; sourceTree = "<group>"; };
 		MSGNF0000000000000000001 /* MessageNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageNotification.swift; sourceTree = "<group>"; };
+		NPRVF0000000000000000001 /* NotificationPrivacy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPrivacy.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000901 /* AddressBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressBalanceCard.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000002 /* Kusdt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kusdt.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000004 /* KusdtBalances.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KusdtBalances.swift; sourceTree = "<group>"; };
@@ -1084,6 +1087,7 @@
 				INHDF0000000000000000001 /* InheritanceSelfTest.swift */,
 				MSND00010001000000000002 /* MultiSendSelfTest.swift */,
 				MSGNF0000000000000000001 /* MessageNotification.swift */,
+				NPRVF0000000000000000001 /* NotificationPrivacy.swift */,
 				MSF0000000000000000000A2 /* MultisigTransaction.swift */,
 				MSF0000000000000000000A1 /* MultisigGroup.swift */,
 				CSTOF841595F7FAE28D5E3AB /* ByteModeQRCode.swift */,
@@ -1661,6 +1665,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				MSGN00000000000000000002 /* MessageNotification.swift in Sources */,
+				NPRV00000000000000000002 /* NotificationPrivacy.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1683,6 +1688,7 @@
 				KPQ90CB4F0DC39A9DB1C922E /* QuantumSafeKeys.swift in Sources */,
 				KPQ789F9B56A090A739FFD1F /* QuantumSafeCrypto.swift in Sources */,
 				MSGN00000000000000000001 /* MessageNotification.swift in Sources */,
+				NPRV00000000000000000001 /* NotificationPrivacy.swift in Sources */,
 				SWPB9E12E3C0839271BA3918 /* ForegroundBeat.swift in Sources */,
 				SWPB0F69A96E0A1F1F5F9DB7 /* ExplorerAPI.swift in Sources */,
 				SWPBD93D0F6CD77A964D7D40 /* ExplorerChartView.swift in Sources */,

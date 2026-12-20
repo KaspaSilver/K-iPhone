@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "Не удалось проверить, может ли %@ получать квантово-устойчивые ключи. Попробуйте ещё раз.";
 "This group is quantum-safe, and this phone can't seal its keys." = "Эта группа квантово-устойчива, а этот телефон не может запечатать её ключи.";
 "Becomes quantum-safe by itself once every member has updated K." = "Станет квантово-устойчивой сама, когда все участники обновят K.";
+"K couldn't check this link just now. Try again in a moment." = "K не удалось проверить эту ссылку. Попробуйте ещё раз через минуту.";
+"Show in Notifications" = "Показывать в уведомлениях";
+"Name and Message" = "Имя и сообщение";
+"Name Only" = "Только имя";
+"Nothing" = "Ничего";
+"New message" = "Новое сообщение";
+"New notification" = "Новое уведомление";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "То, что показывает уведомление, может появиться на экране блокировки и остаётся в истории уведомлений телефона. «Только имя» показывает, от кого оно, а «Ничего» — только то, что в K есть что-то новое.";

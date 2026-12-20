@@ -37,15 +37,27 @@ final class QuantumSafeSetupOffer: @unchecked Sendable {
 }
 
 /// Seals what goes to one person the quantum-safe way when it can: with the chat's key, or as a setup when one is offered.
-/// Nil: seal it today's way (sending off, no key with them, a note to yourself).
+/// A message to your own chat is self-sealed (type 3). Nil: seal it today's way (sending off, no key with them, no self key yet).
 enum QuantumSafeSealing {
     static func seal(_ plaintext: Data, recipientPublicKey: Data, senderPrivateKey: Data?) throws -> Data? {
         guard QuantumSafe.sends, let account = QuantumSafeChatKeyStore.shared.currentAccount,
-              let recipient = address(of: recipientPublicKey, like: account), recipient != account else { return nil }
+              let recipient = address(of: recipientPublicKey, like: account) else { return nil }
+        // a message to your own chat (Your Address): sealed with the key from your words, as every note to yourself is
+        // (section 4.1; audit 2026-12-19). Without the key this run, today's way, as before
+        if recipient == account {
+            guard let selfKey = QuantumSafeAccount.selfKey(for: account) else { return nil }
+            return try QuantumSafeCipher.sealSelf(plaintext, selfKey: selfKey)
+        }
+        // the saved keys couldn't be read just now (locked): which chats are quantum-safe isn't known, so nothing goes
+        // today's way by mistake (audit 2026-12-19)
+        if QuantumSafeChatKeyStore.shared.cannotReadNow {
+            throw KasiaError.encryptionError(AppLocalization.string("K couldn't read this phone's records. Unlock your phone and try again."))
+        }
         // once a chat has a key, never back to today's way (section 7). With two (both sides started one), the one
-        // they started: they're sure to have it, while ours reached them only if they read our setup
+        // they started: they're sure to have it, while ours reached them only if they read our setup. Of theirs, the
+        // newest: a fresh setup from them means they lost the one before (audit 2026-12-19)
         let known = QuantumSafeChatKeyStore.shared.keys(with: recipient)
-        if let chatKey = known.first(where: { $0.initiator == recipient }) ?? known.first {
+        if let chatKey = known.last(where: { $0.initiator == recipient }) ?? known.first {
             return try QuantumSafeCipher.sealMessage(plaintext, chatKey: chatKey, sender: account)
         }
         guard let offer = QuantumSafeSetupOffer.current, offer.account == account, offer.peer == recipient else { return nil }

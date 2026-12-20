@@ -970,7 +970,7 @@ final class TokenWallet: ObservableObject {
         // sorted outpoints.
         let id = "token-received-\(token.id)-\(Self.stableHash(outpoints.sorted().joined(separator: ",")))"
         if ring {
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: NotificationPrivacy.inApp(content), trigger: nil))
         }
         GlobalNotificationCenter.shared.record(id: id, source: .token, title: content.title, body: content.body,
                                                timestamp: Int64((happenedAt ?? Date()).timeIntervalSince1970 * 1000), targetId: token.id)

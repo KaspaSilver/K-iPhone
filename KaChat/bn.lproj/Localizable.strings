@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "%@ কোয়ান্টাম-নিরাপদ কী পেতে পারেন কিনা যাচাই করা যায়নি। আবার চেষ্টা করুন।";
 "This group is quantum-safe, and this phone can't seal its keys." = "এই গ্রুপটি কোয়ান্টাম-নিরাপদ, এবং এই ফোন এর কী সিল করতে পারে না।";
 "Becomes quantum-safe by itself once every member has updated K." = "সব সদস্য K আপডেট করলেই এটি নিজে থেকে কোয়ান্টাম-নিরাপদ হয়ে যায়।";
+"K couldn't check this link just now. Try again in a moment." = "K এই মুহূর্তে লিংকটি যাচাই করতে পারেনি। একটু পরে আবার চেষ্টা করুন।";
+"Show in Notifications" = "নোটিফিকেশনে দেখান";
+"Name and Message" = "নাম ও বার্তা";
+"Name Only" = "শুধু নাম";
+"Nothing" = "কিছুই না";
+"New message" = "নতুন বার্তা";
+"New notification" = "নতুন নোটিফিকেশন";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "নোটিফিকেশনে যা দেখায় তা লক স্ক্রিনে আসতে পারে এবং ফোনের নোটিফিকেশন ইতিহাসে থেকে যায়। \"শুধু নাম\" দেখায় কার কাছ থেকে, আর \"কিছুই না\" শুধু দেখায় যে K-তে নতুন কিছু আছে।";

@@ -23,6 +23,9 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
     private var loaded = false
     /// The saved item was there but isn't a list: never written over (CLAUDE.md, saved lists); new keys stay in memory.
     private var unreadable = false
+    /// The last read of the Keychain threw (the phone locked since it started, an unwrap failing): read again on the next
+    /// use, and nothing is saved until one works (audit 2026-12-19: one failed read used to empty the store for the run).
+    private var readFailed = false
     /// Conversation ids a message named before its setup was read here.
     private var waiting: Set<String> = []
 
@@ -38,6 +41,26 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
             waiting = []
             loaded = false
             unreadable = false
+            readFailed = false
+        }
+    }
+
+    /// The Keychain couldn't be read just now: what's sealed can't know which chats are quantum-safe, so nothing to one
+    /// person is sealed today's way meanwhile (`QuantumSafeSealing`).
+    var cannotReadNow: Bool {
+        lock.withLock {
+            loadIfNeeded()
+            return readFailed
+        }
+    }
+
+    /// A setup this phone sent that never landed: its key goes, so the next text starts a new one
+    /// (`QuantumSafeSetupWatch`).
+    func remove(convId: Data) {
+        lock.withLock {
+            loadIfNeeded()
+            guard entries.removeValue(forKey: convId.hexString) != nil, loaded, !unreadable, let account else { return }
+            save(Array(entries.values), wallet: account)
         }
     }
 
@@ -73,16 +96,18 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
     /// Files a key opened from a setup. True when it's new here (and so a message that waited for it can be read now).
     @discardableResult
     func add(_ chatKey: QuantumSafeCipher.ChatKey) -> Bool {
-        let (isNew, snapshot, wallet): (Bool, [Entry], String?) = lock.withLock {
+        let isNew: Bool = lock.withLock {
             loadIfNeeded()
             let id = chatKey.convId.hexString
             guard entries[id] == nil, let account,
-                  chatKey.initiator == account || chatKey.responder == account else { return (false, [], nil) }
+                  chatKey.initiator == account || chatKey.responder == account else { return false }
             entries[id] = Entry(chatKey: chatKey, learnedAtMs: UInt64(Date().timeIntervalSince1970 * 1000))
-            return (true, Array(entries.values), unreadable ? nil : account)
+            // saved under the lock, so two adds at once can't leave the older list in the Keychain (audit 2026-12-19);
+            // never before the saved list was read, which it would write over
+            if loaded, !unreadable { save(Array(entries.values), wallet: account) }
+            return true
         }
         guard isNew else { return false }
-        if let wallet { save(snapshot, wallet: wallet) }
         if takeWaiting(convId: chatKey.convId), let account = lock.withLock({ account }) {
             let peer = chatKey.peer(of: account)
             DispatchQueue.main.async {
@@ -112,12 +137,20 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
 
     private func loadIfNeeded() {
         guard !loaded, let account else { return }
-        loaded = true
         let data: Data?
         do { data = try KeychainService.shared.loadQuantumSafeChatKeys(wallet: account) } catch {
-            // locked or unreadable right now: nothing is written over it this run
-            unreadable = true
+            // locked or unreadable right now: tried again on the next use, and nothing is written over it meanwhile
+            readFailed = true
             return
+        }
+        loaded = true
+        readFailed = false
+        // keys learned while it couldn't be read are kept and saved with the rest
+        let learnedMeanwhile = entries
+        defer {
+            if !unreadable, entries.count > 0, learnedMeanwhile.keys.contains(where: { _ in true }) {
+                save(Array(entries.values), wallet: account)
+            }
         }
         guard let data else { return }
         // one entry at a time, so one that can't be read doesn't take the rest with it

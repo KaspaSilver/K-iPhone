@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "Couldn't check whether %@ can get quantum-safe keys. Try again.";
 "This group is quantum-safe, and this phone can't seal its keys." = "This group is quantum-safe, and this phone can't seal its keys.";
 "Becomes quantum-safe by itself once every member has updated K." = "Becomes quantum-safe by itself once every member has updated K.";
+"K couldn't check this link just now. Try again in a moment." = "K couldn't check this link just now. Try again in a moment.";
+"Show in Notifications" = "Show in Notifications";
+"Name and Message" = "Name and Message";
+"Name Only" = "Name Only";
+"Nothing" = "Nothing";
+"New message" = "New message";
+"New notification" = "New notification";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new.";

@@ -132,6 +132,8 @@ class NotificationService: UNNotificationServiceExtension {
         /// (a contact made only by looking at someone). Absent (a list from an older app) reads
         /// as accepted.
         let accepted: Bool?
+        /// The aliases this account's messages from them come on (the app's `incomingAliases(for:)`); nil from an older app.
+        let incomingAliases: [String]?
 
         var isAccepted: Bool { accepted ?? true }
     }
@@ -202,9 +204,22 @@ class NotificationService: UNNotificationServiceExtension {
                 mutable.userInfo = info
                 stamped = mutable
             }
+            // a room's voice or photo part, said in its data before Show in Notifications hides the text: the app lists later
+            // parts quietly by it
+            let body = stamped.body.trimmingCharacters(in: .whitespacesAndNewlines)
+            if stamped.threadIdentifier.hasPrefix("broadcast:"),
+               ["Voice message", "Photo"].contains(where: { body == $0 || body == localizedPushString($0, comment: "") }),
+               let mutable = stamped.mutableCopy() as? UNMutableNotificationContent {
+                mutable.userInfo["k_media_preview"] = true
+                stamped = mutable
+            }
             let settled = Self.applyingDeviceSettings(stamped, contactChoseSound: soundChoice.contactChoseSound)
-            let shown = Self.withoutBidiControls(settled)
-            guard let sender = soundChoice.sender else { deliver(shown); return }
+            // Settings > Notifications > Show in Notifications (owner, 2026-12-19): name and message, name only, or nothing
+            let kept = NotificationPrivacy.applied(settled, hasSender: soundChoice.sender != nil,
+                                                   newMessage: localizedPushString("New message", comment: ""),
+                                                   newNotification: localizedPushString("New notification", comment: ""))
+            let shown = Self.withoutBidiControls(kept)
+            guard let sender = soundChoice.sender, NotificationPrivacy.showsSender else { deliver(shown); return }
             deliver(MessageNotification.dressed(
                 shown, sender: sender.address, isInPlace: sender.isInPlace,
                 picture: SenderPictures.data(for: sender.address, account: account)
@@ -303,6 +318,14 @@ class NotificationService: UNNotificationServiceExtension {
             // push service) shows as it came.
             // With the account's key out of reach (the phone just restarted and is still locked) nothing can be
             // checked: the generic line rings rather than nothing (Android's audit 2026-12-07, 14).
+            // A note sealed to the account's quantum-safe key (a version 2 pot's box, owner 2026-12-19) needs the account's
+            // words, which the extension never has: the generic line rings, and K checks it when opened.
+            let giftBoxPrefix = (Data("kchat:1:giftask:".utf8) + NotificationQuantumSafe.magic + Data([4]))
+                .map { String(format: "%02x", $0) }.joined()
+            if let payloadHex = userInfo["payload"] as? String, payloadHex.lowercased().hasPrefix(giftBoxPrefix) {
+                contentHandler(content)
+                return
+            }
             if let payloadHex = userInfo["payload"] as? String, loadPrivateKey() != nil {
                 let pot = (userInfo["address"] as? String)?.lowercased() ?? ""
                 // someone this account blocked rings nothing, as K lists their request as ignored (audit 2026-12-06 L7)
@@ -380,6 +403,11 @@ class NotificationService: UNNotificationServiceExtension {
             // Someone this account blocked or muted on KaPost: nothing shows, even if the push
             // service didn't skip it (an older registration, a server without the block list).
             let kind = Self.kaPostsKind(pushKind: userInfo["kaposts_kind"] as? String, body: request.content.body)
+            // the kind, as the push service names it, when it only said so in its text: a tap and the app's filters read it
+            // there once Show in Notifications hides the text (owner, 2026-12-19)
+            if userInfo["kaposts_kind"] == nil, kind != "other" {
+                content.userInfo["kaposts_kind"] = kind == "like" ? "vote_up" : kind == "dislike" ? "vote_down" : kind
+            }
             if let actor = userInfo["actor_pubkey"] as? String, isHiddenKaPostsActor(actor) {
                 silence(content)
             } else if !isKaPostsKindEnabled(kind) {
@@ -607,7 +635,7 @@ class NotificationService: UNNotificationServiceExtension {
         // Set body based on message type
         switch messageType {
         case "contextual":
-            let inlineRead = payloadHex.map(readContextualMessage) ?? .unreadable
+            let inlineRead = payloadHex.map { readContextualMessage(payloadHex: $0, sender: senderAddress) } ?? .unreadable
             // The indexer picks devices by who sent a message, not who it's for, so a contact's
             // message to someone else can reach this phone: it isn't ours, so it says nothing
             // and isn't queued. Being unable to read one (no key, no network) still rings.
@@ -1898,7 +1926,8 @@ class NotificationService: UNNotificationServiceExtension {
         guard let contact = contacts.first(where: { $0.address == address }) else { return nil }
         // a bot goes by its own name, whatever the list says
         guard let bot = botName(of: address) else { return contact }
-        return SharedContact(address: contact.address, alias: bot, notificationModeOverride: contact.notificationModeOverride, accepted: contact.accepted)
+        return SharedContact(address: contact.address, alias: bot, notificationModeOverride: contact.notificationModeOverride, accepted: contact.accepted,
+                             incomingAliases: contact.incomingAliases)
     }
 
     private func botName(of address: String) -> String? {
@@ -2645,7 +2674,7 @@ class NotificationService: UNNotificationServiceExtension {
                 completion(.unreadable)
                 return
             }
-            let read = self.readContextualMessage(payloadHex: payloadHex)
+            let read = self.readContextualMessage(payloadHex: payloadHex, sender: sender)
             guard case .message(let decrypted) = read else {
                 completion(read)
                 return
@@ -2783,7 +2812,7 @@ class NotificationService: UNNotificationServiceExtension {
         case unreadable
     }
 
-    private func readContextualMessage(payloadHex: String) -> ContextualRead {
+    private func readContextualMessage(payloadHex: String, sender: String? = nil) -> ContextualRead {
         guard let privateKey = loadPrivateKey() else {
             NSLog("[NotificationService] decrypt: private key missing")
             storeLastPushDecryptStatus("missing_private_key")
@@ -2800,6 +2829,16 @@ class NotificationService: UNNotificationServiceExtension {
                 }
                 return .unreadable
             case .unreadable:
+                // A contact's message reaches every phone that watches them, to whoever it's for. Today's way told by not
+                // opening; a quantum-safe one waiting for its key can't, so its alias does: not one of this account's
+                // aliases with them (the app shares them), it's someone else's and stays silent, as before
+                // (audit 2026-12-19). With none shared (an older app, a stranger), it rings as it did.
+                if let sender, let alias = NotificationCipher.contextualAlias(payloadHex),
+                   let mine = getSharedContact(address: sender)?.incomingAliases, !mine.isEmpty,
+                   !mine.contains(where: { $0.lowercased() == alias.lowercased() }) {
+                    storeLastPushDecryptStatus("quantum_safe_not_ours")
+                    return .notForThisAccount
+                }
                 storeLastPushDecryptStatus("quantum_safe_waiting")
                 return .unreadable
             case .notQuantumSafe:
@@ -3027,6 +3066,15 @@ private struct NotificationCipher {
     /// A first-contact message, `kchat:1:dm:<inbox tag>:<alias>:<sealed>`, is a contextual
     /// message plus the recipient's inbox tag - read it as `kchat:1:comm:<alias>:<sealed>`.
     /// Mirrors the app's `ContextualPayloadFormat` (NO_HANDSHAKE_MESSAGING.md).
+    /// The alias of a contextual message (`kchat:1:comm:<alias>:<sealed>`, a first contact's read as one), or nil.
+    static func contextualAlias(_ payloadHex: String) -> String? {
+        guard let payload = decodePayloadString(from: payloadHex).map(normalizedFirstContact),
+              payload.hasPrefix("kchat:1:comm:") || payload.hasPrefix("ciph_msg:1:comm:") else { return nil }
+        let parts = payload.split(separator: ":", maxSplits: 4, omittingEmptySubsequences: false)
+        guard parts.count >= 5, !parts[3].isEmpty else { return nil }
+        return String(parts[3])
+    }
+
     static func normalizedFirstContact(_ payload: String) -> String {
         let prefix = "kchat:1:dm:"
         guard payload.hasPrefix(prefix) else { return payload }

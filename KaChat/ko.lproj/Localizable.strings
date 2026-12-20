@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "%@ 님이 양자 내성 키를 받을 수 있는지 확인하지 못했습니다. 다시 시도하세요.";
 "This group is quantum-safe, and this phone can't seal its keys." = "이 그룹은 양자 내성이며, 이 전화에서는 그룹의 키를 봉인할 수 없습니다.";
 "Becomes quantum-safe by itself once every member has updated K." = "모든 멤버가 K를 업데이트하면 자동으로 양자 내성이 됩니다.";
+"K couldn't check this link just now. Try again in a moment." = "K가 지금 이 링크를 확인하지 못했어요. 잠시 후 다시 시도하세요.";
+"Show in Notifications" = "알림에 표시";
+"Name and Message" = "이름과 메시지";
+"Name Only" = "이름만";
+"Nothing" = "표시 안 함";
+"New message" = "새 메시지";
+"New notification" = "새 알림";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "알림에 표시되는 내용은 잠금 화면에 나타날 수 있고 휴대폰의 알림 기록에 남아요. '이름만'은 누가 보냈는지만, '표시 안 함'은 K에 새로운 것이 있다는 것만 보여 줘요.";

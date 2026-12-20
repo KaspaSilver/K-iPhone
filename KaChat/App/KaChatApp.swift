@@ -948,7 +948,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 threadId: threadId,
                 sender: MessageNotification.senderName(of: notification.request.content),
                 body: body,
-                identifier: notification.request.identifier
+                identifier: notification.request.identifier,
+                isMedia: (notification.request.content.userInfo["k_media_preview"] as? Bool) == true
             ) {
                 return [.list]
             }
@@ -1148,7 +1149,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         content.sound = .default
         content.threadIdentifier = threadIdentifier
         UNUserNotificationCenter.current().add(
-            UNNotificationRequest(identifier: "quickreply-fail-\(UUID().uuidString)", content: content, trigger: nil)
+            UNNotificationRequest(identifier: "quickreply-fail-\(UUID().uuidString)", content: NotificationPrivacy.inApp(content), trigger: nil)
         )
     }
 
@@ -1257,7 +1258,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 let here = GiftLinkWatch.Place.now
                 let asker: String? = {
                     guard let payload, let pot, let key = WalletManager.shared.getPrivateKey() else { return nil }
-                    return GiftRequestNote.open(payloadHex: payload, privateKey: key, pot: pot)?.a.lowercased()
+                    // a version 2 pot's note is a box to this account's quantum-safe key
+                    let quantumSafe = QuantumSafeAccount.keys().map {
+                        QuantumSafeReader.Context(account: $0.account, keys: $0, privateKey: key, counterpart: nil)
+                    }
+                    return GiftRequestNote.open(payloadHex: payload, privateKey: key, pot: pot, quantumSafe: quantumSafe)?.a.lowercased()
                 }()
                 // the pot now, and again until the REST API lists the request (it often does seconds after the push),
                 // up to 25 seconds here; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
@@ -2568,10 +2573,11 @@ enum InAppBanner {
             Task { @MainActor in
                 // posted late, after a Log Out or switch: never shown for the account now signed in (L28)
                 guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == account else { return }
-                var shown: UNNotificationContent = content
-                if let sender {
+                // Show in Notifications (owner, 2026-12-19): as the push extension does it
+                var shown: UNNotificationContent = NotificationPrivacy.inApp(content, hasSender: sender != nil)
+                if let sender, NotificationPrivacy.showsSender {
                     shown = MessageNotification.dressed(
-                        content, sender: sender, isInPlace: !content.subtitle.isEmpty,
+                        shown, sender: sender, isInPlace: !content.subtitle.isEmpty,
                         picture: await SenderPictureSync.shared.picture(of: sender)
                     )
                 }
@@ -2617,9 +2623,10 @@ enum RoomVoicePushBursts {
 
     /// True when this room push is a later part of a voice burst that already rang. Records
     /// the push either way.
-    static func isLaterPart(threadId: String, sender: String, body: String, identifier: String) -> Bool {
+    /// `isMedia`: the extension saw a voice or photo preview before Show in Notifications hid the text.
+    static func isLaterPart(threadId: String, sender: String, body: String, identifier: String, isMedia: Bool = false) -> Bool {
         guard threadId.hasPrefix("broadcast:"),
-              mediaPreviews.contains(body.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+              isMedia || mediaPreviews.contains(body.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
         let now = Date()
         bursts = bursts.filter { now.timeIntervalSince($0.value.lastPush) < window }
         let owner = "\(threadId)|\(sender.lowercased())"
@@ -2732,5 +2739,13 @@ enum WindowAppearance {
         case .light: return .light
         case .dark: return .dark
         }
+    }
+}
+
+extension NotificationPrivacy {
+    /// A notification K posts itself, as Settings > Notifications > Show in Notifications allows (the app's strings).
+    static func inApp(_ content: UNNotificationContent, hasSender: Bool = false) -> UNNotificationContent {
+        applied(content, hasSender: hasSender, newMessage: AppLocalization.string("New message"),
+                newNotification: AppLocalization.string("New notification"))
     }
 }

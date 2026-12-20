@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "Không thể kiểm tra liệu %@ có nhận được khóa an toàn lượng tử không. Hãy thử lại.";
 "This group is quantum-safe, and this phone can't seal its keys." = "Nhóm này an toàn lượng tử, và điện thoại này không thể niêm phong khóa của nhóm.";
 "Becomes quantum-safe by itself once every member has updated K." = "Tự trở nên an toàn lượng tử khi mọi thành viên đã cập nhật K.";
+"K couldn't check this link just now. Try again in a moment." = "K chưa kiểm tra được liên kết này. Hãy thử lại sau giây lát.";
+"Show in Notifications" = "Hiển thị trong thông báo";
+"Name and Message" = "Tên và tin nhắn";
+"Name Only" = "Chỉ tên";
+"Nothing" = "Không gì cả";
+"New message" = "Tin nhắn mới";
+"New notification" = "Thông báo mới";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Nội dung thông báo có thể hiện trên màn hình khóa và được lưu trong lịch sử thông báo của điện thoại. \"Chỉ tên\" cho biết ai gửi, còn \"Không gì cả\" chỉ cho biết K có điều mới.";

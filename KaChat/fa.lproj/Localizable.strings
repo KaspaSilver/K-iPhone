@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "نتوانستیم بررسی کنیم که آیا %@ می‌تواند کلیدهای مقاوم در برابر کوانتوم را دریافت کند. دوباره امتحان کنید.";
 "This group is quantum-safe, and this phone can't seal its keys." = "این گروه مقاوم در برابر کوانتوم است و این گوشی نمی‌تواند کلیدهایش را مهر و موم کند.";
 "Becomes quantum-safe by itself once every member has updated K." = "وقتی همه اعضا K را به‌روز کنند، خودبه‌خود مقاوم در برابر کوانتوم می‌شود.";
+"K couldn't check this link just now. Try again in a moment." = "K الان نتوانست این پیوند را بررسی کند. کمی بعد دوباره امتحان کنید.";
+"Show in Notifications" = "نمایش در اعلان‌ها";
+"Name and Message" = "نام و پیام";
+"Name Only" = "فقط نام";
+"Nothing" = "هیچ";
+"New message" = "پیام جدید";
+"New notification" = "اعلان جدید";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "آنچه یک اعلان نشان می‌دهد ممکن است روی صفحهٔ قفل دیده شود و در تاریخچهٔ اعلان‌های گوشی بماند. «فقط نام» نشان می‌دهد از طرف کیست و «هیچ» فقط اینکه K چیز تازه‌ای دارد.";

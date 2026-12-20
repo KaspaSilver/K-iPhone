@@ -314,7 +314,7 @@ final class InheritanceManager: ObservableObject {
             content.sound = settings.incomingNotificationSoundEnabled ? .default : nil
             content.threadIdentifier = Self.threadId
             content.userInfo = ["k_account": account]
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "inheritance-ready-\(left.id.suffix(24))", content: content, trigger: nil))
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "inheritance-ready-\(left.id.suffix(24))", content: NotificationPrivacy.inApp(content), trigger: nil))
         }
     }
 
@@ -1925,7 +1925,7 @@ final class InheritanceManager: ObservableObject {
             content.body = reminder.body
             content.sound = sound ? .default : nil
             content.threadIdentifier = Self.threadId
-            return UNNotificationRequest(identifier: prefix + reminder.id, content: content,
+            return UNNotificationRequest(identifier: prefix + reminder.id, content: NotificationPrivacy.inApp(content),
                                          trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(60, reminder.at.timeIntervalSinceNow), repeats: false))
         }
         UNUserNotificationCenter.current().getPendingNotificationRequests { pending in

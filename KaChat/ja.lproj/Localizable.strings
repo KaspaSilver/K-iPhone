@@ -4457,3 +4457,11 @@
 "Couldn't check whether %@ can get quantum-safe keys. Try again." = "%@ が耐量子の鍵を受け取れるか確認できませんでした。もう一度お試しください。";
 "This group is quantum-safe, and this phone can't seal its keys." = "このグループは耐量子ですが、この電話ではその鍵を封印できません。";
 "Becomes quantum-safe by itself once every member has updated K." = "全員が K をアップデートすると、自動で耐量子になります。";
+"K couldn't check this link just now. Try again in a moment." = "Kがこのリンクを今確認できませんでした。少ししてからもう一度お試しください。";
+"Show in Notifications" = "通知に表示";
+"Name and Message" = "名前とメッセージ";
+"Name Only" = "名前のみ";
+"Nothing" = "表示しない";
+"New message" = "新しいメッセージ";
+"New notification" = "新しい通知";
+"What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "通知に表示される内容はロック画面に出ることがあり、iPhoneの通知履歴に残ります。「名前のみ」は誰からかだけを、「表示しない」はKに新着があることだけを示します。";
