@@ -585,6 +585,9 @@ final class InheritanceManager: ObservableObject {
         if !Self.isComingSoon { _ = try? await restore() }
         await refresh(all: true)
         await refreshLeft(look: true, all: true)
+        // what each one found holds, read now: a find alone left a new one off the list until the screen was opened again
+        // (vault test 2026-12-20)
+        await refreshLeft()
         tellReady()
         remind()
     }

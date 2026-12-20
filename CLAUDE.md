@@ -2416,6 +2416,8 @@ Change these pieces rather than one screen, so the screens stay matched.
     network's clock is about 2 minutes behind (`lag`). One day (`testDay`) was offered for a few hours before: still read, not made.
     `limitDays` and the day grid can never change: a vault's address depends on its day, and it's found by trying each day since it was made.
   - A vault's address changes with every check-in, so Receive works it out each time (`depositAddress`); all that's in one ends the same day.
+  - **An open Receive follows the vault** (vault test 2026-12-20, both kinds): it works its address out again when the vault moves on (a check-in or
+    withdrawal, here or on another phone with the same words), after Add Kaspa, and at the Add Kaspa tap itself, never showing an address the vault left.
   - **Nothing outside the Kaspa network** (owner, 2026-12-16: the inheritance code, handed to whoever it was for, was built and removed the same
     day). Whoever it's left to has only the Trusted Address: K looks at the **beacon** of every address of the account, Cold Storage's too
     (`InheritanceBeacon`, an address made from the Trusted Address alone), and lists what it finds under Left to You, with Claim once it's over.

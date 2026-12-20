@@ -737,6 +737,26 @@ struct InheritanceReceiveView: View {
     @State private var deposit: (address: String, day: Int)?
     @State private var problem: String?
     @State private var isAdding = false
+    /// Where the vault's Kaspa sat when `deposit` was worked out: a check-in (here or on another phone) moves it to a new end
+    /// date, and the address shown would end at the old one, so it's worked out again (vault test 2026-12-20).
+    @State private var shownFor: String?
+
+    private var stateKey: String {
+        (manager.held[id] ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ",")
+    }
+
+    /// Worked out again; a failure takes the address away rather than leave an old one up.
+    private func workOut() async {
+        let key = stateKey
+        do {
+            deposit = try await manager.depositAddress(id)
+            problem = nil
+            shownFor = key
+        } catch {
+            deposit = nil
+            problem = UserFacingError.message(for: error)
+        }
+    }
 
     var body: some View {
         Group {
@@ -756,7 +776,11 @@ struct InheritanceReceiveView: View {
                     .safeAreaInset(edge: .bottom) {
                         Button {
                             Haptics.impact(.light)
-                            isAdding = true
+                            // the end date counts from now: worked out at the tap, never when this opened
+                            Task {
+                                await workOut()
+                                if deposit != nil { isAdding = true }
+                            }
                         } label: {
                             Label("Add Kaspa", systemImage: "plus")
                                 .font(.headline)
@@ -770,7 +794,7 @@ struct InheritanceReceiveView: View {
                         .padding(.vertical, 8)
                         .background(QRScreenStyle.background.ignoresSafeArea())
                     }
-                    .sheet(isPresented: $isAdding, onDismiss: { Task { await manager.refresh() } }) {
+                    .sheet(isPresented: $isAdding, onDismiss: { Task { await manager.refresh(); await workOut() } }) {
                         if let wallet = walletManager.currentWallet {
                             WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
                                               prefillAddress: deposit.address, prefillName: InheritanceText.title(id), recipientIsFixed: true)
@@ -787,6 +811,8 @@ struct InheritanceReceiveView: View {
                         await AppActiveGate.untilActive()
                         guard !Task.isCancelled else { return }
                         await manager.refresh()
+                        // moved by a check-in, or the address shown has reached its end
+                        if !isAdding, let shown = self.deposit, stateKey != shownFor || id.clock.now() >= shown.day { await workOut() }
                     }
                 }
             } else if let problem {
@@ -798,7 +824,11 @@ struct InheritanceReceiveView: View {
         .background(Color(.systemBackground))
         .task {
             while deposit == nil, !Task.isCancelled {
-                do { deposit = try await manager.depositAddress(id) } catch {
+                do {
+                    let key = stateKey
+                    deposit = try await manager.depositAddress(id)
+                    shownFor = key
+                } catch {
                     problem = UserFacingError.message(for: error)
                     // its backup may take a moment to land
                     guard case InheritanceManager.Failure.backingUp = error else { return }

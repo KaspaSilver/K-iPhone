@@ -1362,7 +1362,18 @@ struct WaitingPeriodReceiveView: View {
     @State private var deposit: WaitingPeriodManager.Deposit?
     /// Add Kaspa: a send here from one of K's own addresses (owner, 2026-12-15).
     @State private var isAdding = false
+    /// The vault's place and balance when `deposit` was worked out: another phone's withdrawal moves it on while this is
+    /// up, so it's worked out again when either changes, and again right before Add Kaspa (vault test 2026-12-20).
+    @State private var shownFor: String?
     @EnvironmentObject private var walletManager: WalletManager
+
+    private var stateKey: String { "\(manager.currentIndex(vault))|\(manager.balances[vault].map(String.init) ?? "-")" }
+
+    private func workOut() async {
+        let key = stateKey
+        deposit = await manager.depositAddress(vault)
+        shownFor = key
+    }
 
     var body: some View {
         Group {
@@ -1382,7 +1393,11 @@ struct WaitingPeriodReceiveView: View {
                     .safeAreaInset(edge: .bottom) {
                         Button {
                             Haptics.impact(.light)
-                            isAdding = true
+                            // where it goes at this moment, never where it went when this opened
+                            Task {
+                                await workOut()
+                                if case .address = deposit { isAdding = true }
+                            }
                         } label: {
                             Label("Add Kaspa", systemImage: "plus")
                                 .font(.headline)
@@ -1397,7 +1412,7 @@ struct WaitingPeriodReceiveView: View {
                         .background(QRScreenStyle.background.ignoresSafeArea())
                     }
                     // any address of the account but the Chatting Address (`paysOwnVault`)
-                    .sheet(isPresented: $isAdding, onDismiss: { Task { await manager.refresh() } }) {
+                    .sheet(isPresented: $isAdding, onDismiss: { Task { await manager.refresh(); await workOut() } }) {
                         if let wallet = walletManager.currentWallet {
                             WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
                                               prefillAddress: address, prefillName: WaitingPeriodText.title(vault.wait), recipientIsFixed: true)
@@ -1413,7 +1428,10 @@ struct WaitingPeriodReceiveView: View {
                     while !Task.isCancelled {
                         try? await Task.sleep(nanoseconds: 8_000_000_000)
                         guard !Task.isCancelled else { return }
-                        if UIApplication.shared.applicationState == .active { await manager.refresh() }
+                        if UIApplication.shared.applicationState == .active {
+                            await manager.refresh()
+                            if !isAdding, stateKey != shownFor { await workOut() }
+                        }
                     }
                 }
             } else if deposit == nil {
@@ -1430,7 +1448,7 @@ struct WaitingPeriodReceiveView: View {
         .task {
             // its backup may take a moment to land
             while deposit == nil || deposit == .backingUp, !Task.isCancelled {
-                deposit = await manager.depositAddress(vault)
+                await workOut()
                 if deposit == .backingUp { try? await Task.sleep(nanoseconds: 3_000_000_000) }
             }
         }

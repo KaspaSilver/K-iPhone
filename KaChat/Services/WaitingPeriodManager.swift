@@ -396,7 +396,8 @@ final class WaitingPeriodManager: ObservableObject {
         return made
     }
 
-    private func currentIndex(_ vault: VaultID) -> Int { min(current["\(vault.raw)"] ?? 0, WaitingPeriod.chainLength - 1) }
+    /// Which of its addresses the vault is at now; Receive watches it, as another phone may move it on.
+    func currentIndex(_ vault: VaultID) -> Int { min(current["\(vault.raw)"] ?? 0, WaitingPeriod.chainLength - 1) }
 
     /// The addresses a vault's chain has left, the one Kaspa goes to now included (owner, 2026-12-14): 0 once its last
     /// has sent something, which put that one's key on chain. Nothing more can go in then; what's there is swept.
