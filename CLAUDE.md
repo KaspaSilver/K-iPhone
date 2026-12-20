@@ -2299,6 +2299,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   A username sent to its own owner is invites being made (`KachatNames.Event.isInvite`), never a transfer. Renewing, listing or moving one starts its count over: its page offers Keep Them first (`InviteKeepNote`).
   Debug builds launched with `KACHAT_FAKE_INVITES=1` show three that aren't there and send nothing.
 
+- **On mainnet Covenants lists both vaults dimmed, tagged Testnet Only** (owner, 2026-12-20), opening nothing, with a Testnet switch under them (Settings > Advanced's,
+  applied at the next launch; `MoneyRulesView.testnetSwitch`).
 - **Vault**, shown as **Timed Vaults** (owner, 2026-12-14, K 5.6; **testnet only** until the owner says mainnet, `WaitingPeriodManager.isComingSoon`):
   Waiting Period became the Vault (nobody had used it; the Swift types keep the old names). Withdrawals wait; only a separate
   12-word **Recovery Phrase** (`VaultRecovery`: the recovery key `m/44'/111111'/0'/0/0` signs, the **Safe Address** is a

@@ -4465,3 +4465,5 @@
 "New message" = "Новое сообщение";
 "New notification" = "Новое уведомление";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "То, что показывает уведомление, может появиться на экране блокировки и остаётся в истории уведомлений телефона. «Только имя» показывает, от кого оно, а «Ничего» — только то, что в K есть что-то новое.";
+"Testnet Only" = "Только Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Попробуйте Хранилища с задержкой и Хранилища наследства в Testnet, с Kaspa без ценности.";

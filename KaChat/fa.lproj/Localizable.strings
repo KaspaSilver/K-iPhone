@@ -4465,3 +4465,5 @@
 "New message" = "پیام جدید";
 "New notification" = "اعلان جدید";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "آنچه یک اعلان نشان می‌دهد ممکن است روی صفحهٔ قفل دیده شود و در تاریخچهٔ اعلان‌های گوشی بماند. «فقط نام» نشان می‌دهد از طرف کیست و «هیچ» فقط اینکه K چیز تازه‌ای دارد.";
+"Testnet Only" = "فقط Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "گاوصندوق‌های زمان‌دار و گاوصندوق‌های ارث را در Testnet امتحان کنید، با Kaspa بی‌ارزش.";

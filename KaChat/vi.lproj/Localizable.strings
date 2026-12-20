@@ -4465,3 +4465,5 @@
 "New message" = "Tin nhắn mới";
 "New notification" = "Thông báo mới";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Nội dung thông báo có thể hiện trên màn hình khóa và được lưu trong lịch sử thông báo của điện thoại. \"Chỉ tên\" cho biết ai gửi, còn \"Không gì cả\" chỉ cho biết K có điều mới.";
+"Testnet Only" = "Chỉ Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Dùng thử Két sắt hẹn giờ và Két thừa kế trên Testnet, với Kaspa không có giá trị.";

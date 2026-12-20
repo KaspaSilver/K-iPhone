@@ -4465,3 +4465,5 @@
 "New message" = "Pesan baru";
 "New notification" = "Notifikasi baru";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Isi notifikasi bisa muncul di layar kunci dan tersimpan di riwayat notifikasi ponselmu. \"Nama Saja\" menampilkan dari siapa, dan \"Tidak Ada\" hanya bahwa K punya sesuatu yang baru.";
+"Testnet Only" = "Hanya Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Coba Brankas Berwaktu dan Brankas Warisan di Testnet, dengan Kaspa yang tidak bernilai.";

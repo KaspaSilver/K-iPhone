@@ -4465,3 +4465,5 @@
 "New message" = "新消息";
 "New notification" = "新通知";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "通知显示的内容可能出现在锁定屏幕上，并保留在手机的通知历史中。“仅名字”只显示来自谁，“不显示”只表明 K 有新内容。";
+"Testnet Only" = "仅限 Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "在 Testnet 上用没有价值的 Kaspa 试用定时保险库和继承保险库。";

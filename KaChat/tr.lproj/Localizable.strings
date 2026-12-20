@@ -4465,3 +4465,5 @@
 "New message" = "Yeni mesaj";
 "New notification" = "Yeni bildirim";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Bir bildirimin gösterdiği şey kilit ekranında görünebilir ve telefonunun bildirim geçmişinde kalır. \"Yalnızca Ad\" kimden geldiğini, \"Hiçbir Şey\" ise yalnızca K'de yeni bir şey olduğunu gösterir.";
+"Testnet Only" = "Yalnızca Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Zamanlı Kasalar ve Miras Kasaları özelliklerini Testnet'te, değeri olmayan Kaspa ile deneyin.";

@@ -4465,3 +4465,5 @@
 "New message" = "নতুন বার্তা";
 "New notification" = "নতুন নোটিফিকেশন";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "নোটিফিকেশনে যা দেখায় তা লক স্ক্রিনে আসতে পারে এবং ফোনের নোটিফিকেশন ইতিহাসে থেকে যায়। \"শুধু নাম\" দেখায় কার কাছ থেকে, আর \"কিছুই না\" শুধু দেখায় যে K-তে নতুন কিছু আছে।";
+"Testnet Only" = "শুধু Testnet";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Testnet-এ, মূল্যহীন Kaspa দিয়ে, সময়বদ্ধ ভল্টসমূহ আর উত্তরাধিকার ভল্ট চেষ্টা করুন।";

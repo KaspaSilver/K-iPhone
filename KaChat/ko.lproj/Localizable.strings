@@ -4465,3 +4465,5 @@
 "New message" = "새 메시지";
 "New notification" = "새 알림";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "알림에 표시되는 내용은 잠금 화면에 나타날 수 있고 휴대폰의 알림 기록에 남아요. '이름만'은 누가 보냈는지만, '표시 안 함'은 K에 새로운 것이 있다는 것만 보여 줘요.";
+"Testnet Only" = "Testnet 전용";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "가치가 없는 Kaspa로 Testnet에서 시간 잠금 금고와 상속 금고를 사용해 보세요.";

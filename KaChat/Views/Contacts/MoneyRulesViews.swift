@@ -63,6 +63,7 @@ struct MoneyRulesView: View {
     @State private var showWaiting = false
     @State private var showInheritance = false
     @ObservedObject private var inheritance = InheritanceManager.shared
+    @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
     var body: some View {
         let total = manager.totalSompi
@@ -96,7 +97,13 @@ struct MoneyRulesView: View {
                             dot: inheritance.needsLook)
                     }
                     .buttonStyle(.plain)
+                } else {
+                    // on mainnet: there to see, marked Testnet Only, opening nothing (owner, 2026-12-20)
+                    row(title: "Timed Vaults", systemImage: "lock.shield.fill", detail: nil, testnetOnly: true)
+                    row(title: "Inheritance Vaults", systemImage: "person.2.fill", detail: nil, testnetOnly: true)
                 }
+                testnetSwitch
+                    .padding(.top, 8)
             }
             .padding(16)
         }
@@ -138,8 +145,46 @@ struct MoneyRulesView: View {
         }
     }
 
+    /// Settings > Advanced's Testnet switch, here too (owner, 2026-12-20): the vaults are on Testnet only for now. As there,
+    /// the switch applies when K opens next (`PendingNetworkSwitch`).
+    private var testnetSwitch: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(
+                get: { settingsViewModel.selectedNetworkType == .testnet },
+                set: { on in
+                    settingsViewModel.switchNetwork(to: on ? .testnet : .mainnet)
+                    Haptics.success()
+                }
+            )) {
+                Label("Testnet", systemImage: "testtube.2")
+                    .font(.headline)
+            }
+            .tint(.orange)
+            Text("Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if settingsViewModel.selectedNetworkType != settingsViewModel.launchNetworkType {
+                Label {
+                    Text(settingsViewModel.selectedNetworkType == .testnet
+                         ? LocalizedStringKey("Close K completely and open it again to finish switching to Testnet.")
+                         : LocalizedStringKey("Close K completely and open it again to finish switching back to Mainnet."))
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "arrow.clockwise.circle.fill")
+                        .foregroundColor(.orange)
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(sendKaspaGlass(cornerRadius: 20))
+    }
+
     /// `dot`: a red dot on its icon, as the dock's Wallet has (Kaspa on hold to send, owner 2026-12-14).
-    private func row(title: LocalizedStringKey, systemImage: String, detail: String?, dot: Bool = false) -> some View {
+    /// `testnetOnly`: shown on mainnet, dimmed with a Testnet Only tag and no chevron.
+    private func row(title: LocalizedStringKey, systemImage: String, detail: String?, dot: Bool = false, testnetOnly: Bool = false) -> some View {
         HStack(spacing: 14) {
             Image(systemName: systemImage)
                 .font(.title3.weight(.semibold))
@@ -159,14 +204,25 @@ struct MoneyRulesView: View {
                 }
             }
             Spacer(minLength: 4)
-            Image(systemName: "chevron.forward")
-                .font(.caption)
-                .foregroundColor(.secondary)
+            if testnetOnly {
+                Text("Testnet Only")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.orange)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.orange.opacity(0.15)))
+            } else {
+                Image(systemName: "chevron.forward")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(testnetOnly ? 0.6 : 1)
         .background(sendKaspaGlass(cornerRadius: 20))
         .contentShape(RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
     }
 }
 

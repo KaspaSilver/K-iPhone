@@ -4465,3 +4465,5 @@
 "New message" = "הודעה חדשה";
 "New notification" = "התראה חדשה";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "מה שהתראה מציגה יכול להופיע במסך הנעילה ונשאר בהיסטוריית ההתראות של הטלפון. „שם בלבד” מציג ממי היא, ו„כלום” רק ש־K יש משהו חדש.";
+"Testnet Only" = "Testnet בלבד";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "נסו את כספות מתוזמנות ואת כספות ירושה ב-Testnet, עם Kaspa ללא ערך.";

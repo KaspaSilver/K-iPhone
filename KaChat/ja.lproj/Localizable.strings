@@ -4465,3 +4465,5 @@
 "New message" = "新しいメッセージ";
 "New notification" = "新しい通知";
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "通知に表示される内容はロック画面に出ることがあり、iPhoneの通知履歴に残ります。「名前のみ」は誰からかだけを、「表示しない」はKに新着があることだけを示します。";
+"Testnet Only" = "Testnet のみ";
+"Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Testnet で、価値のない Kaspa を使って時限金庫と相続金庫を試せます。";
