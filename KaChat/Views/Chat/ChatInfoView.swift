@@ -42,7 +42,7 @@ struct ChatInfoView: View {
     @State private var activeSheet: InfoSheet?
 
     private enum InfoSheet: String, Identifiable {
-        case address, kachatNames, aliases
+        case address, kachatNames, aliases, quantumSafe
         var id: String { rawValue }
     }
     /// The Notifications choice, in the app's panel beside its row (owner, 2026-12-05; a half
@@ -207,6 +207,7 @@ struct ChatInfoView: View {
                 case .address: addressSheet
                 case .kachatNames: kachatNamesSheet
                 case .aliases: aliasesSheet
+                case .quantumSafe: NavigationStack { QuantumSafeChatsView(showsDone: true) }
                 }
             }
             .fullScreenCover(isPresented: $showAddressBookEditor) {
@@ -474,6 +475,17 @@ struct ChatInfoView: View {
 
     private var infoSection: some View {
         Section("Info") {
+            // whether this chat is quantum-safe (QuantumSafeViews.swift); a tap says how it works
+            Button { activeSheet = .quantumSafe } label: {
+                LabeledContent {
+                    Text(verbatim: QuantumSafeChatStatus.of(contact.address).label)
+                        .multilineTextAlignment(.trailing)
+                } label: {
+                    Text("Encryption").foregroundColor(.primary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
             LabeledContent("Added") {
                 Text(contact.addedAt, style: .date)
             }

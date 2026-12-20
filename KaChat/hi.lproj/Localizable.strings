@@ -4431,3 +4431,29 @@
 "This name has expired, so it can't be bought." = "इस नाम की अवधि समाप्त हो चुकी है, इसलिए इसे खरीदा नहीं जा सकता।";
 "Trestly's kUSDT website." = "Trestly की kUSDT वेबसाइट।";
 "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa पर kUSDT के लिए Trestly की अपनी वेबसाइट। चुनें कि कौन-सा पता जोड़ना है: साइट केवल उसी को देखती है, और उससे कुछ भी भेजे जाने से पहले K आपसे पूछता है।";
+
+/* Quantum-safe chats */
+"Quantum-Safe" = "क्वांटम-सुरक्षित";
+"Quantum-Safe From Your Next Message" = "आपके अगले संदेश से क्वांटम-सुरक्षित";
+"Standard" = "सामान्य";
+"Quantum-Safe Chats" = "क्वांटम-सुरक्षित चैट";
+"Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "निजी चैट ऐसी कुंजियों से सील होती हैं जिन्हें आज के कंप्यूटर तोड़ नहीं सकते। कोई बड़ा क्वांटम कंप्यूटर एक दिन इन्हें तोड़ सकता है, और कोई तब तक आज के संदेश रख सकता है। क्वांटम-सुरक्षित चैट पोस्ट-क्वांटम कुंजियाँ (ML-KEM और ML-DSA) जोड़ती हैं, जिन्हें वह तोड़ नहीं सकता।";
+"Published" = "प्रकाशित";
+"Not Published Yet" = "अभी प्रकाशित नहीं";
+"Your Quantum-Safe Key" = "आपकी क्वांटम-सुरक्षित कुंजी";
+"Protected Chats" = "सुरक्षित चैट";
+"K puts your public quantum-safe key on chain once, by itself, for about 0.013 KAS from your Chatting Address." = "K आपकी सार्वजनिक क्वांटम-सुरक्षित कुंजी को एक बार, अपने आप, आपके चैट पते से लगभग 0.013 KAS में चेन पर रखता है।";
+"It starts by itself: once both of you have an updated K, your next text in a chat starts it, and everything after it in that chat, both ways, is quantum-safe. Older messages stay as they were." = "यह अपने आप शुरू होता है: जब आप दोनों के पास अपडेट किया हुआ K हो, तो किसी चैट में आपका अगला टेक्स्ट इसे शुरू करता है, और उसके बाद उस चैट में दोनों तरफ़ से सब कुछ क्वांटम-सुरक्षित होता है। पुराने संदेश वैसे ही रहते हैं।";
+"Every device with your words reads it, a phone you restore too." = "आपके शब्दों वाला हर डिवाइस इसे पढ़ता है, आपके द्वारा रिस्टोर किया गया फ़ोन भी।";
+"Someone on an older K or another app stays on standard encryption. A device whose K can't read quantum-safe messages yet shows them as encrypted until it's updated." = "पुराना K या कोई दूसरा ऐप इस्तेमाल करने वाला सामान्य एन्क्रिप्शन पर रहता है। जिस डिवाइस का K अभी क्वांटम-सुरक्षित संदेश नहीं पढ़ सकता, वह अपडेट होने तक उन्हें एन्क्रिप्टेड दिखाता है।";
+"Messages from here on are quantum-safe" = "यहाँ से आगे के संदेश क्वांटम-सुरक्षित हैं";
+"Shows how quantum-safe chats work." = "दिखाता है कि क्वांटम-सुरक्षित चैट कैसे काम करती हैं।";
+"Sealed with keys a quantum computer can't break." = "ऐसी कुंजियों से सील किया गया जिन्हें क्वांटम कंप्यूटर तोड़ नहीं सकता।";
+"Encryption" = "एन्क्रिप्शन";
+"How private chats are kept safe from quantum computers." = "निजी चैट को क्वांटम कंप्यूटरों से कैसे सुरक्षित रखा जाता है।";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "K अपडेट किए बिना %@ इस क्वांटम-सुरक्षित ग्रुप में शामिल नहीं हो सकते।";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "जाँच नहीं हो सकी कि %@ क्वांटम-सुरक्षित कुंजियाँ पा सकते हैं या नहीं। फिर से कोशिश करें।";
+"This group is quantum-safe, and this phone can't seal its keys." = "यह ग्रुप क्वांटम-सुरक्षित है, और यह फ़ोन इसकी कुंजियाँ सील नहीं कर सकता।";
+"Becomes quantum-safe by itself once every member has updated K." = "हर सदस्य के K अपडेट करते ही यह अपने आप क्वांटम-सुरक्षित हो जाता है।";

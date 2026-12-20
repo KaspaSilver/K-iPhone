@@ -1428,6 +1428,32 @@ class NotificationService: UNNotificationServiceExtension {
             // or reject, a delete marker - updates the group quietly, as does one this
             // extension can't read: no sound, no badge, nothing on the lock screen. The app
             // applies it on its next sync.
+            // A quantum-safe group's keys (a box only the account's words open, QUANTUM_SAFE_CHATS.md section 9): never
+            // readable here. One from someone who isn't the admin of a group held here, nor this account, can only be an
+            // invite: announced without the group's name, by the same rules as one that's read.
+            if let payloadHex = userInfo["payload"] as? String,
+               let sealed = Data(hexString: Self.stripControlRecipient(payloadHex)),
+               sealed.count >= 4, sealed.prefix(3) == NotificationQuantumSafe.magic {
+                let sender = (userInfo["sender"] as? String)?.lowercased() ?? ""
+                let me = getWalletAddress()?.lowercased() ?? ""
+                guard !sender.isEmpty, sender != me,
+                      !getSharedGroups().contains(where: { $0.adminAddress.lowercased() == sender }),
+                      let adminKey = Self.xOnlyKey(ofAddress: sender) else {
+                    suppressGroupNotification(content)
+                    addPendingMessage(txId: txId, sender: "group", type: messageType)
+                    return
+                }
+                let adminSigningPub = adminKey.map { String(format: "%02x", $0) }.joined()
+                if isBlockedGroupAdmin(adminSigningPub) || !claimGroupInviteBannerSlot(adminSigningPub: adminSigningPub) {
+                    suppressGroupNotification(content)
+                    addPendingMessage(txId: txId, sender: "group", type: messageType)
+                    return
+                }
+                content.title = localizedPushString("New message request", comment: "Push title for the first message from someone new")
+                content.body = localizedPushString("You were invited to a group chat", comment: "Push body for being invited to a quantum-safe group, whose name can't be read here")
+                content.threadIdentifier = "group_requests"
+                content.sound = defaultSoundEnabled ? .default : nil
+            } else {
             guard let payloadHex = userInfo["payload"] as? String,
                   let control = decryptGroupControlForName(payloadHex: payloadHex) else {
                 suppressGroupNotification(content)
@@ -1460,6 +1486,7 @@ class NotificationService: UNNotificationServiceExtension {
             // Tapping opens Message Requests (KaChatApp's didReceive): there's no group to open yet.
             content.threadIdentifier = "group_requests"
             content.sound = defaultSoundEnabled ? .default : nil
+            }
         }
 
         // A later part of a long voice note or photo rings no second time: passive, no badge,
@@ -2762,6 +2789,23 @@ class NotificationService: UNNotificationServiceExtension {
             storeLastPushDecryptStatus("missing_private_key")
             return .unreadable
         }
+        // quantum-safe first: an ECIES try on one of its blobs would fail as "not for this account"
+        if let sealed = NotificationCipher.sealedBytes(payloadHex), sealed.prefix(3) == NotificationQuantumSafe.magic {
+            let account = getWalletAddress() ?? ""
+            switch NotificationQuantumSafe.open(sealed, account: account, chatKeys: loadQuantumSafeChatKeys(account: account)) {
+            case .message(let plain):
+                if let text = NotificationCipher.mediaFrameEnvelope(plain) ?? String(data: plain, encoding: .utf8) {
+                    storeLastPushDecryptStatus("ok_quantum_safe")
+                    return .message(text)
+                }
+                return .unreadable
+            case .unreadable:
+                storeLastPushDecryptStatus("quantum_safe_waiting")
+                return .unreadable
+            case .notQuantumSafe:
+                break
+            }
+        }
         let (message, error) = NotificationCipher.decryptContextualPayloadDebug(
             payloadHex,
             privateKey: privateKey
@@ -2775,6 +2819,13 @@ class NotificationService: UNNotificationServiceExtension {
         }
         if let message { return .message(message) }
         return error == NotificationCipher.notForThisKey ? .notForThisAccount : .unreadable
+    }
+
+    /// The app's quantum-safe chat keys for `account` (`QuantumSafeChatKeyStore`), Secure Enclave-wrapped as group bags are.
+    private func loadQuantumSafeChatKeys(account: String) -> [NotificationQuantumSafe.ChatKey] {
+        guard !account.isEmpty, let deviceId = deviceIdentifier(),
+              let data = loadPrivateKeyWithAccount(account: "kachat_pq_chats.\(deviceId).\(account.lowercased())") else { return [] }
+        return NotificationQuantumSafe.decodeChatKeys(data)
     }
 
     private func loadPrivateKey() -> Data? {
@@ -2988,6 +3039,27 @@ private struct NotificationCipher {
     /// open. Only that framing counts: the raw fallbacks below try bytes that may not be a
     /// message at all, so a failure there proves nothing.
     static let notForThisKey = "payload_not_for_this_key"
+
+    /// The sealed bytes in a contextual payload, in any of the forms `decryptContextualPayloadDebug` reads (the
+    /// `kchat:1:comm:` payload, base64, hex), for the quantum-safe check.
+    static func sealedBytes(_ payloadHex: String) -> Data? {
+        var candidates: [Data?] = []
+        if let payloadString = decodePayloadString(from: payloadHex).map(normalizedFirstContact) {
+            if payloadString.hasPrefix("kchat:1:comm:") || payloadString.hasPrefix("ciph_msg:1:comm:") {
+                let parts = payloadString.split(separator: ":", maxSplits: 4, omittingEmptySubsequences: false)
+                if parts.count >= 5 { candidates.append(Data(base64Encoded: String(parts[4]))) }
+            } else {
+                // the indexer's hex(base64(sealed))
+                candidates.append(Data(base64Encoded: payloadString))
+            }
+        }
+        if let data = Data(base64Encoded: payloadHex) {
+            candidates.append(data)
+            candidates.append(String(data: data, encoding: .utf8).flatMap { Data(hexString: $0) })
+        }
+        candidates.append(Data(hexString: payloadHex))
+        return candidates.compactMap { $0 }.first { $0.prefix(3) == NotificationQuantumSafe.magic }
+    }
 
     static func decryptContextualPayloadDebug(_ payloadHex: String, privateKey: Data) -> (String?, String?) {
         var firstError: String?

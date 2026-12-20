@@ -282,6 +282,11 @@ struct ChatDetailView: View {
     /// the handshake banner has nothing left to warn about.
     @State private var hasGenuineIncomingMessage = false
     @State private var hasGenuineOutgoingMessage = false
+    /// Quantum-safe (QuantumSafeViews.swift): the chat has its key (the header's shield), and the first message sealed
+    /// that way, which the line "Messages from here on are quantum-safe" sits above.
+    @State private var chatIsQuantumSafe = false
+    @State private var quantumSafeStartId: UUID?
+    @State private var showQuantumSafeInfo = false
     @State private var isLoadingOlderMessages = false
     /// True while "jump to the first message" is pulling the rest of the stored history in, so a
     /// second tap on the header cannot start the sweep again underneath the first.
@@ -765,6 +770,15 @@ struct ChatDetailView: View {
         hasGenuineOutgoingMessage = deduped.contains {
             $0.isOutgoing && $0.messageType != .handshake && $0.deliveryStatus != .failed
         }
+        updateQuantumSafeState(deduped)
+    }
+
+    /// Whether the chat is quantum-safe, and its first message sealed that way (`QuantumSafeLedger`).
+    private func updateQuantumSafeState(_ messages: [ChatMessage]) {
+        let protected = !QuantumSafeChatKeyStore.shared.keys(with: contact.address).isEmpty
+        if chatIsQuantumSafe != protected { chatIsQuantumSafe = protected }
+        let start = protected ? messages.first(where: { !$0.isHiddenPlaceholder && QuantumSafeLedger.shared.contains($0.txId) })?.id : nil
+        if quantumSafeStartId != start { quantumSafeStartId = start }
     }
 
     private func isMessageOrderedBefore(_ lhs: ChatMessage, _ rhs: ChatMessage) -> Bool {
@@ -895,6 +909,9 @@ struct ChatDetailView: View {
                                 case .daySeparator(let day):
                                     daySeparator(day)
                                 case .message(let index, let message):
+                                    if message.id == quantumSafeStartId {
+                                        QuantumSafeStartLine { showQuantumSafeInfo = true }
+                                    }
                                     messageRow(message)
                                         .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing, arrivals: arrivals)
                                         .id(message.id)
@@ -2538,6 +2555,12 @@ struct ChatDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.primary)
                         .lineLimit(1)
+                    if chatIsQuantumSafe {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(.accentColor)
+                            .accessibilityLabel(Text("Quantum-Safe"))
+                    }
                     Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(.secondary.opacity(0.6))
@@ -2563,6 +2586,17 @@ struct ChatDetailView: View {
         .buttonStyle(ChatHeaderChipButtonStyle())
         .simultaneousGesture(TapGesture().onEnded { Haptics.selection() })
         .accessibilityLabel(Text("Chat info for \(contactsManager.displayName(for: contact))"))
+        // a message newly marked quantum-safe, or a chat key that came in
+        .onReceive(NotificationCenter.default.publisher(for: .quantumSafeLedgerChanged)) { _ in
+            updateQuantumSafeState(normalizedMessages)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .quantumSafeChatKeyLearned)) { _ in
+            updateQuantumSafeState(normalizedMessages)
+        }
+        .sheet(isPresented: $showQuantumSafeInfo) {
+            NavigationStack { QuantumSafeChatsView(showsDone: true) }
+        }
+        .closesOnRoute { showQuantumSafeInfo = false }
     }
 
     private var composerPlusMenu: some View {
@@ -5250,7 +5284,9 @@ struct ChatDetailView: View {
             onIgnoreGift: giftCardWaits(giftCard) ? {
                 let id = message.txId
                 withAnimation(.easeOut(duration: 0.2)) { GiftRequestManager.shared.answer(id, .ignored) }
-            } : nil
+            } : nil,
+            quantumSafe: chatIsQuantumSafe && QuantumSafeLedger.shared.contains(bubbleMessage.txId),
+            onQuantumSafeInfo: { showQuantumSafeInfo = true }
         )
         let bubble = rawBubble
             .equatable()

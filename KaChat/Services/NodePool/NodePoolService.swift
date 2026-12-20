@@ -856,6 +856,10 @@ final class NodePoolService: ObservableObject {
         do {
             let sent = try await submitTransactionLookingUp(transaction, allowOrphan: allowOrphan, escalateOrphan: escalateOrphan)
             ChatService.shared.reserveSpentOutpoints(spent, owner: owner)
+            // a private message, payment record or note sealed the quantum-safe way: what its chat shows
+            if !transaction.payload.isEmpty, QuantumSafeLedger.isSealed(payload: transaction.payload) {
+                QuantumSafeLedger.shared.note(sent.txId)
+            }
             return sent
         } catch let unknown as SendOutcomeUnknownError {
             // Coins are deliberately not held: a resend then picks the same ones, so at most one

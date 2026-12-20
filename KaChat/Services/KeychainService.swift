@@ -520,6 +520,28 @@ final class KeychainService {
         try deleteSensitiveDataForGroup(baseKey: .groupBag, groupId: groupId)
     }
 
+    // MARK: - Quantum-safe chat keys (QuantumSafeChatKeyStore)
+
+    /// Each account's quantum-safe chat keys, one item, wrapped by the Secure Enclave as group bags are and in the shared
+    /// access group, so the push extension opens protected messages for its banner. They come back from the chain with
+    /// the words, so losing them loses nothing.
+    func saveQuantumSafeChatKeys(_ data: Data, wallet: String) throws {
+        try saveSensitiveDataRaw(tryWrapPrivateKey(data) ?? data, keyName: quantumSafeChatKeysName(wallet: wallet))
+    }
+
+    func loadQuantumSafeChatKeys(wallet: String) throws -> Data? {
+        try loadSensitiveDataForGroup(keyName: quantumSafeChatKeysName(wallet: wallet))
+    }
+
+    func deleteQuantumSafeChatKeys(wallet: String) throws {
+        try deleteSensitiveDataRaw(keyName: quantumSafeChatKeysName(wallet: wallet))
+    }
+
+    /// `kachat_pq_chats.<device id>.<chatting address, lowercase>`: the push extension reads the same name.
+    private func quantumSafeChatKeysName(wallet: String) throws -> String {
+        "kachat_pq_chats.\(try deviceIdentifier()).\(wallet.lowercased())"
+    }
+
     private func accountGroupBagKeyName(wallet: String, groupId: String) throws -> String {
         let deviceId = try deviceIdentifier()
         return "\(KeychainKey.groupBag.rawValue).\(deviceId).\(wallet).\(groupId)"

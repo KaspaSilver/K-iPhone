@@ -2016,7 +2016,7 @@ extension ChatService {
                 var content = "[Encrypted message]"
                 if let privKey = privateKey {
                     // Decrypt on background thread to avoid blocking UI
-                    if let decrypted = await decryptContextualMessage(contextMsg.messagePayload, privateKey: privKey) {
+                    if let decrypted = await decryptContextualMessage(contextMsg.messagePayload, privateKey: privKey, counterpart: contactAddress, txId: contextMsg.txId) {
                         content = decrypted
                     }
                 }
@@ -2178,7 +2178,7 @@ extension ChatService {
                 // can't be either way, a send from before that existed, stays a hidden placeholder.
                 let held = existingMessage.flatMap { $0.isHiddenPlaceholder ? nil : $0 }
                 let recovered = held == nil
-                    ? await decryptSentMessage(contextMsg.messagePayload, contactAddress: contactAddress, privateKey: privateKey)
+                    ? await decryptSentMessage(contextMsg.messagePayload, contactAddress: contactAddress, privateKey: privateKey, txId: contextMsg.txId)
                     : nil
                 let content = held?.content ?? recovered ?? ChatMessage.sentViaOtherDevicePlaceholder
                 let msgType = held?.messageType ?? messageType(for: content)
@@ -2280,7 +2280,7 @@ extension ChatService {
                     var content = "[Encrypted message]"
                     if let privKey = privateKey {
                         // Decrypt on background thread to avoid blocking UI
-                        if let decrypted = await decryptContextualMessage(contextMsg.messagePayload, privateKey: privKey) {
+                        if let decrypted = await decryptContextualMessage(contextMsg.messagePayload, privateKey: privKey, counterpart: contactAddress, txId: contextMsg.txId) {
                             content = decrypted
                         }
                     }
@@ -2398,7 +2398,7 @@ extension ChatService {
                     // Same as the sibling loop in `fetchOutgoingContextualMessages`.
                     let held = existingMessage.flatMap { $0.isHiddenPlaceholder ? nil : $0 }
                     let recovered = held == nil
-                        ? await decryptSentMessage(contextMsg.messagePayload, contactAddress: contactAddress, privateKey: privateKey)
+                        ? await decryptSentMessage(contextMsg.messagePayload, contactAddress: contactAddress, privateKey: privateKey, txId: contextMsg.txId)
                         : nil
                     let content = held?.content ?? recovered ?? ChatMessage.sentViaOtherDevicePlaceholder
 
@@ -2487,13 +2487,15 @@ extension ChatService {
                 for contextMsg in messages {
                     // An edit, reaction or notice handled already, before any decrypt (audit 2026-12-10 H2)
                     if isHandledSideTx(contextMsg.txId) { continue }
-                    // Skip if already have this message
-                    if await findLocalMessage(txId: contextMsg.txId, inConversationWith: contactAddress) != nil {
+                    // Skip if already have this message, unless it's held unreadable: a quantum-safe message read
+                    // before its chat's setup was is fetched again once the setup's key is learned
+                    if let held = await findLocalMessage(txId: contextMsg.txId, inConversationWith: contactAddress),
+                       held.content != ChatMessage.unreadablePlaceholder {
                         continue
                     }
 
                     var content = "[Encrypted message]"
-                    if let decrypted = await decryptContextualMessage(contextMsg.messagePayload, privateKey: privateKey) {
+                    if let decrypted = await decryptContextualMessage(contextMsg.messagePayload, privateKey: privateKey, counterpart: contactAddress, txId: contextMsg.txId) {
                         content = decrypted
                     }
 
@@ -2730,7 +2732,7 @@ extension ChatService {
                     AppLog.log("[ChatService] Payment %@ has contextual payload - skipping as payment", String(payment.txId.prefix(16)))
                     if let privateKey,
                        shouldAttemptSelfStashDecryption(payloadHex: payload, contactAddress: contactAddress),
-                       let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey) {
+                       let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey, counterpart: contactAddress, txId: payment.txId) {
                         let message = ChatMessage(
                             txId: payment.txId,
                             senderAddress: isOutgoing ? payment.sender : contactAddress,
@@ -2764,7 +2766,8 @@ extension ChatService {
                let sent = await decryptSentPayment(
                    payment.messagePayload,
                    contactAddress: payment.receiver,
-                   privateKey: privateKey ?? WalletManager.shared.getPrivateKey()
+                   privateKey: privateKey ?? WalletManager.shared.getPrivateKey(),
+                   txId: payment.txId
                ),
                let json = try? JSONEncoder().encode(sent) {
                 content = paymentContent(
@@ -3034,9 +3037,9 @@ extension ChatService {
         }
 
         // Sealed to the contact, so the seed reads it back; a note to yourself opens the usual way.
-        var sentContent = await decryptSentMessage(rawPayload, contactAddress: contactAddress, privateKey: privateKey)
+        var sentContent = await decryptSentMessage(rawPayload, contactAddress: contactAddress, privateKey: privateKey, txId: txId)
         if sentContent == nil {
-            sentContent = await decryptContextualMessageFromRawPayload(rawPayload, privateKey: privateKey)
+            sentContent = await decryptContextualMessageFromRawPayload(rawPayload, privateKey: privateKey, counterpart: contactAddress, txId: txId)
         }
         // A wallet switch during the awaits above: this push was for the account signed out of.
         guard let owner, isActiveWallet(owner) else { return true }
@@ -3195,6 +3198,8 @@ extension ChatService {
             AppLog.log("[ChatService] Dropped a message from the other network: %@", String(contactAddress.prefix(14)))
             return false
         }
+        // they wrote: a "no quantum-safe key" answer about them is asked again next time (they may have just updated)
+        if !local, !message.isOutgoing { QuantumSafeKeyDirectory.shared.forgetNone(contactAddress) }
         // A deleted contact's address is tombstoned - this check must run before
         // `getOrCreateContact`, which would otherwise silently resurrect it. Time-aware for the
         // same reason the handshake gate is: a message mined AFTER the deletion is new traffic,
@@ -3719,7 +3724,8 @@ extension ChatService {
         Self.ingestTxIdIndex = (conversation.contact.address, messages.count, conversationsGeneration, txIds)
         // a chat-list snapshot's preview row is replaced by a readable copy the same way (audit 2026-12-10-4 M12)
         Self.ingestUnreadableTxIds = Set(messages.lazy
-            .filter { $0.content == ChatMessage.unreadablePlaceholder || ChatListSnapshotStore.isStub($0.content) }
+            .filter { $0.content == ChatMessage.unreadablePlaceholder || ChatMessage.isSentPlaceholder($0.content)
+                || ChatListSnapshotStore.isStub($0.content) }
             .map(\.txId))
         return txIds
     }
@@ -3733,7 +3739,9 @@ extension ChatService {
         updateConversation(at: index) { conversation in
             guard let row = conversation.messages.lastIndex(where: { $0.txId == message.txId }) else { return }
             let old = conversation.messages[row]
-            guard old.content == ChatMessage.unreadablePlaceholder || ChatListSnapshotStore.isStub(old.content) else { return }
+            // a send of this account's read back later (a quantum-safe one whose chat key came after it) too
+            guard old.content == ChatMessage.unreadablePlaceholder || ChatMessage.isSentPlaceholder(old.content)
+                    || ChatListSnapshotStore.isStub(old.content) else { return }
             let fixed = ChatMessage(
                 id: old.id, txId: old.txId, senderAddress: old.senderAddress, receiverAddress: old.receiverAddress,
                 content: message.content, timestamp: old.timestamp, blockTime: old.blockTime,

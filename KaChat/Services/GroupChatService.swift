@@ -1257,6 +1257,9 @@ final class GroupChatService: ObservableObject {
         currentWalletAddress = walletAddress
         walletGeneration &+= 1
         keychain.setGroupBagWallet(walletAddress)
+        // quantum-safe chat keys follow the same account (nil for a wallet-only one, as here): a send right after launch
+        // is sealed with a chat's key before anything was read
+        QuantumSafeChatKeyStore.shared.setAccount(walletAddress)
         // Another wallet's store: what this one handled says nothing about it.
         handledGroupTxIds.removeAll()
         groupEditsWaitingForTarget.removeAll()
@@ -1544,10 +1547,16 @@ final class GroupChatService: ObservableObject {
             throw KasiaError.walletNotFound
         }
         let adminXOnlyPub = try schnorrXOnlyPublicKey(from: privateKey)
+        // quantum-safe from the start when everyone it's made with has a published key; otherwise today's way, until they do
+        // (`upgradeGroupsToQuantumSafeIfReady`)
+        let quantumSafe = (try? await quantumSafeEpochDecision(members: members.map(\.address), refusing: false)) ?? false
+        guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { throw KasiaError.walletNotFound }
 
         let groupSeed = GroupCipher.generateGroupSeed()
         let groupId = GroupCipher.deriveGroupId(groupSeed: groupSeed)
-        let groupRootEpoch0 = GroupCipher.deriveGroupRootEpoch(groupSeed: groupSeed, groupId: groupId, epoch: 0)
+        // random in a quantum-safe group (see `rotateEpoch`)
+        let groupRootEpoch0 = quantumSafe ? GroupCipher.generateGroupSeed()
+            : GroupCipher.deriveGroupRootEpoch(groupSeed: groupSeed, groupId: groupId, epoch: 0)
         let blindingKey = GroupCipher.deriveBlindingKey(groupSeed: groupSeed, groupId: groupId)
         let deviceId = GroupCipher.generateDeviceId()
 
@@ -1569,6 +1578,7 @@ final class GroupChatService: ObservableObject {
             msgCounter: 0
         )
         try keychain.saveGroupBag(bag)
+        if quantumSafe { QuantumSafeGroupEpochs.note(groupId.hexString, epoch: 0, account: wallet.publicAddress) }
 
         let group = GroupChat(
             id: groupId.hexString,
@@ -1665,6 +1675,99 @@ final class GroupChatService: ObservableObject {
     private func beginMemberChange(_ groupId: String) throws {
         guard memberChangesInFlight.insert(groupId).inserted else {
             throw KasiaError.networkError(AppLocalization.string("Another change to this group is still being sent. Try again once it's done."))
+        }
+    }
+
+    // MARK: - Quantum-safe groups (QUANTUM_SAFE_CHATS.md section 9)
+
+    /// Whether the group's current keys went out the quantum-safe way.
+    func isQuantumSafe(_ groupId: String) -> Bool {
+        guard let account = WalletManager.shared.currentWallet?.publicAddress,
+              let bag = try? keychain.loadGroupBag(groupId: groupId) else { return false }
+        return QuantumSafeGroupEpochs.contains(groupId, epoch: bag.currentEpoch, account: account)
+    }
+
+    /// Whether a new epoch for `members` (the admin may be among them) goes out the quantum-safe way: each has a published
+    /// key. `refusing`: the group is quantum-safe already, so one without a key (or who couldn't be checked) is refused
+    /// with their name, never let in today's way (owner, 2026-12-19). False when this account can't seal (sending off,
+    /// no words on this phone).
+    private func quantumSafeEpochDecision(members: [String], refusing: Bool) async throws -> Bool {
+        guard QuantumSafe.sends, !WalletOnly.isOn, let keys = QuantumSafeAccount.keys() else {
+            if refusing { throw KasiaError.networkError(AppLocalization.string("This group is quantum-safe, and this phone can't seal its keys.")) }
+            return false
+        }
+        var missing: [String] = [], unchecked: [String] = []
+        for address in Set(members.map { $0.lowercased() }) where address != keys.account {
+            switch await QuantumSafeKeyDirectory.shared.lookup(address) {
+            case .key: continue
+            case .none: missing.append(address)
+            case .unknown: unchecked.append(address)
+            }
+        }
+        if missing.isEmpty && unchecked.isEmpty { return true }
+        guard refusing else { return false }
+        if let first = missing.first {
+            throw KasiaError.networkError(String(format: AppLocalization.string("%@ can't join this quantum-safe group until they update K."),
+                                                 groupMemberLabel(first, fallback: nil)))
+        }
+        throw KasiaError.networkError(String(format: AppLocalization.string("Couldn't check whether %@ can get quantum-safe keys. Try again."),
+                                             groupMemberLabel(unchecked[0], fallback: nil)))
+    }
+
+    /// A quantum-safe group's control message: to someone else, a box to their published key (only their words open it); to
+    /// this account, sealed with its own key from its words, for its other devices and a restore.
+    private func quantumSafeControlSeal(_ json: Data, to recipientPublicKey: Data, account: String) async throws -> Data {
+        guard let keys = QuantumSafeAccount.keys(), keys.account == account.lowercased(),
+              let hrp = account.split(separator: ":").first else {
+            throw KasiaError.networkError(AppLocalization.string("This group is quantum-safe, and this phone can't seal its keys."))
+        }
+        let xOnly = recipientPublicKey.count == 33 ? Data(recipientPublicKey.dropFirst()) : recipientPublicKey
+        let recipient = KaspaAddress(hrp: String(hrp), type: .pubKey, payload: xOnly).address.lowercased()
+        if recipient == keys.account { return try QuantumSafeCipher.sealSelf(json, selfKey: keys.selfKey) }
+        guard case .key(let record) = await QuantumSafeKeyDirectory.shared.lookup(recipient) else {
+            throw KasiaError.networkError(String(format: AppLocalization.string("Couldn't check whether %@ can get quantum-safe keys. Try again."),
+                                                 groupMemberLabel(recipient, fallback: nil)))
+        }
+        let (ciphertext, ssX) = try QuantumSafeKEM.encapsulate(to: record.kemPublicKey)
+        return try QuantumSafeCipher.sealBox(json, kid: record.kid, ciphertext: ciphertext, ssX: ssX, recipient: recipient)
+    }
+
+    /// The line where a group's messages start being quantum-safe (stored English, shown translated: `GroupSystemLine`).
+    private func noteGroupTurnedQuantumSafe(_ groupId: String, epoch: UInt64) {
+        insertGroupSystemLine(groupId, GroupSystemLine.quantumSafeLine, stableKey: "pq_\(epoch)")
+    }
+
+    /// When each group's upgrade was last tried, so one that fails isn't paid for again every pass.
+    private var quantumSafeUpgradeTriedAt: [String: Date] = [:]
+    private static let quantumSafeUpgradeRetry: TimeInterval = 6 * 3600
+    private var isUpgradingGroups = false
+
+    /// The admin's groups that aren't quantum-safe yet become so by themselves (owner, 2026-12-19) once every member has a
+    /// published key: a new epoch with a random root, each member's copy in a box, about 0.005 KAS a member. Only while K
+    /// is open, never beside a change being sent or keys still owed.
+    func upgradeGroupsToQuantumSafeIfReady() async {
+        guard QuantumSafe.sends, !WalletOnly.isOn, AppActiveGate.isActive, !isUpgradingGroups,
+              let account = WalletManager.shared.currentWallet?.publicAddress, currentWalletAddress == account,
+              QuantumSafeAccount.keys() != nil else { return }
+        isUpgradingGroups = true
+        defer { isUpgradingGroups = false }
+        let now = Date()
+        for group in groups where group.isAdmin {
+            guard WalletManager.shared.currentWallet?.publicAddress == account, AppActiveGate.isActive else { return }
+            guard !isQuantumSafe(group.id), !memberChangesInFlight.contains(group.id),
+                  groupRootOwed[group.id]?.isEmpty ?? true else { continue }
+            if let tried = quantumSafeUpgradeTriedAt[group.id], now.timeIntervalSince(tried) < Self.quantumSafeUpgradeRetry { continue }
+            guard (try? await quantumSafeEpochDecision(members: group.members.map(\.address), refusing: false)) == true,
+                  !memberChangesInFlight.contains(group.id), !isQuantumSafe(group.id) else { continue }
+            quantumSafeUpgradeTriedAt[group.id] = now
+            do {
+                try beginMemberChange(group.id)
+                defer { memberChangesInFlight.remove(group.id) }
+                try await rotateEpoch(groupId: group.id, reason: .rotate) { _ in }
+                AppLog.log("[GroupChatService] Group %@ is quantum-safe now", String(group.id.prefix(12)))
+            } catch {
+                AppLog.log("[GroupChatService] Group %@ not made quantum-safe yet: %@", String(group.id.prefix(12)), error.localizedDescription)
+            }
         }
     }
 
@@ -1923,12 +2026,12 @@ final class GroupChatService: ObservableObject {
         var failed = 0
         for member in group.members where member.address != myAddress {
             guard let recipientPublicKey = KaspaAddress.publicKey(from: member.address) else { continue }
-            do { try await sendControlPayload(json, to: recipientPublicKey, from: myAddress, privateKey: privateKey) }
+            do { try await sendControlPayload(json, to: recipientPublicKey, from: myAddress, privateKey: privateKey, group: group.id) }
             catch { failed += 1 }
         }
         // Also send a self-addressed copy so the SAME account's OTHER devices sync the photo change.
         if let selfPub = KaspaAddress.publicKey(from: myAddress) {
-            do { try await sendControlPayload(json, to: selfPub, from: myAddress, privateKey: privateKey) }
+            do { try await sendControlPayload(json, to: selfPub, from: myAddress, privateKey: privateKey, group: group.id) }
             catch { failed += 1 }
         }
         if failed > 0 {
@@ -2123,6 +2226,16 @@ final class GroupChatService: ObservableObject {
         if let myAddress = WalletManager.shared.currentWallet?.publicAddress {
             await catchUpGroupControlByRecipient(recipientAddress: myAddress)
         }
+        // Whether the new keys go out the quantum-safe way: everyone who'll hold them has a published key. Looked up
+        // first, since it waits on the network: nothing below may wait between reading the bag and saving it (its
+        // message counter). A quantum-safe group refuses anyone without one (owner, 2026-12-19).
+        guard let preview = store.group(id: groupId), preview.isAdmin else {
+            throw KasiaError.networkError("Only the group admin can change membership.")
+        }
+        var previewRoster = preview.members
+        try mutateRoster(&previewRoster)
+        let wasQuantumSafe = isQuantumSafe(groupId)
+        let quantumSafe = try await quantumSafeEpochDecision(members: previewRoster.map(\.address), refusing: wasQuantumSafe)
         guard var group = store.group(id: groupId), group.isAdmin else {
             throw KasiaError.networkError("Only the group admin can change membership.")
         }
@@ -2139,7 +2252,11 @@ final class GroupChatService: ObservableObject {
         try mutateRoster(&roster)
 
         let newEpoch = bag.currentEpoch + 1
-        let newRoot = GroupCipher.deriveGroupRootEpoch(groupSeed: groupSeed, groupId: gid, epoch: newEpoch)
+        // A quantum-safe epoch's root is random, never from the seed: an older group's seed went out today's way, and a
+        // recording of it would give every root it makes. Its copies on chain (members' boxes, the admin's own) are how
+        // any phone gets it back.
+        let newRoot = quantumSafe ? GroupCipher.generateGroupSeed()
+            : GroupCipher.deriveGroupRootEpoch(groupSeed: groupSeed, groupId: gid, epoch: newEpoch)
         // Keep the outgoing root so this epoch's messages stay readable afterwards. The admin
         // could re-derive it from the seed, but every other device cannot - and this is the same
         // archive their bag relies on, so both sides behave identically.
@@ -2147,6 +2264,8 @@ final class GroupChatService: ObservableObject {
         bag.currentEpoch = newEpoch
         bag.groupRootEpoch = newRoot.hexString
         try keychain.saveGroupBag(bag)
+        // before any send: every control message of this epoch is sealed the quantum-safe way
+        if quantumSafe { QuantumSafeGroupEpochs.note(groupId, epoch: newEpoch, account: wallet.publicAddress) }
 
         group.members = roster
         group.currentEpoch = newEpoch
@@ -2157,6 +2276,7 @@ final class GroupChatService: ObservableObject {
         // iMessage-style membership lines for the admin (other members get theirs when they
         // receive the rotated root — see applyRootPayload).
         insertMembershipSystemMessages(groupId: groupId, oldMembers: previousRoster, newMembers: roster)
+        if quantumSafe, !wasQuantumSafe { noteGroupTurnedQuantumSafe(groupId, epoch: newEpoch) }
         loadMessages(for: groupId)
         // The new key is owed to every member before anything is sent, each taken off as theirs
         // goes; whoever a removal took out isn't owed it (audit 2026-12-10-5 M5).
@@ -3129,7 +3249,7 @@ final class GroupChatService: ObservableObject {
             rosterVersion: nextRosterVersion(groupId: group.id), adminPrivateKey: privateKey
         )
         let json = try JSONEncoder().encode(rootPayload)
-        try await sendControlPayload(json, to: recipientPublicKey, from: wallet.publicAddress, privateKey: privateKey)
+        try await sendControlPayload(json, to: recipientPublicKey, from: wallet.publicAddress, privateKey: privateKey, group: group.id)
     }
 
     /// Self-addressed recovery copy carrying the group seed (ECIES-encrypted to our own key, so
@@ -3152,7 +3272,7 @@ final class GroupChatService: ObservableObject {
             rosterVersion: rosterVersion, adminPrivateKey: privateKey, groupSeed: groupSeed
         )
         let json = try JSONEncoder().encode(rootPayload)
-        try await sendControlPayload(json, to: selfPublicKey, from: wallet.publicAddress, privateKey: privateKey)
+        try await sendControlPayload(json, to: selfPublicKey, from: wallet.publicAddress, privateKey: privateKey, group: group.id)
         // A fresh read, not the caller's copy: a group message sent while this was on its way raised
         // the message counter, and writing the older counter back would reuse a message id (and
         // its nonce) under the same epoch key.
@@ -3182,6 +3302,8 @@ final class GroupChatService: ObservableObject {
               let wallet = WalletManager.shared.currentWallet else {
             throw KasiaError.invalidAddress
         }
+        // K never reads a notice, and in a quantum-safe group nothing that can't open its keys needs one: not paid for
+        if isQuantumSafe(groupId.hexString) { return }
         let epochPayload = try GroupCipher.buildSignedEpochPayload(groupId: groupId, epoch: epoch, reason: reason, adminPrivateKey: adminPrivateKey)
         let json = try JSONEncoder().encode(epochPayload)
         try await sendControlPayload(json, to: recipientPublicKey, from: wallet.publicAddress, privateKey: adminPrivateKey)
@@ -3194,10 +3316,18 @@ final class GroupChatService: ObservableObject {
     /// brand-new member discover a "you were added" control via `GET /group-control/by-recipient`
     /// before it knows the admin's address at all, and lets push route it to their device even
     /// with zero locally-known groups (no more indexer-side fan-out-to-everyone fallback).
-    private func sendControlPayload(_ json: Data, to recipientPublicKey: Data, from senderAddress: String, privateKey: Data) async throws {
-        let jsonString = String(data: json, encoding: .utf8) ?? "{}"
-        let encrypted = try KasiaCipher.encrypt(jsonString, recipientPublicKey: recipientPublicKey)
-        let payloadString = Self.gctlPrefix + recipientPublicKey.hexString + ":" + encrypted.toHex()
+    /// `group`: the group it's about. A quantum-safe group's control messages are sealed to the recipient's published key
+    /// (a box), or with the account's own key from its words for its own copy, never today's way (`quantumSafeControlSeal`).
+    private func sendControlPayload(_ json: Data, to recipientPublicKey: Data, from senderAddress: String, privateKey: Data,
+                                    group groupId: String? = nil) async throws {
+        let sealedHex: String
+        if let groupId, isQuantumSafe(groupId) {
+            sealedHex = try await quantumSafeControlSeal(json, to: recipientPublicKey, account: senderAddress).hexString
+        } else {
+            let jsonString = String(data: json, encoding: .utf8) ?? "{}"
+            sealedHex = try KasiaCipher.encrypt(jsonString, recipientPublicKey: recipientPublicKey).toHex()
+        }
+        let payloadString = Self.gctlPrefix + recipientPublicKey.hexString + ":" + sealedHex
         // Retry to ride out UTXO contention: each member's invite is its own tx, and a
         // back-to-back send fails until the prior tx's change output settles. Without this a
         // multi-member invite silently drops the 2nd+ members even though the loop doesn't abort.
@@ -3759,8 +3889,18 @@ final class GroupChatService: ObservableObject {
         // admin group. Non-recovery self-echoes still short-circuit below.
         let isSelfSent = wallet.publicAddress == senderAddress
         let hexPayload = String(payloadString.dropFirst(Self.gctlPrefix.count))
-        guard let plaintext = try? KasiaCipher.decryptHex(hexPayload, privateKey: privateKey),
-              let jsonData = plaintext.data(using: .utf8) else { return }
+        // a quantum-safe group's: a box to this account's published key, or its own copy sealed with its words' key
+        var openedQuantumSafe = false
+        let jsonData: Data
+        if let sealed = Data(hexString: hexPayload), QuantumSafeCipher.kind(of: sealed) != nil,
+           case .opened(let plain) = QuantumSafeReader.open(sealed, context: ChatService.shared.quantumSafeContext(privateKey: privateKey, counterpart: nil)) {
+            openedQuantumSafe = true
+            jsonData = plain
+        } else {
+            guard let plaintext = try? KasiaCipher.decryptHex(hexPayload, privateKey: privateKey),
+                  let data = plaintext.data(using: .utf8) else { return }
+            jsonData = data
+        }
 
         // A self-addressed delete marker — honor ONLY our own (signed by + addressed to us).
         if let tomb = try? JSONDecoder().decode(GroupCipher.GroupTombstonePayload.self, from: jsonData), tomb.type == "gctl_tombstone" {
@@ -3867,6 +4007,11 @@ final class GroupChatService: ObservableObject {
                 }
             }
             let isNewGroup = store.group(id: rootPayload.groupId) == nil
+            // its keys came the quantum-safe way: that epoch is noted (a held invite's too, for when it's accepted)
+            let wasQuantumSafe = !isNewGroup && isQuantumSafe(rootPayload.groupId)
+            if openedQuantumSafe {
+                QuantumSafeGroupEpochs.note(rootPayload.groupId, epoch: rootPayload.epoch, account: wallet.publicAddress)
+            }
             // Nobody joins a group by being added to it: a group this device doesn't hold waits in
             // Message Requests. Your own (the admin's recovery copy) just comes back, and so does one
             // you already said yes to: that admin's, not whoever else signs a root for this id.
@@ -3879,6 +4024,9 @@ final class GroupChatService: ObservableObject {
             }
             completeJoin(from: rootPayload, blockTime: blockTime)
             if isNewGroup { seedImportReadMarker(forRediscovered: rootPayload.groupId, inviteBlockTime: blockTime) }
+            if openedQuantumSafe, !isNewGroup, !wasQuantumSafe, isQuantumSafe(rootPayload.groupId) {
+                noteGroupTurnedQuantumSafe(rootPayload.groupId, epoch: rootPayload.epoch)
+            }
         }
         // gctl_epoch is an advance-notice heads-up only (spec: state updates on gctl_root
         // arrival, not on gctl_epoch) - no local state change needed here in the data layer;
@@ -4513,6 +4661,8 @@ final class GroupChatService: ObservableObject {
         guard stillThisAccount() else { return }
         // keys a membership change still owes members, beside the catch-up, not before it (audit 2026-12-10-5 M5)
         if !groupRootOwed.isEmpty { Task { [weak self] in await self?.resendOwedRoots() } }
+        // groups every member of which can now get quantum-safe keys
+        Task { [weak self] in await self?.upgradeGroupsToQuantumSafeIfReady() }
 
         // Pass 1 - CONTROL first. gctl carries epoch advances + the new epoch's root (and roster
         // changes). A non-admin who was offline when the admin added/removed a member holds no root

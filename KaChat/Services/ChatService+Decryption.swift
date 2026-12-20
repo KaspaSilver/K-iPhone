@@ -7,6 +7,51 @@ import CryptoKit
 // MARK: - Message decryption, hex utilities, support structures
 
 extension ChatService {
+    // MARK: - Quantum-safe chats (QUANTUM_SAFE_CHATS.md)
+
+    /// What the quantum-safe reader needs from the main actor: this account's keys and the other side of the chat. Nil
+    /// for a wallet-only account or with no words on this phone (only today's encryption is read then).
+    func quantumSafeContext(privateKey: Data, counterpart: String?) -> QuantumSafeReader.Context? {
+        guard let keys = QuantumSafeAccount.keys() else { return nil }
+        return QuantumSafeReader.Context(account: keys.account, keys: keys, privateKey: privateKey, counterpart: counterpart)
+    }
+
+    /// The other side of a chat from a message's sender: nil when it's this account (one of its own sends, whose chat is
+    /// named elsewhere).
+    func quantumSafeCounterpart(_ sender: String) -> String? {
+        guard let me = WalletManager.shared.currentWallet?.publicAddress, sender.lowercased() != me.lowercased() else { return nil }
+        return sender
+    }
+
+    /// A message's sealed bytes: a quantum-safe type first, then today's ECIES.
+    nonisolated static func openSealed(_ bytes: Data, privateKey: Data, quantumSafe: QuantumSafeReader.Context?) -> String? {
+        switch QuantumSafeReader.open(bytes, context: quantumSafe) {
+        case .opened(let plain): return sealedText(plain)
+        case .waiting: return nil
+        case .notQuantumSafe: break
+        }
+        guard let encrypted = KasiaCipher.EncryptedMessage(fromBytes: bytes) else { return nil }
+        return try? KasiaCipher.decrypt(encrypted, privateKey: privateKey)
+    }
+
+    /// One of this account's own sends, read back: a quantum-safe type first (its own copy of the chat key, or the chat
+    /// key learned from the other side), then today's way.
+    nonisolated static func openSealedSent(_ bytes: Data, privateKey: Data, recipientPublicKey: Data,
+                                           quantumSafe: QuantumSafeReader.Context?) -> String? {
+        switch QuantumSafeReader.open(bytes, context: quantumSafe) {
+        case .opened(let plain): return sealedText(plain)
+        case .waiting: return nil
+        case .notQuantumSafe: break
+        }
+        guard let encrypted = KasiaCipher.EncryptedMessage(fromBytes: bytes) else { return nil }
+        return try? KasiaCipher.decryptSent(encrypted, senderPrivateKey: privateKey, recipientPublicKey: recipientPublicKey)
+    }
+
+    /// What an opened message reads as, the way `KasiaCipher` turns it into text: a binary media frame as its media JSON.
+    nonisolated static func sealedText(_ plain: Data) -> String? {
+        ContextualMediaFrame.envelopeText(from: plain) ?? String(data: plain, encoding: .utf8)
+    }
+
     func decryptHandshakePayload(_ payload: String?, privateKey: Data) async -> DecryptedHandshake? {
         guard let payload = payload else { return nil }
         return await Task.detached(priority: .userInitiated) {
@@ -68,16 +113,20 @@ extension ChatService {
     }
 
     /// Decrypt contextual message on background thread
-    func decryptContextualMessage(_ payload: String?, privateKey: Data) async -> String? {
+    func decryptContextualMessage(_ payload: String?, privateKey: Data, counterpart: String? = nil, txId: String? = nil) async -> String? {
         guard let payload = payload else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            Self.decryptContextualMessageSync(payload, privateKey: privateKey)
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: counterpart)
+        let text = await Task.detached(priority: .userInitiated) {
+            Self.decryptContextualMessageSync(payload, privateKey: privateKey, quantumSafe: quantumSafe)
         }.value
+        if text != nil { QuantumSafeLedger.shared.note(txId, ifSealed: payload) }
+        return text
     }
 
     /// Synchronous contextual message decryption (runs on background thread)
     /// Expects format: hex(base64(encrypted)) - as returned by indexer
-    nonisolated static func decryptContextualMessageSync(_ payload: String, privateKey: Data) -> String? {
+    nonisolated static func decryptContextualMessageSync(_ payload: String, privateKey: Data,
+                                                         quantumSafe: QuantumSafeReader.Context? = nil) -> String? {
         // Contextual message payload is hex(base64(encrypted))
         // First decode hex to get the base64 string
         guard let base64Data = hexStringToData(payload),
@@ -90,29 +139,24 @@ extension ChatService {
             return nil
         }
 
-        // Now decrypt
-        do {
-            guard let encryptedMessage = KasiaCipher.EncryptedMessage(fromBytes: encryptedData) else {
-                return nil
-            }
-            let decrypted = try KasiaCipher.decrypt(encryptedMessage, privateKey: privateKey)
-            return decrypted
-        } catch {
-            return nil
-        }
+        return openSealed(encryptedData, privateKey: privateKey, quantumSafe: quantumSafe)
     }
 
     /// Reads back a message this wallet sent, from either form the chain's payload reaches us in:
     /// the indexer's hex(base64(encrypted)) or a raw `kchat:1:comm:ALIAS:BASE64` transaction payload.
     /// Nil for what can't be read this way: anything sent before sends were recoverable.
-    func decryptSentMessage(_ payload: String?, contactAddress: String, privateKey: Data?) async -> String? {
+    func decryptSentMessage(_ payload: String?, contactAddress: String, privateKey: Data?, txId: String? = nil) async -> String? {
         guard let payload, let privateKey, let recipientKey = KaspaAddress.publicKey(from: contactAddress) else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            Self.decryptSentMessageSync(payload, privateKey: privateKey, recipientPublicKey: recipientKey)
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: contactAddress)
+        let text = await Task.detached(priority: .userInitiated) {
+            Self.decryptSentMessageSync(payload, privateKey: privateKey, recipientPublicKey: recipientKey, quantumSafe: quantumSafe)
         }.value
+        if text != nil { QuantumSafeLedger.shared.note(txId, ifSealed: payload) }
+        return text
     }
 
-    nonisolated static func decryptSentMessageSync(_ payload: String, privateKey: Data, recipientPublicKey: Data) -> String? {
+    nonisolated static func decryptSentMessageSync(_ payload: String, privateKey: Data, recipientPublicKey: Data,
+                                                   quantumSafe: QuantumSafeReader.Context? = nil) -> String? {
         guard let data = hexStringToData(payload), let text = String(data: data, encoding: .utf8) else { return nil }
         let normalized = ContextualPayloadFormat.normalized(text)
         let base64: String
@@ -122,23 +166,27 @@ extension ChatService {
         } else {
             base64 = normalized
         }
-        guard let bytes = Data(base64Encoded: base64),
-              let encrypted = KasiaCipher.EncryptedMessage(fromBytes: bytes) else { return nil }
-        return try? KasiaCipher.decryptSent(encrypted, senderPrivateKey: privateKey, recipientPublicKey: recipientPublicKey)
+        guard let bytes = Data(base64Encoded: base64) else { return nil }
+        return openSealedSent(bytes, privateKey: privateKey, recipientPublicKey: recipientPublicKey, quantumSafe: quantumSafe)
     }
 
     /// Decrypt contextual message from raw TX payload on background thread
     /// Raw TX payload format: "kchat:1:comm:ALIAS:BASE64_ENCRYPTED" (as returned by REST API;
     /// the legacy "ciph_msg:1:comm:" root is read too, never written)
-    func decryptContextualMessageFromRawPayload(_ payload: String?, privateKey: Data) async -> String? {
+    func decryptContextualMessageFromRawPayload(_ payload: String?, privateKey: Data, counterpart: String? = nil,
+                                                txId: String? = nil) async -> String? {
         guard let payload = payload else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            Self.decryptContextualMessageFromRawPayloadSync(payload, privateKey: privateKey)
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: counterpart)
+        let text = await Task.detached(priority: .userInitiated) {
+            Self.decryptContextualMessageFromRawPayloadSync(payload, privateKey: privateKey, quantumSafe: quantumSafe)
         }.value
+        if text != nil { QuantumSafeLedger.shared.note(txId, ifSealed: payload) }
+        return text
     }
 
     /// Synchronous decryption from raw TX payload
-    nonisolated static func decryptContextualMessageFromRawPayloadSync(_ payload: String, privateKey: Data) -> String? {
+    nonisolated static func decryptContextualMessageFromRawPayloadSync(_ payload: String, privateKey: Data,
+                                                                       quantumSafe: QuantumSafeReader.Context? = nil) -> String? {
         // Raw payload from REST API is hex-encoded
         guard let payloadData = hexStringToData(payload),
               let rawPayloadString = String(data: payloadData, encoding: .utf8) else {
@@ -178,18 +226,11 @@ extension ChatService {
             return nil
         }
 
-        // Decrypt
-        do {
-            guard let encryptedMessage = KasiaCipher.EncryptedMessage(fromBytes: encryptedData) else {
-                AppLog.log("[ChatService] Raw payload: failed to parse encrypted message structure")
-                return nil
-            }
-            let decrypted = try KasiaCipher.decrypt(encryptedMessage, privateKey: privateKey)
-            return decrypted
-        } catch {
-            AppLog.log("[ChatService] Raw payload: decryption failed: %@", error.localizedDescription)
+        guard let decrypted = openSealed(encryptedData, privateKey: privateKey, quantumSafe: quantumSafe) else {
+            AppLog.log("[ChatService] Raw payload: decryption failed")
             return nil
         }
+        return decrypted
     }
 
     nonisolated static func extractContextualAlias(fromRawPayloadString rawPayloadString: String) -> String? {
@@ -213,24 +254,23 @@ extension ChatService {
         return alias
     }
 
-    func decryptPaymentPayloadFromSealedHex(_ payload: String?, privateKey: Data) async -> PaymentPayload? {
+    func decryptPaymentPayloadFromSealedHex(_ payload: String?, privateKey: Data, counterpart: String? = nil,
+                                            txId: String? = nil) async -> PaymentPayload? {
         guard let payload = payload else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            Self.decryptPaymentPayloadFromSealedHexSync(payload, privateKey: privateKey)
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: counterpart)
+        let opened = await Task.detached(priority: .userInitiated) {
+            Self.decryptPaymentPayloadFromSealedHexSync(payload, privateKey: privateKey, quantumSafe: quantumSafe)
         }.value
+        if opened != nil { QuantumSafeLedger.shared.note(txId, ifSealed: payload) }
+        return opened
     }
 
-    nonisolated static func decryptPaymentPayloadFromSealedHexSync(_ payload: String, privateKey: Data) -> PaymentPayload? {
-        do {
-            let decrypted = try KasiaCipher.decryptHex(payload, privateKey: privateKey)
-            if let data = decrypted.data(using: .utf8),
-               let json = try? JSONDecoder().decode(PaymentPayload.self, from: data) {
-                return json
-            }
-        } catch {
-            return nil
-        }
-        return nil
+    nonisolated static func decryptPaymentPayloadFromSealedHexSync(_ payload: String, privateKey: Data,
+                                                                   quantumSafe: QuantumSafeReader.Context? = nil) -> PaymentPayload? {
+        guard let bytes = Data(hexString: payload),
+              let decrypted = openSealed(bytes, privateKey: privateKey, quantumSafe: quantumSafe),
+              let json = try? JSONDecoder().decode(PaymentPayload.self, from: Data(decrypted.utf8)) else { return nil }
+        return json
     }
 
     /// The sealed record inside a raw payment payload.
@@ -262,43 +302,37 @@ extension ChatService {
     }
 
     /// A payment this wallet sent, read back with the seed: its memo isn't otherwise readable here.
-    func decryptSentPayment(_ payload: String?, contactAddress: String, privateKey: Data?) async -> PaymentPayload? {
+    func decryptSentPayment(_ payload: String?, contactAddress: String, privateKey: Data?, txId: String? = nil) async -> PaymentPayload? {
         guard let payload, let privateKey, let recipientKey = KaspaAddress.publicKey(from: contactAddress) else { return nil }
-        return await Task.detached(priority: .userInitiated) {
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: contactAddress)
+        let opened = await Task.detached(priority: .userInitiated) { () -> PaymentPayload? in
             guard let bytes = Self.rawPaymentSealedBytes(payload),
-                  let encrypted = KasiaCipher.EncryptedMessage(fromBytes: bytes),
-                  let text = try? KasiaCipher.decryptSent(encrypted, senderPrivateKey: privateKey, recipientPublicKey: recipientKey) else {
+                  let text = Self.openSealedSent(bytes, privateKey: privateKey, recipientPublicKey: recipientKey, quantumSafe: quantumSafe) else {
                 return nil
             }
             return try? JSONDecoder().decode(PaymentPayload.self, from: Data(text.utf8))
         }.value
+        if opened != nil { QuantumSafeLedger.shared.note(txId, ifSealed: payload) }
+        return opened
     }
 
-    func decryptPaymentPayloadFromRawPayload(_ payload: String?, privateKey: Data) async -> PaymentPayload? {
+    func decryptPaymentPayloadFromRawPayload(_ payload: String?, privateKey: Data, counterpart: String? = nil,
+                                             txId: String? = nil) async -> PaymentPayload? {
         guard let payload = payload else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            Self.decryptPaymentPayloadFromRawPayloadSync(payload, privateKey: privateKey)
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: counterpart)
+        let opened = await Task.detached(priority: .userInitiated) {
+            Self.decryptPaymentPayloadFromRawPayloadSync(payload, privateKey: privateKey, quantumSafe: quantumSafe)
         }.value
+        if opened != nil { QuantumSafeLedger.shared.note(txId, ifSealed: payload) }
+        return opened
     }
 
-    nonisolated static func decryptPaymentPayloadFromRawPayloadSync(_ payload: String, privateKey: Data) -> PaymentPayload? {
-        guard let encryptedBytes = rawPaymentSealedBytes(payload) else { return nil }
-
-        guard let encryptedMessage = KasiaCipher.EncryptedMessage(fromBytes: encryptedBytes) else {
-            return nil
-        }
-
-        do {
-            let decrypted = try KasiaCipher.decrypt(encryptedMessage, privateKey: privateKey)
-            if let data = decrypted.data(using: .utf8),
-               let json = try? JSONDecoder().decode(PaymentPayload.self, from: data) {
-                return json
-            }
-        } catch {
-            return nil
-        }
-
-        return nil
+    nonisolated static func decryptPaymentPayloadFromRawPayloadSync(_ payload: String, privateKey: Data,
+                                                                    quantumSafe: QuantumSafeReader.Context? = nil) -> PaymentPayload? {
+        guard let encryptedBytes = rawPaymentSealedBytes(payload),
+              let decrypted = openSealed(encryptedBytes, privateKey: privateKey, quantumSafe: quantumSafe),
+              let json = try? JSONDecoder().decode(PaymentPayload.self, from: Data(decrypted.utf8)) else { return nil }
+        return json
     }
 
     nonisolated static func isPaymentRawPayload(_ payload: String) -> Bool {
@@ -340,16 +374,25 @@ extension ChatService {
 
     /// Decrypt self-stash on background thread
     func decryptSelfStash(_ stashedData: String, privateKey: Data) async -> SavedHandshakeData? {
+        let quantumSafe = quantumSafeContext(privateKey: privateKey, counterpart: nil)
         return await Task.detached(priority: .userInitiated) {
-            Self.decryptSelfStashSync(stashedData, privateKey: privateKey)
+            Self.decryptSelfStashSync(stashedData, privateKey: privateKey, quantumSafe: quantumSafe)
         }.value
     }
 
-    /// Synchronous self-stash decryption (runs on background thread)
-    nonisolated static func decryptSelfStashSync(_ stashedData: String, privateKey: Data) -> SavedHandshakeData? {
+    /// Synchronous self-stash decryption (runs on background thread). A note sealed with the account's own key from the
+    /// words (quantum-safe type 3) is read first.
+    nonisolated static func decryptSelfStashSync(_ stashedData: String, privateKey: Data,
+                                                 quantumSafe: QuantumSafeReader.Context? = nil) -> SavedHandshakeData? {
         // Self-stash data is hex-encoded encrypted JSON
         do {
-            let decrypted = try KasiaCipher.decryptHex(stashedData, privateKey: privateKey)
+            let decrypted: String
+            if let bytes = Data(hexString: stashedData), case .opened(let plain) = QuantumSafeReader.open(bytes, context: quantumSafe),
+               let text = String(data: plain, encoding: .utf8) {
+                decrypted = text
+            } else {
+                decrypted = try KasiaCipher.decryptHex(stashedData, privateKey: privateKey)
+            }
 
             // Parse JSON to extract saved handshake data
             if let data = decrypted.data(using: .utf8) {

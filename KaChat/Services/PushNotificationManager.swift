@@ -1689,7 +1689,7 @@ final class PushNotificationManager: ObservableObject {
         if messageType == "contextual" {
             if let payload {
                 AppLog.log("[Push] Remote push payload len=%d tx=%@", payload.count, txId)
-                if let content = decryptContextualPayload(payload) {
+                if let content = decryptContextualPayload(payload, sender: sender) {
                     AppLog.log("[Push] Remote push handled via decrypt: %@", txId)
                     recentlyHandledPushes[txId] = Date()
                     if let task = retryTasks.removeValue(forKey: txId) {
@@ -2492,11 +2492,14 @@ final class PushNotificationManager: ObservableObject {
         return nil
     }
 
-    private func decryptContextualPayload(_ payload: String) -> String? {
+    private func decryptContextualPayload(_ payload: String, sender: String? = nil) -> String? {
         guard let privateKey = try? KeychainService.shared.loadPrivateKey() else {
             AppLog.log("[Push] Decrypt failed: missing private key")
             return nil
         }
+        quantumSafe = ChatService.shared.quantumSafeContext(privateKey: privateKey,
+                                                           counterpart: sender.flatMap { ChatService.shared.quantumSafeCounterpart($0) })
+        defer { quantumSafe = nil }
 
         // A first-contact `dm` message reads as `comm` (ContextualPayloadFormat).
         if let payloadString = decodePayloadString(from: payload).map(ContextualPayloadFormat.normalized),
@@ -2546,7 +2549,14 @@ final class PushNotificationManager: ObservableObject {
         return nil
     }
 
+    /// The quantum-safe reader's keys while `decryptContextualPayload` runs.
+    private var quantumSafe: QuantumSafeReader.Context?
+
     private func decryptEncryptedBytes(_ encryptedData: Data, privateKey: Data) -> String? {
+        if QuantumSafeCipher.kind(of: encryptedData) != nil,
+           let text = ChatService.openSealed(encryptedData, privateKey: privateKey, quantumSafe: quantumSafe) {
+            return text
+        }
         guard let encrypted = KasiaCipher.EncryptedMessage(fromBytes: encryptedData) else {
             AppLog.log("[Push] Decrypt failed: invalid encrypted message len=%d", encryptedData.count)
             return nil

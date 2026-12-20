@@ -49,6 +49,7 @@ struct KaChatApp: App {
         WaitingPeriodSelfTest.runIfAsked()
         InheritanceSelfTest.runIfAsked()
         MultiSendSelfTest.runIfAsked()
+        QuantumSafeSelfTest.runIfAsked()
         #endif
         // Warm up audio session and crypto on background thread to avoid first-interaction lag
         Task.detached(priority: .utility) {

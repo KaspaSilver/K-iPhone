@@ -1136,10 +1136,10 @@ extension ChatService {
 
         var decryptedPayment: PaymentPayload?
         if let payload, let privateKey {
-            if let sealed = await decryptPaymentPayloadFromSealedHex(payload, privateKey: privateKey) {
+            if let sealed = await decryptPaymentPayloadFromSealedHex(payload, privateKey: privateKey, txId: txId) {
                 decryptedPayment = sealed
             } else {
-                decryptedPayment = await decryptPaymentPayloadFromRawPayload(payload, privateKey: privateKey)
+                decryptedPayment = await decryptPaymentPayloadFromRawPayload(payload, privateKey: privateKey, txId: txId)
             }
         }
 
@@ -1204,7 +1204,7 @@ extension ChatService {
             if decryptedPayment == nil,
                let privateKey,
                let payloadHex = details.payload,
-               let decrypted = await decryptPaymentPayloadFromRawPayload(payloadHex, privateKey: privateKey) {
+               let decrypted = await decryptPaymentPayloadFromRawPayload(payloadHex, privateKey: privateKey, txId: txId) {
                 decryptedPayment = decrypted
                 if resolvedAmount == nil {
                     resolvedAmount = decrypted.amount
@@ -1421,7 +1421,7 @@ extension ChatService {
                     mempoolEntry: entry
                 )
             }
-            if let decrypted = await decryptContextualMessageFromRawPayload(entry.payload, privateKey: privateKey) {
+            if let decrypted = await decryptContextualMessageFromRawPayload(entry.payload, privateKey: privateKey, counterpart: quantumSafeCounterpart(sender), txId: txId) {
                 let timestamp = Int64(Date().timeIntervalSince1970 * 1000)
                 await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp, owner: owner)
                 return true
@@ -1461,13 +1461,13 @@ extension ChatService {
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let payload = json["payload"] as? String {
                 AppLog.log("[ChatService] Indexer payload len=%d for %@", payload.count, String(txId.prefix(10)))
-                if let decrypted = await decryptContextualMessage(payload, privateKey: privateKey) {
+                if let decrypted = await decryptContextualMessage(payload, privateKey: privateKey, counterpart: quantumSafeCounterpart(sender), txId: txId) {
                     let timestamp = (json["timestamp"] as? Int64) ?? Int64(Date().timeIntervalSince1970 * 1000)
                     await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp, owner: owner)
                     return true
                 }
 
-                if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey) {
+                if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey, counterpart: quantumSafeCounterpart(sender), txId: txId) {
                     let timestamp = (json["timestamp"] as? Int64) ?? Int64(Date().timeIntervalSince1970 * 1000)
                     await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp, owner: owner)
                     return true
@@ -1509,7 +1509,7 @@ extension ChatService {
                     prefetchedTransaction: fullTx
                 )
             }
-            if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey) {
+            if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey, counterpart: quantumSafeCounterpart(sender), txId: txId) {
                 let ts = fullTx.blockTime ?? fullTx.acceptingBlockTime ?? UInt64(Date().timeIntervalSince1970 * 1000)
                 await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: Int64(clamping: ts), owner: owner)
                 return true

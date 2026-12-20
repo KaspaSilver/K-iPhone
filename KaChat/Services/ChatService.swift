@@ -873,6 +873,11 @@ final class ChatService: ObservableObject {
 
     private func observeRpcReconnection() {
         // Listen for subscription restoration (fetch missed messages)
+        // A quantum-safe message read before its chat's setup was: fetch that chat again now its key is known.
+        NotificationCenter.default.addObserver(forName: .quantumSafeChatKeyLearned, object: nil, queue: .main) { [weak self] note in
+            guard let peer = note.userInfo?["peer"] as? String, let account = note.userInfo?["account"] as? String else { return }
+            Task { @MainActor in self?.refetchAfterQuantumSafeKey(peer: peer, account: account) }
+        }
         rpcReconnectObserver = NotificationCenter.default.addObserver(
             forName: .rpcSubscriptionsRestored,
             object: nil,
