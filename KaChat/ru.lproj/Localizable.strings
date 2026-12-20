@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "Запечатано ключами, которые квантовый компьютер не взломает.";
 "Encryption" = "Шифрование";
 "How private chats are kept safe from quantum computers." = "Как личные чаты защищены от квантовых компьютеров.";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ не сможет вступить в эту квантово-устойчивую группу, пока не обновит K.";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "Не удалось проверить, может ли %@ получать квантово-устойчивые ключи. Попробуйте ещё раз.";
+"This group is quantum-safe, and this phone can't seal its keys." = "Эта группа квантово-устойчива, а этот телефон не может запечатать её ключи.";
+"Becomes quantum-safe by itself once every member has updated K." = "Станет квантово-устойчивой сама, когда все участники обновят K.";

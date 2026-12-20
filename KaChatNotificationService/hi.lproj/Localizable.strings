@@ -69,3 +69,6 @@
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
 "Vault Withdrawal Started" = "तिजोरी से निकासी शुरू हुई";
 "Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa आपकी तिजोरी से निकल रहा है। यह आप नहीं? Wallet > Covenants में रिकवरी फ़्रेज़ से रद्द करें।";
+
+/* Quantum-safe groups */
+"You were invited to a group chat" = "आपको एक ग्रुप चैट में आमंत्रित किया गया";

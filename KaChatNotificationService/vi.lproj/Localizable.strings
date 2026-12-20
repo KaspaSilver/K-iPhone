@@ -69,3 +69,6 @@
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
 "Vault Withdrawal Started" = "Đã bắt đầu rút khỏi két sắt";
 "Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa đang rời két sắt của bạn. Không phải bạn? Hủy bằng cụm từ khôi phục trong Wallet > Covenants.";
+
+/* Quantum-safe groups */
+"You were invited to a group chat" = "Bạn được mời vào một nhóm chat";

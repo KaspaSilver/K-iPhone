@@ -3942,6 +3942,10 @@ struct GroupChatInfoView: View {
     /// A removal's own result, never under "Resend Invites" (M9).
     @State private var removeMemberError: String?
     @State private var removeMemberDone: String?
+    /// Whether the group's keys went out the quantum-safe way (`GroupChatService.isQuantumSafe`), read on appear and when
+    /// the groups change, not in every body (it reads the Keychain).
+    @State private var groupIsQuantumSafe = false
+    @State private var showQuantumSafeInfo = false
 
     /// The admin-set group photo, downsampled and cached (3x the 76 pt header), or nil.
     private var groupPhotoImage: UIImage? {
@@ -4173,6 +4177,29 @@ struct GroupChatInfoView: View {
                 }
             }
 
+            // QUANTUM_SAFE_CHATS.md section 9: a group turns quantum-safe by itself once every member has updated K
+            Section {
+                Button { showQuantumSafeInfo = true } label: {
+                    LabeledContent {
+                        Text(groupIsQuantumSafe ? "Quantum-Safe" : "Standard")
+                            .multilineTextAlignment(.trailing)
+                    } label: {
+                        Text("Encryption").foregroundColor(.primary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } footer: {
+                if !groupIsQuantumSafe {
+                    Text("Becomes quantum-safe by itself once every member has updated K.")
+                }
+            }
+            .onAppear { groupIsQuantumSafe = groupChatService.isQuantumSafe(group.id) }
+            .onReceive(groupChatService.$groups) { _ in groupIsQuantumSafe = groupChatService.isQuantumSafe(group.id) }
+            .sheet(isPresented: $showQuantumSafeInfo) {
+                NavigationStack { QuantumSafeChatsView(showsDone: true) }
+            }
+
             Section {
                 Button {
                     showHiddenMembers = true
@@ -4340,7 +4367,7 @@ struct GroupChatInfoView: View {
             }
             // a route elsewhere closes these (audit 2026-12-08-5 L13)
             // the member profile too (audit 2026-12-10-2 M6)
-            .closesOnRoute { showHiddenMembers = false; showAddMembers = false; profileContact = nil }
+            .closesOnRoute { showHiddenMembers = false; showAddMembers = false; profileContact = nil; showQuantumSafeInfo = false }
             .sheet(isPresented: $showHiddenMembers) {
                 NavigationStack {
                     HiddenGroupMembersView(group: group)

@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "使用量子计算机也无法破解的密钥封存。";
 "Encryption" = "加密";
 "How private chats are kept safe from quantum computers." = "私人聊天如何免受量子计算机的威胁。";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ 更新 K 之前无法加入这个抗量子群组。";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "无法确认 %@ 能否接收抗量子密钥。请重试。";
+"This group is quantum-safe, and this phone can't seal its keys." = "这个群组是抗量子的，但这部手机无法密封它的密钥。";
+"Becomes quantum-safe by itself once every member has updated K." = "所有成员都更新 K 后，会自动变为抗量子。";

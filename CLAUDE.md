@@ -657,6 +657,11 @@ looks for its Kaspa at the places the contract lets it go.
 - Every 1:1 decrypt goes through `ChatService.openSealed` / `openSealedSent` (a quantum-safe type first, then ECIES), with the
   other side as `counterpart:` and the transaction's `txId:` (`QuantumSafeLedger`, what the chat shows). A new decrypt path
   passes both.
+- **Groups** (owner, 2026-12-19: automatic, and refuse): a group is quantum-safe while its current epoch's keys went out
+  the new way (`QuantumSafeGroupEpochs`): each member's copy a box (type 4) to their published key, the admin's own
+  self-sealed, a random root (never from the seed). New groups are when every member has a key; the admin's others turn
+  so by themselves once everyone has one (`upgradeGroupsToQuantumSafeIfReady`); a quantum-safe group refuses anyone
+  without a key. A new group control message goes through `sendControlPayload(group:)`.
 - K Android, K Desktop and the extension don't read them yet: there they're "[Encrypted message]" until they do.
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.

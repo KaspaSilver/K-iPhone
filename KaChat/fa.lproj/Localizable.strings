@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "با کلیدهایی مُهر شده که رایانهٔ کوانتومی نمی‌تواند بشکند.";
 "Encryption" = "رمزگذاری";
 "How private chats are kept safe from quantum computers." = "گفتگوهای خصوصی چگونه از رایانه‌های کوانتومی محافظت می‌شوند.";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ تا وقتی K را به‌روز نکند نمی‌تواند به این گروه مقاوم در برابر کوانتوم بپیوندد.";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "نتوانستیم بررسی کنیم که آیا %@ می‌تواند کلیدهای مقاوم در برابر کوانتوم را دریافت کند. دوباره امتحان کنید.";
+"This group is quantum-safe, and this phone can't seal its keys." = "این گروه مقاوم در برابر کوانتوم است و این گوشی نمی‌تواند کلیدهایش را مهر و موم کند.";
+"Becomes quantum-safe by itself once every member has updated K." = "وقتی همه اعضا K را به‌روز کنند، خودبه‌خود مقاوم در برابر کوانتوم می‌شود.";

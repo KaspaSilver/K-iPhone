@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "Được niêm phong bằng khóa mà máy tính lượng tử không phá được.";
 "Encryption" = "Mã hóa";
 "How private chats are kept safe from quantum computers." = "Cách các cuộc trò chuyện riêng được bảo vệ khỏi máy tính lượng tử.";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ không thể tham gia nhóm an toàn lượng tử này cho đến khi cập nhật K.";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "Không thể kiểm tra liệu %@ có nhận được khóa an toàn lượng tử không. Hãy thử lại.";
+"This group is quantum-safe, and this phone can't seal its keys." = "Nhóm này an toàn lượng tử, và điện thoại này không thể niêm phong khóa của nhóm.";
+"Becomes quantum-safe by itself once every member has updated K." = "Tự trở nên an toàn lượng tử khi mọi thành viên đã cập nhật K.";

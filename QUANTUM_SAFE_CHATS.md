@@ -305,32 +305,49 @@ its own. A full history fetch processes setups (type 1) before type-2 messages.
 
 ## 9. Groups
 
-Today, epoch roots are `HKDF(groupSeed, ...)` and the admin's recovery copy carries `groupSeed` sealed
-the old way. One harvested recovery copy gives every epoch of that group, past and future. So upgrading
-a group means a fresh random root, delivered only over upgraded channels.
+Epoch roots used to be `HKDF(groupSeed, ...)`, and every copy of a root (and the admin's recovery copy, which carries
+`groupSeed`) went to its member sealed the old way. One harvested recovery copy gives every epoch of that group, past and
+future. So a quantum-safe epoch has a fresh random root, and every copy of it goes out sealed the new way. As built on
+iOS (2026-12-19):
 
-### 9.1 v2 roots
+### 9.1 The box (type 4)
 
-- `gctl_root` / `gctl_epoch` get `"v": 2` and `"pq": true`, and in a quantum-safe group,
-  `groupRootEpoch` is **32 random bytes per epoch**, never derived from `groupSeed`.
-- Each member's copy is sealed with type 2 under that member's 1:1 conversation key (the admin is
-  always a 1:1 contact of every member already). A member with no conversation key yet gets the setup
-  (type 1) on that same message.
-- The admin's recovery copy is self-sealed (type 3, `K_self`) and holds every epoch's random root, so a
-  restored admin rebuilds the group.
-- Group messages (`gcomm`) are unchanged.
-- `blindingKey` still comes from `groupSeed`. For groups whose seed went out the old way, that only
-  lets an attacker link the group's messages together (metadata), not read them.
+```
+FF4B5104 || kid u32le || ct (1120) || nonce (12) || body || tag (16)
+key = HKDF-SHA256(ikm = ssX, salt = "kachat-pq-box-v1", info = UTF8(recipient chatting address, lowercase))
+aad = the first 1128 bytes (magic, type, kid, ct)
+```
 
-### 9.2 When a group is quantum-safe
+One message to one person's published key (`kid`), with no chat around it: X-Wing's encapsulation alone (it already holds
+X25519 and ML-KEM together), so only the recipient's words open it, on any of their devices, with no sender needed (the
+indexer's by-recipient answer may not have one). `QUANTUM_SAFE_VECTORS.json` has one (`boxBlob`).
 
-- **New group:** quantum-safe from the start when every member it's created with has a key.
-- **Existing group:** the admin taps "Make Group Quantum-Safe" (section 11.6). This starts a new epoch
-  with a random root sent over upgraded channels. Earlier epochs stay as they were.
-- **Adding a member with no key:** the admin is warned first. If they go ahead, that member's root goes
-  out the old way, so the group shows as "Standard encryption" until the admin upgrades it again.
-- Clients that don't understand v2 roots can't read the group after the upgrade. The admin only gets
-  the button when every member's app can.
+### 9.2 Control messages
+
+A group is quantum-safe while its **current epoch's** keys went out this way. Each phone keeps, per account, which epochs
+of which group did: the admin's as it makes them, everyone's from how each root opened (a box, or the admin's own copy,
+type 3), so a restored phone knows again from the chain. In such an epoch every `gctl` the admin sends about the group
+(roots, renames, the photo) is:
+- to a member: a box to their pinned key, in the same `kchat:1:gctl:{recipient_xonly}:{hex}` wire shape;
+- to the admin's own address (its other devices, a restore): self-sealed (type 3), `groupSeed` still inside.
+
+No `gctl_epoch` notice goes out: K never reads one, and nothing that can't open the root needs it. Group messages
+(`gcomm`) are unchanged. `blindingKey` still comes from `groupSeed`: for a group whose seed went out the old way, that
+only lets someone link its messages together (metadata), not read them.
+
+### 9.3 When a group is quantum-safe (owner, 2026-12-19: "Should be automatic. Refuse.")
+
+- **New group:** quantum-safe from the start when every member it's made with has a published key; otherwise the old
+  way until they do.
+- **Existing group:** the admin's K turns it quantum-safe by itself, on its catch-up, once every member has a key: a new
+  epoch with no member change, about 0.005 KAS a member. One that fails is tried again 6 hours later.
+- **Any membership change** checks first: a new epoch is quantum-safe when everyone in it has a key.
+- **Adding someone with no key to a quantum-safe group is refused**, with their name ("can't join this quantum-safe
+  group until they update K"); one who couldn't be checked is refused with "try again". Never let in the old way.
+- Clients that can't open a box can't read the group from then on (as for 1:1 chats).
+- The push extension can't open a box (it never has the words): one from someone who isn't the admin of a group held
+  on the phone, nor this account, can only be an invite, and rings "You were invited to a group chat" by the usual
+  invite rules (blocked admins, once a day each); anything else stays quiet for the app.
 
 ## 10. Costs
 
@@ -452,26 +469,11 @@ An "Encryption" row under the address:
 
 ### 11.6 Groups
 
-Group info gets an "Encryption" row:
-
-- **Quantum-safe**
-- **Standard**, with "2 members need to update KaChat" (tap to list them), or, for the admin when
-  everyone is ready, a **Make Group Quantum-Safe** button:
-
-```
-Make this group quantum-safe?
-
-New messages will use new keys that future
-computers can't break. Earlier messages stay
-as they are. Each member gets a new key
-message (about 0.002 KAS each).
-
-[ Make Quantum-Safe ]   Cancel
-```
-
-- Afterwards both admin and members see the system line `(shield) This group is now quantum-safe`.
-- Adding a member who has no key shows: "aurora.kachat's app can't receive quantum-safe keys yet.
-  Adding them makes this group use standard encryption until you upgrade it again." [Add Anyway] [Cancel]
+As built (owner, 2026-12-19: automatic, and refuse; no button, no "Add Anyway"):
+- Group Info's **Encryption** row: Quantum-Safe or Standard, the latter with "Becomes quantum-safe by itself once every
+  member has updated K." A tap opens the explainer.
+- The line "Messages from here on are quantum-safe" where an existing group turns quantum-safe (admin and members).
+- Adding someone with no key to a quantum-safe group says "<name> can't join this quantum-safe group until they update K."
 
 ### 11.7 Explainer and Help
 

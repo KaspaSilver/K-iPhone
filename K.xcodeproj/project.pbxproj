@@ -341,6 +341,7 @@
 		KPQ7B475955506257D237D17 /* QuantumSafeSealing.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ0F3DAA85E7D22FAF03FF5 /* QuantumSafeSealing.swift */; };
 		KPQB274112B7B70C3FD72E24 /* QuantumSafeLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ3FA0778842976068B7CC8 /* QuantumSafeLedger.swift */; };
 		KPQ7D2BE04396F070316B638 /* QuantumSafeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ5D2DC7D9CB859CABE35D2 /* QuantumSafeViews.swift */; };
+		KPQF90920D47C4F7B69B9700 /* QuantumSafeGroupEpochs.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPQ4C0D4EEB6E980CFB76110 /* QuantumSafeGroupEpochs.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -748,6 +749,7 @@
 		KPQ0F3DAA85E7D22FAF03FF5 /* QuantumSafeSealing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeSealing.swift"; sourceTree = "<group>"; };
 		KPQ3FA0778842976068B7CC8 /* QuantumSafeLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeLedger.swift"; sourceTree = "<group>"; };
 		KPQ5D2DC7D9CB859CABE35D2 /* QuantumSafeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeViews.swift"; sourceTree = "<group>"; };
+		KPQ4C0D4EEB6E980CFB76110 /* QuantumSafeGroupEpochs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuantumSafeGroupEpochs.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -1373,6 +1375,7 @@
 		KPQE26CAAB973058EFEEB803 /* QuantumSafe */ = {
 			isa = PBXGroup;
 			children = (
+				KPQ4C0D4EEB6E980CFB76110 /* QuantumSafeGroupEpochs.swift */,
 				KPQ3FA0778842976068B7CC8 /* QuantumSafeLedger.swift */,
 				KPQ0F3DAA85E7D22FAF03FF5 /* QuantumSafeSealing.swift */,
 				KPQF6D4A4574D812BDA77BC5 /* QuantumSafeKeyDirectory.swift */,
@@ -1665,6 +1668,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				KPQF90920D47C4F7B69B9700 /* QuantumSafeGroupEpochs.swift in Sources */,
 				KPQ7D2BE04396F070316B638 /* QuantumSafeViews.swift in Sources */,
 				KPQB274112B7B70C3FD72E24 /* QuantumSafeLedger.swift in Sources */,
 				KPQ7B475955506257D237D17 /* QuantumSafeSealing.swift in Sources */,

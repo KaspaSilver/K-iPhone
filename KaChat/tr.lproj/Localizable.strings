@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "Bir kuantum bilgisayarın kıramayacağı anahtarlarla mühürlendi.";
 "Encryption" = "Şifreleme";
 "How private chats are kept safe from quantum computers." = "Özel sohbetlerin kuantum bilgisayarlara karşı nasıl korunduğu.";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@, K'yı güncelleyene kadar bu kuantuma dayanıklı gruba katılamaz.";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "%@ kuantuma dayanıklı anahtarları alabiliyor mu kontrol edilemedi. Tekrar dene.";
+"This group is quantum-safe, and this phone can't seal its keys." = "Bu grup kuantuma dayanıklı ve bu telefon anahtarlarını mühürleyemiyor.";
+"Becomes quantum-safe by itself once every member has updated K." = "Her üye K'yı güncellediğinde kendiliğinden kuantuma dayanıklı olur.";

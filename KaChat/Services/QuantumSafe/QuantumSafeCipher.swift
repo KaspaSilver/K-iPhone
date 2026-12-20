@@ -10,10 +10,12 @@ import Foundation
 /// 1 setup     FF4B5101 || kid u32le || ct (1120) || wrapNonce (12) || wrap (32+16) || nonce (12) || body || tag (16)
 /// 2 message   FF4B5102 || convId (8) || nonce (12) || body || tag (16)
 /// 3 self      FF4B5103 || nonce (12) || body || tag (16)
+/// 4 box       FF4B5104 || kid u32le || ct (1120) || nonce (12) || body || tag (16)
 /// ```
 /// A setup starts a chat's key: the X-Wing ciphertext to the recipient's published key, the chat
 /// key sealed for the sender's own devices (`wrap`), and the message itself. After it, every
-/// message both ways is type 2, sealed with that direction's key.
+/// message both ways is type 2, sealed with that direction's key. A box is one message to one person's published key with
+/// no chat around it (a group's keys, QUANTUM_SAFE_CHATS.md section 9): only that person's words open it, on any device.
 enum QuantumSafeCipher {
     static let magic = Data([0xFF, 0x4B, 0x51])
     static let convIdBytes = 8
@@ -22,6 +24,7 @@ enum QuantumSafeCipher {
         case setup = 1
         case message = 2
         case selfSealed = 3
+        case box = 4
     }
 
     enum Failure: Error {
@@ -166,6 +169,41 @@ enum QuantumSafeCipher {
         let bytes = Data(blob)
         guard kind(of: bytes) == Kind.selfSealed.rawValue, bytes.count >= 4 + 12 + 16 else { throw Failure.malformed }
         return try open(bytes[4...], key: selfKey, aad: bytes.prefix(4))
+    }
+
+    // MARK: - Box (type 4)
+
+    struct Box {
+        let kid: UInt32
+        let ciphertext: Data
+        let sealed: Data    // nonce || body || tag
+        /// What the body's seal covers: the header and the X-Wing ciphertext.
+        let header: Data
+    }
+
+    static func parseBox(_ blob: Data) -> Box? {
+        let bytes = Data(blob)
+        guard kind(of: bytes) == Kind.box.rawValue, bytes.count >= 4 + 4 + 1120 + 12 + 16 else { return nil }
+        let kid = bytes[4..<8].withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
+        return Box(kid: kid, ciphertext: Data(bytes[8..<1128]), sealed: Data(bytes[1128...]), header: Data(bytes.prefix(1128)))
+    }
+
+    /// The key a box's body is sealed with: from the X-Wing secret alone (X-Wing is X25519 and ML-KEM together already),
+    /// bound to whom it's for.
+    static func boxKey(ssX: Data, recipient: String) -> Data {
+        QuantumSafeKeys.hkdf(ssX, salt: Data("kachat-pq-box-v1".utf8), info: Data(recipient.lowercased().utf8))
+    }
+
+    /// `ciphertext` and `ssX` from encapsulating to the recipient's published key `kid`.
+    static func sealBox(_ plaintext: Data, kid: UInt32, ciphertext: Data, ssX: Data, recipient: String, nonce: Data? = nil) throws -> Data {
+        guard ciphertext.count == 1120, ssX.count == 32 else { throw Failure.malformed }
+        let header = magic + Data([Kind.box.rawValue]) + QuantumSafeKeys.u32le(kid) + ciphertext
+        return header + (try seal(plaintext, key: boxKey(ssX: ssX, recipient: recipient), aad: header, nonce: nonce))
+    }
+
+    /// `ssX` from decapsulating the box's ciphertext with the key its `kid` names.
+    static func openBox(_ box: Box, ssX: Data, recipient: String) throws -> Data {
+        try open(box.sealed, key: boxKey(ssX: ssX, recipient: recipient), aad: box.header)
     }
 
     // MARK: - ChaCha20-Poly1305

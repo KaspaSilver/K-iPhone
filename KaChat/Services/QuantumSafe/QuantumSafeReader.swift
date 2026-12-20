@@ -38,6 +38,11 @@ enum QuantumSafeReader {
         case QuantumSafeCipher.Kind.selfSealed.rawValue:
             guard let plain = try? QuantumSafeCipher.openSelf(sealed, selfKey: context.keys.selfKey) else { return .notQuantumSafe }
             return .opened(plain)
+        case QuantumSafeCipher.Kind.box.rawValue:
+            guard let box = QuantumSafeCipher.parseBox(sealed),
+                  let ssX = try? QuantumSafeKEM.decapsulate(box.ciphertext, seed: context.keys.kemSeed(kid: box.kid)),
+                  let plain = try? QuantumSafeCipher.openBox(box, ssX: ssX, recipient: context.account) else { return .notQuantumSafe }
+            return .opened(plain)
         default:
             return .notQuantumSafe
         }

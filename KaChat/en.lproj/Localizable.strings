@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "Sealed with keys a quantum computer can't break.";
 "Encryption" = "Encryption";
 "How private chats are kept safe from quantum computers." = "How private chats are kept safe from quantum computers.";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ can't join this quantum-safe group until they update K.";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "Couldn't check whether %@ can get quantum-safe keys. Try again.";
+"This group is quantum-safe, and this phone can't seal its keys." = "This group is quantum-safe, and this phone can't seal its keys.";
+"Becomes quantum-safe by itself once every member has updated K." = "Becomes quantum-safe by itself once every member has updated K.";

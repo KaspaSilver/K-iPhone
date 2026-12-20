@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "量子コンピューターでも破れない鍵で封印されています。";
 "Encryption" = "暗号化";
 "How private chats are kept safe from quantum computers." = "プライベートチャットを量子コンピューターから守る仕組み。";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ は K をアップデートするまで、この耐量子グループに参加できません。";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "%@ が耐量子の鍵を受け取れるか確認できませんでした。もう一度お試しください。";
+"This group is quantum-safe, and this phone can't seal its keys." = "このグループは耐量子ですが、この電話ではその鍵を封印できません。";
+"Becomes quantum-safe by itself once every member has updated K." = "全員が K をアップデートすると、自動で耐量子になります。";

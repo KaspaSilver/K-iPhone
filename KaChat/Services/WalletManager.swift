@@ -1025,6 +1025,7 @@ final class WalletManager: ObservableObject {
                 // its quantum-safe chat keys, which chats were quantum-safe, and whether its key record went out
                 QuantumSafeChatKeyStore.shared.removeAll(forAccount: variant)
                 QuantumSafeLedger.shared.removeAll(forAccount: variant)
+                QuantumSafeGroupEpochs.removeAll(forAccount: variant)
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeKeyPublishedKey(variant))
                 ChatListSnapshotStore.clear(walletAddress: variant)
                 SenderPictureSync.shared.forget(wallet: variant)

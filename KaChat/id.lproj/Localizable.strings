@@ -4523,3 +4523,9 @@
 "Sealed with keys a quantum computer can't break." = "Disegel dengan kunci yang tidak bisa dipecahkan komputer kuantum.";
 "Encryption" = "Enkripsi";
 "How private chats are kept safe from quantum computers." = "Cara obrolan pribadi dilindungi dari komputer kuantum.";
+
+/* Quantum-safe groups */
+"%@ can't join this quantum-safe group until they update K." = "%@ tidak bisa bergabung ke grup aman kuantum ini sampai memperbarui K.";
+"Couldn't check whether %@ can get quantum-safe keys. Try again." = "Tidak bisa memeriksa apakah %@ bisa menerima kunci aman kuantum. Coba lagi.";
+"This group is quantum-safe, and this phone can't seal its keys." = "Grup ini aman kuantum, dan ponsel ini tidak bisa menyegel kuncinya.";
+"Becomes quantum-safe by itself once every member has updated K." = "Menjadi aman kuantum dengan sendirinya setelah semua anggota memperbarui K.";

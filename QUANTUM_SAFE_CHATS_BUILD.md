@@ -26,11 +26,20 @@ What's built, by file (all under `KaChat/Services/QuantumSafe/` unless named):
   the chat keys, the ledger and the published flag; a message from someone asks their key again (`forgetNone`).
 - Reset Quantum-Safe Key is left out: every key comes from the words, so whoever could use a reset key could work it out
   too. A phone someone took means moving to a new account, as for the chatting key.
-- Checks: `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`: 50 checks on both crypto paths, 40 with `KACHAT_PQ_SENDS=0`),
-  `QUANTUM_SAFE_VECTORS.json`, `scripts/quantum_safe_check/check_vectors.mjs` (noble, 18 of 18), the package's own tests
+- **Groups** (owner, 2026-12-19: "Should be automatic. Refuse."; QUANTUM_SAFE_CHATS.md section 9 as built): a group is
+  quantum-safe while its current epoch's keys went out the new way (`QuantumSafeGroupEpochs`, per account). Every control
+  message of such a group goes through `GroupChatService.sendControlPayload(group:)`: a box (type 4) to each member's
+  published key, the admin's own copy self-sealed (type 3), no epoch notice; its roots are random, never from the seed.
+  New groups are quantum-safe when every member has a key; the admin's other groups turn so by themselves once every
+  member has one (`upgradeGroupsToQuantumSafeIfReady`, on the catch-up, a new epoch); a quantum-safe group refuses
+  anyone without one (`quantumSafeEpochDecision`). Reading opens the box in `handleIncomingControlMessage`. Group
+  Info's Encryption row; the line where it starts. The extension can't open a box: one from someone who isn't the admin
+  of a group held here rings a nameless invite.
+- Checks: `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`: 58 checks on both crypto paths), `QUANTUM_SAFE_VECTORS.json`,
+  `scripts/quantum_safe_check/check_vectors.mjs` (noble, 20 of 20), the package's own tests
   against CryptoKit (`swift test` in `LocalPackages/KPostQuantum`). The design, with the formats, sizes and tests, is
 [QUANTUM_SAFE_CHATS.md](QUANTUM_SAFE_CHATS.md) (2026-12-08). This file says what gets built, in
-what order, and what the owner decides first. Groups are not in this build: private (1:1) chats only.
+what order, and what the owner decides first. Groups came after 1:1 chats, on the same branch (above).
 
 ## What the owner asked for
 

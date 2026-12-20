@@ -114,6 +114,40 @@ enum QuantumSafeSelfTest {
             check("type 3", try QuantumSafeCipher.openSelf(sealed, selfKey: keysA.selfKey) == note)
             check("type 3 not with another key", (try? QuantumSafeCipher.openSelf(sealed, selfKey: keysB.selfKey)) == nil)
 
+            // box (type 4): a group's keys to B's published key, opened with B's words alone
+            let groupKeys = Data("{\"type\":\"gctl_root\"}".utf8), boxNonce = Data(repeating: 5, count: 12)
+            let boxEncap = try QuantumSafeKEM.encapsulate(to: pkB)
+            let box = try QuantumSafeCipher.sealBox(groupKeys, kid: 0, ciphertext: boxEncap.ciphertext, ssX: boxEncap.sharedSecret,
+                                                    recipient: addrB, nonce: boxNonce)
+            // the shared vector: the setup's fixed encapsulation, so other clients can check the bytes
+            vectors["boxPlaintext"] = hex(groupKeys); vectors["boxNonce"] = hex(boxNonce)
+            vectors["boxBlob"] = hex(try QuantumSafeCipher.sealBox(groupKeys, kid: 0, ciphertext: encap.ciphertext, ssX: encap.sharedSecret,
+                                                                  recipient: addrB, nonce: boxNonce))
+            check("type 4", QuantumSafeCipher.kind(of: box) == 4 && box.count == groupKeys.count + 4 + 4 + 1120 + 12 + 16)
+            if let parsed = QuantumSafeCipher.parseBox(box) {
+                let ssBox = try QuantumSafeKEM.decapsulate(parsed.ciphertext, seed: keysB.kemSeed(kid: parsed.kid))
+                check("B opens the box", try QuantumSafeCipher.openBox(parsed, ssX: ssBox, recipient: addrB) == groupKeys)
+                check("box not for A", (try? QuantumSafeCipher.openBox(parsed, ssX: ssBox, recipient: addrA)) == nil)
+                check("box not with A's key", (try? QuantumSafeKEM.decapsulate(parsed.ciphertext, seed: keysA.kemSeed(kid: 0)))
+                    .flatMap { try? QuantumSafeCipher.openBox(parsed, ssX: $0, recipient: addrB) } == nil)
+            } else {
+                check("box parses", false)
+            }
+            var badBox = box; badBox[200] ^= 1
+            check("a changed box fails", QuantumSafeCipher.parseBox(badBox).flatMap { b in
+                (try? QuantumSafeKEM.decapsulate(b.ciphertext, seed: keysB.kemSeed(kid: 0))).flatMap { try? QuantumSafeCipher.openBox(b, ssX: $0, recipient: addrB) }
+            } == nil)
+            check("box through the reader", {
+                guard case .opened(let plain) = QuantumSafeReader.open(box, context: QuantumSafeReader.Context(account: keysB.account, keys: keysB,
+                                                                                                       privateKey: privB, counterpart: nil)) else { return false }
+                return plain == groupKeys
+            }())
+            check("box not through A's reader", {
+                if case .opened = QuantumSafeReader.open(box, context: QuantumSafeReader.Context(account: keysA.account, keys: keysA,
+                                                                                               privateKey: privA, counterpart: nil)) { return false }
+                return true
+            }())
+
             // key records
             let record = try QuantumSafeKeyRecord.make(keys: keysA, kid: 0, createdMs: 1_800_000_000_000, chattingPrivateKey: privA)
             check("record verifies", record.isValid(for: addrA))
