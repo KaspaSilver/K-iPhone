@@ -1484,6 +1484,20 @@ extension ChatService {
             if await findLocalMessage(txId: txId) != nil {
                 return
             }
+            // a contact's message: tried again as one, a few times (REST can be slower than the mempool lookup's wait);
+            // the payment retry below reads it as a payment to us and drops it
+            let attempt = contactSelfStashRetries[txId, default: 0]
+            if attempt < 3 {
+                contactSelfStashRetries[txId] = attempt + 1
+                AppLog.log("[ChatService] Failed to resolve payload for %@'s message %@ - trying again", String(contactAddress.suffix(10)), String(txId.prefix(12)))
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(3 + attempt * 4) * 1_000_000_000)
+                    await self?.resolveAndProcessSelfStash(txId: txId, contactAddress: contactAddress, myAddress: myAddress,
+                                                           blockDaaScore: blockDaaScore, privateKey: privateKey)
+                }
+                return
+            }
+            contactSelfStashRetries[txId] = nil
             AppLog.log("[ChatService] Failed to resolve payload for self-stash %@ - scheduling retry", String(txId.prefix(12)))
             scheduleSelfStashRetry(txId: txId, myAddress: myAddress, blockDaaScore: blockDaaScore, privateKey: privateKey)
             return

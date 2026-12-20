@@ -309,6 +309,8 @@ final class ChatService: ObservableObject {
     let incomingResolutionMaxDelayNs: UInt64 = 300_000_000_000
     let hiddenPaymentTxMaxAgeMs: UInt64 = 30 * 24 * 60 * 60 * 1000
     var selfStashRetryCounts: [String: Int] = [:]
+    /// A contact's live message whose payload couldn't be read yet: tries so far (`resolveAndProcessSelfStash`).
+    var contactSelfStashRetries: [String: Int] = [:]
     var selfStashFirstAttemptAt: [String: Date] = [:]
     var mempoolResolveInFlight = Set<String>()
     var mempoolResolvedTxIds = Set<String>()
