@@ -1223,7 +1223,7 @@ struct PublicChatChannelView: View {
             if recorder.state == .recording { updateRecordingFeeEstimate(elapsedSeconds: elapsed) }
             // at the limit it stops into its preview, as in 1:1; it isn't sent
             guard elapsed >= effectiveMaxRecordingDuration, recorder.state == .recording else { return }
-            recorder.stop(viaNextcloud: false)
+            recorder.stop()
         }
     }
 
@@ -1574,7 +1574,7 @@ struct PublicChatChannelView: View {
 
             Button {
                 switch recorder.state {
-                case .recording: recorder.stop(viaNextcloud: false)
+                case .recording: recorder.stop()
                 case .ready: sendRecording()
                 default: break
                 }

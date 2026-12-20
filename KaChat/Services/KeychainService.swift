@@ -113,13 +113,6 @@ final class KeychainService {
         try deleteSensitiveData(baseKey: .seedPhrase)
     }
 
-    // MARK: - Nextcloud (server + app-password credentials, see NextcloudService)
-    //
-    // Scoped per wallet account: the key name carries the same SHA256(walletAddress).prefix(8)
-    // hex suffix MessageStore uses for its store files, so every account
-    // keeps its own Nextcloud login. Entries are device-local (never iCloud-keychain synced),
-    // matching the rest of the app's per-account storage.
-
     func saveGroupInvites(_ data: Data, walletAddress: String) throws {
         try saveSensitiveDataForAccount(data, baseKey: .groupInvites, publicAddress: walletAddress)
     }
@@ -132,61 +125,45 @@ final class KeychainService {
         try deleteSensitiveDataForAccount(baseKey: .groupInvites, publicAddress: walletAddress)
     }
 
-    func saveNextcloudCredentials(_ data: Data, walletAddress: String) throws {
-        try saveSensitiveDataRaw(data, keyName: Self.nextcloudKeyName(walletAddress: walletAddress))
-    }
+    // MARK: - Retired Nextcloud logins (NextcloudRetirement)
+    //
+    // K had its own Nextcloud until 5.6 (owner, 2026-12-19): a login per account,
+    // "kachat_nextcloud_credentials_<hash>", and before 4.0 one shared "kachat_nextcloud_credentials".
+    // They're only read once more, to revoke their app passwords, then deleted.
 
-    func loadNextcloudCredentials(walletAddress: String) throws -> Data? {
-        try loadSensitiveDataRaw(keyName: Self.nextcloudKeyName(walletAddress: walletAddress))
-    }
-
-    func deleteNextcloudCredentials(walletAddress: String) throws {
-        try deleteSensitiveDataRaw(keyName: Self.nextcloudKeyName(walletAddress: walletAddress))
-    }
-
-    /// The pre-4.0 single global entry every account shared. Kept only so NextcloudService can
-    /// migrate it into the active wallet's scoped entry once, then delete it.
-    func loadLegacyNextcloudCredentials() throws -> Data? {
-        let data = try load(forKey: .nextcloudCredentials)
-        scrubSyncedNextcloudCredentialsIfNeeded()
-        return data
-    }
-
-    func deleteLegacyNextcloudCredentials() throws {
-        try delete(forKey: .nextcloudCredentials)
-    }
-
-    private static let syncedNextcloudScrubDoneKey = "kachat_nextcloud_icloud_keychain_scrub_done"
-
-    /// Before this fix, `save(data:forKey:)` passed the `kSecAttrSynchronizable` constant itself
-    /// as that attribute's VALUE, which Security reads as "true" - so the global Nextcloud login
-    /// (server + app password) went into the iCloud-synced keychain and replicated to every
-    /// device on the account. The save paths are device-only now, but a copy already pushed to
-    /// iCloud stays there until something deletes it explicitly, so this removes any
-    /// synchronizable item for that key once (deletions propagate through iCloud Keychain). It
-    /// runs from the legacy load path AFTER the read, so a login that only survives in the
-    /// synced copy still gets migrated into the device-only scoped entry first.
-    private func scrubSyncedNextcloudCredentialsIfNeeded() {
-        let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: Self.syncedNextcloudScrubDoneKey) else { return }
+    /// Every Nextcloud login still saved on this phone, by key name.
+    func storedNextcloudLogins() -> [(keyName: String, data: Data)] {
+        var names = Set<String>()
         for includeAccessGroup in [true, false] {
             var query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: serviceName,
-                kSecAttrAccount as String: KeychainKey.nextcloudCredentials.rawValue,
+                kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+                kSecReturnAttributes as String: true,
+                kSecMatchLimit as String: kSecMatchLimitAll,
             ]
-            query[kSecAttrSynchronizable as String] = kCFBooleanTrue
-            if includeAccessGroup, let accessGroup = keychainAccessGroup {
+            if includeAccessGroup {
+                guard let accessGroup = keychainAccessGroup else { continue }
                 query[kSecAttrAccessGroup as String] = accessGroup
             }
-            SecItemDelete(query as CFDictionary)
+            var result: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+                  let items = result as? [[String: Any]] else { continue }
+            for item in items {
+                if let account = item[kSecAttrAccount as String] as? String,
+                   account.hasPrefix(KeychainKey.nextcloudCredentials.rawValue) {
+                    names.insert(account)
+                }
+            }
         }
-        defaults.set(true, forKey: Self.syncedNextcloudScrubDoneKey)
+        return names.sorted().compactMap { name in
+            guard let data = (try? loadSensitiveDataRaw(keyName: name)) ?? nil else { return nil }
+            return (name, data)
+        }
     }
 
-    /// "kachat_nextcloud_credentials_<hash>" - see `walletHashSuffix`.
-    private static func nextcloudKeyName(walletAddress: String) -> String {
-        "\(KeychainKey.nextcloudCredentials.rawValue)_\(walletHashSuffix(walletAddress))"
+    func deleteNextcloudLogin(keyName: String) {
+        try? deleteSensitiveDataRaw(keyName: keyName)
     }
 
     /// First 8 bytes of SHA256(walletAddress) as hex - the identical derivation MessageStore

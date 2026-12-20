@@ -283,13 +283,6 @@
 "Network fee" = "Ağ ücreti";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Nextcloud'dan İçe Aktar";
-"Export to Nextcloud" = "Nextcloud'a Dışa Aktar";
-"Saved to %@ in Nextcloud." = "Nextcloud'da %@ konumuna kaydedildi.";
-"Export to Nextcloud failed: %@" = "Nextcloud'a dışa aktarma başarısız: %@";
-"Import from Nextcloud failed: %@" = "Nextcloud'dan içe aktarma başarısız: %@";
-"All Files" = "Tüm Dosyalar";
-"This folder is empty." = "Bu klasör boş.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ seninle sohbet etmek istiyor.";
 "No new requests" = "Yeni istek yok";
 
-"Nextcloud is off while Testnet is on." = "Testnet açıkken Nextcloud kapalıdır.";
 "Cancelled." = "İptal edildi.";
 "Confirm this .kachat transaction" = ".kachat işlemini onaylayın";
 "Set as Primary" = "Ana Ad Yap";
@@ -363,27 +355,15 @@
 "Voice Message" = "Sesli Mesaj";
 "Back" = "Geri";
 "File" = "Dosya";
-"Take On-Chain Photo" = "Zincir Üstü Fotoğraf Çek";
-"Send Photo On-Chain" = "Fotoğrafı Zincir Üstü Gönder";
-"Record On-Chain" = "Zincir Üstü Kaydet";
-"Take a photo and send it on chain, compressed to fit." = "Bir fotoğraf çekip zincir üstü gönder, sığacak şekilde sıkıştırılır.";
-"Pick an image and send it on chain, compressed to fit." = "Bir görsel seçip zincir üstü gönder, sığacak şekilde sıkıştırılır.";
-"Take Photo via Nextcloud" = "Nextcloud ile Fotoğraf Çek";
-"Record via Nextcloud" = "Nextcloud ile Kaydet";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "Tam kalite veya video. Nextcloud'unuza yüklenir; sohbette bağlantı yer alır.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "En fazla 5 dakika. Nextcloud'unuza yüklenir; sohbette bağlantı yer alır.";
 "Send Kaspa to this contact." = "Bu kişiye Kaspa gönder.";
 "Take a photo and send it." = "Bir fotoğraf çekip gönder.";
 "Pick an image from your library and send it." = "Kitaplığından bir görsel seçip gönder.";
 "Record a voice message and send it." = "Bir sesli mesaj kaydedip gönder.";
-"Send any file from your Nextcloud. It shows as a preview." = "Nextcloud'unuzdan herhangi bir dosya gönderin. Önizleme olarak görünür.";
 "Take a photo and send it to the group." = "Bir fotoğraf çekip gruba gönder.";
 "Pick an image from your library and send it to the group." = "Kitaplığından bir görsel seçip gruba gönder.";
 "Record a voice message and send it to the group." = "Bir sesli mesaj kaydedip gruba gönder.";
 "Add a memo (encrypted)" = "Not ekle (şifreli)";
 "Switch between Kaspa and your currency" = "Kaspa ile para biriminiz arasında geçiş yap";
-"Send Photo or Video via Nextcloud" = "Fotoğraf veya Videoyu Nextcloud ile Gönder";
-"Couldn't load that video. Please try another." = "Bu video yüklenemedi. Lütfen başka birini deneyin.";
 "Opens this transaction in the block explorer." = "Bu işlemi blok gezgininde açar.";
 "Copies the transaction ID to your clipboard." = "İşlem kimliğini panoya kopyalar.";
 "Transaction ID copied" = "İşlem kimliği kopyalandı";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "Dosya İçe Aktar";
 "Export File" = "Dosya Dışa Aktar";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Herhangi bir cihazda içe aktarmak için Nextcloud'undaki K klasörüne kaydet.";
 "Couldn't read that file." = "Bu dosya okunamadı.";
 "Nothing to export yet. Add a contact first." = "Henüz dışa aktarılacak bir şey yok. Önce bir kişi ekle.";
 "Export failed. Couldn't write the file." = "Dışa aktarma başarısız. Dosya yazılamadı.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%2$lld adresten %1$lld tanesi gösteriliyor";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "%@ süreye kadar, zincirde gönderilir.";
 "Photo Quality" = "Fotoğraf Kalitesi";
 "High" = "Yüksek";
 "Medium" = "Orta";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Nextcloud'a yükleniyor…";
-"Upload failed. Sends on chain." = "Yükleme başarısız. Zincir üzerinden gönderilecek.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Nextcloud'a yükleme başarısız. Gönderince fotoğraf zincir üzerinden gider.";
 "Video" = "Video";
-"Sending video…" = "Video gönderiliyor…";
-"Video ready to send" = "Video gönderilmeye hazır";
 "Photo ready to send" = "Fotoğraf gönderilmeye hazır";
 "Sending photo…" = "Fotoğraf gönderiliyor…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "Henüz üye yok. Kişilerinden ya da aşağıdan adresle kişi ekle.";
 "Add contacts from a contacts export." = "Bir kişiler dışa aktarımından kişi ekle.";
 "Save your contacts, with their photos, to a file." = "Kişilerini fotoğraflarıyla birlikte bir dosyaya kaydet.";
-"Pick a contacts export from your Nextcloud." = "Nextcloud'undan bir kişiler dışa aktarımı seç.";
 "Delete Contact" = "Kişiyi Sil";
 "Not in your contacts" = "Kişilerinde yok";
 "Add them in Contacts." = "Onları Kişiler'e ekle.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "Kullanılan yerel depolama: %@";
 "On This Device" = "Bu Cihazda";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "Bulut Depolama";
 "Complete Your Backup" = "Yedeklemeni Tamamla";
 "Back Up to NFC Card" = "NFC Karta Yedekle";
 "Wipe and re-sync incoming messages?" = "Gelen mesajlar silinip yeniden senkronize edilsin mi?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "Ana: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Nextcloud Bağlantısını Kes";
-"Connected Account" = "Bağlı Hesap";
-"Server" = "Sunucu";
 "Username" = "Kullanıcı adı";
-"Start Folder" = "Başlangıç Klasörü";
-"No backup on this server yet." = "Bu sunucuda henüz yedek yok.";
-"Automatic Sync" = "Otomatik Senkronizasyon";
-"Last synced" = "Son senkronizasyon";
-"Backup Folder" = "Yedekleme Klasörü";
-"Last backup" = "Son yedekleme";
-"Disconnect" = "Bağlantıyı Kes";
 "Use https. Unencrypted connections are not supported." = "https kullan. Şifrelenmemiş bağlantılar desteklenmez.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "Uygulama şifresi";
 "Connect" = "Bağlan";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "Uygulama şifresi bu cihazın Anahtar Zinciri'nden kaldırılır. İstediğin zaman yeniden bağlanabilirsin.";
 "Restore Complete" = "Geri Yükleme Tamamlandı";
 "Restore Failed" = "Geri Yükleme Başarısız";
 "Restoring Backup" = "Yedek Geri Yükleniyor";
@@ -976,9 +934,6 @@
 "Removing…" = "Kaldırılıyor…";
 "Remove This Account From the Phone" = "Bu Hesabı Telefondan Kaldır";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "Hesap ve mesaj geçmişi bu telefondan silinir. Blokzincirde hiçbir şey değişmez ve hesabı daha sonra 12 veya 24 kelimesiyle tekrar ekleyebilirsin.";
-"Use All Files" = "Tüm Dosyaları Kullan";
-"Use This Folder" = "Bu Klasörü Kullan";
-"No subfolders." = "Alt klasör yok.";
 "What is a passphrase?" = "Parola ifadesi nedir?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Emin değilsen cevap büyük ihtimalle hayırdır. Parola ifadesini bilerek kendin yazmış olurdun.";
 "No" = "Hayır";
@@ -1160,9 +1115,6 @@
 "Invited" = "Davet edildi";
 "Declined" = "Reddedildi";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "Kabul etmedikçe bu grupta olmazsın. Yanıtın küçük, şifreli bir işlem olarak gönderilir; böylece grup ve diğer cihazların bunu öğrenir.";
-"Back Up Contacts Now" = "Kişileri Şimdi Yedekle";
-"Contact Backup" = "Kişi Yedeği";
-"Contacts backed up." = "Kişiler yedeklendi.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "Burada yalnızca kişileriniz şifreli olarak yedeklenir. Mesajlarınız ve grup sohbetleriniz başlangıç ifadenizle geri gelir.";
 "Not confirmed" = "Onaylanmadı";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "Bu işlem gerçekleşmiş olabilir ancak ağ onaylamadı. Yeniden göndermeden önce bakiyenizi kontrol edin.";
@@ -1320,8 +1272,6 @@
 "Use It" = "Kullan";
 "Tap Retry on the voice message to send the rest." = "Kalanını göndermek için sesli mesajda Tekrar dene'ye dokunun.";
 "Network fee: %@" = "Ağ ücreti: %@";
-"Couldn't Remove App Password" = "Uygulama Parolası Kaldırılamadı";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K, %@ üzerindeki uygulama parolasını kaldıramadı. Bu telefondan silindi ama orada hâlâ oturum açabilir: Nextcloud'da Ayarlar > Güvenlik > Cihazlar ve oturumlar bölümünden silin.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "Sohbet adresiniz, %2$@ kişisini bu ödemeden haberdar etmek için ayrıca %1$@ KAS öder.";
 "Tap Retry on the photo to send the rest." = "Kalanını göndermek için fotoğrafta Tekrar dene'ye dokunun.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "Bu mesaj tek bir işlem için çok fazla coin gerektiriyor. Sohbet adresinizde Compound UTXOs kullanın, sonra tekrar deneyin.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "Süre sonu";
 "Send Offer" = "Teklifi Gönder";
 "Offers open when .kachat names launch." = "Teklifler .kachat adları başlayınca açılacak.";
-"Pick a CSV file from your Nextcloud." = "Nextcloud'undan bir CSV dosyası seç.";
-"Save the CSV to the K folder in your Nextcloud." = "CSV'yi Nextcloud'undaki K klasörüne kaydeder.";
 "Names this address claims or buys show here once .kachat names launch." = "Bu adresin aldığı ya da satın aldığı adlar .kachat adları başladığında burada görünür.";
 "Move to Portfolio" = "Portföye Taşı";
 "Create another portfolio first, then you can move transactions into it." = "Önce başka bir portföy oluştur, sonra işlemleri oraya taşıyabilirsin.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld ağ işlemi.)";
 "Couldn't load that photo. Please try another." = "Bu fotoğraf yüklenemedi. Lütfen başka birini dene.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "Bu fotoğraf yüklenemedi. Lütfen PNG, JPEG veya HEIF bir görsel dene.";
-"Audio export is unavailable on this device." = "Bu cihazda ses dışa aktarma kullanılamıyor.";
-"Audio export failed." = "Ses dışa aktarılamadı.";
 "Invites resent to all members." = "Davetler tüm üyelere yeniden gönderildi.";
 "Invite resent." = "Davet yeniden gönderildi.";
 "Message copied to clipboard." = "Mesaj panoya kopyalandı.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Testnet için bir Gönderiler dizinleyicisi yok. Mainnet'te okumak ve paylaşmak için Ayarlar > Gelişmiş bölümünden Testnet'i kapatın.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Gönderiler sunucusu yanıt vermiyor. Kayıtlı gönderiler ve ağdan gelen yenileri gösteriliyor.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Gönderiler, Herkese Açık Sohbetler ve Satranç da bu dizinleyiciden okunur.";
-"No K backup was found on this Nextcloud server." = "Bu Nextcloud sunucusunda K yedeği bulunamadı.";
 "That file isn't a K contacts export." = "Bu dosya bir K kişi dışa aktarımı değil.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "Yeniden Paylaş";
 "Shows this message in %@." = "Bu mesajı %@ olarak gösterir.";
 "Enter as host:port, grpcs://host or wss://host" = "host:port, grpcs://host veya wss://host olarak girin";
-"%@ (default)" = "%@ (varsayılan)";
 "Notification permission denied" = "Bildirim izni reddedildi";
 "No device token available. Please enable notifications." = "Cihaz belirteci yok. Bildirimleri açın.";
 "Invalid response from server" = "Sunucudan geçersiz yanıt";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "Portföy %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Bir Kaspa düğümüne ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.";
 "No Kaspa node answered. Try again in a moment." = "Hiçbir Kaspa düğümü yanıt vermedi. Birazdan tekrar deneyin.";
-"That doesn't look like a valid server URL." = "Bu geçerli bir sunucu URL'si gibi görünmüyor.";
-"Nextcloud rejected the username or app password." = "Nextcloud kullanıcı adını veya uygulama parolasını reddetti.";
-"Sign in to a K account before connecting Nextcloud." = "Nextcloud'u bağlamadan önce bir K hesabına giriş yapın.";
-"Nextcloud returned HTTP %lld." = "Nextcloud HTTP %lld döndürdü.";
-"Unexpected response from the Nextcloud server." = "Nextcloud sunucusundan beklenmeyen yanıt.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Yedek indirmesi erken durdu (%lld / %lld bayt). Sunucuda hiçbir şey değişmedi, bu yüzden tekrar denemek güvenli.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud yedek dosyasını kilitledi (HTTP 423): başka bir cihaz veya eşitleme şu anda onu okuyor ya da yazıyor. Bir dakika sonra tekrar deneyin. Sürekli oluyorsa sunucudaki kilit takılı kalmıştır - occ ile temizleyin (bakım modunu açın, dosya kilitlerini boşaltın, kapatın).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Yedek yüklemesi kesildi: sunucu %lld / %lld bayt kaydetti. Bu cihaz ile Nextcloud arasındaki bir şey büyük yüklemeleri erken sonlandırıyor.";
 "Could not decrypt the backup. It may belong to a different account." = "Yedeğin şifresi çözülemedi. Başka bir hesaba ait olabilir.";
 "The wallet key needed to encrypt the backup is not available." = "Yedeği şifrelemek için gereken cüzdan anahtarı kullanılamıyor.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "Bu dosya şifrelenmiş bir KaChat arşivi değil, bu yüzden içe aktarılamaz.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K sabitlenmiş %@ düğümünü kullanamadı, bu yüzden düğümleri kendisi buluyor. Bağlantı Ayarları'nda yeniden bir düğüm seçin.";
 "Failing" = "Başarısız";
 "Not Registered" = "Kayıtlı Değil";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud artık K'nin uygulama parolasını kabul etmiyor, bu yüzden Otomatik Eşitleme durdu. Bağlantıyı kesin, ardından yeni bir uygulama parolasıyla yeniden bağlanın.";
-"Couldn't check for a backup: %@" = "Yedek kontrol edilemedi: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Nextcloud sunucunuz herkese açık bağlantılara izin vermiyor, bu yüzden dosya bir sohbette paylaşılamaz. Yöneticisinden bağlantıyla paylaşımı açmasını isteyin.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Nextcloud depolama alanınız dolu. Orada yer açın ve yeniden deneyin.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "%@ adını zaten alıyorsunuz. İlerlemesi Alınmakta olan adlar bölümünde.";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "Bu odanın geçmişi yüklenemedi.";
-"Nextcloud upload failed." = "Nextcloud'a yükleme başarısız.";
-"Retry Upload" = "Yüklemeyi Yeniden Dene";
-"Send the first %@ on chain" = "İlk %@ zincir üzerinden gönder";
 "The price is out of date." = "Fiyat güncel değil.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "Bu gruba katılmayacaksın. Cevabın küçük, şifreli bir işlem olarak gider.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Bu GIF'teki konum kaldırılamadı, bu yüzden yüklenmedi. Gönderince zincir üzerinden gider.";
 "Offline: showing saved posts" = "Çevrimdışı: kayıtlı gönderiler gösteriliyor";
 "Not delivered" = "Teslim edilmedi";
 "Resend" = "Yeniden Gönder";

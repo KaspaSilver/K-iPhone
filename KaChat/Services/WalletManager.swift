@@ -318,7 +318,6 @@ final class WalletManager: ObservableObject {
                     setPortfolioAndColdStorageWallet(nil)
                     KaPostsFollowStore.shared.setCurrentWallet(nil)
                     KaPostsModerationStore.shared.setCurrentWallet(nil)
-                    NextcloudService.shared.setCurrentWallet(nil)
                     SharedDataManager.syncWalletAddressForExtension()
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
                     SharedDataManager.setPrivateKeyAvailable(false)
@@ -417,7 +416,6 @@ final class WalletManager: ObservableObject {
                 // does not fire a scenePhase .active, so without this a group you were added to
                 // under this account would not appear until the app was backgrounded/foregrounded.
                 Task { await GroupChatService.shared.performCatchUpSync() }
-                NextcloudService.shared.setCurrentWallet(canonicalWallet.publicAddress)
                 LaunchTrace.mark("loadWallet: loading messages from store")
                 await ChatService.shared.loadMessagesFromStoreIfNeeded(onlyIfEmpty: false)
                 LaunchTrace.mark("loadWallet: done")
@@ -439,7 +437,6 @@ final class WalletManager: ObservableObject {
             setPortfolioAndColdStorageWallet(nil)
             KaPostsFollowStore.shared.setCurrentWallet(nil)
             KaPostsModerationStore.shared.setCurrentWallet(nil)
-            NextcloudService.shared.setCurrentWallet(nil)
             SharedDataManager.syncWalletAddressForExtension()
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
             SharedDataManager.setPrivateKeyAvailable(false)
@@ -619,7 +616,6 @@ final class WalletManager: ObservableObject {
         // Discover group invites for this newly-activated account immediately (see the same
         // call in loadWallet) - an in-app account activation does not fire scenePhase .active.
         Task { await GroupChatService.shared.performCatchUpSync() }
-        NextcloudService.shared.setCurrentWallet(wallet.publicAddress)
         SharedDataManager.syncWalletAddressForExtension()
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
         SharedDataManager.setPrivateKeyAvailable(true)
@@ -736,7 +732,6 @@ final class WalletManager: ObservableObject {
         setPortfolioAndColdStorageWallet(nil)
         KaPostsFollowStore.shared.setCurrentWallet(nil)
         KaPostsModerationStore.shared.setCurrentWallet(nil)
-        NextcloudService.shared.setCurrentWallet(nil)
         SharedDataManager.syncWalletAddressForExtension()
         // The pushes queued for fetching belonged to the account that left (Log Out, and an
         // account switch's first half; audit 2026-12-01 L10, 2026-12-01-2 L20).
@@ -968,7 +963,6 @@ final class WalletManager: ObservableObject {
         setPortfolioAndColdStorageWallet(nil)
         KaPostsFollowStore.shared.setCurrentWallet(nil)
         KaPostsModerationStore.shared.setCurrentWallet(nil)
-        NextcloudService.shared.setCurrentWallet(nil)
         ChatService.shared.resetForNewWallet(skipStoreClear: true)
         ContactsManager.shared.deleteAllContacts()
         ContactsManager.shared.setActiveWalletAddress(nil)
@@ -979,8 +973,7 @@ final class WalletManager: ObservableObject {
     }
 
     /// What every account removal erases besides its keys, messages and groups, on both network
-    /// encodings - one list, so no removal path leaves a different part behind. Nextcloud's app
-    /// password is revoked with the stored login before that login is deleted. Covers each
+    /// encodings - one list, so no removal path leaves a different part behind. Covers each
     /// chatting address the account used before this one (`setChattingAddress`).
     private func removeLocalData(forAccount address: String) async {
         // its picture on the sign-in screen and in the account switcher
@@ -1029,7 +1022,6 @@ final class WalletManager: ObservableObject {
                 TokenWallet.shared.forgetLocalData(account: variant)
                 keychainService.deleteAllKachatCommitSalts(walletAddress: variant)
                 ContactsManager.shared.deletePersistedContacts(forWalletAddress: variant)
-                await NextcloudService.shared.revokeAndPurgeStoredState(forWalletAddress: variant)
                 await KachatNameReminders.removeAll(forWallet: variant)
                 AddressBookManager.shared.removeAllData(forWalletAddress: variant)
                 GlobalNotificationCenter.removeAllData(forWalletAddress: variant)
@@ -1232,11 +1224,6 @@ final class WalletManager: ObservableObject {
     /// Delete removes it.
     func deleteCurrentAccount() async {
         guard let wallet = currentWallet else { return }
-        // The app password KaChat made on the user's Nextcloud, while the credentials still exist
-        // to authenticate with.
-        if NextcloudService.shared.isConnected {
-            await NextcloudService.shared.revokeAppPassword()
-        }
         cachedPrivateKey = nil
         // files the account first, whatever the list holds, so the removal finds it
         updateSavedAccounts(from: wallet)

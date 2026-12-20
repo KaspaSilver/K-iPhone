@@ -283,13 +283,6 @@
 "Network fee" = "네트워크 수수료";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Nextcloud에서 가져오기";
-"Export to Nextcloud" = "Nextcloud로 내보내기";
-"Saved to %@ in Nextcloud." = "Nextcloud의 %@에 저장했습니다.";
-"Export to Nextcloud failed: %@" = "Nextcloud로 내보내지 못했습니다: %@";
-"Import from Nextcloud failed: %@" = "Nextcloud에서 가져오지 못했습니다: %@";
-"All Files" = "모든 파일";
-"This folder is empty." = "이 폴더는 비어 있습니다.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ 님이 채팅을 원합니다.";
 "No new requests" = "새 요청이 없습니다";
 
-"Nextcloud is off while Testnet is on." = "테스트넷이 켜져 있는 동안 Nextcloud는 꺼집니다.";
 "Cancelled." = "취소됐어요.";
 "Confirm this .kachat transaction" = "이 .kachat 거래 확인";
 "Set as Primary" = "대표 이름으로 설정";
@@ -363,27 +355,15 @@
 "Voice Message" = "음성 메시지";
 "Back" = "뒤로";
 "File" = "파일";
-"Take On-Chain Photo" = "온체인 사진 촬영";
-"Send Photo On-Chain" = "사진 온체인 전송";
-"Record On-Chain" = "온체인 녹음";
-"Take a photo and send it on chain, compressed to fit." = "사진을 찍어 온체인으로 보냅니다. 크기에 맞게 압축됩니다.";
-"Pick an image and send it on chain, compressed to fit." = "이미지를 골라 온체인으로 보냅니다. 크기에 맞게 압축됩니다.";
-"Take Photo via Nextcloud" = "Nextcloud로 사진 촬영";
-"Record via Nextcloud" = "Nextcloud로 녹음";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "원본 화질 또는 동영상. Nextcloud에 업로드되고 채팅에는 링크가 전송됩니다.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "최대 5분. Nextcloud에 업로드되고 채팅에는 링크가 전송됩니다.";
 "Send Kaspa to this contact." = "이 연락처에 Kaspa를 보냅니다.";
 "Take a photo and send it." = "사진을 찍어 보냅니다.";
 "Pick an image from your library and send it." = "보관함에서 이미지를 골라 보냅니다.";
 "Record a voice message and send it." = "음성 메시지를 녹음해 보냅니다.";
-"Send any file from your Nextcloud. It shows as a preview." = "Nextcloud의 아무 파일이나 보냅니다. 미리보기로 표시됩니다.";
 "Take a photo and send it to the group." = "사진을 찍어 그룹에 보냅니다.";
 "Pick an image from your library and send it to the group." = "보관함에서 이미지를 골라 그룹에 보냅니다.";
 "Record a voice message and send it to the group." = "음성 메시지를 녹음해 그룹에 보냅니다.";
 "Add a memo (encrypted)" = "메모 추가(암호화됨)";
 "Switch between Kaspa and your currency" = "Kaspa와 통화 간 전환";
-"Send Photo or Video via Nextcloud" = "Nextcloud로 사진 또는 동영상 전송";
-"Couldn't load that video. Please try another." = "해당 동영상을 불러올 수 없습니다. 다른 동영상을 시도해 주세요.";
 "Opens this transaction in the block explorer." = "블록 탐색기에서 이 거래를 엽니다.";
 "Copies the transaction ID to your clipboard." = "거래 ID를 클립보드에 복사합니다.";
 "Transaction ID copied" = "거래 ID가 복사되었습니다";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "파일 가져오기";
 "Export File" = "파일로 내보내기";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Nextcloud의 K 폴더에 저장해 어느 기기에서든 가져올 수 있습니다.";
 "Couldn't read that file." = "그 파일을 읽을 수 없습니다.";
 "Nothing to export yet. Add a contact first." = "아직 내보낼 항목이 없습니다. 먼저 연락처를 추가하세요.";
 "Export failed. Couldn't write the file." = "내보내기에 실패했습니다. 파일을 쓸 수 없습니다.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%2$lld개 중 %1$lld개 표시";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "최대 %@, 체인으로 전송됩니다.";
 "Photo Quality" = "사진 화질";
 "High" = "높음";
 "Medium" = "중간";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Nextcloud에 업로드 중…";
-"Upload failed. Sends on chain." = "업로드 실패. 체인으로 보냅니다.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Nextcloud 업로드에 실패했습니다. 보내면 사진은 체인으로 전송됩니다.";
 "Video" = "동영상";
-"Sending video…" = "동영상 보내는 중…";
-"Video ready to send" = "동영상을 보낼 준비가 됨";
 "Photo ready to send" = "사진을 보낼 준비가 됨";
 "Sending photo…" = "사진 보내는 중…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "아직 멤버가 없습니다. 연락처에서 또는 아래 주소로 추가하세요.";
 "Add contacts from a contacts export." = "연락처 내보내기 파일에서 연락처를 추가합니다.";
 "Save your contacts, with their photos, to a file." = "연락처를 사진과 함께 파일로 저장합니다.";
-"Pick a contacts export from your Nextcloud." = "Nextcloud에서 연락처 내보내기 파일을 고르세요.";
 "Delete Contact" = "연락처 삭제";
 "Not in your contacts" = "연락처에 없음";
 "Add them in Contacts." = "연락처에서 추가하세요.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "사용 중인 로컬 저장 공간: %@";
 "On This Device" = "이 기기에";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "클라우드 저장소";
 "Complete Your Backup" = "백업 완료하기";
 "Back Up to NFC Card" = "NFC 카드에 백업";
 "Wipe and re-sync incoming messages?" = "수신 메시지를 삭제하고 다시 동기화할까요?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "기본: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Nextcloud 연결 해제";
-"Connected Account" = "연결된 계정";
-"Server" = "서버";
 "Username" = "사용자 이름";
-"Start Folder" = "시작 폴더";
-"No backup on this server yet." = "이 서버에 아직 백업이 없습니다.";
-"Automatic Sync" = "자동 동기화";
-"Last synced" = "마지막 동기화";
-"Backup Folder" = "백업 폴더";
-"Last backup" = "마지막 백업";
-"Disconnect" = "연결 해제";
 "Use https. Unencrypted connections are not supported." = "https를 사용하세요. 암호화되지 않은 연결은 지원하지 않습니다.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "앱 비밀번호";
 "Connect" = "연결";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "앱 비밀번호가 이 기기의 키체인에서 제거됩니다. 언제든 다시 연결할 수 있습니다.";
 "Restore Complete" = "복원 완료";
 "Restore Failed" = "복원 실패";
 "Restoring Backup" = "백업 복원 중";
@@ -976,9 +934,6 @@
 "Removing…" = "제거 중…";
 "Remove This Account From the Phone" = "이 휴대폰에서 이 계정 제거";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "계정과 메시지 기록이 이 휴대폰에서 삭제됩니다. 블록체인은 아무것도 바뀌지 않으며, 12개 또는 24개 단어로 나중에 이 계정을 다시 추가할 수 있습니다.";
-"Use All Files" = "모든 파일 사용";
-"Use This Folder" = "이 폴더 사용";
-"No subfolders." = "하위 폴더가 없습니다.";
 "What is a passphrase?" = "패스프레이즈란?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "잘 모르겠다면 거의 확실히 아니요입니다. 패스프레이즈는 직접 일부러 입력했던 것입니다.";
 "No" = "아니요";
@@ -1160,9 +1115,6 @@
 "Invited" = "초대됨";
 "Declined" = "거절함";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "수락하기 전에는 이 그룹에 참여하지 않습니다. 답변은 소액의 암호화된 거래로 전송되어 그룹과 내 다른 기기에 전달됩니다.";
-"Back Up Contacts Now" = "지금 연락처 백업";
-"Contact Backup" = "연락처 백업";
-"Contacts backed up." = "연락처를 백업했습니다.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "여기에는 연락처만 암호화되어 백업됩니다. 메시지와 그룹 채팅은 시드 문구로 복원됩니다.";
 "Not confirmed" = "확인되지 않음";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "전송되었을 수 있지만 네트워크에서 확인되지 않았습니다. 다시 보내기 전에 잔액을 확인하세요.";
@@ -1320,8 +1272,6 @@
 "Use It" = "사용";
 "Tap Retry on the voice message to send the rest." = "나머지를 보내려면 음성 메시지에서 다시 시도를 탭하세요.";
 "Network fee: %@" = "네트워크 수수료: %@";
-"Couldn't Remove App Password" = "앱 비밀번호를 삭제하지 못함";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K이 %@에서 앱 비밀번호를 삭제하지 못했습니다. 이 휴대폰에서는 삭제되었지만 그곳에서는 여전히 로그인할 수 있습니다. Nextcloud의 설정 > 보안 > 기기 및 세션에서 삭제하세요.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "채팅 주소가 이 결제를 %2$@에게 알리기 위해 %1$@ KAS를 추가로 냅니다.";
 "Tap Retry on the photo to send the rest." = "나머지를 보내려면 사진에서 다시 시도를 탭하세요.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "이 메시지는 한 거래에 필요한 코인이 너무 많습니다. 채팅 주소에서 Compound UTXOs를 사용한 뒤 다시 시도하세요.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "만료 기간";
 "Send Offer" = "제안 보내기";
 "Offers open when .kachat names launch." = ".kachat 이름이 출시되면 제안할 수 있습니다.";
-"Pick a CSV file from your Nextcloud." = "Nextcloud에서 CSV 파일을 선택하세요.";
-"Save the CSV to the K folder in your Nextcloud." = "CSV를 Nextcloud의 K 폴더에 저장합니다.";
 "Names this address claims or buys show here once .kachat names launch." = "이 주소가 받거나 구매한 이름은 .kachat 이름이 출시되면 여기에 표시됩니다.";
 "Move to Portfolio" = "포트폴리오로 이동";
 "Create another portfolio first, then you can move transactions into it." = "먼저 다른 포트폴리오를 만들면 거래를 그곳으로 옮길 수 있습니다.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(네트워크 거래 %lld건.)";
 "Couldn't load that photo. Please try another." = "사진을 불러올 수 없습니다. 다른 사진을 시도해 주세요.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "사진을 불러올 수 없습니다. PNG, JPEG 또는 HEIF 이미지를 시도해 주세요.";
-"Audio export is unavailable on this device." = "이 기기에서는 오디오 내보내기를 사용할 수 없습니다.";
-"Audio export failed." = "오디오 내보내기에 실패했습니다.";
 "Invites resent to all members." = "모든 멤버에게 초대를 다시 보냈습니다.";
 "Invite resent." = "초대를 다시 보냈습니다.";
 "Message copied to clipboard." = "메시지가 클립보드에 복사되었습니다.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "테스트넷용 게시물 인덱서가 없습니다. 메인넷에서 읽고 게시하려면 설정 > 고급에서 테스트넷을 끄세요.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "게시물 서버가 응답하지 않습니다. 저장된 게시물과 네트워크의 새 게시물을 보여 줍니다.";
 "Posts, Public Chats and Chess are read from this indexer too." = "게시물, 공개 채팅, 체스도 이 인덱서에서 읽어 옵니다.";
-"No K backup was found on this Nextcloud server." = "이 Nextcloud 서버에서 K 백업을 찾지 못했습니다.";
 "That file isn't a K contacts export." = "이 파일은 K 연락처 내보내기 파일이 아닙니다.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "재게시";
 "Shows this message in %@." = "이 메시지를 %@(으)로 보여 줍니다.";
 "Enter as host:port, grpcs://host or wss://host" = "host:port, grpcs://host 또는 wss://host 형식으로 입력하세요";
-"%@ (default)" = "%@ (기본값)";
 "Notification permission denied" = "알림 권한이 거부됨";
 "No device token available. Please enable notifications." = "기기 토큰이 없습니다. 알림을 켜 주세요.";
 "Invalid response from server" = "서버 응답이 올바르지 않음";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "포트폴리오 %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Kaspa 노드에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.";
 "No Kaspa node answered. Try again in a moment." = "응답한 Kaspa 노드가 없습니다. 잠시 후 다시 시도하세요.";
-"That doesn't look like a valid server URL." = "올바른 서버 URL이 아닌 것 같습니다.";
-"Nextcloud rejected the username or app password." = "Nextcloud에서 사용자 이름 또는 앱 비밀번호를 거부했습니다.";
-"Sign in to a K account before connecting Nextcloud." = "Nextcloud를 연결하기 전에 K 계정에 로그인하세요.";
-"Nextcloud returned HTTP %lld." = "Nextcloud가 HTTP %lld을(를) 반환했습니다.";
-"Unexpected response from the Nextcloud server." = "Nextcloud 서버에서 예상치 못한 응답을 받았습니다.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "백업 다운로드가 일찍 중단되었습니다(%lld / %lld바이트). 서버에서 변경된 것이 없으니 다시 시도해도 안전합니다.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud가 백업 파일을 잠갔습니다(HTTP 423). 다른 기기나 동기화가 지금 이 파일을 읽거나 쓰고 있습니다. 1분 후 다시 시도하세요. 계속 발생하면 서버에 잠금이 남아 있는 것이니 occ로 해제하세요(유지 관리 모드 켜기, 파일 잠금 비우기, 끄기).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "백업 업로드가 중간에 끊겼습니다. 서버에 %lld / %lld바이트만 저장되었습니다. 이 기기와 Nextcloud 사이의 무언가가 큰 업로드를 일찍 끊고 있습니다.";
 "Could not decrypt the backup. It may belong to a different account." = "백업을 복호화할 수 없습니다. 다른 계정의 백업일 수 있습니다.";
 "The wallet key needed to encrypt the backup is not available." = "백업을 암호화하는 데 필요한 지갑 키를 사용할 수 없습니다.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "이 파일은 암호화된 KaChat 아카이브가 아니므로 가져올 수 없습니다.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K가 고정된 노드 %@을(를) 사용할 수 없어 직접 노드를 찾고 있습니다. 연결 설정에서 노드를 다시 선택하세요.";
 "Failing" = "실패 중";
 "Not Registered" = "등록 안 됨";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud가 더 이상 K의 앱 비밀번호를 받지 않아 자동 동기화가 중지되었습니다. 연결을 해제한 뒤 새 앱 비밀번호로 다시 연결하세요.";
-"Couldn't check for a backup: %@" = "백업을 확인할 수 없습니다: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Nextcloud 서버가 공개 링크를 허용하지 않아 채팅에서 파일을 공유할 수 없습니다. 관리자에게 링크 공유를 켜 달라고 요청하세요.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Nextcloud 저장 공간이 가득 찼습니다. 공간을 확보한 뒤 다시 시도하세요.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "이미 %@ 이름을 받는 중입니다. 진행 상황은 '받는 중인 이름'에서 볼 수 있습니다.";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "이 방의 기록을 불러올 수 없습니다.";
-"Nextcloud upload failed." = "Nextcloud 업로드에 실패했습니다.";
-"Retry Upload" = "업로드 다시 시도";
-"Send the first %@ on chain" = "처음 %@ 체인으로 보내기";
 "The price is out of date." = "가격이 오래되었습니다.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "이 그룹에 참여하지 않습니다. 답변은 작은 암호화 트랜잭션으로 전송됩니다.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "이 GIF의 위치 정보를 지울 수 없어 업로드하지 않았습니다. 보내면 체인으로 전송됩니다.";
 "Offline: showing saved posts" = "오프라인: 저장된 게시물 표시 중";
 "Not delivered" = "전달되지 않음";
 "Resend" = "다시 보내기";

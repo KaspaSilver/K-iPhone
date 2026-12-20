@@ -45,9 +45,6 @@ struct PortfolioTransactionsView<Header: View>: View {
     /// The transaction a long press is moving to another portfolio, while its panel is up.
     @State private var movingTransaction: PortfolioTransaction?
     @ObservedObject private var portfolioManager = PortfolioManager.shared
-    /// Export to / Import from Nextcloud - offered only while an account is connected.
-    @ObservedObject private var nextcloud = NextcloudService.shared
-    @State private var showNextcloudImporter = false
     @State private var csvExport: PortfolioCsvExport?
     @State private var toastMessage: String?
     @State private var toastStyle: ToastStyle = .success
@@ -131,7 +128,7 @@ struct PortfolioTransactionsView<Header: View>: View {
             }
         }
         // a route elsewhere closes these (audit 2026-12-08-4 M7)
-        .closesOnRoute { showAddSheet = false; editingTransaction = nil; showCreateFirst = false; showAddAddressSheet = false; csvExport = nil; showNextcloudImporter = false }
+        .closesOnRoute { showAddSheet = false; editingTransaction = nil; showCreateFirst = false; showAddAddressSheet = false; csvExport = nil }
         .sheet(isPresented: $showAddSheet) {
             PortfolioTransactionEditor(viewModel: viewModel, existing: nil)
         }
@@ -163,11 +160,6 @@ struct PortfolioTransactionsView<Header: View>: View {
         }
         .sheet(item: $csvExport) { export in
             PortfolioCsvShareSheet(fileURL: export.url)
-        }
-        .sheet(isPresented: $showNextcloudImporter) {
-            NextcloudFileSelectView(allowedExtensions: ["csv", "txt"]) { file in
-                importFromNextcloud(file)
-            }
         }
         .fileImporter(isPresented: $showCsvImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             switch result {
@@ -252,52 +244,6 @@ struct PortfolioTransactionsView<Header: View>: View {
 
     private func localizedFormat(_ key: String, _ args: CVarArg...) -> String {
         String(format: AppLocalization.string(key), locale: AppLocalization.locale, arguments: args)
-    }
-
-    /// Same CSV as Export CSV, uploaded into the K folder of the connected Nextcloud
-    /// instead of handed to a share sheet.
-    private func exportToNextcloud() {
-        guard !viewModel.scopedTransactions.isEmpty else {
-            showToast("Nothing to export yet. Add a transaction first", style: .error)
-            return
-        }
-        guard let url = viewModel.exportCsvURL(), let data = try? Data(contentsOf: url) else {
-            showToast("Export failed. Couldn't write the CSV file", style: .error)
-            return
-        }
-        Task {
-            do {
-                let path = try await NextcloudService.shared.uploadToKaChatFolder(
-                    data: data,
-                    filename: url.lastPathComponent,
-                    contentType: "text/csv",
-                    keepSpaces: true
-                )
-                showToast(localizedFormat("Saved to %@ in Nextcloud.", path))
-            } catch {
-                showToast(localizedFormat("Export to Nextcloud failed: %@", UserFacingError.message(for: error)), style: .error)
-            }
-            try? FileManager.default.removeItem(at: url)
-        }
-    }
-
-    /// Downloads the picked file to a temporary copy and runs it through the same CSV import as
-    /// a file from the Files app.
-    private func importFromNextcloud(_ file: NextcloudFile) {
-        Task {
-            do {
-                let data = try await NextcloudService.shared.downloadFile(file.path)
-                let dir = FileManager.default.temporaryDirectory.appendingPathComponent("portfolio_imports", isDirectory: true)
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let local = dir.appendingPathComponent(UUID().uuidString + "-" + file.name)
-                try data.write(to: local, options: .atomic)
-                defer { try? FileManager.default.removeItem(at: local) }
-                let result = viewModel.importCsv(from: local)
-                showToast(importMessage(result), style: result.count > 0 ? .success : .error)
-            } catch {
-                showToast(localizedFormat("Import from Nextcloud failed: %@", UserFacingError.message(for: error)), style: .error)
-            }
-        }
     }
 
     private var emptyState: some View {
@@ -483,16 +429,6 @@ struct PortfolioTransactionsView<Header: View>: View {
                            icon: "square.and.arrow.up") {
             exportCsv()
         })
-        if nextcloud.isConnected {
-            items.append(.init(title: "Import from Nextcloud", hint: "Pick a CSV file from your Nextcloud.",
-                               icon: "icloud.and.arrow.down") {
-                showNextcloudImporter = true
-            })
-            items.append(.init(title: "Export to Nextcloud", hint: "Save the CSV to the K folder in your Nextcloud.",
-                               icon: "icloud.and.arrow.up") {
-                exportToNextcloud()
-            })
-        }
         return items
     }
 

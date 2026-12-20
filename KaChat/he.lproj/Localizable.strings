@@ -281,13 +281,6 @@
 "Network fee" = "עמלת רשת";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "ייבוא מ-Nextcloud";
-"Export to Nextcloud" = "ייצוא ל-Nextcloud";
-"Saved to %@ in Nextcloud." = "נשמר ב-%@ ב-Nextcloud.";
-"Export to Nextcloud failed: %@" = "הייצוא ל-Nextcloud נכשל: %@";
-"Import from Nextcloud failed: %@" = "הייבוא מ-Nextcloud נכשל: %@";
-"All Files" = "כל הקבצים";
-"This folder is empty." = "התיקייה הזו ריקה.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -319,7 +312,6 @@
 "%@ wants to chat with you." = "%@ רוצה לשוחח איתך.";
 "No new requests" = "אין בקשות חדשות";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud כבוי כל עוד רשת הבדיקה פועלת.";
 "Cancelled." = "בוטל.";
 "Confirm this .kachat transaction" = "אישור עסקת .kachat זו";
 "Set as Primary" = "הגדרה כראשי";
@@ -361,27 +353,15 @@
 "Voice Message" = "הודעה קולית";
 "Back" = "חזרה";
 "File" = "קובץ";
-"Take On-Chain Photo" = "צילום תמונה על השרשרת";
-"Send Photo On-Chain" = "שליחת תמונה על השרשרת";
-"Record On-Chain" = "הקלטה על השרשרת";
-"Take a photo and send it on chain, compressed to fit." = "צלמו תמונה ושלחו אותה על השרשרת, דחוסה כדי שתתאים.";
-"Pick an image and send it on chain, compressed to fit." = "בחרו תמונה ושלחו אותה על השרשרת, דחוסה כדי שתתאים.";
-"Take Photo via Nextcloud" = "צילום תמונה דרך Nextcloud";
-"Record via Nextcloud" = "הקלטה דרך Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "איכות מלאה, או וידאו. עולה ל-Nextcloud שלכם; הצ'אט נושא את הקישור.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "עד 5 דקות. עולה ל-Nextcloud שלכם; הצ'אט נושא את הקישור.";
 "Send Kaspa to this contact." = "שליחת Kaspa לאיש הקשר הזה.";
 "Take a photo and send it." = "צלמו תמונה ושלחו אותה.";
 "Pick an image from your library and send it." = "בחרו תמונה מהספרייה ושלחו אותה.";
 "Record a voice message and send it." = "הקליטו הודעה קולית ושלחו אותה.";
-"Send any file from your Nextcloud. It shows as a preview." = "שלחו כל קובץ מה-Nextcloud שלכם. הוא מוצג כתצוגה מקדימה.";
 "Take a photo and send it to the group." = "צלמו תמונה ושלחו אותה לקבוצה.";
 "Pick an image from your library and send it to the group." = "בחרו תמונה מהספרייה ושלחו אותה לקבוצה.";
 "Record a voice message and send it to the group." = "הקליטו הודעה קולית ושלחו אותה לקבוצה.";
 "Add a memo (encrypted)" = "הוסיפו הערה (מוצפנת)";
 "Switch between Kaspa and your currency" = "מעבר בין Kaspa למטבע שלכם";
-"Send Photo or Video via Nextcloud" = "שליחת תמונה או וידאו דרך Nextcloud";
-"Couldn't load that video. Please try another." = "לא ניתן היה לטעון את הסרטון. נסו סרטון אחר.";
 "Opens this transaction in the block explorer." = "פותח את העסקה הזו בסייר הבלוקים.";
 "Copies the transaction ID to your clipboard." = "מעתיק את מזהה העסקה ללוח.";
 "Transaction ID copied" = "מזהה העסקה הועתק";
@@ -522,7 +502,6 @@
 /* Address Book import / export */
 "Import File" = "ייבוא קובץ";
 "Export File" = "ייצוא קובץ";
-"Save it to the K folder in your Nextcloud, to import on any device." = "שמרו בתיקיית K ב-Nextcloud כדי לייבא בכל מכשיר.";
 "Couldn't read that file." = "לא ניתן לקרוא את הקובץ.";
 "Nothing to export yet. Add a contact first." = "עדיין אין מה לייצא. קודם צריך להוסיף איש קשר.";
 "Export failed. Couldn't write the file." = "הייצוא נכשל. לא ניתן לכתוב את הקובץ.";
@@ -697,7 +676,6 @@
 "%lld of %lld shown" = "%lld מתוך %lld מוצגות";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "עד %@, נשלח על השרשרת.";
 "Photo Quality" = "איכות התמונה";
 "High" = "גבוהה";
 "Medium" = "בינונית";
@@ -711,12 +689,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "מעלה ל-Nextcloud…";
-"Upload failed. Sends on chain." = "ההעלאה נכשלה. יישלח דרך השרשרת.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "ההעלאה ל-Nextcloud נכשלה. בשליחה התמונה תישלח דרך השרשרת במקום.";
 "Video" = "וידאו";
-"Sending video…" = "שולח וידאו…";
-"Video ready to send" = "הווידאו מוכן לשליחה";
 "Photo ready to send" = "התמונה מוכנה לשליחה";
 "Sending photo…" = "שולח תמונה…";
 
@@ -767,7 +740,6 @@
 "No members added yet. Add people from your contacts or by address below." = "עדיין אין חברים. הוסף אנשים מאנשי הקשר שלך או לפי כתובת למטה.";
 "Add contacts from a contacts export." = "הוסף אנשי קשר מקובץ ייצוא של אנשי קשר.";
 "Save your contacts, with their photos, to a file." = "שמור את אנשי הקשר שלך, עם התמונות שלהם, בקובץ.";
-"Pick a contacts export from your Nextcloud." = "בחר קובץ ייצוא של אנשי קשר מה-Nextcloud שלך.";
 "Delete Contact" = "מחק איש קשר";
 "Not in your contacts" = "לא באנשי הקשר שלך";
 "Add them in Contacts." = "הוסף אותם באנשי קשר.";
@@ -803,7 +775,6 @@
 "Local storage used: %@" = "אחסון מקומי בשימוש: %@";
 "On This Device" = "במכשיר הזה";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "אחסון בענן";
 "Complete Your Backup" = "השלימו את הגיבוי";
 "Back Up to NFC Card" = "גיבוי לכרטיס NFC";
 "Wipe and re-sync incoming messages?" = "למחוק ולסנכרן מחדש הודעות נכנסות?";
@@ -829,22 +800,9 @@
 "Primary: %@" = "ראשי: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "ניתוק Nextcloud";
-"Connected Account" = "חשבון מחובר";
-"Server" = "שרת";
 "Username" = "שם משתמש";
-"Start Folder" = "תיקיית התחלה";
-"No backup on this server yet." = "עדיין אין גיבוי בשרת הזה.";
-"Automatic Sync" = "סנכרון אוטומטי";
-"Last synced" = "סנכרון אחרון";
-"Backup Folder" = "תיקיית גיבוי";
-"Last backup" = "גיבוי אחרון";
-"Disconnect" = "התנתקות";
 "Use https. Unencrypted connections are not supported." = "השתמשו ב-https. חיבורים לא מוצפנים אינם נתמכים.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "סיסמת האפליקציה";
 "Connect" = "התחברות";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "סיסמת האפליקציה מוסרת מה-Keychain של המכשיר הזה. אפשר להתחבר מחדש בכל זמן.";
 "Restore Complete" = "השחזור הושלם";
 "Restore Failed" = "השחזור נכשל";
 "Restoring Backup" = "משחזר גיבוי";
@@ -974,9 +932,6 @@
 "Removing…" = "מסיר…";
 "Remove This Account From the Phone" = "הסרת החשבון הזה מהטלפון";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "החשבון והיסטוריית ההודעות שלו נמחקים מהטלפון הזה. שום דבר בבלוקצ'יין לא משתנה, ואפשר להוסיף את החשבון שוב מאוחר יותר עם 12 או 24 המילים שלו.";
-"Use All Files" = "שימוש בכל הקבצים";
-"Use This Folder" = "שימוש בתיקייה הזו";
-"No subfolders." = "אין תיקיות משנה.";
 "What is a passphrase?" = "מהו ביטוי סיסמה?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "אם אינכם בטוחים, כמעט בוודאות התשובה היא לא. ביטוי סיסמה הוא משהו שהייתם מקלידים בכוונה.";
 "No" = "לא";
@@ -1158,9 +1113,6 @@
 "Invited" = "הוזמן";
 "Declined" = "דחה";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "לא תהיו בקבוצה הזו אלא אם תאשרו. התשובה נשלחת כעסקה מוצפנת קטנה, כדי שהקבוצה והמכשירים האחרים שלכם יידעו.";
-"Back Up Contacts Now" = "גיבוי אנשי הקשר עכשיו";
-"Contact Backup" = "גיבוי אנשי קשר";
-"Contacts backed up." = "אנשי הקשר גובו.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "כאן מגובים רק אנשי הקשר שלך, בהצפנה. ההודעות והצ׳אטים הקבוצתיים שלך חוזרים עם ביטוי השחזור שלך.";
 "Not confirmed" = "לא אושר";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "ייתכן שזה עבר, אבל הרשת לא אישרה זאת. כדאי לבדוק את היתרה לפני שליחה נוספת.";
@@ -1320,8 +1272,6 @@
 "Use It" = "להשתמש";
 "Tap Retry on the voice message to send the rest." = "הקישו על „נסה שוב” בהודעה הקולית כדי לשלוח את השאר.";
 "Network fee: %@" = "עמלת רשת: %@";
-"Couldn't Remove App Password" = "לא ניתן להסיר את סיסמת היישום";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K לא הצליח להסיר את סיסמת היישום שלו מ-%@. היא נמחקה מהטלפון הזה, אבל עדיין יכולה להתחבר שם: מחקו אותה ב-Nextcloud תחת הגדרות > אבטחה > מכשירים והפעלות.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "כתובת הצ'אט שלך משלמת גם %@ KAS כדי לעדכן את %@ על התשלום הזה.";
 "Tap Retry on the photo to send the rest." = "הקישו על „נסה שוב” בתמונה כדי לשלוח את השאר.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "ההודעה הזו צריכה יותר מדי מטבעות לעסקה אחת. השתמשו ב-Compound UTXOs בכתובת הצ'אט שלכם ונסו שוב.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "פג תוקף אחרי";
 "Send Offer" = "שליחת הצעה";
 "Offers open when .kachat names launch." = "ההצעות ייפתחו עם השקת שמות ‎.kachat.";
-"Pick a CSV file from your Nextcloud." = "בחרו קובץ CSV מה-Nextcloud שלכם.";
-"Save the CSV to the K folder in your Nextcloud." = "שומר את קובץ ה-CSV בתיקיית K ב-Nextcloud שלכם.";
 "Names this address claims or buys show here once .kachat names launch." = "שמות שהכתובת הזו מקבלת או קונה יופיעו כאן עם השקת שמות ‎.kachat.";
 "Move to Portfolio" = "העברה לתיק";
 "Create another portfolio first, then you can move transactions into it." = "צרו קודם תיק נוסף, ואז תוכלו להעביר אליו עסקאות.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld עסקאות רשת.)";
 "Couldn't load that photo. Please try another." = "לא ניתן לטעון את התמונה. נסה תמונה אחרת.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "לא ניתן לטעון את התמונה. נסה תמונת PNG,‏ JPEG או HEIF.";
-"Audio export is unavailable on this device." = "ייצוא שמע אינו זמין במכשיר זה.";
-"Audio export failed." = "ייצוא השמע נכשל.";
 "Invites resent to all members." = "ההזמנות נשלחו מחדש לכל החברים.";
 "Invite resent." = "ההזמנה נשלחה מחדש.";
 "Message copied to clipboard." = "ההודעה הועתקה ללוח.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "אין אינדקסר פוסטים לרשת הבדיקה. כבה את רשת הבדיקה בהגדרות > מתקדם כדי לקרוא ולפרסם ברשת הראשית.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "השרת של הפוסטים לא עונה. מוצגים פוסטים שמורים וחדשים מהרשת.";
 "Posts, Public Chats and Chess are read from this indexer too." = "גם פוסטים, צ'אטים ציבוריים ושחמט נקראים מהאינדקסר הזה.";
-"No K backup was found on this Nextcloud server." = "לא נמצא גיבוי של K בשרת ה-Nextcloud הזה.";
 "That file isn't a K contacts export." = "הקובץ הזה אינו ייצוא אנשי קשר של K.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "שיתוף מחדש";
 "Shows this message in %@." = "מציג את ההודעה ב%@.";
 "Enter as host:port, grpcs://host or wss://host" = "הזן בתור host:port, ‏grpcs://host או wss://host";
-"%@ (default)" = "%@ (ברירת מחדל)";
 "Notification permission denied" = "ההרשאה להתראות נדחתה";
 "No device token available. Please enable notifications." = "אין אסימון מכשיר. הפעל התראות.";
 "Invalid response from server" = "תגובה לא תקינה מהשרת";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "תיק השקעות %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "לא ניתן להתחבר לצומת Kaspa. בדקו את החיבור ונסו שוב.";
 "No Kaspa node answered. Try again in a moment." = "אף צומת Kaspa לא ענה. נסו שוב בעוד רגע.";
-"That doesn't look like a valid server URL." = "זו לא נראית כתובת URL תקינה של שרת.";
-"Nextcloud rejected the username or app password." = "Nextcloud דחה את שם המשתמש או את סיסמת האפליקציה.";
-"Sign in to a K account before connecting Nextcloud." = "יש להתחבר לחשבון K לפני חיבור Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud החזיר HTTP ‏%lld.";
-"Unexpected response from the Nextcloud server." = "תגובה לא צפויה משרת Nextcloud.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "הורדת הגיבוי נעצרה מוקדם (%lld מתוך %lld בתים). דבר לא השתנה בשרת, כך שבטוח לנסות שוב.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "קובץ הגיבוי נעול ב-Nextcloud ‏(HTTP 423): מכשיר אחר או סנכרון קוראים או כותבים אותו כרגע. נסו שוב בעוד דקה. אם זה ממשיך לקרות, הנעילה תקועה בשרת - נקו אותה עם occ (מצב תחזוקה פעיל, ריקון נעילות הקבצים, כיבוי).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "העלאת הגיבוי נקטעה: השרת שמר %lld מתוך %lld בתים. משהו בין המכשיר הזה ל-Nextcloud עוצר העלאות גדולות מוקדם מדי.";
 "Could not decrypt the backup. It may belong to a different account." = "לא ניתן לפענח את הגיבוי. ייתכן שהוא שייך לחשבון אחר.";
 "The wallet key needed to encrypt the backup is not available." = "מפתח הארנק הדרוש להצפנת הגיבוי אינו זמין.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "קובץ זה אינו ארכיון KaChat מוצפן, ולכן לא ניתן לייבא אותו.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K לא הצליח להשתמש בצומת המוצמד %@, ולכן הוא מחפש צמתים בעצמו. בחרו צומת שוב בהגדרות החיבור.";
 "Failing" = "נכשל";
 "Not Registered" = "לא רשום";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud כבר לא מקבל את סיסמת האפליקציה של K, ולכן הסנכרון האוטומטי הופסק. התנתקו, ואז התחברו שוב עם סיסמת אפליקציה חדשה.";
-"Couldn't check for a backup: %@" = "לא ניתן היה לבדוק אם יש גיבוי: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "שרת ה-Nextcloud שלכם לא מתיר קישורים ציבוריים, ולכן אי אפשר לשתף את הקובץ בצ'אט. בקשו ממנהל השרת להפעיל שיתוף בקישור.";
-"Your Nextcloud storage is full. Free up space there and try again." = "האחסון שלכם ב-Nextcloud מלא. פנו שם מקום ונסו שוב.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "אתם כבר תובעים את %@. ההתקדמות מופיעה תחת „שמות בתהליך תביעה”.";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "לא ניתן לטעון את ההיסטוריה של החדר הזה.";
-"Nextcloud upload failed." = "ההעלאה ל-Nextcloud נכשלה.";
-"Retry Upload" = "נסה להעלות שוב";
-"Send the first %@ on chain" = "שלח את %@ הראשונות דרך השרשרת";
 "The price is out of date." = "המחיר אינו עדכני.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "לא תצטרף לקבוצה הזו. התשובה שלך יוצאת כעסקה קטנה ומוצפנת.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "לא ניתן היה להסיר את המיקום מה-GIF הזה, ולכן הוא לא הועלה. בשליחה הוא יישלח דרך השרשרת במקום.";
 "Offline: showing saved posts" = "לא מקוון: מוצגים פוסטים שמורים";
 "Not delivered" = "לא נמסר";
 "Resend" = "שלח שוב";

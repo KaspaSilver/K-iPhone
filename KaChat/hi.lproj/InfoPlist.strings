@@ -1,6 +1,6 @@
 /* Permission prompts (Info.plist usage descriptions). Keep in step with KaChat/Resources/Info.plist. */
-"NSCameraUsageDescription" = "K संपर्क जोड़ते समय QR कोड स्कैन करने और चैट में भेजने के लिए फ़ोटो और वीडियो लेने के लिए कैमरे का उपयोग करता है।";
-"NSMicrophoneUsageDescription" = "K वॉइस मैसेज और चैट में भेजने के लिए लिए गए वीडियो की आवाज़ रिकॉर्ड करने के लिए माइक्रोफ़ोन का उपयोग करता है।";
+"NSCameraUsageDescription" = "K संपर्क जोड़ते समय QR कोड स्कैन करने और चैट में भेजने के लिए फ़ोटो लेने के लिए कैमरे का उपयोग करता है।";
+"NSMicrophoneUsageDescription" = "K चैट में भेजने के लिए वॉइस मैसेज रिकॉर्ड करने के लिए माइक्रोफ़ोन का उपयोग करता है।";
 "NSFaceIDUsageDescription" = "K आपका सीड फ़्रेज़ और प्राइवेट कीज़ दिखाने, अकाउंट हटाने और .kachat नाम के लेनदेन की पुष्टि करने, और सेटिंग्स में चालू होने पर फिर से साइन इन करने के लिए Face ID का उपयोग करता है।";
-"NSLocalNetworkUsageDescription" = "K आपके लोकल नेटवर्क पर किसी Kaspa नोड या Nextcloud सर्वर से तभी जुड़ता है जब आप उसे सेट करते हैं।";
+"NSLocalNetworkUsageDescription" = "K आपके लोकल नेटवर्क पर किसी Kaspa नोड से तभी जुड़ता है जब आप उसे सेट करते हैं।";
 "NSPhotoLibraryAddUsageDescription" = "K प्राप्त छवियों को आपकी फ़ोटो लाइब्रेरी में सहेजता है।";

@@ -283,13 +283,6 @@
 "Network fee" = "Комиссия сети";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Импорт из Nextcloud";
-"Export to Nextcloud" = "Экспорт в Nextcloud";
-"Saved to %@ in Nextcloud." = "Сохранено в %@ в Nextcloud.";
-"Export to Nextcloud failed: %@" = "Не удалось экспортировать в Nextcloud: %@";
-"Import from Nextcloud failed: %@" = "Не удалось импортировать из Nextcloud: %@";
-"All Files" = "Все файлы";
-"This folder is empty." = "Эта папка пуста.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ хочет пообщаться с вами.";
 "No new requests" = "Новых запросов нет";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud отключён, пока включена тестовая сеть.";
 "Cancelled." = "Отменено.";
 "Confirm this .kachat transaction" = "Подтвердите эту транзакцию .kachat";
 "Set as Primary" = "Сделать основным";
@@ -363,27 +355,15 @@
 "Voice Message" = "Голосовое сообщение";
 "Back" = "Назад";
 "File" = "Файл";
-"Take On-Chain Photo" = "Снять фото в блокчейн";
-"Send Photo On-Chain" = "Отправить фото в блокчейн";
-"Record On-Chain" = "Записать в блокчейн";
-"Take a photo and send it on chain, compressed to fit." = "Сделайте фото и отправьте в блокчейн, сжатое до нужного размера.";
-"Pick an image and send it on chain, compressed to fit." = "Выберите изображение и отправьте в блокчейн, сжатое до нужного размера.";
-"Take Photo via Nextcloud" = "Снять фото через Nextcloud";
-"Record via Nextcloud" = "Записать через Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "Полное качество или видео. Загружается в ваш Nextcloud; в чате будет ссылка.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "До 5 минут. Загружается в ваш Nextcloud; в чате будет ссылка.";
 "Send Kaspa to this contact." = "Отправить Kaspa этому контакту.";
 "Take a photo and send it." = "Сделайте фото и отправьте.";
 "Pick an image from your library and send it." = "Выберите изображение из медиатеки и отправьте.";
 "Record a voice message and send it." = "Запишите голосовое сообщение и отправьте.";
-"Send any file from your Nextcloud. It shows as a preview." = "Отправьте любой файл из вашего Nextcloud. Он покажется как превью.";
 "Take a photo and send it to the group." = "Сделайте фото и отправьте в группу.";
 "Pick an image from your library and send it to the group." = "Выберите изображение из медиатеки и отправьте в группу.";
 "Record a voice message and send it to the group." = "Запишите голосовое сообщение и отправьте в группу.";
 "Add a memo (encrypted)" = "Добавить заметку (зашифрована)";
 "Switch between Kaspa and your currency" = "Переключить между Kaspa и вашей валютой";
-"Send Photo or Video via Nextcloud" = "Отправить фото или видео через Nextcloud";
-"Couldn't load that video. Please try another." = "Не удалось загрузить это видео. Попробуйте другое.";
 "Opens this transaction in the block explorer." = "Открывает эту транзакцию в обозревателе блоков.";
 "Copies the transaction ID to your clipboard." = "Копирует ID транзакции в буфер обмена.";
 "Transaction ID copied" = "ID транзакции скопирован";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "Импорт из файла";
 "Export File" = "Экспорт в файл";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Сохранить в папку K в Nextcloud, чтобы импортировать на любом устройстве.";
 "Couldn't read that file." = "Не удалось прочитать этот файл.";
 "Nothing to export yet. Add a contact first." = "Пока нечего экспортировать. Сначала добавьте контакт.";
 "Export failed. Couldn't write the file." = "Экспорт не удался. Не получилось записать файл.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "Показано %lld из %lld";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "До %@, отправляется в блокчейн.";
 "Photo Quality" = "Качество фото";
 "High" = "Высокое";
 "Medium" = "Среднее";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Загрузка в Nextcloud…";
-"Upload failed. Sends on chain." = "Не удалось загрузить. Отправится в блокчейн.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Не удалось загрузить в Nextcloud. При отправке фото уйдёт в блокчейн.";
 "Video" = "Видео";
-"Sending video…" = "Отправка видео…";
-"Video ready to send" = "Видео готово к отправке";
 "Photo ready to send" = "Фото готово к отправке";
 "Sending photo…" = "Отправка фото…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "Участников пока нет. Добавьте людей из контактов или по адресу ниже.";
 "Add contacts from a contacts export." = "Добавить контакты из экспорта контактов.";
 "Save your contacts, with their photos, to a file." = "Сохранить контакты с их фото в файл.";
-"Pick a contacts export from your Nextcloud." = "Выберите экспорт контактов в вашем Nextcloud.";
 "Delete Contact" = "Удалить контакт";
 "Not in your contacts" = "Нет в ваших контактах";
 "Add them in Contacts." = "Добавьте их в разделе «Контакты».";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "Занято на устройстве: %@";
 "On This Device" = "На этом устройстве";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "Облачное хранилище";
 "Complete Your Backup" = "Завершите резервное копирование";
 "Back Up to NFC Card" = "Резервная копия на NFC-карту";
 "Wipe and re-sync incoming messages?" = "Очистить и заново синхронизировать входящие сообщения?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "Основной: %@";
 "%lldms" = "%lldмс";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Отключить Nextcloud";
-"Connected Account" = "Подключённый аккаунт";
-"Server" = "Сервер";
 "Username" = "Имя пользователя";
-"Start Folder" = "Начальная папка";
-"No backup on this server yet." = "На этом сервере пока нет копии.";
-"Automatic Sync" = "Автосинхронизация";
-"Last synced" = "Последняя синхронизация";
-"Backup Folder" = "Папка резервных копий";
-"Last backup" = "Последняя копия";
-"Disconnect" = "Отключить";
 "Use https. Unencrypted connections are not supported." = "Используйте https. Незашифрованные соединения не поддерживаются.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "Пароль приложения";
 "Connect" = "Подключить";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "Пароль приложения удаляется из связки ключей этого устройства. Вы можете подключиться снова в любой момент.";
 "Restore Complete" = "Восстановление завершено";
 "Restore Failed" = "Восстановление не удалось";
 "Restoring Backup" = "Восстановление копии";
@@ -976,9 +934,6 @@
 "Removing…" = "Удаление…";
 "Remove This Account From the Phone" = "Удалить этот аккаунт с телефона";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "Аккаунт и история его сообщений будут удалены с этого телефона. В блокчейне ничего не изменится, и позже вы сможете снова добавить аккаунт по его 12 или 24 словам.";
-"Use All Files" = "Использовать все файлы";
-"Use This Folder" = "Использовать эту папку";
-"No subfolders." = "Вложенных папок нет.";
 "What is a passphrase?" = "Что такое парольная фраза?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Если вы не уверены, то ответ почти наверняка «нет». Парольную фразу вы бы ввели сами и намеренно.";
 "No" = "Нет";
@@ -1160,9 +1115,6 @@
 "Invited" = "Приглашён";
 "Declined" = "Отклонено";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "Вы не в этой группе, пока не примете приглашение. Ваш ответ отправляется небольшой зашифрованной транзакцией, чтобы группа и другие ваши устройства о нём узнали.";
-"Back Up Contacts Now" = "Создать копию контактов сейчас";
-"Contact Backup" = "Резервная копия контактов";
-"Contacts backed up." = "Копия контактов создана.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "Здесь в зашифрованном виде сохраняются только ваши контакты. Сообщения и групповые чаты восстанавливаются с помощью сид-фразы.";
 "Not confirmed" = "Не подтверждено";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "Возможно, отправка прошла, но сеть её не подтвердила. Проверьте баланс, прежде чем отправлять снова.";
@@ -1320,8 +1272,6 @@
 "Use It" = "Использовать";
 "Tap Retry on the voice message to send the rest." = "Нажмите «Повторить» на голосовом сообщении, чтобы отправить остальное.";
 "Network fee: %@" = "Комиссия сети: %@";
-"Couldn't Remove App Password" = "Не удалось удалить пароль приложения";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K не смог удалить свой пароль приложения с %@. С этого телефона он удалён, но там им ещё можно войти: удалите его в Nextcloud в разделе «Настройки > Безопасность > Устройства и сеансы».";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "Ваш адрес для чатов также платит %@ KAS, чтобы сообщить %@ об этом платеже.";
 "Tap Retry on the photo to send the rest." = "Нажмите «Повторить» на фото, чтобы отправить остальное.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "Этому сообщению нужно слишком много монет для одной транзакции. Используйте Compound UTXOs для адреса чатов и попробуйте снова.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "Истекает через";
 "Send Offer" = "Отправить предложение";
 "Offers open when .kachat names launch." = "Предложения откроются с запуском имён .kachat.";
-"Pick a CSV file from your Nextcloud." = "Выберите CSV-файл в вашем Nextcloud.";
-"Save the CSV to the K folder in your Nextcloud." = "Сохраняет CSV в папку K вашего Nextcloud.";
 "Names this address claims or buys show here once .kachat names launch." = "Имена, которые этот адрес получит или купит, появятся здесь после запуска имён .kachat.";
 "Move to Portfolio" = "Переместить в портфель";
 "Create another portfolio first, then you can move transactions into it." = "Сначала создайте ещё один портфель, затем сможете перемещать в него транзакции.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(Сетевых транзакций: %lld.)";
 "Couldn't load that photo. Please try another." = "Не удалось загрузить это фото. Попробуйте другое.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "Не удалось загрузить это фото. Попробуйте изображение PNG, JPEG или HEIF.";
-"Audio export is unavailable on this device." = "Экспорт аудио недоступен на этом устройстве.";
-"Audio export failed." = "Не удалось экспортировать аудио.";
 "Invites resent to all members." = "Приглашения повторно отправлены всем участникам.";
 "Invite resent." = "Приглашение отправлено повторно.";
 "Message copied to clipboard." = "Сообщение скопировано в буфер обмена.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Для тестовой сети нет индексатора постов. Выключите тестовую сеть в Настройки > Дополнительно, чтобы читать и публиковать в основной сети.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Сервер постов не отвечает. Показаны сохранённые посты и новые из сети.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Посты, публичные чаты и шахматы тоже читаются с этого индексатора.";
-"No K backup was found on this Nextcloud server." = "На этом сервере Nextcloud не найдена резервная копия K.";
 "That file isn't a K contacts export." = "Этот файл не является экспортом контактов K.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "Репост";
 "Shows this message in %@." = "Показывает это сообщение на языке: %@.";
 "Enter as host:port, grpcs://host or wss://host" = "Введите как host:port, grpcs://host или wss://host";
-"%@ (default)" = "%@ (по умолчанию)";
 "Notification permission denied" = "Уведомления не разрешены";
 "No device token available. Please enable notifications." = "Нет токена устройства. Включите уведомления.";
 "Invalid response from server" = "Неверный ответ сервера";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "Портфель %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Не удалось связаться с узлом Kaspa. Проверьте подключение и попробуйте снова.";
 "No Kaspa node answered. Try again in a moment." = "Ни один узел Kaspa не ответил. Попробуйте ещё раз чуть позже.";
-"That doesn't look like a valid server URL." = "Это не похоже на корректный адрес сервера.";
-"Nextcloud rejected the username or app password." = "Nextcloud отклонил имя пользователя или пароль приложения.";
-"Sign in to a K account before connecting Nextcloud." = "Войдите в аккаунт K, прежде чем подключать Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud вернул HTTP %lld.";
-"Unexpected response from the Nextcloud server." = "Неожиданный ответ от сервера Nextcloud.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Загрузка резервной копии прервалась раньше времени (%lld из %lld байт). На сервере ничего не изменилось, поэтому можно безопасно попробовать снова.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud заблокировал файл резервной копии (HTTP 423): другое устройство или синхронизация сейчас читает или записывает его. Попробуйте через минуту. Если это повторяется, блокировка зависла на сервере - снимите её через occ (включите режим обслуживания, очистите блокировки файлов, выключите).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Загрузка резервной копии оборвалась: сервер сохранил %lld из %lld байт. Что-то между этим устройством и Nextcloud обрывает большие загрузки раньше времени.";
 "Could not decrypt the backup. It may belong to a different account." = "Не удалось расшифровать резервную копию. Возможно, она от другого аккаунта.";
 "The wallet key needed to encrypt the backup is not available." = "Ключ кошелька, нужный для шифрования резервной копии, недоступен.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "Этот файл не является зашифрованным архивом KaChat, поэтому его нельзя импортировать.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K не смог использовать закреплённый узел %@ и ищет узлы сам. Выберите узел снова в настройках подключения.";
 "Failing" = "Сбой";
 "Not Registered" = "Не зарегистрировано";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud больше не принимает пароль приложения K, поэтому автоматическая синхронизация остановлена. Отключитесь, затем подключитесь снова с новым паролем приложения.";
-"Couldn't check for a backup: %@" = "Не удалось проверить наличие резервной копии: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Ваш сервер Nextcloud не разрешает публичные ссылки, поэтому файлом нельзя поделиться в чате. Попросите администратора включить общий доступ по ссылке.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Хранилище Nextcloud заполнено. Освободите там место и попробуйте снова.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "Вы уже получаете %@. Ход процесса — в разделе «Имена в процессе получения».";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "Не удалось загрузить историю этой комнаты.";
-"Nextcloud upload failed." = "Не удалось загрузить в Nextcloud.";
-"Retry Upload" = "Повторить загрузку";
-"Send the first %@ on chain" = "Отправить первые %@ в блокчейн";
 "The price is out of date." = "Цена устарела.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "Вы не вступите в эту группу. Ваш ответ уйдёт небольшой зашифрованной транзакцией.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Не удалось убрать местоположение из этого GIF, поэтому он не загружен. При отправке он уйдёт в блокчейн.";
 "Offline: showing saved posts" = "Нет сети: показаны сохранённые посты";
 "Not delivered" = "Не доставлено";
 "Resend" = "Отправить снова";

@@ -196,8 +196,8 @@ struct SettingsView: View {
                     await importChatHistoryArchive(result: result)
                 }
             }
-            // Blocking restore modal: presented for the whole Settings stack (covers both the
-            // Nextcloud restore page and the local-file import) the moment a restore starts.
+            // Blocking restore modal: presented for the whole Settings stack (covers the
+            // local-file import) the moment a restore starts.
             // The binding's setter is a no-op, so the ONLY way out is the modal's own buttons
             // calling BackupRestoreCoordinator.dismiss(), which refuses while a restore runs.
             .fullScreenCover(isPresented: Binding(
@@ -415,16 +415,6 @@ struct WhoCanMessageView: View {
 
             if !WalletOnly.isOn { chatHistorySection }
 
-            // Nextcloud is the only cloud the app talks to: messages live on this device and in
-            // the encrypted archive on the user's own server, nowhere else.
-            Section {
-                settingsCategoryRow("Nextcloud", icon: "externaldrive.connected.to.line.below", tint: .accentColor) {
-                    nextcloudStoragePage
-                }
-            } header: {
-                Text("Cloud Storage")
-            }
-
             // for when messages are missing: it asks first
             if !WalletOnly.isOn { Section { wipeAndResyncRow } }
         }
@@ -439,12 +429,6 @@ struct WhoCanMessageView: View {
         .toast(message: toastMessage, style: toastStyle)
         .navigationTitle("Storage")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var nextcloudStoragePage: some View {
-        NextcloudSettingsView()
-            .navigationTitle("Nextcloud")
-            .navigationBarTitleDisplayMode(.inline)
     }
 
     private var chatHistorySection: some View {
@@ -2175,8 +2159,7 @@ struct ConnectionSettingsView: View {
     private static let httpsRequiredError = "Use https. Unencrypted connections are not supported."
 
     /// True when the field value explicitly asks for cleartext http. Bare hostnames (no scheme)
-    /// are fine - they are normalized to https:// on save, matching
-    /// `NextcloudService.normalizedServerURL`.
+    /// are fine - they are normalized to https:// on save.
     private func isCleartextHTTP(_ raw: String) -> Bool {
         raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://")
     }
@@ -2193,8 +2176,7 @@ struct ConnectionSettingsView: View {
     }
 
     /// Normalizes a saved endpoint: trims whitespace and defaults a scheme-less value
-    /// ("indexer.kachat.app") to https://, so bare hostnames keep working exactly like the
-    /// Nextcloud server field already did. http:// never reaches here - Save rejects it first.
+    /// ("indexer.kachat.app") to https://, so bare hostnames keep working. http:// never reaches here - Save rejects it first.
     private func normalizedHTTPSURL(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return trimmed }
@@ -4138,324 +4120,9 @@ private struct AllNodesRow: View {
         .environmentObject(ChatService.shared)
 }
 
-/// Settings > Storage > Nextcloud tab: connect/disconnect the user's own Nextcloud server,
-/// plus start-folder choice and contact backup. Renders bare Sections (no Form of its own) so
-/// the Storage page can embed it directly in its Form.
-/// Credentials are verified against the OCS user endpoint before being stored in the Keychain
-/// (see NextcloudService). The connected account powers the chat attach picker's
-/// "From Nextcloud" flow (photos/videos sent as public share links).
-struct NextcloudSettingsView: View {
-    @ObservedObject private var service = NextcloudService.shared
-    // Restore runs on this singleton behind the blocking modal (presented by SettingsView's
-    // fullScreenCover, which covers this pushed page too); this view only starts it.
-
-    @State private var serverInput = ""
-    @State private var usernameInput = ""
-    @State private var appPasswordInput = ""
-    @State private var isConnecting = false
-    @State private var errorMessage: String?
-    @State private var showDisconnectConfirm = false
-    @State private var showStartFolderPicker = false
-    /// Nil while the look runs: "No backup on this server yet" only once the server said so (audit 2026-12-10-5 L6).
-    @State private var backupLookup: NextcloudService.BackupLookup?
-    @State private var isBackingUp = false
-    @State private var showBackupFolderPicker = false
-    @State private var backupStatusMessage: String?
-    @State private var backupErrorMessage: String?
-
-    private var canConnect: Bool {
-        !serverInput.trimmingCharacters(in: .whitespaces).isEmpty
-            && !usernameInput.trimmingCharacters(in: .whitespaces).isEmpty
-            && !appPasswordInput.trimmingCharacters(in: .whitespaces).isEmpty
-            && !isConnecting
-    }
-
-    var body: some View {
-        if service.isOffForTestnet {
-            // Mainnet-only (see NextcloudService.isOffForTestnet): nothing to set up here, and
-            // the mainnet connection is waiting, untouched, for the next mainnet launch.
-            Form {
-                Section {
-                    Label("Nextcloud is off while Testnet is on.", systemImage: "icloud.slash")
-                }
-            }
-        } else {
-            nextcloudForm
-        }
-    }
-
-    private var nextcloudForm: some View {
-        // One concrete container (NOT a Group): presentation modifiers below — .sheet/.alert —
-        // must attach to a single view. On a Group they replicate onto every child Section,
-        // and the competing presentation attempts pop the whole settings navigation instead
-        // of showing the folder picker.
-        Form {
-            if let account = service.account {
-                Section("Connected Account") {
-                    HStack {
-                        Text("Server")
-                        Spacer()
-                        Text(account.serverURL?.host ?? account.serverURLString)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    HStack {
-                        Text("Username")
-                        Spacer()
-                        Text(account.username)
-                            .foregroundColor(.secondary)
-                    }
-                    // a 401 during Automatic Sync: the app password was likely revoked, until reconnected (audit 2026-12-10-5 L6)
-                    if service.authFailed {
-                        Label("Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password.", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                }
-                Section {
-                    Button {
-                        showStartFolderPicker = true
-                    } label: {
-                        HStack {
-                            Text("Start Folder")
-                                .foregroundColor(.primary)
-                            Spacer()
-                            Text(account.defaultFolder ?? "All Files")
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.head)
-                        }
-                    }
-                }
-                Section {
-                    // Custom binding: the setter must go through setAutoSyncEnabled so the
-                    // choice is recorded as explicit (see NextcloudService's migration notes).
-                    Toggle("Automatic Sync", isOn: Binding(
-                        get: { service.autoBackupEnabled },
-                        set: { service.setAutoSyncEnabled($0) }
-                    ))
-
-                    if let lastSynced = service.lastAutoSyncAt {
-                        HStack {
-                            Text("Last synced")
-                            Spacer()
-                            Text(lastSynced.formatted(date: .abbreviated, time: .shortened))
-                                .foregroundColor(.secondary)
-                                .font(.caption)
-                        }
-                    }
-
-                    Button {
-                        showBackupFolderPicker = true
-                    } label: {
-                        HStack {
-                            Text("Backup Folder")
-                                .foregroundColor(.primary)
-                            Spacer()
-                            Text(account.backupFolder ?? String(format: AppLocalization.string("%@ (default)"), NextcloudService.backupFolderName))
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.head)
-                        }
-                    }
-
-                    Button {
-                        backUpNow()
-                    } label: {
-                        HStack {
-                            Label("Back Up Contacts Now", systemImage: "arrow.up.doc")
-                            Spacer()
-                            if isBackingUp { ProgressView() }
-                        }
-                    }
-                    .disabled(isBackingUp)
-
-                    // three states: checking, none, or couldn't check with the reason (audit 2026-12-10-5 L6)
-                    switch backupLookup {
-                    case nil:
-                        HStack {
-                            Text("Checking…")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                            Spacer()
-                            ProgressView()
-                        }
-                    case .found(let backupInfo)?:
-                        if let modified = backupInfo.modified {
-                            HStack {
-                                Text("Last backup")
-                                Spacer()
-                                Text("\(modified.formatted(date: .abbreviated, time: .shortened))\(backupInfo.size.map { " · \(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))" } ?? "")")
-                                    .foregroundColor(.secondary)
-                                    .font(.caption)
-                            }
-                        }
-                    case .missing?:
-                        Text("No backup on this server yet.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    case .failed(let reason)?:
-                        Text(verbatim: String(format: AppLocalization.string("Couldn't check for a backup: %@"), reason))
-                            .font(.caption)
-                            .foregroundColor(.orange)
-                    }
-
-                    if let backupStatusMessage {
-                        Text(backupStatusMessage)
-                            .font(.caption)
-                            .foregroundColor(.green)
-                    }
-                    if let backupErrorMessage {
-                        Text(backupErrorMessage)
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                } header: {
-                    Text("Contact Backup")
-                } footer: {
-                    Text(accountWord("Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase."))
-                }
-
-                Section {
-                    Button("Disconnect", role: .destructive) {
-                        showDisconnectConfirm = true
-                    }
-                }
-            } else {
-                Section {
-                    TextField("cloud.example.com", text: $serverInput)
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-                        .autocorrectionDisabled()
-                    // Decision 3A: https-only. Bare hostnames are fine (normalizedServerURL
-                    // defaults them to https); an explicit http:// is rejected inline here and
-                    // again in connect() below.
-                    if serverInput.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://") {
-                        Text("Use https. Unencrypted connections are not supported.")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                    TextField("Username", text: $usernameInput)
-                        .autocapitalization(.none)
-                        .autocorrectionDisabled()
-                    RevealableSecureField("App password", text: $appPasswordInput)
-                } header: {
-                    Text("Server")
-                }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                }
-
-                Section {
-                    Button {
-                        connect()
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if isConnecting {
-                                ProgressView()
-                            } else {
-                                Text("Connect")
-                                    .fontWeight(.semibold)
-                            }
-                            Spacer()
-                        }
-                    }
-                    .disabled(!canConnect)
-                }
-            }
-        }
-        // the app's panels, never system alerts (audit 2026-12-10-6 UI4)
-        .panelQuestion("Disconnect Nextcloud", note: "The app password is removed from this device's Keychain. You can reconnect any time.",
-                       isPresented: $showDisconnectConfirm, choices: [
-                           .init(title: "Disconnect", icon: "xmark.icloud", isDestructive: true) {
-                               service.disconnect()
-                           },
-                           .init(title: "Cancel", icon: "xmark"),
-                       ])
-        // The server didn't confirm the revoke: say so, and where to remove it by hand.
-        .panelNotice("Couldn't Remove App Password", Binding(
-            get: { service.appPasswordRevokeFailure },
-            set: { if $0 == nil { service.clearRevokeFailure() } }
-        ))
-        .sheet(isPresented: $showStartFolderPicker) {
-            NextcloudFolderSelectView { path in
-                service.setDefaultFolder(path)
-            }
-        }
-        .sheet(isPresented: $showBackupFolderPicker) {
-            NextcloudFolderSelectView { path in
-                service.setBackupFolder(path)
-                // The backup lives per-folder — re-check what exists at the new destination.
-                backupLookup = nil
-                Task { backupLookup = await NextcloudService.shared.checkBackup() }
-            }
-        }
-        .closesOnRoute { showStartFolderPicker = false; showBackupFolderPicker = false } // (audit 2026-12-10-2 M6)
-        .task {
-            guard service.isConnected else { return }
-            backupLookup = await NextcloudService.shared.checkBackup()
-        }
-    }
-
-    private func backUpNow() {
-        guard !isBackingUp else { return }
-        isBackingUp = true
-        backupStatusMessage = nil
-        backupErrorMessage = nil
-        Task {
-            do {
-                // Merge-on-upload: reads the server's copy first, so a manual backup can never
-                // undo another device's newer change, and it brings those changes in here.
-                try await NextcloudService.shared.runBackup()
-                backupLookup = await NextcloudService.shared.checkBackup()
-                backupStatusMessage = AppLocalization.string("Contacts backed up.")
-            } catch {
-                backupErrorMessage = UserFacingError.message(for: error)
-            }
-            isBackingUp = false
-        }
-    }
-
-    private func connect() {
-        guard !isConnecting else { return }
-        // Decision 3A: refuse cleartext servers outright instead of attempting a connection.
-        if serverInput.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://") {
-            // Translated here: it's shown with Text(String), as is (audit 2026-12-10-3 M12).
-            errorMessage = AppLocalization.string("Use https. Unencrypted connections are not supported.")
-            return
-        }
-        isConnecting = true
-        errorMessage = nil
-        Task {
-            do {
-                try await NextcloudService.shared.connect(
-                    serverInput: serverInput,
-                    username: usernameInput,
-                    appPassword: appPasswordInput
-                )
-                appPasswordInput = ""
-                // the `.task` look ran before there was an account: look now (audit 2026-12-10-5 L6)
-                backupLookup = nil
-                backupLookup = await NextcloudService.shared.checkBackup()
-            } catch {
-                errorMessage = UserFacingError.message(for: error)
-            }
-            isConnecting = false
-        }
-    }
-}
-
 // MARK: - Blocking restore progress modal
 
-/// Full-screen modal shown while a chat-history restore runs (Nextcloud backup download or a
-/// locally picked archive). Deliberately inescapable while running: SettingsView presents it via
+/// Full-screen modal shown while a chat-history restore runs (a locally picked archive). Deliberately inescapable while running: SettingsView presents it via
 /// a fullScreenCover whose binding setter is a no-op, interactive dismissal is disabled, and no
 /// dismissing control is rendered until the restore reaches a terminal state. Interrupting a
 /// restore midway can corrupt local chat state, so the only exits are Done (after success) or

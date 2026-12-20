@@ -54,10 +54,8 @@ struct KaChatApp: App {
         Task.detached(priority: .utility) {
             await Self.warmUp()
         }
-        // Touch the (lazy) Nextcloud singleton so its lifecycle observers — the on-background
-        // auto-backup and the launch catch-up — are registered from the very first launch
-        // moment, not only after the user first visits a screen that references it.
-        _ = NextcloudService.shared
+        // K has no Nextcloud of its own since 5.6: a login left from before is revoked on its server, then forgotten.
+        NextcloudRetirement.run()
         // People shown as their address are asked again for a .kachat name, once a minute.
         KachatNamesRegistry.shared.startUnnamedIdentitySweep()
         // The Appearance setting on every window from the first one on, not from the first

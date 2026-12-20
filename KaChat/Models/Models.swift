@@ -3702,7 +3702,7 @@ enum UserFacingError {
         if typeName.hasPrefix("GRPC") {
             return AppLocalization.string("The Kaspa node returned an error. The app will try another node; try again in a moment.")
         }
-        // LocalizedError conformers (NextcloudError, the swap client, ...) write their own
+        // LocalizedError conformers (the swap client, ...) write their own
         // sentences; anything else gets Foundation's description with any prefix removed.
         let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         return message(text)

@@ -19,14 +19,7 @@ sentence that means the app say "K", in all 19 languages. "KaChat" stays where i
 real: the chats tab (`AppTab.chats`) and its list (the wallet tab stays "Wallet": it was "KaPay"
 briefly on 2026-11-21 and the owner changed it back; Settings keeps its "Chats" category), .kachat names and profiles ("KaChat Profile",
 "KaChat Link", "Shared a KaChat profile"), the Siri
-shortcuts, the KaChat-NFC applet, and the chat archive. The Nextcloud folder is "K" since
-2026-11-25 (owner; `NextcloudService.backupFolderName`, media in `K/Media`): an account with the old
-"KaChat" folder has it moved to "K" the first time K touches Nextcloud
-(`migrateLegacyFolderIfNeeded`, one WebDAV MOVE; a folder the user picked stays). It runs once per
-account (one shared task, so two callers never MOVE twice), is checked again weekly in case an
-older build recreated "KaChat", and when both folders hold `kachat-contacts.json` the old one is
-merged in (`mergeLegacyContactsFile`). Discovery takes a bare "K" or "KaChat" folder only at the
-root. The
+shortcuts, the KaChat-NFC applet, and the chat archive. The
 Trestly provider announces itself as "K" with the `KLogo` globe (its rdns stays `com.kachat.wallet`). The project file and main scheme are `K` (`K.xcodeproj`, owner, 2026-11-23; Xcode Cloud's workflow points at them); the targets (and so the `KaChat` module name, which saved data can carry), bundle id and URL schemes are unchanged. The sign-in
 screen (`OnboardingView`) shows the K globe (`KLogo`, cut from the app icon) with a teal glow over
 "Digital Freedom on the Kaspa Network"; the old `KaChatLogo` and `KaChatAppIcon` images are deleted (2026-11-22).
@@ -48,6 +41,14 @@ white) and #70C7BA in Dark. Every new color needs both values: use the system co
 both; white text belongs only on a colored fill. The sign-in screen has both too: its dark teal page, or a white with the
 same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with a sheet open repaints the sheet too
 (`WindowAppearance` sets it on every presented controller, not only the windows).
+
+**No Nextcloud of K's own** (owner, 2026-12-19, 5.6): no connecting a server, no contacts sync, nothing sent through one (photos,
+videos, files, long voice notes), no Nextcloud import / export in Contacts or Portfolio, and the camera takes photos only. A
+Nextcloud share someone sends (K Android, K Desktop) still previews and plays (`LinkPreviewService`, `NextcloudMediaKind`,
+`NextcloudAudioBubble`, the viewer). A login saved by an older build has its app password revoked on its server, then is
+forgotten with every `kachat_nextcloud…` setting (`NextcloudRetirement`, at launch; a server that can't be reached is tried on
+later launches, forgotten after the fifth). The encrypted chat archive export / import stays (`BackupEnvelope.swift`). Mentions
+of Nextcloud below describe what was, except received links.
 
 **2026-12-10 (owner), read these over anything older below:**
 - **Kaspa Hub is its own page again** (`KaspaHubHomePage`, KaspaHubView.swift): a card per section switched on, in the order
@@ -735,8 +736,7 @@ looks for its Kaspa at the places the contract lets it go.
 - ChangeNOW only on mainnet, and only to `kaspa:` payout and refund addresses. kUSDT trades hold background time and the idle
   timer. A price over 15 minutes old is stale (`KasPriceModel.priceIsStale`): fiat entry is off, Wallet shows "as of".
 - Portfolio merges an older build's UserDefaults copy in by id, and never writes over a file it couldn't read.
-- A failed first page shows its error with Try Again, never an empty state (Posts, rooms). A failed Nextcloud voice upload
-  waits for Retry Upload or an explicit on-chain send.
+- A failed first page shows its error with Try Again, never an empty state (Posts, rooms).
 - ws:// nodes only on your own network (`Endpoint.allowsPlainWebSocket`, Settings uses the same rule; ATS
   `NSAllowsLocalNetworking`). Connection Status shows Push and an unusable pinned node.
 - Waits that must not skip a turn while K is `.inactive` use `AppActiveGate.untilActive()` (gifts' and invites' follow-ups too).
@@ -752,7 +752,6 @@ looks for its Kaspa at the places the contract lets it go.
 - `currentVirtualDaaScore()` falls back to a node's profiled score only when it was profiled within 2 minutes, else nil.
 - Launch reads the key and seed once; the account snapshot is rewritten only when a hash of what it holds changed
   (`kachat_launch_keys_checked_<address>`, never the secrets).
-- Photos and videos sent via Nextcloud have their location stripped first (`MediaLocationStrip`).
 - Delete Account also removes the Diagnostics log (`CrashCapture.removeAll()`); Log Out, switches and Delete Account clear
   iOS's share-sheet suggestions (`WalletManager.forgetShareSuggestions`).
 - Invites made on another device (K Desktop) are found when a username's coin moved without this phone spending it
@@ -1061,7 +1060,6 @@ looks for its Kaspa at the places the contract lets it go.
   in its own account's bell (`TrestlyTrade.recordMaybeSent`).
 - The username fee rebuild is adopted only once the chain copy has caught up to its tip
   (`FeeRebuild`); a failed one waits 6 hours.
-- Nextcloud uploads are conditional (`If-Match` / `If-None-Match: *`, three tries on 412).
 - The indexer health probe falls back from `/metrics` to `/stats` and `/broadcast-channels`
   (`probeIndexer`).
 
@@ -1135,8 +1133,7 @@ looks for its Kaspa at the places the contract lets it go.
   own decimals (`currencyMinorUnits`) and never shows "-0".
 - Site signing refuses block / unblock and three-base64-field profile strings.
 
-**Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone: KaChat's
-Nextcloud backs up contacts only) (an entry from an address, imported whole or added from its history, has its transaction ID as its note,
+**Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone) (an entry from an address, imported whole or added from its history, has its transaction ID as its note,
 owner 2026-12-04: `PortfolioAddressImporter.note`, followed by the price marker while its price loads) (owner, 2026-12-01: the last portfolio can be deleted too, leaving none; an empty saved list
 is never seeded again, `PortfolioLedgerStore.hasSavedPortfolioList`, only a wallet that never had one
 gets "Portfolio 1". With none, Portfolio's + first asks to Create a Portfolio, then opens its sheet,
@@ -1394,7 +1391,7 @@ The app uses MVVM architecture with global singleton services injected via Swift
 | `KeychainService` | Device-specific Secure Enclave credential storage |
 | `MessageStore` | Core Data message persistence, device-local, one SQLite store per wallet |
 | `ContactsManager` | Chat contacts (per wallet): names, deletion tombstones. KaChat no longer reads or writes the phone's Contacts (removed 2026-10-08; no `NSContactsUsageDescription`) |
-| `AddressBookManager` | Contacts, called the Address Book in code (opened from Chats' top left, `AddressBookView.swift`; shown as "Contacts" since 2026-10-28, "Addresses" before): saved Kaspa addresses with a name and note, per wallet, on device and in the encrypted `kachat-contacts.json` on Nextcloud (NEXTCLOUD_SYNC.md, "Contacts only"), which KaPay uses directly (§9). A saved name is the display-name fallback after a name you gave the chat. An entry's picture is a photo you assign (files in Application Support/AddressBookPhotos/<wallet hash>/, `photo` in the backup, size and removal in Settings > Storage) or else exactly the avatar the address set on its own profile (`AddressBookAvatar`, never the chat contact's backup photo); an assigned photo also wins everywhere else that address's avatar shows, chats included (`KNSAvatarView`). Import / export (the button next to +): a JSON file via Files or the K folder in Nextcloud (NEXTCLOUD_SYNC.md §1). It replaced phone-Contacts sync, which wrote Kaspa addresses into people's iCloud/Google contacts |
+| `AddressBookManager` | Contacts, called the Address Book in code (opened from Chats' top left, `AddressBookView.swift`; shown as "Contacts" since 2026-10-28, "Addresses" before): saved Kaspa addresses with a name and note, per wallet, on device only (the Nextcloud `kachat-contacts.json` sync left in 5.6). A saved name is the display-name fallback after a name you gave the chat. An entry's picture is a photo you assign (files in Application Support/AddressBookPhotos/<wallet hash>/, `photo` in the backup, size and removal in Settings > Storage) or else exactly the avatar the address set on its own profile (`AddressBookAvatar`, never the chat contact's backup photo); an assigned photo also wins everywhere else that address's avatar shows, chats included (`KNSAvatarView`). Import / export (Contact Actions): a JSON file via Files. It replaced phone-Contacts sync, which wrote Kaspa addresses into people's iCloud/Google contacts |
 | `KasiaTransactionBuilder` | Constructs signed Kaspa transactions |
 | `KachatNamesService` | `.kachat` names. **Live on both networks**: testnet-10, and **mainnet since 2026-10-09** ("mainnet v1", kachat-domains docs/MAINNET.md: registry `348bd2c8…75a4`, the audited v4 contracts with yearly periods, 90-day grace, 30-day renewal window, register 4000/2000/1000/250/35 KAS). `isLaunched` is true on both; `networkName` / `addressPrefix` pick the network's bundled manifest (`Resources/kachat-names-<network>.json`), pins and price tables (per network in `KachatNames.Manifest`), address prefix and cache folder, and a network switch resets the manifest and registry. Mainnet opened to everyone in the app on Friday 2026-10-16 8:00 AM Eastern; the countdown that gated it until then was removed (audit XP-028). **Before any registry switch on mainnet**, build the old-registry offer clean-up first: the app only reads its manifest's registry, so offers on the old one vanish and stay locked (audit IOS-066, left as is; KACHAT_NAMES.md warning at the top). **Address profiles are not registry data** (`profilesEnabled`, every network since 2026-10-05): a `kchat:1:profile:` self-send from the chatting address (`KachatNamesActions.profileSigner()`), so "Edit KaChat Profile" saves on mainnet too (primary name greyed out there), and mainnet identities are profile-only (`GET /profiles/{address}`; the indexer side is kachat-indexer `docs/KACHAT_PROFILES.md`). Any UI change must work on both networks. It loads and verifies the registry manifest (registry v4 or v5, `registryVersion`: fixed price tables baked into the gap and name, one genesis whose covenant-id binding is verified; v5 adds `import` from a migration snapshot of the previous registry). The name template hash and the price tables are pinned in the app (`Manifest.pinnedTemplateHashes` by version, `pinnedRegisterPrices` / `pinnedRenewPrices`), the v4 gap too; the offer and the v5 gap per deployment in `Manifest.deployedTemplateHashes`; an indexer-served manifest is accepted only when every template hash is pinned. The bundled `Resources/kachat-names-testnet-10.json` is the live testnet-10 v5 registry on the audited contracts since 2026-10-09 (audit C2): genesis `b6223f0f…e24f`, registry `1283f749…bfa2`, imported from the drill registry `fdc403f5…571d` (6 names; 24-hour periods, 6-hour grace, 2-hour renewal window). Register, renew, list, buy and offers are back in KaChat since 2026-11-21 (from KaPay: `KachatNamesActions`, `KachatNamesBuilder`); name transactions ask Face ID (`SwipeUpToSendScrollView.authReason`) |
 | `KachatNamesRegistry` | `.kachat` reads (lookup, by owner, a buyer's offers, identity) from the names indexer when `GET /names/status` matches the manifest's registry covenant id and the indexer is at most ~1 minute (600 DAA) behind the network - re-checked on every refresh - else from its own chain walker: the registry's live UTXOs kept from genesis, spends found via the REST API's `/addresses/{p2sh}/full-transactions`, decoded and verified against output scripts (`KachatNamesRegistryState.swift`, pure, tested by `scripts/test_kachat_names_registry.swift`) |
@@ -1595,12 +1592,12 @@ Remote push notifications are implemented for background/terminated delivery. `P
 ### Data Storage
 
 - **Keychain + Secure Enclave**: Seed phrases and private keys wrapped with device-specific SE keys (see Multi-Device section)
-- **Core Data (local only)**: Messages in a plain `NSPersistentContainer`, one SQLite store per wallet. No iCloud/CloudKit anywhere in the app. Messages and groups come back to any device from the chain with the seed; Nextcloud (`NextcloudService`) backs up contacts only
+- **Core Data (local only)**: Messages in a plain `NSPersistentContainer`, one SQLite store per wallet. No iCloud/CloudKit anywhere in the app. Messages and groups come back to any device from the chain with the seed
 - **UserDefaults**: Settings, contact aliases (fallback for wallet)
 
 ### Multi-Device Architecture
 
-A seed can be entered on several devices; each keeps its own local message store and gets messages and groups back from the chain with the seed. Nextcloud (Settings > Storage > Nextcloud, Automatic Sync) backs up contacts only, in an encrypted `kachat-contacts.json`; the old `kachat-backup.json` is never read or written. The app never uses iCloud or CloudKit - removed in 4.1 - so there is no iCloud container entitlement and nothing about a wallet reaches Apple.
+A seed can be entered on several devices; each keeps its own local message store and gets messages and groups back from the chain with the seed. Nothing else carries them (K's own Nextcloud left in 5.6). The app never uses iCloud or CloudKit - removed in 4.1 - so there is no iCloud container entitlement and nothing about a wallet reaches Apple.
 
 **Bundle Identifiers:**
 - Bundle ID: `com.kachat.app`
@@ -1680,9 +1677,9 @@ action button's panel above it, in 1:1 and groups (owner, 2026-12-03; a half she
 choice. `panelMenuPress` + `PanelMenuOverlay` with one `PanelMenu` (the title menus' too); the keyboard goes down first and the
 panel follows its button, its rows closing up when there are too many for the screen. Play Chess' time controls take the rows' place in the same
 panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMenu.Item.next`). What another choice asks next
-(which dollars, on chain or Nextcloud) comes up in the same panel too (owner, 2026-12-05; a half sheet before):
+(which dollars) comes up in the same panel too (owner, 2026-12-05; a half sheet before):
 
-- **1:1 order:** Send (owner, 2026-12-08: the Kaspa and kUSDT logos together, `FloatingActionMenu.Item.showsAssetLogos`; it asks next, in the panel, Kaspa (the chat's Send KAS steps), each dollar token with its balance (kUSDT, `dollarItems`; Send Dollars was its own row until 2026-12-08) or Kaspa Gift; a bot's chat has Send Kaspa alone). All three open their steps under the composer, keyboard-sized (owner, 2026-12-08): kUSDT's (`TokenSendView(chatStage:)`) end with its Review building the transfer into a card in the message bubble (`stagedToken`), sent by the Send arrow, anything typed following as a message; the gift's (`WithdrawKaspaView(inlineChat:)`, a tap to send in place of the swipe) end with its link put in the message field to send here. A Message Requests chat keeps their full sheets. Camera, Photo, GIF, Voice Message, File (Nextcloud only), Play Chess, and Send Handshake where needed (only where first contact still needs one).
+- **1:1 order:** Send (owner, 2026-12-08: the Kaspa and kUSDT logos together, `FloatingActionMenu.Item.showsAssetLogos`; it asks next, in the panel, Kaspa (the chat's Send KAS steps), each dollar token with its balance (kUSDT, `dollarItems`; Send Dollars was its own row until 2026-12-08) or Kaspa Gift; a bot's chat has Send Kaspa alone). All three open their steps under the composer, keyboard-sized (owner, 2026-12-08): kUSDT's (`TokenSendView(chatStage:)`) end with its Review building the transfer into a card in the message bubble (`stagedToken`), sent by the Send arrow, anything typed following as a message; the gift's (`WithdrawKaspaView(inlineChat:)`, a tap to send in place of the swipe) end with its link put in the message field to send here. A Message Requests chat keeps their full sheets. Camera, Photo, GIF, Voice Message, Play Chess, and Send Handshake where needed (only where first contact still needs one).
 - **No Tip and no Request Payment there** (owner, 2026-12-04: redundant). Tips are on posts and profiles, set in Settings > Chats & Posts > Tipping; a payment request is made in Wallet >
   Transact and its link pasted in a chat.
 - **Sending dollars** (2026-11-20; under Send since 2026-12-08): Send's next step lists the dollar tokens (`dollarItems`, every
@@ -1692,17 +1689,13 @@ panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMe
   contact's chatting address; then `ChatService.recordTokenPayment` adds the "Sent 12.50 kUSDT" bubble
   and sends a `token_payment_notice`, which the contact's app checks on chain before showing
   "Received" (MESSAGING.md, "Token Payments in a Chat"). No memo.
-- **Groups:** Camera, Photo, GIF, Voice Message, File. A group has no single recipient for pay or chess.
+- **Groups:** Camera, Photo, GIF, Voice Message. A group has no single recipient for pay or chess.
 - **GIF** (since 2026-11-18) opens Photos showing only animated images and always goes on chain:
   Send asks GIF Quality (the photo tiers), `GIFPrep` re-encodes it to fit, and it goes as an
   `image/gif` photo (MESSAGING.md, "GIFs"). Bubbles and full screen play it
   (`AnimatedImageView`, one frame decoded at a time). No GIF search: GIPHY and Klipy forbid
   storing their GIFs, which on chain is permanent (owner's call: Photos only for now).
-- **On chain or via Nextcloud:** with a Nextcloud server connected, Camera / Photo / Voice Message
-  ask in the + panel's next step every time (`ComposerMediaRouteStep.choices`, `Views/Chat/ComposerMediaRoute.swift`). That
-  choice replaced the old "Send Media via Nextcloud" setting.
-  - Via Nextcloud: full-quality uploads, videos from the camera or the library, and voice notes
-    up to `ComposerMediaLimits.nextcloudVoiceSeconds` (5 min, app-wide).
+- **Media goes on chain** (K's own Nextcloud left in 5.6; no videos or files):
   - On chain: compressed photos and voice notes, both in the binary media frame (MESSAGING.md;
     in groups too, inside the `gcomm` payload). An on-chain photo asks High, Medium or
     Low as soon as it's picked (owner, 2026-12-08), then waits in the bubble with two pills over it: its quality (tap to
@@ -1881,7 +1874,7 @@ of these pages, not in a row of its own on Settings:
 - **Notifications** (`NotificationsHubPage`): one page, no sub-pages: the master switch, sound and vibration, Wallet, Posts.
 - **Chats & Posts**: Who Can Message You?, Quick Reactions, Tipping, the cool down, Muted, Blocked.
 - **Appearance**: Theme, Language, Currency, Show Fee Estimate, Show Profile Badge, Kaspa Hub.
-- **Storage**: message retention, Cache & Photos, chat history export / import, Nextcloud, Wipe and re-sync.
+- **Storage**: message retention, Cache & Photos, chat history export / import, Wipe and re-sync.
 - **Advanced** (`AdvancedSettingsPage`; its string key is "Advanced Settings", "Advanced" alone being a skill level elsewhere):
   Connection Settings, Kaspa Explorer, Diagnostics, Testnet.
   Diagnostics' file is `K-diagnostics-<time>.zip` (owner, 2026-12-09; "kasia-diagnostics" before). iOS gives an app its system log for
@@ -1992,8 +1985,7 @@ Reading on.
 Settings > Account's last row is Delete Account (`DeleteAccountSheet`, the warning the sign-in screen's
 Delete also shows; `WalletManager.deleteCurrentAccount`), and Log Out is the last row on Profile.
 Deleting removes the account,
-its messages, contacts and the bell's notifications from this device and revokes the Nextcloud app
-password the user pasted in when connecting; the encrypted files stay on the server.
+its messages, contacts and the bell's notifications from this device.
 
 Incoming photos in a 1:1 chat have one rule and no setting (`ContactsManager.photosUnlockDate`):
 until both sides have sent a message and 10 minutes have passed, each one waits behind a Tap to
@@ -2658,7 +2650,7 @@ quantum-resistant one (`freshQuantumReceiveSlot` / `handOutQuantumReceive`, its 
 | `KACHAT_NAMES.md` | Design of `.kachat` names on Kaspa covenants: gap registry (uniqueness), commit-wait-register, name UTXO with trustless list/buy, offers, address-keyed profiles, indexer + app work, phased plan |
 | `INDEXER_HANDOFF.md` | The queue of indexer work from iPhone changes: the iPhone session writes what the indexer needs to support an app change, and the indexer session works the Open items when the owner says "check iOS". Each item is also pushed as a `docs/<TOPIC>.md` to the indexer repo (`../K-Digital-Freedom-Indexer`, listed in its `docs/HANDOFF.md`), because that session reads its own repo. This session pushes docs there, never code |
 | `KACHAT_NAMES_INDEXER.md` | Indexer handoff: (A) run a testnet-10 instance of the whole indexer for the app's Testnet mode; (B-E) the `names` module - following the covenant registry from spends, offer payload markers, status/expiry, address profiles (`kchat:1:profile:`), the names/market/identity API and name push events |
-| `NEXTCLOUD_SYNC.md` | The shared contract for Nextcloud Automatic Sync: contacts only on iOS since 2026-11-05 (`kachat-contacts.json`); for Android, Desktop and the extension until they move, one `kachat-backup.json` overwritten in place (never extra files), folder discovery, read-merge-write, merge rules (chats, groups, Address Book, portfolios - the wallet app's, passed through here), timings, error handling, per-client conformance |
+| `NEXTCLOUD_SYNC.md` | The shared contract for Nextcloud Automatic Sync (iOS has none since 5.6, 2026-12-19): contacts only on iOS from 2026-11-05 (`kachat-contacts.json`); for Android, Desktop and the extension until they move, one `kachat-backup.json` overwritten in place (never extra files), folder discovery, read-merge-write, merge rules (chats, groups, Address Book, portfolios - the wallet app's, passed through here), timings, error handling, per-client conformance |
 | `DETERMINISTIC_ALIASES.md` | Deterministic alias derivation (shipped protocol - see `Utilities/DeterministicAlias.swift`): algorithm, migration notes, legacy-alias compatibility |
 | `NO_HANDSHAKE_MESSAGING.md` | No-handshake 1:1 chats (5.2): the inbox tag on a first message, Message Requests, private chats, the indexer handoff and porting notes |
 | `KASSHI_INTEGRATION.md` | For the Kasshi team (kasshi.io): signing in and paying with K inside K's built-in browser through the same `window.kachat` provider as the K browser extension (which Kasshi already supports); K's side is built (`KaChatSiteWallet`) except the `kachat.app/open?url=` link |

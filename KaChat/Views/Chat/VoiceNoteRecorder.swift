@@ -21,15 +21,8 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
     enum Recording {
         /// On chain: the parts, in order (one part, sent untagged, when the note is that short).
         case onChain(parts: [Data])
-        /// Via Nextcloud: the full-length original (a CAF the caller deletes once sent) and the
-        /// one-part on-chain fallback, should the upload fail.
-        case nextcloud(originalPCMURL: URL, fallback: Data)
     }
 
-    /// The old single-note settings, now only for the Nextcloud route's on-chain fallback
-    /// (`encodeFallback`): 6 kbps in 20 ms frames, at most ~13 KB.
-    private static let maxBytes = 13_000
-    private static let bitrate: Int32 = 6_000
     private static let sampleRate: Double = 48_000
 
     /// On chain: 16 kbps in 60 ms frames, parts of at most 9.8 s, up to 110 s (1:50) - as long
@@ -206,9 +199,8 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
     /// Stops recording and encodes it as it will be sent, then `.ready` with a preview: the
     /// composer's Stop, or the length limit (as 1:1's `stopRecording`). On chain, parts of at
     /// most 9.8 s at `partBitrate`, and the preview is those parts decoded, so it sounds as the
-    /// group will hear it. Via Nextcloud, the preview is the full-length original, which is what
-    /// uploads, and a one-part fallback is encoded for a failed upload.
-    func stop(viaNextcloud: Bool) {
+    /// group will hear it.
+    func stop() {
         guard state == .recording, let recorder, let pcmURL else { return }
         timer?.invalidate()
         timer = nil
@@ -225,19 +217,7 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
             do {
                 let recording: Recording
                 let duration: TimeInterval
-                if viaNextcloud {
-                    let fallback = try await Self.encodeFallback(pcmURL: pcmURL)
-                    recording = .nextcloud(originalPCMURL: pcmURL, fallback: fallback)
-                    preview = pcmURL
-                    duration = try AVAudioPlayer(contentsOf: pcmURL).duration
-                    // how much the on-chain fallback holds, for "Send the first 0:09 on chain" (M10)
-                    let fallbackLength = await Task.detached(priority: .userInitiated) { () -> TimeInterval? in
-                        guard let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: [fallback]) else { return nil }
-                        try? FileManager.default.removeItem(at: decoded.url)
-                        return decoded.duration
-                    }.value
-                    self?.fallbackSeconds = min(duration, fallbackLength ?? duration)
-                } else {
+                do {
                     let urls = try await WebMOpusEncoder.encodeParts(
                         pcmURL: pcmURL,
                         outputDirectory: FileManager.default.temporaryDirectory,
@@ -282,15 +262,7 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
         }
     }
 
-    /// How long a Nextcloud note's on-chain fallback is (0 otherwise).
-    private(set) var fallbackSeconds: TimeInterval = 0
-
-    /// The `.ready` note, left in place: a Nextcloud upload reads it and takes it only once the
-    /// upload worked, so a failed one stays in the composer (audit 2026-12-10-5 M10).
-    var readyRecording: Recording? { state == .ready ? encoded : nil }
-
-    /// The `.ready` note, for sending; the recorder goes back to idle. From here the caller owns
-    /// a Nextcloud recording's original file.
+    /// The `.ready` note, for sending; the recorder goes back to idle.
     func takeRecording() -> Recording? {
         guard state == .ready, let encoded else { return nil }
         stopPreview()
@@ -382,21 +354,5 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
             maxBytes: partMaxBytes,
             sampleRate: sampleRate
         )
-    }
-
-    /// The Nextcloud route's one-part on-chain fallback: the old 6 kbps / 20 ms single note,
-    /// payload-capped at ~13 KB (about 9 s), sent only when the upload fails.
-    private static func encodeFallback(pcmURL: URL) async throws -> Data {
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("broadcast_voice_\(UUID().uuidString).webm")
-        defer { try? FileManager.default.removeItem(at: outputURL) }
-        try await WebMOpusEncoder.encode(
-            pcmURL: pcmURL,
-            outputURL: outputURL,
-            bitrate: bitrate,
-            sampleRate: sampleRate,
-            maxBytes: maxBytes
-        )
-        return try Data(contentsOf: outputURL)
     }
 }

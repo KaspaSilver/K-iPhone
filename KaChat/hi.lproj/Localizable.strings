@@ -283,13 +283,6 @@
 "Network fee" = "नेटवर्क शुल्क";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Nextcloud से इम्पोर्ट करें";
-"Export to Nextcloud" = "Nextcloud में एक्सपोर्ट करें";
-"Saved to %@ in Nextcloud." = "Nextcloud में %@ पर सहेजा गया।";
-"Export to Nextcloud failed: %@" = "Nextcloud में एक्सपोर्ट विफल: %@";
-"Import from Nextcloud failed: %@" = "Nextcloud से इम्पोर्ट विफल: %@";
-"All Files" = "सभी फ़ाइलें";
-"This folder is empty." = "यह फ़ोल्डर खाली है।";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ आपसे चैट करना चाहते हैं।";
 "No new requests" = "कोई नया अनुरोध नहीं";
 
-"Nextcloud is off while Testnet is on." = "टेस्टनेट चालू रहने तक Nextcloud बंद है।";
 "Cancelled." = "रद्द हो गया।";
 "Confirm this .kachat transaction" = "इस .kachat लेन-देन की पुष्टि करें";
 "Set as Primary" = "मुख्य के रूप में सेट करें";
@@ -363,27 +355,15 @@
 "Voice Message" = "वॉइस संदेश";
 "Back" = "वापस";
 "File" = "फ़ाइल";
-"Take On-Chain Photo" = "ऑन-चेन फ़ोटो लें";
-"Send Photo On-Chain" = "फ़ोटो ऑन-चेन भेजें";
-"Record On-Chain" = "ऑन-चेन रिकॉर्ड करें";
-"Take a photo and send it on chain, compressed to fit." = "फ़ोटो लें और ऑन-चेन भेजें, फ़िट होने के लिए संपीड़ित।";
-"Pick an image and send it on chain, compressed to fit." = "कोई इमेज चुनें और ऑन-चेन भेजें, फ़िट होने के लिए संपीड़ित।";
-"Take Photo via Nextcloud" = "Nextcloud से फ़ोटो लें";
-"Record via Nextcloud" = "Nextcloud से रिकॉर्ड करें";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "पूरी क्वालिटी, या वीडियो। आपके Nextcloud पर अपलोड होता है; चैट में लिंक जाता है।";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "5 मिनट तक। आपके Nextcloud पर अपलोड होता है; चैट में लिंक जाता है।";
 "Send Kaspa to this contact." = "इस संपर्क को Kaspa भेजें।";
 "Take a photo and send it." = "फ़ोटो लें और भेजें।";
 "Pick an image from your library and send it." = "अपनी लाइब्रेरी से कोई इमेज चुनें और भेजें।";
 "Record a voice message and send it." = "वॉइस संदेश रिकॉर्ड करें और भेजें।";
-"Send any file from your Nextcloud. It shows as a preview." = "अपने Nextcloud से कोई भी फ़ाइल भेजें। यह प्रीव्यू के रूप में दिखती है।";
 "Take a photo and send it to the group." = "फ़ोटो लें और ग्रुप को भेजें।";
 "Pick an image from your library and send it to the group." = "अपनी लाइब्रेरी से कोई इमेज चुनें और ग्रुप को भेजें।";
 "Record a voice message and send it to the group." = "वॉइस संदेश रिकॉर्ड करें और ग्रुप को भेजें।";
 "Add a memo (encrypted)" = "नोट जोड़ें (एन्क्रिप्टेड)";
 "Switch between Kaspa and your currency" = "Kaspa और अपनी मुद्रा के बीच बदलें";
-"Send Photo or Video via Nextcloud" = "Nextcloud से फ़ोटो या वीडियो भेजें";
-"Couldn't load that video. Please try another." = "वह वीडियो लोड नहीं हो सका। कृपया कोई दूसरा आज़माएँ।";
 "Opens this transaction in the block explorer." = "इस लेन-देन को ब्लॉक एक्सप्लोरर में खोलता है।";
 "Copies the transaction ID to your clipboard." = "लेन-देन ID को क्लिपबोर्ड पर कॉपी करता है।";
 "Transaction ID copied" = "लेन-देन ID कॉपी हो गई";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "फ़ाइल इंपोर्ट करें";
 "Export File" = "फ़ाइल एक्सपोर्ट करें";
-"Save it to the K folder in your Nextcloud, to import on any device." = "इसे अपने Nextcloud के K फ़ोल्डर में सहेजें, ताकि किसी भी डिवाइस पर इंपोर्ट कर सकें।";
 "Couldn't read that file." = "वह फ़ाइल पढ़ी नहीं जा सकी।";
 "Nothing to export yet. Add a contact first." = "अभी एक्सपोर्ट करने को कुछ नहीं है। पहले एक संपर्क जोड़ें।";
 "Export failed. Couldn't write the file." = "एक्सपोर्ट विफल। फ़ाइल लिखी नहीं जा सकी।";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%2$lld में से %1$lld दिखाए गए";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "%@ तक, चेन पर भेजा जाता है।";
 "Photo Quality" = "फ़ोटो की गुणवत्ता";
 "High" = "उच्च";
 "Medium" = "मध्यम";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Nextcloud पर अपलोड हो रहा है…";
-"Upload failed. Sends on chain." = "अपलोड विफल। चेन पर भेजा जाएगा।";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Nextcloud अपलोड विफल। भेजने पर फ़ोटो चेन पर जाएगी।";
 "Video" = "वीडियो";
-"Sending video…" = "वीडियो भेजा जा रहा है…";
-"Video ready to send" = "वीडियो भेजने के लिए तैयार";
 "Photo ready to send" = "फ़ोटो भेजने के लिए तैयार";
 "Sending photo…" = "फ़ोटो भेजी जा रही है…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "अभी कोई सदस्य नहीं। अपने संपर्कों से या नीचे पते से लोग जोड़ें।";
 "Add contacts from a contacts export." = "संपर्क एक्सपोर्ट फ़ाइल से संपर्क जोड़ें।";
 "Save your contacts, with their photos, to a file." = "अपने संपर्क उनकी फ़ोटो के साथ एक फ़ाइल में सहेजें।";
-"Pick a contacts export from your Nextcloud." = "अपने Nextcloud से एक संपर्क एक्सपोर्ट चुनें।";
 "Delete Contact" = "संपर्क हटाएँ";
 "Not in your contacts" = "आपके संपर्कों में नहीं";
 "Add them in Contacts." = "उन्हें संपर्क में जोड़ें।";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "उपयोग हुआ लोकल स्टोरेज: %@";
 "On This Device" = "इस डिवाइस पर";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "क्लाउड स्टोरेज";
 "Complete Your Backup" = "अपना बैकअप पूरा करें";
 "Back Up to NFC Card" = "NFC कार्ड पर बैकअप लें";
 "Wipe and re-sync incoming messages?" = "आने वाले संदेश मिटाकर री-सिंक करें?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "प्राथमिक: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Nextcloud डिस्कनेक्ट करें";
-"Connected Account" = "जुड़ा हुआ खाता";
-"Server" = "सर्वर";
 "Username" = "उपयोगकर्ता नाम";
-"Start Folder" = "शुरुआती फ़ोल्डर";
-"No backup on this server yet." = "इस सर्वर पर अभी कोई बैकअप नहीं है।";
-"Automatic Sync" = "स्वचालित सिंक";
-"Last synced" = "पिछला सिंक";
-"Backup Folder" = "बैकअप फ़ोल्डर";
-"Last backup" = "पिछला बैकअप";
-"Disconnect" = "डिस्कनेक्ट करें";
 "Use https. Unencrypted connections are not supported." = "https का उपयोग करें। बिना एन्क्रिप्शन वाले कनेक्शन समर्थित नहीं हैं।";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "ऐप पासवर्ड";
 "Connect" = "कनेक्ट करें";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "ऐप पासवर्ड इस डिवाइस के Keychain से हटा दिया जाता है। आप कभी भी फिर से कनेक्ट कर सकते हैं।";
 "Restore Complete" = "बहाली पूरी हुई";
 "Restore Failed" = "बहाली विफल रही";
 "Restoring Backup" = "बैकअप बहाल हो रहा है";
@@ -976,9 +934,6 @@
 "Removing…" = "हटाया जा रहा है…";
 "Remove This Account From the Phone" = "इस खाते को फ़ोन से हटाएं";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "खाता और उसकी संदेश हिस्ट्री इस फ़ोन से हटा दी जाती है। ब्लॉकचेन पर कुछ नहीं बदलता, और आप बाद में उसके 12 या 24 शब्दों से खाता फिर जोड़ सकते हैं।";
-"Use All Files" = "सभी फ़ाइलें उपयोग करें";
-"Use This Folder" = "यह फ़ोल्डर उपयोग करें";
-"No subfolders." = "कोई सबफ़ोल्डर नहीं।";
 "What is a passphrase?" = "पासफ़्रेज़ क्या है?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "अगर आपको यकीन नहीं है, तो जवाब लगभग निश्चित रूप से नहीं है। पासफ़्रेज़ वह चीज़ है जिसे आपने जानबूझकर दर्ज किया होता।";
 "No" = "नहीं";
@@ -1160,9 +1115,6 @@
 "Invited" = "आमंत्रित";
 "Declined" = "अस्वीकार किया";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "जब तक आप स्वीकार नहीं करते, आप इस समूह में नहीं हैं। आपका जवाब एक छोटे एन्क्रिप्टेड लेनदेन के रूप में जाता है, ताकि समूह और आपके अन्य डिवाइस को पता चले।";
-"Back Up Contacts Now" = "अभी संपर्कों का बैकअप लें";
-"Contact Backup" = "संपर्क बैकअप";
-"Contacts backed up." = "संपर्कों का बैकअप हो गया।";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "यहाँ केवल आपके संपर्कों का एन्क्रिप्टेड बैकअप लिया जाता है। आपके संदेश और ग्रुप चैट आपके सीड फ़्रेज़ से वापस आ जाते हैं।";
 "Not confirmed" = "पुष्टि नहीं हुई";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "हो सकता है यह भेजा जा चुका हो, लेकिन नेटवर्क ने इसकी पुष्टि नहीं की। दोबारा भेजने से पहले अपना बैलेंस जाँच लें।";
@@ -1320,8 +1272,6 @@
 "Use It" = "इस्तेमाल करें";
 "Tap Retry on the voice message to send the rest." = "बाकी भेजने के लिए वॉइस मैसेज पर फिर कोशिश करें टैप करें।";
 "Network fee: %@" = "नेटवर्क फ़ीस: %@";
-"Couldn't Remove App Password" = "ऐप पासवर्ड नहीं हटाया जा सका";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K, %@ से अपना ऐप पासवर्ड नहीं हटा सका। यह इस फ़ोन से हट गया है, पर वहाँ अब भी साइन इन कर सकता है: इसे Nextcloud में सेटिंग्स > सुरक्षा > डिवाइस और सेशन में हटाएँ।";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "आपका चैटिंग पता इस पेमेंट के बारे में %2$@ को बताने के लिए %1$@ KAS और देता है।";
 "Tap Retry on the photo to send the rest." = "बाकी भेजने के लिए फ़ोटो पर फिर कोशिश करें टैप करें।";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "इस मैसेज को एक ट्रांज़ैक्शन के लिए बहुत ज़्यादा कॉइन चाहिए। अपने चैटिंग पते पर Compound UTXOs इस्तेमाल करें, फिर कोशिश करें।";
@@ -1520,8 +1470,6 @@
 "Expires after" = "इसके बाद समाप्त";
 "Send Offer" = "ऑफ़र भेजें";
 "Offers open when .kachat names launch." = ".kachat नाम शुरू होने पर ऑफ़र खुलेंगे।";
-"Pick a CSV file from your Nextcloud." = "अपने Nextcloud से एक CSV फ़ाइल चुनें।";
-"Save the CSV to the K folder in your Nextcloud." = "CSV को आपके Nextcloud के K फ़ोल्डर में सहेजता है।";
 "Names this address claims or buys show here once .kachat names launch." = "यह पता जो नाम लेता या खरीदता है, वे .kachat नाम शुरू होने पर यहाँ दिखेंगे।";
 "Move to Portfolio" = "पोर्टफ़ोलियो में ले जाएँ";
 "Create another portfolio first, then you can move transactions into it." = "पहले एक और पोर्टफ़ोलियो बनाएँ, फिर आप उसमें लेन-देन ले जा सकते हैं।";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld नेटवर्क लेनदेन।)";
 "Couldn't load that photo. Please try another." = "वह फ़ोटो लोड नहीं हो सकी। कृपया कोई दूसरी आज़माएं।";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "वह फ़ोटो लोड नहीं हो सकी। कृपया PNG, JPEG या HEIF इमेज आज़माएं।";
-"Audio export is unavailable on this device." = "इस डिवाइस पर ऑडियो एक्सपोर्ट उपलब्ध नहीं है।";
-"Audio export failed." = "ऑडियो एक्सपोर्ट विफल रहा।";
 "Invites resent to all members." = "सभी सदस्यों को आमंत्रण फिर से भेजे गए।";
 "Invite resent." = "आमंत्रण फिर से भेजा गया।";
 "Message copied to clipboard." = "संदेश क्लिपबोर्ड पर कॉपी किया गया।";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "टेस्टनेट के लिए पोस्ट का कोई इंडेक्सर नहीं है। मेननेट पर पढ़ने और पोस्ट करने के लिए सेटिंग्स > उन्नत में टेस्टनेट बंद करें।";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "पोस्ट का सर्वर जवाब नहीं दे रहा। सहेजी गई पोस्ट और नेटवर्क से नई पोस्ट दिखाई जा रही हैं।";
 "Posts, Public Chats and Chess are read from this indexer too." = "पोस्ट, सार्वजनिक चैट और शतरंज भी इसी इंडेक्सर से पढ़े जाते हैं।";
-"No K backup was found on this Nextcloud server." = "इस Nextcloud सर्वर पर K का कोई बैकअप नहीं मिला।";
 "That file isn't a K contacts export." = "यह फ़ाइल K का संपर्क एक्सपोर्ट नहीं है।";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "रीपोस्ट";
 "Shows this message in %@." = "यह संदेश %@ में दिखाता है।";
 "Enter as host:port, grpcs://host or wss://host" = "host:port, grpcs://host या wss://host के रूप में दर्ज करें";
-"%@ (default)" = "%@ (डिफ़ॉल्ट)";
 "Notification permission denied" = "सूचना की अनुमति नहीं मिली";
 "No device token available. Please enable notifications." = "डिवाइस टोकन उपलब्ध नहीं। सूचनाएँ चालू करें।";
 "Invalid response from server" = "सर्वर से अमान्य जवाब";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "पोर्टफोलियो %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "किसी Kaspa नोड तक नहीं पहुँच सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।";
 "No Kaspa node answered. Try again in a moment." = "किसी Kaspa नोड ने जवाब नहीं दिया। थोड़ी देर में फिर से कोशिश करें।";
-"That doesn't look like a valid server URL." = "यह किसी मान्य सर्वर URL जैसा नहीं दिखता।";
-"Nextcloud rejected the username or app password." = "Nextcloud ने उपयोगकर्ता नाम या ऐप पासवर्ड अस्वीकार कर दिया।";
-"Sign in to a K account before connecting Nextcloud." = "Nextcloud कनेक्ट करने से पहले किसी K खाते में साइन इन करें।";
-"Nextcloud returned HTTP %lld." = "Nextcloud ने HTTP %lld लौटाया।";
-"Unexpected response from the Nextcloud server." = "Nextcloud सर्वर से अप्रत्याशित जवाब मिला।";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "बैकअप डाउनलोड बीच में रुक गया (%lld में से %lld बाइट)। सर्वर पर कुछ नहीं बदला, इसलिए फिर से कोशिश करना सुरक्षित है।";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud ने बैकअप फ़ाइल लॉक कर रखी है (HTTP 423): कोई दूसरा डिवाइस या सिंक अभी इसे पढ़ या लिख रहा है। एक मिनट बाद फिर कोशिश करें। अगर ऐसा होता रहे, तो सर्वर पर लॉक अटका है - इसे occ से हटाएँ (मेंटेनेंस मोड चालू, फ़ाइल लॉक खाली, फिर बंद)।";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "बैकअप अपलोड बीच में कट गया: सर्वर ने %lld में से %lld बाइट सहेजे। इस डिवाइस और Nextcloud के बीच कुछ बड़े अपलोड जल्दी रोक रहा है।";
 "Could not decrypt the backup. It may belong to a different account." = "बैकअप डिक्रिप्ट नहीं हो सका। हो सकता है यह किसी दूसरे खाते का हो।";
 "The wallet key needed to encrypt the backup is not available." = "बैकअप एन्क्रिप्ट करने के लिए ज़रूरी वॉलेट कुंजी उपलब्ध नहीं है।";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "यह फ़ाइल एन्क्रिप्ट किया हुआ KaChat आर्काइव नहीं है, इसलिए इसे इम्पोर्ट नहीं किया जा सकता।";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K पिन किए गए नोड %@ का इस्तेमाल नहीं कर पाया, इसलिए वह खुद नोड ढूँढ रहा है। कनेक्शन सेटिंग्स में फिर से एक नोड चुनें।";
 "Failing" = "विफल हो रहा";
 "Not Registered" = "पंजीकृत नहीं";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud अब K का ऐप पासवर्ड स्वीकार नहीं करता, इसलिए ऑटोमैटिक सिंक रुक गया है। डिस्कनेक्ट करें, फिर नए ऐप पासवर्ड के साथ दोबारा कनेक्ट करें।";
-"Couldn't check for a backup: %@" = "बैकअप की जाँच नहीं हो सकी: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "आपका Nextcloud सर्वर सार्वजनिक लिंक की अनुमति नहीं देता, इसलिए फ़ाइल चैट में शेयर नहीं की जा सकती। उसके एडमिन से लिंक शेयरिंग चालू करने को कहें।";
-"Your Nextcloud storage is full. Free up space there and try again." = "आपका Nextcloud स्टोरेज भर गया है। वहाँ जगह खाली करें और फिर से कोशिश करें।";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "आप पहले से %@ का दावा कर रहे हैं। इसकी प्रगति \"जिन नामों का दावा हो रहा है\" में है।";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "इस रूम का इतिहास लोड नहीं हो सका।";
-"Nextcloud upload failed." = "Nextcloud अपलोड विफल।";
-"Retry Upload" = "अपलोड फिर से करें";
-"Send the first %@ on chain" = "पहले %@ चेन पर भेजें";
 "The price is out of date." = "कीमत पुरानी है।";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "आप इस ग्रुप में शामिल नहीं होंगे। आपका जवाब एक छोटे एन्क्रिप्टेड ट्रांज़ैक्शन के रूप में जाता है।";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "इस GIF की लोकेशन हटाई नहीं जा सकी, इसलिए यह अपलोड नहीं हुआ। भेजने पर यह चेन पर जाएगा।";
 "Offline: showing saved posts" = "ऑफ़लाइन: सहेजे गए पोस्ट दिख रहे हैं";
 "Not delivered" = "डिलीवर नहीं हुआ";
 "Resend" = "फिर से भेजें";

@@ -283,13 +283,6 @@
 "Network fee" = "Frais de réseau";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Importer depuis Nextcloud";
-"Export to Nextcloud" = "Exporter vers Nextcloud";
-"Saved to %@ in Nextcloud." = "Enregistré dans %@ sur Nextcloud.";
-"Export to Nextcloud failed: %@" = "Échec de l'export vers Nextcloud : %@";
-"Import from Nextcloud failed: %@" = "Échec de l'import depuis Nextcloud : %@";
-"All Files" = "Tous les fichiers";
-"This folder is empty." = "Ce dossier est vide.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ veut discuter avec vous.";
 "No new requests" = "Aucune nouvelle demande";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud est désactivé tant que le Testnet est activé.";
 "Cancelled." = "Annulé.";
 "Confirm this .kachat transaction" = "Confirmer cette transaction .kachat";
 "Set as Primary" = "Définir comme principal";
@@ -363,27 +355,15 @@
 "Voice Message" = "Message vocal";
 "Back" = "Retour";
 "File" = "Fichier";
-"Take On-Chain Photo" = "Prendre une photo on-chain";
-"Send Photo On-Chain" = "Envoyer la photo on-chain";
-"Record On-Chain" = "Enregistrer on-chain";
-"Take a photo and send it on chain, compressed to fit." = "Prenez une photo et envoyez-la on-chain, compressée pour tenir.";
-"Pick an image and send it on chain, compressed to fit." = "Choisissez une image et envoyez-la on-chain, compressée pour tenir.";
-"Take Photo via Nextcloud" = "Prendre une photo via Nextcloud";
-"Record via Nextcloud" = "Enregistrer via Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "Qualité maximale, ou une vidéo. Envoyée sur votre Nextcloud ; le chat contient le lien.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "Jusqu'à 5 minutes. Envoyé sur votre Nextcloud ; le chat contient le lien.";
 "Send Kaspa to this contact." = "Envoyer des Kaspa à ce contact.";
 "Take a photo and send it." = "Prenez une photo et envoyez-la.";
 "Pick an image from your library and send it." = "Choisissez une image dans votre photothèque et envoyez-la.";
 "Record a voice message and send it." = "Enregistrez un message vocal et envoyez-le.";
-"Send any file from your Nextcloud. It shows as a preview." = "Envoyez n'importe quel fichier de votre Nextcloud. Il s'affiche en aperçu.";
 "Take a photo and send it to the group." = "Prenez une photo et envoyez-la au groupe.";
 "Pick an image from your library and send it to the group." = "Choisissez une image dans votre photothèque et envoyez-la au groupe.";
 "Record a voice message and send it to the group." = "Enregistrez un message vocal et envoyez-le au groupe.";
 "Add a memo (encrypted)" = "Ajouter une note (chiffrée)";
 "Switch between Kaspa and your currency" = "Basculer entre Kaspa et votre devise";
-"Send Photo or Video via Nextcloud" = "Envoyer une photo ou une vidéo via Nextcloud";
-"Couldn't load that video. Please try another." = "Impossible de charger cette vidéo. Essayez-en une autre.";
 "Opens this transaction in the block explorer." = "Ouvre cette transaction dans l'explorateur de blocs.";
 "Copies the transaction ID to your clipboard." = "Copie l'ID de transaction dans le presse-papiers.";
 "Transaction ID copied" = "ID de transaction copié";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "Importer un fichier";
 "Export File" = "Exporter un fichier";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Enregistrez-le dans le dossier K de votre Nextcloud pour l'importer sur n'importe quel appareil.";
 "Couldn't read that file." = "Impossible de lire ce fichier.";
 "Nothing to export yet. Add a contact first." = "Rien à exporter pour l'instant. Ajoute d'abord un contact.";
 "Export failed. Couldn't write the file." = "Échec de l'export. Impossible d'écrire le fichier.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%lld sur %lld affichées";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "Jusqu'à %@, envoyé sur la chaîne.";
 "Photo Quality" = "Qualité de la photo";
 "High" = "Haute";
 "Medium" = "Moyenne";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Envoi vers Nextcloud…";
-"Upload failed. Sends on chain." = "Échec de l'envoi. Envoyée sur la chaîne.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Échec de l'envoi vers Nextcloud. La photo partira sur la chaîne à l'envoi.";
 "Video" = "Vidéo";
-"Sending video…" = "Envoi de la vidéo…";
-"Video ready to send" = "Vidéo prête à envoyer";
 "Photo ready to send" = "Photo prête à envoyer";
 "Sending photo…" = "Envoi de la photo…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "Aucun membre pour l'instant. Ajoutez des personnes depuis vos contacts ou par adresse ci-dessous.";
 "Add contacts from a contacts export." = "Ajouter des contacts depuis un export de contacts.";
 "Save your contacts, with their photos, to a file." = "Enregistrer vos contacts, avec leurs photos, dans un fichier.";
-"Pick a contacts export from your Nextcloud." = "Choisissez un export de contacts dans votre Nextcloud.";
 "Delete Contact" = "Supprimer le contact";
 "Not in your contacts" = "Pas dans vos contacts";
 "Add them in Contacts." = "Ajoutez-les dans Contacts.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "Stockage local utilisé : %@";
 "On This Device" = "Sur cet appareil";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "Stockage cloud";
 "Complete Your Backup" = "Terminez votre sauvegarde";
 "Back Up to NFC Card" = "Sauvegarder sur une carte NFC";
 "Wipe and re-sync incoming messages?" = "Effacer et resynchroniser les messages entrants ?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "Principal : %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA : %@";
-"Disconnect Nextcloud" = "Déconnecter Nextcloud";
-"Connected Account" = "Compte connecté";
-"Server" = "Serveur";
 "Username" = "Nom d'utilisateur";
-"Start Folder" = "Dossier de départ";
-"No backup on this server yet." = "Pas encore de sauvegarde sur ce serveur.";
-"Automatic Sync" = "Synchronisation automatique";
-"Last synced" = "Dernière synchronisation";
-"Backup Folder" = "Dossier de sauvegarde";
-"Last backup" = "Dernière sauvegarde";
-"Disconnect" = "Déconnecter";
 "Use https. Unencrypted connections are not supported." = "Utilisez https. Les connexions non chiffrées ne sont pas prises en charge.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "Mot de passe de l'app";
 "Connect" = "Connecter";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "Le mot de passe de l'app est retiré du Trousseau de cet appareil. Vous pouvez vous reconnecter à tout moment.";
 "Restore Complete" = "Restauration terminée";
 "Restore Failed" = "Échec de la restauration";
 "Restoring Backup" = "Restauration de la sauvegarde";
@@ -976,9 +934,6 @@
 "Removing…" = "Retrait…";
 "Remove This Account From the Phone" = "Retirer ce compte du téléphone";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "Le compte et son historique de messages sont supprimés de ce téléphone. Rien ne change sur la blockchain, et vous pourrez rajouter le compte plus tard avec ses 12 ou 24 mots.";
-"Use All Files" = "Utiliser tous les fichiers";
-"Use This Folder" = "Utiliser ce dossier";
-"No subfolders." = "Aucun sous-dossier.";
 "What is a passphrase?" = "Qu'est-ce qu'une phrase secrète ?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Si vous n'êtes pas sûr(e), la réponse est presque certainement non. Une phrase secrète, vous l'auriez saisie volontairement.";
 "No" = "Non";
@@ -1160,9 +1115,6 @@
 "Invited" = "Invité";
 "Declined" = "Refusé";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "Vous ne faites partie de ce groupe que si vous acceptez. Votre réponse part sous forme de petite transaction chiffrée, pour que le groupe et vos autres appareils soient informés.";
-"Back Up Contacts Now" = "Sauvegarder les contacts";
-"Contact Backup" = "Sauvegarde des contacts";
-"Contacts backed up." = "Contacts sauvegardés.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "Seuls vos contacts sont sauvegardés ici, chiffrés. Vos messages et discussions de groupe reviennent avec votre phrase de récupération.";
 "Not confirmed" = "Non confirmé";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "L'envoi a peut-être abouti, mais le réseau ne l'a pas confirmé. Vérifiez votre solde avant de renvoyer.";
@@ -1320,8 +1272,6 @@
 "Use It" = "Les utiliser";
 "Tap Retry on the voice message to send the rest." = "Touchez Réessayer sur le message vocal pour envoyer le reste.";
 "Network fee: %@" = "Frais de réseau : %@";
-"Couldn't Remove App Password" = "Mot de passe d’application non supprimé";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K n’a pas pu supprimer son mot de passe d’application de %@. Il n’est plus sur ce téléphone, mais il peut encore se connecter là-bas : supprimez-le dans Nextcloud sous Paramètres > Sécurité > Appareils et sessions.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "Votre adresse de chat paie aussi %@ KAS pour informer %@ de ce paiement.";
 "Tap Retry on the photo to send the rest." = "Touchez Réessayer sur la photo pour envoyer le reste.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "Ce message nécessite trop de pièces pour une seule transaction. Utilisez Compound UTXOs sur votre adresse de chat, puis réessayez.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "Expire après";
 "Send Offer" = "Envoyer l'offre";
 "Offers open when .kachat names launch." = "Les offres ouvriront au lancement des noms .kachat.";
-"Pick a CSV file from your Nextcloud." = "Choisissez un fichier CSV dans votre Nextcloud.";
-"Save the CSV to the K folder in your Nextcloud." = "Enregistre le CSV dans le dossier K de votre Nextcloud.";
 "Names this address claims or buys show here once .kachat names launch." = "Les noms que cette adresse réclame ou achète apparaîtront ici au lancement des noms .kachat.";
 "Move to Portfolio" = "Déplacer vers un portefeuille";
 "Create another portfolio first, then you can move transactions into it." = "Créez d'abord un autre portefeuille, puis vous pourrez y déplacer des transactions.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld transactions réseau.)";
 "Couldn't load that photo. Please try another." = "Impossible de charger cette photo. Essayez-en une autre.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "Impossible de charger cette photo. Essayez une image PNG, JPEG ou HEIF.";
-"Audio export is unavailable on this device." = "L'export audio n'est pas disponible sur cet appareil.";
-"Audio export failed." = "Échec de l'export audio.";
 "Invites resent to all members." = "Invitations renvoyées à tous les membres.";
 "Invite resent." = "Invitation renvoyée.";
 "Message copied to clipboard." = "Message copié dans le presse-papiers.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Il n'existe pas d'indexeur de Publications pour le testnet. Désactivez Testnet dans Réglages > Avancé pour lire et publier sur le mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Le serveur des Publications ne répond pas. Affichage des publications enregistrées et des nouvelles venant du réseau.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Les Publications, les Discussions publiques et les Échecs sont aussi lus depuis cet indexeur.";
-"No K backup was found on this Nextcloud server." = "Aucune sauvegarde K n'a été trouvée sur ce serveur Nextcloud.";
 "That file isn't a K contacts export." = "Ce fichier n'est pas un export de contacts K.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "Republier";
 "Shows this message in %@." = "Affiche ce message en %@.";
 "Enter as host:port, grpcs://host or wss://host" = "Saisissez host:port, grpcs://host ou wss://host";
-"%@ (default)" = "%@ (par défaut)";
 "Notification permission denied" = "Autorisation des notifications refusée";
 "No device token available. Please enable notifications." = "Aucun jeton d’appareil. Activez les notifications.";
 "Invalid response from server" = "Réponse du serveur non valide";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "Placements %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Impossible de joindre un nœud Kaspa. Vérifiez votre connexion et réessayez.";
 "No Kaspa node answered. Try again in a moment." = "Aucun nœud Kaspa n'a répondu. Réessayez dans un instant.";
-"That doesn't look like a valid server URL." = "Cela ne ressemble pas à une URL de serveur valide.";
-"Nextcloud rejected the username or app password." = "Nextcloud a refusé le nom d'utilisateur ou le mot de passe d'application.";
-"Sign in to a K account before connecting Nextcloud." = "Connectez-vous à un compte K avant de connecter Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud a renvoyé HTTP %lld.";
-"Unexpected response from the Nextcloud server." = "Réponse inattendue du serveur Nextcloud.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Le téléchargement de la sauvegarde s'est arrêté trop tôt (%lld sur %lld octets). Rien n'a été modifié sur le serveur, vous pouvez donc réessayer sans risque.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud a verrouillé le fichier de sauvegarde (HTTP 423) : un autre appareil ou une synchronisation le lit ou l'écrit en ce moment. Réessayez dans une minute. Si cela continue, le verrou est bloqué sur le serveur - supprimez-le avec occ (mode maintenance activé, vider les verrous de fichiers, désactivé).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "L'envoi de la sauvegarde a été interrompu : le serveur a enregistré %lld sur %lld octets. Quelque chose entre cet appareil et Nextcloud coupe les gros envois trop tôt.";
 "Could not decrypt the backup. It may belong to a different account." = "Impossible de déchiffrer la sauvegarde. Elle appartient peut-être à un autre compte.";
 "The wallet key needed to encrypt the backup is not available." = "La clé du portefeuille nécessaire pour chiffrer la sauvegarde n'est pas disponible.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "Ce fichier n'est pas une archive KaChat chiffrée, il ne peut donc pas être importé.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K n'a pas pu utiliser le nœud épinglé %@ et cherche donc des nœuds par lui-même. Choisissez à nouveau un nœud dans Réglages de connexion.";
 "Failing" = "En échec";
 "Not Registered" = "Non enregistré";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud n'accepte plus le mot de passe d'application de K, la synchronisation automatique est donc arrêtée. Déconnectez-vous, puis reconnectez-vous avec un nouveau mot de passe d'application.";
-"Couldn't check for a backup: %@" = "Impossible de vérifier la présence d'une sauvegarde : %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Votre serveur Nextcloud n'autorise pas les liens publics, le fichier ne peut donc pas être partagé dans une discussion. Demandez à son administrateur d'activer le partage par lien.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Votre stockage Nextcloud est plein. Libérez de l'espace et réessayez.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "Vous réclamez déjà %@. Sa progression se trouve dans « Noms en cours de réclamation ».";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "Impossible de charger l'historique de ce salon.";
-"Nextcloud upload failed." = "Échec de l'envoi vers Nextcloud.";
-"Retry Upload" = "Réessayer l'envoi";
-"Send the first %@ on chain" = "Envoyer les %@ premières sur la chaîne";
 "The price is out of date." = "Le prix n'est plus à jour.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "Vous ne rejoindrez pas ce groupe. Votre réponse part sous forme d'une petite transaction chiffrée.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "La position de ce GIF n'a pas pu être retirée, il n'a donc pas été envoyé. À l'envoi, il partira sur la chaîne.";
 "Offline: showing saved posts" = "Hors ligne : publications enregistrées";
 "Not delivered" = "Non distribué";
 "Resend" = "Renvoyer";

@@ -1051,9 +1051,8 @@ actor LinkPreviewService {
 
         let task = Task<Data?, Never> { [weak self] in
             guard let self else { return nil }
-            // Wherever the picture is, it's on a public address, but for the person's own Nextcloud.
-            let own = await MainActor.run { NextcloudService.shared.account?.serverURL?.host?.lowercased() }
-            if imageHost != own, !(await Self.resolvesToPublicAddresses(imageHost)) { return nil }
+            // Wherever the picture is, it's on a public address.
+            if !(await Self.resolvesToPublicAddresses(imageHost)) { return nil }
             // First: browser UA (session default) + Referer. Fallback: Meta's crawler UA with no Referer -
             // some cdninstagram/fbcdn image URLs 403 the browser-UA/Referer combo but serve that crawler.
             // The page's address goes only to the page's own site: an image on another server
@@ -1537,12 +1536,11 @@ actor LinkPreviewService {
             AppLog.log("[LinkPreview] rejected non-http(s) scheme for %@", LinkPreviewService.logLabel(url))
             return nil
         }
-        // A link to the person's own network is never opened by itself, but for their own Nextcloud there.
+        // A link to the person's own network is never opened by itself.
         // A public-looking name is resolved too: it may point into that network.
         let cacheKey = Self.cacheKey(for: url)
         if let host = url.host?.lowercased() {
-            let own = await MainActor.run { NextcloudService.shared.account?.serverURL?.host?.lowercased() }
-            if host != own, !(await Self.resolvesToPublicAddresses(host)) {
+            if !(await Self.resolvesToPublicAddresses(host)) {
                 AppLog.log("[LinkPreview] refused a link that isn't on a public address: %@", LinkPreviewService.logLabel(url))
                 // A public-looking name that didn't resolve may only be offline: checked again in a
                 // minute (audit 2026-12-10-5 L6). A private name or address is refused for good.

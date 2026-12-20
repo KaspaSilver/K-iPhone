@@ -283,13 +283,6 @@
 "Network fee" = "网络费用";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "从 Nextcloud 导入";
-"Export to Nextcloud" = "导出到 Nextcloud";
-"Saved to %@ in Nextcloud." = "已保存到 Nextcloud 的 %@。";
-"Export to Nextcloud failed: %@" = "导出到 Nextcloud 失败：%@";
-"Import from Nextcloud failed: %@" = "从 Nextcloud 导入失败：%@";
-"All Files" = "所有文件";
-"This folder is empty." = "此文件夹为空。";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ 想和你聊天。";
 "No new requests" = "没有新请求";
 
-"Nextcloud is off while Testnet is on." = "测试网开启时，Nextcloud 处于关闭状态。";
 "Cancelled." = "已取消。";
 "Confirm this .kachat transaction" = "确认这笔 .kachat 交易";
 "Set as Primary" = "设为主名称";
@@ -363,27 +355,15 @@
 "Voice Message" = "语音消息";
 "Back" = "返回";
 "File" = "文件";
-"Take On-Chain Photo" = "拍摄链上照片";
-"Send Photo On-Chain" = "链上发送照片";
-"Record On-Chain" = "链上录音";
-"Take a photo and send it on chain, compressed to fit." = "拍一张照片并链上发送，会压缩到合适大小。";
-"Pick an image and send it on chain, compressed to fit." = "选择一张图片并链上发送，会压缩到合适大小。";
-"Take Photo via Nextcloud" = "通过 Nextcloud 拍照";
-"Record via Nextcloud" = "通过 Nextcloud 录音";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "原画质或视频。上传到你的 Nextcloud，聊天中发送链接。";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "最长 5 分钟。上传到你的 Nextcloud，聊天中发送链接。";
 "Send Kaspa to this contact." = "向此联系人发送 Kaspa。";
 "Take a photo and send it." = "拍一张照片并发送。";
 "Pick an image from your library and send it." = "从相册选择一张图片并发送。";
 "Record a voice message and send it." = "录制一条语音消息并发送。";
-"Send any file from your Nextcloud. It shows as a preview." = "发送你 Nextcloud 中的任意文件，会以预览形式显示。";
 "Take a photo and send it to the group." = "拍一张照片并发送到群组。";
 "Pick an image from your library and send it to the group." = "从相册选择一张图片并发送到群组。";
 "Record a voice message and send it to the group." = "录制一条语音消息并发送到群组。";
 "Add a memo (encrypted)" = "添加备注（已加密）";
 "Switch between Kaspa and your currency" = "在 Kaspa 和你的货币之间切换";
-"Send Photo or Video via Nextcloud" = "通过 Nextcloud 发送照片或视频";
-"Couldn't load that video. Please try another." = "无法加载该视频，请换一个试试。";
 "Opens this transaction in the block explorer." = "在区块浏览器中打开此交易。";
 "Copies the transaction ID to your clipboard." = "将交易 ID 复制到剪贴板。";
 "Transaction ID copied" = "已复制交易 ID";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "导入文件";
 "Export File" = "导出到文件";
-"Save it to the K folder in your Nextcloud, to import on any device." = "保存到 Nextcloud 的 K 文件夹，可在任何设备上导入。";
 "Couldn't read that file." = "无法读取该文件。";
 "Nothing to export yet. Add a contact first." = "还没有可导出的内容。请先添加一个联系人。";
 "Export failed. Couldn't write the file." = "导出失败。无法写入文件。";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "显示 %lld / %lld";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "最长 %@，在链上发送。";
 "Photo Quality" = "照片质量";
 "High" = "高";
 "Medium" = "中";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "正在上传到 Nextcloud…";
-"Upload failed. Sends on chain." = "上传失败。将通过链上发送。";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "上传到 Nextcloud 失败。发送时照片将改为通过链上发送。";
 "Video" = "视频";
-"Sending video…" = "正在发送视频…";
-"Video ready to send" = "视频可以发送了";
 "Photo ready to send" = "照片可以发送了";
 "Sending photo…" = "正在发送照片…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "还没有成员。从联系人中添加，或在下方通过地址添加。";
 "Add contacts from a contacts export." = "从联系人导出文件中添加联系人。";
 "Save your contacts, with their photos, to a file." = "将你的联系人连同照片保存到文件。";
-"Pick a contacts export from your Nextcloud." = "从你的 Nextcloud 中选择一个联系人导出文件。";
 "Delete Contact" = "删除联系人";
 "Not in your contacts" = "不在你的联系人中";
 "Add them in Contacts." = "在“联系人”中添加。";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "已用本地存储：%@";
 "On This Device" = "在此设备上";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "云存储";
 "Complete Your Backup" = "完成备份";
 "Back Up to NFC Card" = "备份到 NFC 卡";
 "Wipe and re-sync incoming messages?" = "要清除并重新同步接收的消息吗？";
@@ -831,22 +802,9 @@
 "Primary: %@" = "主要：%@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "断开 Nextcloud";
-"Connected Account" = "已连接的账户";
-"Server" = "服务器";
 "Username" = "用户名";
-"Start Folder" = "起始文件夹";
-"No backup on this server yet." = "此服务器上还没有备份。";
-"Automatic Sync" = "自动同步";
-"Last synced" = "上次同步";
-"Backup Folder" = "备份文件夹";
-"Last backup" = "上次备份";
-"Disconnect" = "断开连接";
 "Use https. Unencrypted connections are not supported." = "请使用 https。不支持未加密的连接。";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "App 密码";
 "Connect" = "连接";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "App 密码会从此设备的钥匙串中移除。你随时可以重新连接。";
 "Restore Complete" = "恢复完成";
 "Restore Failed" = "恢复失败";
 "Restoring Backup" = "正在恢复备份";
@@ -976,9 +934,6 @@
 "Removing…" = "正在移除…";
 "Remove This Account From the Phone" = "从手机中移除此账户";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "此账户及其消息记录会从这部手机上删除。区块链上的内容不会有任何变化，你以后可以用它的 12 或 24 个单词重新添加此账户。";
-"Use All Files" = "使用所有文件";
-"Use This Folder" = "使用此文件夹";
-"No subfolders." = "没有子文件夹。";
 "What is a passphrase?" = "什么是密码短语？";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "如果你不确定，答案几乎肯定是没有。密码短语是你特意输入过的东西。";
 "No" = "否";
@@ -1160,9 +1115,6 @@
 "Invited" = "已邀请";
 "Declined" = "已拒绝";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "只有接受后你才会加入此群组。你的回复会以一笔小额加密交易发送，让群组和你的其他设备知晓。";
-"Back Up Contacts Now" = "立即备份联系人";
-"Contact Backup" = "联系人备份";
-"Contacts backed up." = "联系人已备份。";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "这里只加密备份你的联系人。你的消息和群聊可通过助记词恢复。";
 "Not confirmed" = "未确认";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "这笔交易可能已发送，但网络未确认。再次发送前请先查看余额。";
@@ -1320,8 +1272,6 @@
 "Use It" = "使用";
 "Tap Retry on the voice message to send the rest." = "点击语音消息上的“重试”以发送其余部分。";
 "Network fee: %@" = "网络手续费：%@";
-"Couldn't Remove App Password" = "无法删除应用密码";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K 无法从 %@ 删除其应用密码。它已从此手机删除，但仍可在那里登录：请在 Nextcloud 的“设置 > 安全 > 设备与会话”中删除它。";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "你的聊天地址还会支付 %@ KAS，用于告知 %@ 这笔付款。";
 "Tap Retry on the photo to send the rest." = "点击照片上的“重试”以发送其余部分。";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "这条消息在一笔交易中需要的币太多。请在你的聊天地址上使用 Compound UTXOs，然后重试。";
@@ -1520,8 +1470,6 @@
 "Expires after" = "有效期";
 "Send Offer" = "发送出价";
 "Offers open when .kachat names launch." = ".kachat 名称上线后即可出价。";
-"Pick a CSV file from your Nextcloud." = "从你的 Nextcloud 选择一个 CSV 文件。";
-"Save the CSV to the K folder in your Nextcloud." = "将 CSV 保存到你 Nextcloud 中的 K 文件夹。";
 "Names this address claims or buys show here once .kachat names launch." = ".kachat 名称上线后，此地址领取或购买的名称会显示在这里。";
 "Move to Portfolio" = "移至投资组合";
 "Create another portfolio first, then you can move transactions into it." = "请先创建另一个投资组合，然后就可以把交易移过去。";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "（%lld 笔网络交易。）";
 "Couldn't load that photo. Please try another." = "无法加载该照片。请换一张试试。";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "无法加载该照片。请尝试 PNG、JPEG 或 HEIF 图片。";
-"Audio export is unavailable on this device." = "此设备不支持导出音频。";
-"Audio export failed." = "音频导出失败。";
 "Invites resent to all members." = "已向所有成员重新发送邀请。";
 "Invite resent." = "已重新发送邀请。";
 "Message copied to clipboard." = "消息已复制到剪贴板。";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "测试网还没有帖子索引器。在“设置 > 高级”中关闭测试网，即可在主网阅读和发帖。";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "帖子服务器没有响应。正在显示已保存的帖子和网络上的新帖子。";
 "Posts, Public Chats and Chess are read from this indexer too." = "帖子、公共聊天和国际象棋也从此索引器读取。";
-"No K backup was found on this Nextcloud server." = "此 Nextcloud 服务器上未找到 K 备份。";
 "That file isn't a K contacts export." = "该文件不是 K 联系人导出文件。";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "转发";
 "Shows this message in %@." = "以%@显示此消息。";
 "Enter as host:port, grpcs://host or wss://host" = "请输入 host:port、grpcs://host 或 wss://host";
-"%@ (default)" = "%@（默认）";
 "Notification permission denied" = "通知权限被拒绝";
 "No device token available. Please enable notifications." = "没有设备令牌。请开启通知。";
 "Invalid response from server" = "服务器响应无效";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "投资组合 %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "无法连接到 Kaspa 节点。请检查网络连接后重试。";
 "No Kaspa node answered. Try again in a moment." = "没有 Kaspa 节点响应。请稍后重试。";
-"That doesn't look like a valid server URL." = "这似乎不是有效的服务器 URL。";
-"Nextcloud rejected the username or app password." = "Nextcloud 拒绝了用户名或应用密码。";
-"Sign in to a K account before connecting Nextcloud." = "请先登录 K 账户，再连接 Nextcloud。";
-"Nextcloud returned HTTP %lld." = "Nextcloud 返回了 HTTP %lld。";
-"Unexpected response from the Nextcloud server." = "Nextcloud 服务器返回了意外的响应。";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "备份下载提前中断（%lld / %lld 字节）。服务器上没有任何更改，可以放心重试。";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud 锁定了备份文件（HTTP 423）：另一台设备或同步正在读取或写入它。请一分钟后重试。如果一直出现，说明服务器上的锁已失效 - 请用 occ 清除（开启维护模式、清空文件锁、关闭维护模式）。";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "备份上传被中断：服务器只保存了 %lld / %lld 字节。此设备与 Nextcloud 之间的某个环节正在提前终止大文件上传。";
 "Could not decrypt the backup. It may belong to a different account." = "无法解密此备份。它可能属于其他账户。";
 "The wallet key needed to encrypt the backup is not available." = "无法获取加密备份所需的钱包密钥。";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "此文件不是加密的 KaChat 存档，无法导入。";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K 无法使用固定的节点 %@，因此正在自行查找节点。请在连接设置中重新选择节点。";
 "Failing" = "失败";
 "Not Registered" = "未注册";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud 不再接受 K 的应用密码，因此自动同步已停止。请断开连接，然后使用新的应用密码重新连接。";
-"Couldn't check for a backup: %@" = "无法检查备份：%@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "你的 Nextcloud 服务器不允许公开链接，因此无法在聊天中分享该文件。请让管理员开启链接分享。";
-"Your Nextcloud storage is full. Free up space there and try again." = "你的 Nextcloud 存储空间已满。请在那里释放空间后重试。";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "你已在认领 %@。进度见“正在认领的名称”。";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "无法加载此聊天室的历史记录。";
-"Nextcloud upload failed." = "上传到 Nextcloud 失败。";
-"Retry Upload" = "重试上传";
-"Send the first %@ on chain" = "通过链上发送前 %@";
 "The price is out of date." = "价格已过时。";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "你不会加入此群组。你的答复会作为一笔小额加密交易发出。";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "无法移除此 GIF 中的位置信息，因此没有上传。发送时将改为通过链上发送。";
 "Offline: showing saved posts" = "离线：正在显示已保存的帖子";
 "Not delivered" = "未送达";
 "Resend" = "重新发送";

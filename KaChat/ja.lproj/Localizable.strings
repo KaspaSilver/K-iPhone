@@ -283,13 +283,6 @@
 "Network fee" = "ネットワーク手数料";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Nextcloud から読み込む";
-"Export to Nextcloud" = "Nextcloud に書き出す";
-"Saved to %@ in Nextcloud." = "Nextcloud の %@ に保存しました。";
-"Export to Nextcloud failed: %@" = "Nextcloud への書き出しに失敗しました：%@";
-"Import from Nextcloud failed: %@" = "Nextcloud からの読み込みに失敗しました：%@";
-"All Files" = "すべてのファイル";
-"This folder is empty." = "このフォルダは空です。";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ があなたとチャットしたいようです。";
 "No new requests" = "新しいリクエストはありません";
 
-"Nextcloud is off while Testnet is on." = "テストネットがオンの間、Nextcloud はオフになります。";
 "Cancelled." = "取り消しました。";
 "Confirm this .kachat transaction" = "この .kachat 取引を確認";
 "Set as Primary" = "メインに設定";
@@ -363,27 +355,15 @@
 "Voice Message" = "ボイスメッセージ";
 "Back" = "戻る";
 "File" = "ファイル";
-"Take On-Chain Photo" = "オンチェーンで写真を撮る";
-"Send Photo On-Chain" = "写真をオンチェーンで送信";
-"Record On-Chain" = "オンチェーンで録音";
-"Take a photo and send it on chain, compressed to fit." = "写真を撮ってオンチェーンで送信します（収まるよう圧縮）。";
-"Pick an image and send it on chain, compressed to fit." = "画像を選んでオンチェーンで送信します（収まるよう圧縮）。";
-"Take Photo via Nextcloud" = "Nextcloudで写真を撮る";
-"Record via Nextcloud" = "Nextcloudで録音";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "フル画質、または動画。Nextcloudにアップロードされ、チャットにはリンクが送られます。";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "最大5分。Nextcloudにアップロードされ、チャットにはリンクが送られます。";
 "Send Kaspa to this contact." = "この連絡先にKaspaを送ります。";
 "Take a photo and send it." = "写真を撮って送信します。";
 "Pick an image from your library and send it." = "ライブラリから画像を選んで送信します。";
 "Record a voice message and send it." = "ボイスメッセージを録音して送信します。";
-"Send any file from your Nextcloud. It shows as a preview." = "Nextcloudの任意のファイルを送信します。プレビューとして表示されます。";
 "Take a photo and send it to the group." = "写真を撮ってグループに送信します。";
 "Pick an image from your library and send it to the group." = "ライブラリから画像を選んでグループに送信します。";
 "Record a voice message and send it to the group." = "ボイスメッセージを録音してグループに送信します。";
 "Add a memo (encrypted)" = "メモを追加（暗号化）";
 "Switch between Kaspa and your currency" = "Kaspaと通貨を切り替え";
-"Send Photo or Video via Nextcloud" = "Nextcloudで写真または動画を送信";
-"Couldn't load that video. Please try another." = "その動画を読み込めませんでした。別の動画をお試しください。";
 "Opens this transaction in the block explorer." = "このトランザクションをブロックエクスプローラで開きます。";
 "Copies the transaction ID to your clipboard." = "トランザクションIDをクリップボードにコピーします。";
 "Transaction ID copied" = "トランザクションIDをコピーしました";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "ファイルをインポート";
 "Export File" = "ファイルにエクスポート";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Nextcloud の K フォルダに保存し、どのデバイスでもインポートできます。";
 "Couldn't read that file." = "そのファイルを読み込めませんでした。";
 "Nothing to export yet. Add a contact first." = "まだ書き出すものがありません。先に連絡先を追加してください。";
 "Export failed. Couldn't write the file." = "エクスポートに失敗しました。ファイルを書き込めませんでした。";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%2$lld件中%1$lld件を表示";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "最大%@、オンチェーンで送信。";
 "Photo Quality" = "写真の画質";
 "High" = "高";
 "Medium" = "中";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Nextcloud にアップロード中…";
-"Upload failed. Sends on chain." = "アップロードに失敗しました。チェーンで送信します。";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Nextcloud へのアップロードに失敗しました。送信すると写真はチェーンで送られます。";
 "Video" = "動画";
-"Sending video…" = "動画を送信中…";
-"Video ready to send" = "動画を送信できます";
 "Photo ready to send" = "写真を送信できます";
 "Sending photo…" = "写真を送信中…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "まだメンバーがいません。連絡先から、または下のアドレスで追加してください。";
 "Add contacts from a contacts export." = "連絡先のエクスポートから連絡先を追加します。";
 "Save your contacts, with their photos, to a file." = "連絡先を写真ごとファイルに保存します。";
-"Pick a contacts export from your Nextcloud." = "Nextcloud から連絡先のエクスポートを選んでください。";
 "Delete Contact" = "連絡先を削除";
 "Not in your contacts" = "連絡先にありません";
 "Add them in Contacts." = "「連絡先」で追加してください。";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "使用中のローカルストレージ: %@";
 "On This Device" = "このデバイス上";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "クラウドストレージ";
 "Complete Your Backup" = "バックアップを完了する";
 "Back Up to NFC Card" = "NFCカードにバックアップ";
 "Wipe and re-sync incoming messages?" = "受信メッセージを消去して再同期しますか？";
@@ -831,22 +802,9 @@
 "Primary: %@" = "プライマリ: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Nextcloudを切断";
-"Connected Account" = "接続済みのアカウント";
-"Server" = "サーバー";
 "Username" = "ユーザー名";
-"Start Folder" = "開始フォルダ";
-"No backup on this server yet." = "このサーバーにはまだバックアップがありません。";
-"Automatic Sync" = "自動同期";
-"Last synced" = "最終同期";
-"Backup Folder" = "バックアップフォルダ";
-"Last backup" = "最終バックアップ";
-"Disconnect" = "切断";
 "Use https. Unencrypted connections are not supported." = "httpsを使ってください。暗号化されていない接続には対応していません。";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "アプリのパスワード";
 "Connect" = "接続";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "アプリのパスワードがこのデバイスのキーチェーンから削除されます。いつでも再接続できます。";
 "Restore Complete" = "復元完了";
 "Restore Failed" = "復元に失敗しました";
 "Restoring Backup" = "バックアップを復元中";
@@ -976,9 +934,6 @@
 "Removing…" = "削除中…";
 "Remove This Account From the Phone" = "このアカウントを携帯から削除";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "アカウントとメッセージ履歴はこの携帯から削除されます。ブロックチェーン上は何も変わらず、12語または24語があれば、あとからアカウントを再び追加できます。";
-"Use All Files" = "すべてのファイルを使う";
-"Use This Folder" = "このフォルダを使う";
-"No subfolders." = "サブフォルダはありません。";
 "What is a passphrase?" = "パスフレーズとは？";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "わからない場合は、ほぼ間違いなく「いいえ」です。パスフレーズは、自分で意識して入力するものです。";
 "No" = "いいえ";
@@ -1160,9 +1115,6 @@
 "Invited" = "招待中";
 "Declined" = "辞退";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "承諾するまでこのグループには参加しません。回答は少額の暗号化トランザクションとして送信され、グループとあなたの他のデバイスに伝わります。";
-"Back Up Contacts Now" = "今すぐ連絡先をバックアップ";
-"Contact Backup" = "連絡先のバックアップ";
-"Contacts backed up." = "連絡先をバックアップしました。";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "ここでは連絡先のみを暗号化してバックアップします。メッセージとグループチャットはシードフレーズで復元されます。";
 "Not confirmed" = "未確認";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "送信された可能性がありますが、ネットワークで確認できませんでした。再度送信する前に残高を確認してください。";
@@ -1320,8 +1272,6 @@
 "Use It" = "使用する";
 "Tap Retry on the voice message to send the rest." = "残りを送信するには、ボイスメッセージの「再試行」をタップしてください。";
 "Network fee: %@" = "ネットワーク手数料: %@";
-"Couldn't Remove App Password" = "アプリパスワードを削除できませんでした";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K は %@ からアプリパスワードを削除できませんでした。この電話からは削除されていますが、そこではまだサインインできます。Nextcloud の「設定 > セキュリティ > デバイスとセッション」で削除してください。";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "チャットアドレスは、この支払いを %2$@ に知らせるために、さらに %1$@ KAS を支払います。";
 "Tap Retry on the photo to send the rest." = "残りを送信するには、写真の「再試行」をタップしてください。";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "このメッセージは 1 つのトランザクションに必要なコインが多すぎます。チャットアドレスで Compound UTXOs を使ってから、もう一度お試しください。";
@@ -1520,8 +1470,6 @@
 "Expires after" = "期限";
 "Send Offer" = "オファーを送信";
 "Offers open when .kachat names launch." = ".kachat 名が始まるとオファーできるようになります。";
-"Pick a CSV file from your Nextcloud." = "Nextcloud から CSV ファイルを選びます。";
-"Save the CSV to the K folder in your Nextcloud." = "CSV を Nextcloud の K フォルダに保存します。";
 "Names this address claims or buys show here once .kachat names launch." = "このアドレスで取得・購入した名前は、.kachat 名の開始後にここに表示されます。";
 "Move to Portfolio" = "ポートフォリオへ移動";
 "Create another portfolio first, then you can move transactions into it." = "先に別のポートフォリオを作成すると、取引をそこへ移動できます。";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "（ネットワーク取引%lld件。）";
 "Couldn't load that photo. Please try another." = "その写真を読み込めませんでした。別の写真をお試しください。";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "その写真を読み込めませんでした。PNG、JPEG、HEIF 画像をお試しください。";
-"Audio export is unavailable on this device." = "このデバイスではオーディオを書き出せません。";
-"Audio export failed." = "オーディオの書き出しに失敗しました。";
 "Invites resent to all members." = "すべてのメンバーに招待を再送しました。";
 "Invite resent." = "招待を再送しました。";
 "Message copied to clipboard." = "メッセージをクリップボードにコピーしました。";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "テストネット用の投稿インデクサーはありません。メインネットで閲覧・投稿するには、設定 > 詳細設定 でテストネットをオフにしてください。";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "投稿のサーバーが応答していません。保存済みの投稿とネットワークからの新しい投稿を表示しています。";
 "Posts, Public Chats and Chess are read from this indexer too." = "投稿、パブリックチャット、チェスもこのインデクサーから読み込まれます。";
-"No K backup was found on this Nextcloud server." = "このNextcloudサーバーにKのバックアップが見つかりませんでした。";
 "That file isn't a K contacts export." = "このファイルはKの連絡先エクスポートではありません。";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "リポスト";
 "Shows this message in %@." = "このメッセージを%@で表示します。";
 "Enter as host:port, grpcs://host or wss://host" = "host:port、grpcs://host、wss://host の形で入力してください";
-"%@ (default)" = "%@（デフォルト）";
 "Notification permission denied" = "通知が許可されていません";
 "No device token available. Please enable notifications." = "デバイストークンがありません。通知をオンにしてください。";
 "Invalid response from server" = "サーバーからの応答が無効です";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "ポートフォリオ %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Kaspa ノードに接続できませんでした。接続を確認して、もう一度お試しください。";
 "No Kaspa node answered. Try again in a moment." = "Kaspa ノードから応答がありませんでした。しばらくしてからもう一度お試しください。";
-"That doesn't look like a valid server URL." = "有効なサーバー URL ではないようです。";
-"Nextcloud rejected the username or app password." = "Nextcloud がユーザー名またはアプリパスワードを拒否しました。";
-"Sign in to a K account before connecting Nextcloud." = "Nextcloud に接続する前に K アカウントにサインインしてください。";
-"Nextcloud returned HTTP %lld." = "Nextcloud が HTTP %lld を返しました。";
-"Unexpected response from the Nextcloud server." = "Nextcloud サーバーから予期しない応答がありました。";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "バックアップのダウンロードが途中で止まりました（%lld / %lld バイト）。サーバー上は何も変更されていないので、安全にやり直せます。";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud がバックアップファイルをロックしています（HTTP 423）。別のデバイスまたは同期が現在読み書き中です。1 分後にもう一度お試しください。繰り返し起こる場合は、サーバー上のロックが残っています。occ で解除してください（メンテナンスモードをオン、ファイルロックを空にして、オフ）。";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "バックアップのアップロードが途中で切れました。サーバーに保存されたのは %lld / %lld バイトです。このデバイスと Nextcloud の間の何かが、大きなアップロードを途中で終わらせています。";
 "Could not decrypt the backup. It may belong to a different account." = "バックアップを復号できませんでした。別のアカウントのものかもしれません。";
 "The wallet key needed to encrypt the backup is not available." = "バックアップの暗号化に必要なウォレットの鍵を利用できません。";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "このファイルは暗号化された KaChat アーカイブではないため、読み込めません。";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K は固定したノード %@ を使えなかったため、自分でノードを探しています。接続設定でもう一度ノードを選んでください。";
 "Failing" = "失敗中";
 "Not Registered" = "未登録";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud が K のアプリパスワードを受け付けなくなったため、自動同期は停止しました。接続を解除してから、新しいアプリパスワードで接続し直してください。";
-"Couldn't check for a backup: %@" = "バックアップを確認できませんでした: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Nextcloud サーバーが公開リンクを許可していないため、ファイルをチャットで共有できません。管理者にリンク共有を有効にするよう依頼してください。";
-"Your Nextcloud storage is full. Free up space there and try again." = "Nextcloud のストレージがいっぱいです。空き容量を作ってからもう一度お試しください。";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "%@ はすでに取得中です。進行状況は「取得中の名前」で確認できます。";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "このルームの履歴を読み込めませんでした。";
-"Nextcloud upload failed." = "Nextcloud へのアップロードに失敗しました。";
-"Retry Upload" = "アップロードを再試行";
-"Send the first %@ on chain" = "最初の %@ をチェーンで送信";
 "The price is out of date." = "価格が古くなっています。";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "このグループには参加しません。返事は小さな暗号化トランザクションとして送られます。";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "この GIF の位置情報を削除できなかったため、アップロードしませんでした。送信するとチェーンで送られます。";
 "Offline: showing saved posts" = "オフライン：保存済みの投稿を表示中";
 "Not delivered" = "未配信";
 "Resend" = "再送信";

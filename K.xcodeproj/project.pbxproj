@@ -170,8 +170,8 @@
 		LPRVB0000000000000001 /* LinkPreviewService.swift in Sources */ = {isa = PBXBuildFile; fileRef = LPRVA0000000000000001 /* LinkPreviewService.swift */; };
 		LPRVD0000000000000001 /* LinkPreviewCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = LPRVC0000000000000001 /* LinkPreviewCardView.swift */; };
 		MSGS00012F5C000100000002 /* MessageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGS00012F5C000100000001 /* MessageStore.swift */; };
-		NC0001B0000000000000001 /* NextcloudService.swift in Sources */ = {isa = PBXBuildFile; fileRef = NC0001A0000000000000001 /* NextcloudService.swift */; };
-		NC0002B0000000000000001 /* NextcloudPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = NC0002A0000000000000001 /* NextcloudPickerView.swift */; };
+		NC0001B0000000000000001 /* BackupEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = NC0001A0000000000000001 /* BackupEnvelope.swift */; };
+		NC0002B0000000000000001 /* NextcloudRetirement.swift in Sources */ = {isa = PBXBuildFile; fileRef = NC0002A0000000000000001 /* NextcloudRetirement.swift */; };
 		NODEPOOL000100010001 /* NodeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = NODEPOOL000100010002 /* NodeModels.swift */; };
 		NODEPOOL000100010003 /* NodeRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = NODEPOOL000100010004 /* NodeRegistry.swift */; };
 		NODEPOOL000100010005 /* NetworkEpochMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = NODEPOOL000100010006 /* NetworkEpochMonitor.swift */; };
@@ -568,8 +568,8 @@
 		LPRVA0000000000000001 /* LinkPreviewService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkPreviewService.swift; sourceTree = "<group>"; };
 		LPRVC0000000000000001 /* LinkPreviewCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkPreviewCardView.swift; sourceTree = "<group>"; };
 		MSGS00012F5C000100000001 /* MessageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageStore.swift; sourceTree = "<group>"; };
-		NC0001A0000000000000001 /* NextcloudService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextcloudService.swift; sourceTree = "<group>"; };
-		NC0002A0000000000000001 /* NextcloudPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextcloudPickerView.swift; sourceTree = "<group>"; };
+		NC0001A0000000000000001 /* BackupEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupEnvelope.swift; sourceTree = "<group>"; };
+		NC0002A0000000000000001 /* NextcloudRetirement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextcloudRetirement.swift; sourceTree = "<group>"; };
 		NODEPOOL000100010002 /* NodeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeModels.swift; sourceTree = "<group>"; };
 		NODEPOOL000100010004 /* NodeRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeRegistry.swift; sourceTree = "<group>"; };
 		NODEPOOL000100010006 /* NetworkEpochMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkEpochMonitor.swift; sourceTree = "<group>"; };
@@ -993,7 +993,8 @@
 				GRCS00010001000000000001 /* GroupChatService.swift */,
 				PF0003A0000000000000001 /* CoinGeckoService.swift */,
 				NSV0001A000000000000001 /* NameServices.swift */,
-				NC0001A0000000000000001 /* NextcloudService.swift */,
+				NC0001A0000000000000001 /* BackupEnvelope.swift */,
+				NC0002A0000000000000001 /* NextcloudRetirement.swift */,
 				GN0001A0000000000000001 /* GlobalNotificationCenter.swift */,
 				ABST0000000000000002 /* AccountBackupStatus.swift */,
 				NFCT0000000000000004 /* NFCCard.swift */,
@@ -1204,7 +1205,6 @@
 				KNAV000100010000000001 /* KNSAvatarView.swift */,
 				FEESHIM0001000000000001 /* FeeShimmerOverlay.swift */,
 				LPRVC0000000000000001 /* LinkPreviewCardView.swift */,
-				NC0002A0000000000000001 /* NextcloudPickerView.swift */,
 				CAMV0000000000000002 /* CameraCaptureView.swift */,
 				KUSDTFREF000000000000032 /* AddressReceiveView.swift */,
 				KUSDTFREF000000000000901 /* AddressBalanceCard.swift */,
@@ -1794,7 +1794,7 @@
 				3068057B0F9F4906B2600F39 /* ChatInfoView.swift in Sources */,
 				SA0001B0000000000000001 /* ManageAddressesView.swift in Sources */,
 				WV0001B0000000000000001 /* WalletView.swift in Sources */,
-				NC0001B0000000000000001 /* NextcloudService.swift in Sources */,
+				NC0001B0000000000000001 /* BackupEnvelope.swift in Sources */,
 				GN0001B0000000000000001 /* GlobalNotificationCenter.swift in Sources */,
 				ABST0000000000000001 /* AccountBackupStatus.swift in Sources */,
 				AB0001B0000000000000001 /* AppTabBadge.swift in Sources */,
@@ -1806,7 +1806,7 @@
 				E810001B2D4C00010000000E /* ContactsView.swift in Sources */,
 				LPRVB0000000000000001 /* LinkPreviewService.swift in Sources */,
 				LPRVD0000000000000001 /* LinkPreviewCardView.swift in Sources */,
-				NC0002B0000000000000001 /* NextcloudPickerView.swift in Sources */,
+				NC0002B0000000000000001 /* NextcloudRetirement.swift in Sources */,
 				CAMV0000000000000001 /* CameraCaptureView.swift in Sources */,
 				E810001D2D4C00010000000F /* SettingsView.swift in Sources */,
 				971CB999791B2378B2363339 /* AccountKpubView.swift in Sources */,

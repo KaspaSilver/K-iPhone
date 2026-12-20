@@ -27,9 +27,8 @@ final class MessageStore {
     static let shared = MessageStore()
     static let syncTroubleKey = "messageStoreDpiCorruptionWarning"
 
-    /// Device-local Core Data. Messages never leave this store on their own: cross-device
-    /// history is Nextcloud's job (an encrypted archive the user's own server carries - see
-    /// `NextcloudService`), and this used to be an `NSPersistentCloudKitContainer` mirroring
+    /// Device-local Core Data. Messages never leave this store on their own: another device gets
+    /// them back from the chain with the seed, and this used to be an `NSPersistentCloudKitContainer` mirroring
     /// every wallet into its own iCloud zone as well. That path is gone: no container, no
     /// zones, no import/export cycles to wait on, and nothing about the wallet reaches Apple.
     private let container: NSPersistentContainer

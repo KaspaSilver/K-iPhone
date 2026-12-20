@@ -11,11 +11,9 @@ struct AddressBookView: View {
     /// Pushed from Chats: on that tab's stack, not one of its own.
     var embedded = false
     @ObservedObject private var book = AddressBookManager.shared
-    @ObservedObject private var nextcloud = NextcloudService.shared
     @State private var search = ""
     @State private var showAdd = false
     @State private var showFileImporter = false
-    @State private var showNextcloudImporter = false
     @State private var exportFile: ExportedFile?
     @State private var toastMessage: String?
     @State private var toastStyle: ToastStyle = .success
@@ -78,17 +76,12 @@ struct AddressBookView: View {
             // Add and Import / Export live behind one pill, Contact Actions (like Chats'), not in the bar.
             .overlay { actionsButton }
             // a route elsewhere closes these (audit 2026-12-08-5 L13)
-            .closesOnRoute { showAdd = false; exportFile = nil; showNextcloudImporter = false }
+            .closesOnRoute { showAdd = false; exportFile = nil }
             .sheet(isPresented: $showAdd) {
                 AddressBookEntryEditor(address: nil) { _ in }
             }
             .sheet(item: $exportFile, onDismiss: removeExportFiles) { file in
                 AddressBookShareSheet(fileURL: file.url)
-            }
-            .sheet(isPresented: $showNextcloudImporter) {
-                NextcloudFileSelectView(allowedExtensions: ["json"]) { file in
-                    importFromNextcloud(file)
-                }
             }
             .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.json]) { result in
                 guard case .success(let url) = result else { return }
@@ -106,7 +99,7 @@ struct AddressBookView: View {
     // MARK: Add / import / export
 
     /// Contact Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner since 2026-12-02, a half sheet
-    /// before): add a contact, or import / export the whole list, with Nextcloud too once connected.
+    /// before): add a contact, or import / export the whole list.
     private var actionsButton: some View {
         FloatingActionMenu(
             label: "Contact Actions",
@@ -117,7 +110,7 @@ struct AddressBookView: View {
     }
 
     private var actionItems: [FloatingActionMenu.Item] {
-        var items: [FloatingActionMenu.Item] = [
+        let items: [FloatingActionMenu.Item] = [
             .init(title: "Add Contact", hint: "Save a Kaspa address with a name you'll recognize.", icon: "plus") {
                 showAdd = true
             },
@@ -130,17 +123,6 @@ struct AddressBookView: View {
                 exportToFile()
             },
         ]
-        if nextcloud.isConnected {
-            items.append(.init(title: "Import from Nextcloud", hint: "Pick a contacts export from your Nextcloud.",
-                               icon: "icloud.and.arrow.down") {
-                showNextcloudImporter = true
-            })
-            items.append(.init(title: "Export to Nextcloud",
-                               hint: "Save it to the K folder in your Nextcloud, to import on any device.",
-                               icon: "icloud.and.arrow.up") {
-                exportToNextcloud()
-            })
-        }
         return items
     }
 
@@ -175,31 +157,6 @@ struct AddressBookView: View {
         guard let url = writeExport() else { return }
         // One turn later: the share sheet can't present while the import/export sheet leaves.
         DispatchQueue.main.async { exportFile = ExportedFile(url: url) }
-    }
-
-    private func exportToNextcloud() {
-        guard let url = writeExport(), let data = try? Data(contentsOf: url) else { return }
-        Task {
-            do {
-                let path = try await NextcloudService.shared.uploadToKaChatFolder(
-                    data: data, filename: url.lastPathComponent, contentType: "application/json", keepSpaces: true
-                )
-                showToast(String(format: AppLocalization.string("Saved to %@ in Nextcloud."), path))
-            } catch {
-                showToast(String(format: AppLocalization.string("Export to Nextcloud failed: %@"), UserFacingError.message(for: error)), style: .error)
-            }
-            try? FileManager.default.removeItem(at: url)
-        }
-    }
-
-    private func importFromNextcloud(_ file: NextcloudFile) {
-        Task {
-            do {
-                runImport(try await NextcloudService.shared.downloadFile(file.path, maxBytes: 50_000_000))
-            } catch {
-                showToast(String(format: AppLocalization.string("Import from Nextcloud failed: %@"), UserFacingError.message(for: error)), style: .error)
-            }
-        }
     }
 
     private func runImport(_ data: Data) {

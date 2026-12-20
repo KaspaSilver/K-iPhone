@@ -346,7 +346,6 @@ final class AddressBookManager: ObservableObject {
         photoCache.removeAllObjects()
         photolessAddresses.removeAll()
         photoVersion &+= 1
-        if walletAddress != nil { NextcloudService.shared.noteContactActivity() }
     }
 
     private nonisolated static var photosRoot: URL? {
@@ -504,49 +503,6 @@ final class AddressBookManager: ObservableObject {
         walletAddress == Self.normalize(address)
     }
 
-    /// Anything worth putting in a shared contacts file.
-    var hasBackupData: Bool { !entries.isEmpty || !deleted.isEmpty }
-
-    /// Each address's last edit and what's deleted, to the second (the file's dates are), to tell
-    /// whether two copies of the book say the same.
-    private struct BookSummary: Equatable {
-        var edits: [String: Int]
-        var deleted: Set<String>
-
-        init(entries: [AddressBookEntry], deleted: [String]) {
-            edits = Dictionary(
-                entries.map { (AddressBookManager.normalize($0.address), Int($0.updatedAt.timeIntervalSince1970)) },
-                uniquingKeysWith: max
-            )
-            self.deleted = Set(deleted.map(AddressBookManager.normalize))
-        }
-    }
-
-    /// Merges the contacts backup (`kachat-contacts.json`, which KaPay shares) into this book, the newest edit or deletion
-    /// winning per address. Unlike importing a file, a deletion stays deleted. A file another
-    /// account uploaded (accounts can share a Nextcloud login) is left out, so one account's
-    /// contacts never land in another. `serverIsBehind`: this book has something the file doesn't,
-    /// so it's worth uploading. Matches KaPay's `mergeBackup`.
-    @discardableResult
-    func mergeBackup(_ data: Data) throws -> (changedHere: Bool, serverIsBehind: Bool) {
-        guard let wallet = walletAddress else { throw SaveError.noWallet }
-        let iso = JSONDecoder()
-        iso.dateDecodingStrategy = .iso8601
-        guard let file = (try? iso.decode(ExportFile.self, from: data)) ?? (try? JSONDecoder().decode(ExportFile.self, from: data)),
-              file.type == ExportFile.kind else { throw ImportError.notAnAddressBook }
-        if let owner = file.walletAddress, Self.normalize(owner) != wallet {
-            return (false, hasBackupData)
-        }
-        let incoming = file.entries.filter { KaspaAddress.isValidOnActiveNetwork(Self.normalize($0.address)) }
-        let tombstones = file.deleted ?? []
-        let before = BookSummary(entries: entries, deleted: Array(deleted.keys))
-        importFromArchive(entries: incoming, tombstones: tombstones)
-        let after = BookSummary(entries: entries, deleted: Array(deleted.keys))
-        let server = Self.merge(entries: [incoming], tombstones: [tombstones])
-        let onServer = BookSummary(entries: server.entries, deleted: server.tombstones.map(\.address))
-        return (after != before, after != onServer)
-    }
-
     /// What the chat backup carries for this wallet: each entry with its assigned photo (base64
     /// JPEG) attached.
     var archiveEntries: [AddressBookEntry] {
@@ -593,7 +549,7 @@ final class AddressBookManager: ObservableObject {
         SharedDataManager.syncContactsForExtension()
     }
 
-    /// The merge a restore and the contacts file both use.
+    /// The merge a restore uses.
     nonisolated static func merge(
         entries sides: [[AddressBookEntry]], tombstones tombSides: [[AddressBookTombstone]]
     ) -> (entries: [AddressBookEntry], tombstones: [AddressBookTombstone]) {
@@ -642,10 +598,9 @@ final class AddressBookManager: ObservableObject {
         byAddress = Dictionary(entries.enumerated().map { (Self.normalize($0.element.address), $0.offset) }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// A user edit: names in notifications and the share sheet follow, and the backup owes an upload.
+    /// A user edit: names in notifications and the share sheet follow.
     private func didChange() {
         SharedDataManager.syncContactsForExtension()
-        NextcloudService.shared.noteContactActivity()
     }
 
     /// Saved entries and tombstones of this wallet this build couldn't read, kept as they were (audit 2026-12-10-4 M1).

@@ -283,13 +283,6 @@
 "Network fee" = "Network fee";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Import from Nextcloud";
-"Export to Nextcloud" = "Export to Nextcloud";
-"Saved to %@ in Nextcloud." = "Saved to %@ in Nextcloud.";
-"Export to Nextcloud failed: %@" = "Export to Nextcloud failed: %@";
-"Import from Nextcloud failed: %@" = "Import from Nextcloud failed: %@";
-"All Files" = "All Files";
-"This folder is empty." = "This folder is empty.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ wants to chat with you.";
 "No new requests" = "No new requests";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud is off while Testnet is on.";
 "Cancelled." = "Cancelled.";
 "Confirm this .kachat transaction" = "Confirm this .kachat transaction";
 "Set as Primary" = "Set as Primary";
@@ -363,27 +355,15 @@
 "Voice Message" = "Voice Message";
 "Back" = "Back";
 "File" = "File";
-"Take On-Chain Photo" = "Take On-Chain Photo";
-"Send Photo On-Chain" = "Send Photo On-Chain";
-"Record On-Chain" = "Record On-Chain";
-"Take a photo and send it on chain, compressed to fit." = "Take a photo and send it on chain, compressed to fit.";
-"Pick an image and send it on chain, compressed to fit." = "Pick an image and send it on chain, compressed to fit.";
-"Take Photo via Nextcloud" = "Take Photo via Nextcloud";
-"Record via Nextcloud" = "Record via Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "Full quality, or a video. Uploads to your Nextcloud; the chat carries the link.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link.";
 "Send Kaspa to this contact." = "Send Kaspa to this contact.";
 "Take a photo and send it." = "Take a photo and send it.";
 "Pick an image from your library and send it." = "Pick an image from your library and send it.";
 "Record a voice message and send it." = "Record a voice message and send it.";
-"Send any file from your Nextcloud. It shows as a preview." = "Send any file from your Nextcloud. It shows as a preview.";
 "Take a photo and send it to the group." = "Take a photo and send it to the group.";
 "Pick an image from your library and send it to the group." = "Pick an image from your library and send it to the group.";
 "Record a voice message and send it to the group." = "Record a voice message and send it to the group.";
 "Add a memo (encrypted)" = "Add a memo (encrypted)";
 "Switch between Kaspa and your currency" = "Switch between Kaspa and your currency";
-"Send Photo or Video via Nextcloud" = "Send Photo or Video via Nextcloud";
-"Couldn't load that video. Please try another." = "Couldn't load that video. Please try another.";
 "Opens this transaction in the block explorer." = "Opens this transaction in the block explorer.";
 "Copies the transaction ID to your clipboard." = "Copies the transaction ID to your clipboard.";
 "Transaction ID copied" = "Transaction ID copied";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "Import File";
 "Export File" = "Export File";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Save it to the K folder in your Nextcloud, to import on any device.";
 "Couldn't read that file." = "Couldn't read that file.";
 "Nothing to export yet. Add a contact first." = "Nothing to export yet. Add a contact first.";
 "Export failed. Couldn't write the file." = "Export failed. Couldn't write the file.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%lld of %lld shown";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "Up to %@, sent on chain.";
 "Photo Quality" = "Photo Quality";
 "High" = "High";
 "Medium" = "Medium";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Uploading to Nextcloud…";
-"Upload failed. Sends on chain." = "Upload failed. Sends on chain.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Nextcloud upload failed. Send puts the photo on chain instead.";
 "Video" = "Video";
-"Sending video…" = "Sending video…";
-"Video ready to send" = "Video ready to send";
 "Photo ready to send" = "Photo ready to send";
 "Sending photo…" = "Sending photo…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "No members added yet. Add people from your contacts or by address below.";
 "Add contacts from a contacts export." = "Add contacts from a contacts export.";
 "Save your contacts, with their photos, to a file." = "Save your contacts, with their photos, to a file.";
-"Pick a contacts export from your Nextcloud." = "Pick a contacts export from your Nextcloud.";
 "Delete Contact" = "Delete Contact";
 "Not in your contacts" = "Not in your contacts";
 "Add them in Contacts." = "Add them in Contacts.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "Local storage used: %@";
 "On This Device" = "On This Device";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "Cloud Storage";
 "Complete Your Backup" = "Complete Your Backup";
 "Back Up to NFC Card" = "Back Up to NFC Card";
 "Wipe and re-sync incoming messages?" = "Wipe and re-sync incoming messages?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "Primary: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Disconnect Nextcloud";
-"Connected Account" = "Connected Account";
-"Server" = "Server";
 "Username" = "Username";
-"Start Folder" = "Start Folder";
-"No backup on this server yet." = "No backup on this server yet.";
-"Automatic Sync" = "Automatic Sync";
-"Last synced" = "Last synced";
-"Backup Folder" = "Backup Folder";
-"Last backup" = "Last backup";
-"Disconnect" = "Disconnect";
 "Use https. Unencrypted connections are not supported." = "Use https. Unencrypted connections are not supported.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "App password";
 "Connect" = "Connect";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "The app password is removed from this device's Keychain. You can reconnect any time.";
 "Restore Complete" = "Restore Complete";
 "Restore Failed" = "Restore Failed";
 "Restoring Backup" = "Restoring Backup";
@@ -976,9 +934,6 @@
 "Removing…" = "Removing…";
 "Remove This Account From the Phone" = "Remove This Account From the Phone";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words.";
-"Use All Files" = "Use All Files";
-"Use This Folder" = "Use This Folder";
-"No subfolders." = "No subfolders.";
 "What is a passphrase?" = "What is a passphrase?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose.";
 "No" = "No";
@@ -1160,9 +1115,6 @@
 "Invited" = "Invited";
 "Declined" = "Declined";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know.";
-"Back Up Contacts Now" = "Back Up Contacts Now";
-"Contact Backup" = "Contact Backup";
-"Contacts backed up." = "Contacts backed up.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase.";
 "Not confirmed" = "Not confirmed";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "This may have gone through, but the network didn't confirm it. Check your balance before sending again.";
@@ -1320,8 +1272,6 @@
 "Use It" = "Use It";
 "Tap Retry on the voice message to send the rest." = "Tap Retry on the voice message to send the rest.";
 "Network fee: %@" = "Network fee: %@";
-"Couldn't Remove App Password" = "Couldn't Remove App Password";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "Your chatting address also pays %@ KAS to tell %@ about this payment.";
 "Tap Retry on the photo to send the rest." = "Tap Retry on the photo to send the rest.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "Expires after";
 "Send Offer" = "Send Offer";
 "Offers open when .kachat names launch." = "Offers open when .kachat names launch.";
-"Pick a CSV file from your Nextcloud." = "Pick a CSV file from your Nextcloud.";
-"Save the CSV to the K folder in your Nextcloud." = "Save the CSV to the K folder in your Nextcloud.";
 "Names this address claims or buys show here once .kachat names launch." = "Names this address claims or buys show here once .kachat names launch.";
 "Move to Portfolio" = "Move to Portfolio";
 "Create another portfolio first, then you can move transactions into it." = "Create another portfolio first, then you can move transactions into it.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld network transactions.)";
 "Couldn't load that photo. Please try another." = "Couldn't load that photo. Please try another.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image.";
-"Audio export is unavailable on this device." = "Audio export is unavailable on this device.";
-"Audio export failed." = "Audio export failed.";
 "Invites resent to all members." = "Invites resent to all members.";
 "Invite resent." = "Invite resent.";
 "Message copied to clipboard." = "Message copied to clipboard.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Posts' server isn't answering. Showing saved posts and new ones from the network.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Posts, Public Chats and Chess are read from this indexer too.";
-"No K backup was found on this Nextcloud server." = "No K backup was found on this Nextcloud server.";
 "That file isn't a K contacts export." = "That file isn't a K contacts export.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "Repost";
 "Shows this message in %@." = "Shows this message in %@.";
 "Enter as host:port, grpcs://host or wss://host" = "Enter as host:port, grpcs://host or wss://host";
-"%@ (default)" = "%@ (default)";
 "Notification permission denied" = "Notification permission denied";
 "No device token available. Please enable notifications." = "No device token available. Please enable notifications.";
 "Invalid response from server" = "Invalid response from server";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "Portfolio %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Couldn't reach a Kaspa node. Check your connection and try again.";
 "No Kaspa node answered. Try again in a moment." = "No Kaspa node answered. Try again in a moment.";
-"That doesn't look like a valid server URL." = "That doesn't look like a valid server URL.";
-"Nextcloud rejected the username or app password." = "Nextcloud rejected the username or app password.";
-"Sign in to a K account before connecting Nextcloud." = "Sign in to a K account before connecting Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud returned HTTP %lld.";
-"Unexpected response from the Nextcloud server." = "Unexpected response from the Nextcloud server.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early.";
 "Could not decrypt the backup. It may belong to a different account." = "Could not decrypt the backup. It may belong to a different account.";
 "The wallet key needed to encrypt the backup is not available." = "The wallet key needed to encrypt the backup is not available.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "This file isn't an encrypted KaChat archive, so it can't be imported.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings.";
 "Failing" = "Failing";
 "Not Registered" = "Not Registered";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password.";
-"Couldn't check for a backup: %@" = "Couldn't check for a backup: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Your Nextcloud storage is full. Free up space there and try again.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "You're already claiming %@. Its progress is under Names being claimed.";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "Couldn't load this room's history.";
-"Nextcloud upload failed." = "Nextcloud upload failed.";
-"Retry Upload" = "Retry Upload";
-"Send the first %@ on chain" = "Send the first %@ on chain";
 "The price is out of date." = "The price is out of date.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "You won't join this group. Your answer goes out as a small encrypted transaction.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead.";
 "Offline: showing saved posts" = "Offline: showing saved posts";
 "Not delivered" = "Not delivered";
 "Resend" = "Resend";

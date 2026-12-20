@@ -1,5 +1,12 @@
 # Nextcloud Automatic Sync: the shared contract
 
+## iOS has no Nextcloud since 5.6 (owner, 2026-12-19)
+
+K on iPhone no longer connects to Nextcloud: no contacts sync, no media sent through one, no import or export. A saved
+login has its app password revoked once and is forgotten (`NextcloudRetirement`). A `kachat-contacts.json` an older build
+wrote stays on the server, untouched. Nextcloud share links other clients send still preview and play. What follows is the
+contract for the clients that still sync, and for what iOS did until 5.6.
+
 ## Contacts only (iOS, 2026-11-05)
 
 Messages and group chats now come back from the seed, off the chain (`MESSAGING.md`), so **Nextcloud

@@ -283,13 +283,6 @@
 "Network fee" = "Phí mạng";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Nhập từ Nextcloud";
-"Export to Nextcloud" = "Xuất sang Nextcloud";
-"Saved to %@ in Nextcloud." = "Đã lưu vào %@ trên Nextcloud.";
-"Export to Nextcloud failed: %@" = "Xuất sang Nextcloud thất bại: %@";
-"Import from Nextcloud failed: %@" = "Nhập từ Nextcloud thất bại: %@";
-"All Files" = "Tất cả tệp";
-"This folder is empty." = "Thư mục này trống.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ muốn trò chuyện với bạn.";
 "No new requests" = "Không có yêu cầu mới";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud tắt khi Testnet đang bật.";
 "Cancelled." = "Đã hủy.";
 "Confirm this .kachat transaction" = "Xác nhận giao dịch .kachat này";
 "Set as Primary" = "Đặt làm tên chính";
@@ -363,27 +355,15 @@
 "Voice Message" = "Tin nhắn thoại";
 "Back" = "Quay lại";
 "File" = "Tệp";
-"Take On-Chain Photo" = "Chụp ảnh on-chain";
-"Send Photo On-Chain" = "Gửi ảnh on-chain";
-"Record On-Chain" = "Ghi âm on-chain";
-"Take a photo and send it on chain, compressed to fit." = "Chụp ảnh và gửi on-chain, được nén cho vừa.";
-"Pick an image and send it on chain, compressed to fit." = "Chọn ảnh và gửi on-chain, được nén cho vừa.";
-"Take Photo via Nextcloud" = "Chụp ảnh qua Nextcloud";
-"Record via Nextcloud" = "Ghi âm qua Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "Chất lượng gốc, hoặc video. Tải lên Nextcloud của bạn; cuộc trò chuyện mang liên kết.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "Tối đa 5 phút. Tải lên Nextcloud của bạn; cuộc trò chuyện mang liên kết.";
 "Send Kaspa to this contact." = "Gửi Kaspa cho liên hệ này.";
 "Take a photo and send it." = "Chụp ảnh và gửi.";
 "Pick an image from your library and send it." = "Chọn ảnh từ thư viện và gửi.";
 "Record a voice message and send it." = "Ghi âm tin nhắn thoại và gửi.";
-"Send any file from your Nextcloud. It shows as a preview." = "Gửi bất kỳ tệp nào từ Nextcloud của bạn. Tệp hiển thị dưới dạng xem trước.";
 "Take a photo and send it to the group." = "Chụp ảnh và gửi vào nhóm.";
 "Pick an image from your library and send it to the group." = "Chọn ảnh từ thư viện và gửi vào nhóm.";
 "Record a voice message and send it to the group." = "Ghi âm tin nhắn thoại và gửi vào nhóm.";
 "Add a memo (encrypted)" = "Thêm ghi chú (đã mã hóa)";
 "Switch between Kaspa and your currency" = "Chuyển giữa Kaspa và tiền tệ của bạn";
-"Send Photo or Video via Nextcloud" = "Gửi ảnh hoặc video qua Nextcloud";
-"Couldn't load that video. Please try another." = "Không thể tải video đó. Vui lòng thử video khác.";
 "Opens this transaction in the block explorer." = "Mở giao dịch này trong trình khám phá khối.";
 "Copies the transaction ID to your clipboard." = "Sao chép ID giao dịch vào bộ nhớ tạm.";
 "Transaction ID copied" = "Đã sao chép ID giao dịch";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "Nhập tệp";
 "Export File" = "Xuất tệp";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Lưu vào thư mục K trên Nextcloud để nhập trên mọi thiết bị.";
 "Couldn't read that file." = "Không đọc được tệp đó.";
 "Nothing to export yet. Add a contact first." = "Chưa có gì để xuất. Hãy thêm một liên hệ trước.";
 "Export failed. Couldn't write the file." = "Xuất thất bại. Không ghi được tệp.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "Hiển thị %lld/%lld";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "Tối đa %@, gửi trên chuỗi.";
 "Photo Quality" = "Chất lượng ảnh";
 "High" = "Cao";
 "Medium" = "Trung bình";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Đang tải lên Nextcloud…";
-"Upload failed. Sends on chain." = "Tải lên thất bại. Sẽ gửi qua chuỗi.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Tải lên Nextcloud thất bại. Khi gửi, ảnh sẽ đi qua chuỗi.";
 "Video" = "Video";
-"Sending video…" = "Đang gửi video…";
-"Video ready to send" = "Video sẵn sàng để gửi";
 "Photo ready to send" = "Ảnh sẵn sàng để gửi";
 "Sending photo…" = "Đang gửi ảnh…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "Chưa có thành viên. Thêm người từ danh bạ hoặc bằng địa chỉ bên dưới.";
 "Add contacts from a contacts export." = "Thêm liên hệ từ một tệp xuất danh bạ.";
 "Save your contacts, with their photos, to a file." = "Lưu danh bạ của bạn, kèm ảnh, vào một tệp.";
-"Pick a contacts export from your Nextcloud." = "Chọn một tệp xuất danh bạ từ Nextcloud của bạn.";
 "Delete Contact" = "Xóa liên hệ";
 "Not in your contacts" = "Không có trong danh bạ";
 "Add them in Contacts." = "Thêm họ trong Danh bạ.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "Bộ nhớ cục bộ đã dùng: %@";
 "On This Device" = "Trên thiết bị này";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "Lưu trữ đám mây";
 "Complete Your Backup" = "Hoàn tất sao lưu";
 "Back Up to NFC Card" = "Sao lưu vào thẻ NFC";
 "Wipe and re-sync incoming messages?" = "Xóa và đồng bộ lại tin nhắn đến?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "Chính: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Ngắt kết nối Nextcloud";
-"Connected Account" = "Tài khoản đã kết nối";
-"Server" = "Máy chủ";
 "Username" = "Tên người dùng";
-"Start Folder" = "Thư mục bắt đầu";
-"No backup on this server yet." = "Chưa có bản sao lưu nào trên máy chủ này.";
-"Automatic Sync" = "Đồng bộ tự động";
-"Last synced" = "Đồng bộ gần nhất";
-"Backup Folder" = "Thư mục sao lưu";
-"Last backup" = "Lần sao lưu gần nhất";
-"Disconnect" = "Ngắt kết nối";
 "Use https. Unencrypted connections are not supported." = "Hãy dùng https. Kết nối không mã hóa không được hỗ trợ.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "Mật khẩu ứng dụng";
 "Connect" = "Kết nối";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "Mật khẩu ứng dụng sẽ bị xóa khỏi Chuỗi khóa của thiết bị này. Bạn có thể kết nối lại bất cứ lúc nào.";
 "Restore Complete" = "Khôi phục hoàn tất";
 "Restore Failed" = "Khôi phục không thành công";
 "Restoring Backup" = "Đang khôi phục bản sao lưu";
@@ -976,9 +934,6 @@
 "Removing…" = "Đang xóa…";
 "Remove This Account From the Phone" = "Xóa tài khoản này khỏi điện thoại";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "Tài khoản và lịch sử tin nhắn của nó sẽ bị xóa khỏi điện thoại này. Không có gì thay đổi trên blockchain, và bạn có thể thêm lại tài khoản sau bằng 12 hoặc 24 từ của nó.";
-"Use All Files" = "Dùng tất cả tệp";
-"Use This Folder" = "Dùng thư mục này";
-"No subfolders." = "Không có thư mục con.";
 "What is a passphrase?" = "Cụm mật khẩu là gì?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Nếu bạn không chắc, câu trả lời gần như chắc chắn là không. Cụm mật khẩu là thứ bạn đã chủ động tự nhập.";
 "No" = "Không";
@@ -1160,9 +1115,6 @@
 "Invited" = "Đã mời";
 "Declined" = "Đã từ chối";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "Bạn không ở trong nhóm này trừ khi chấp nhận. Câu trả lời được gửi dưới dạng một giao dịch nhỏ đã mã hóa, để nhóm và các thiết bị khác của bạn biết.";
-"Back Up Contacts Now" = "Sao lưu danh bạ ngay";
-"Contact Backup" = "Sao lưu danh bạ";
-"Contacts backed up." = "Đã sao lưu danh bạ.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "Tại đây chỉ sao lưu danh bạ của bạn, được mã hóa. Tin nhắn và cuộc trò chuyện nhóm của bạn sẽ trở lại nhờ cụm từ khôi phục.";
 "Not confirmed" = "Chưa xác nhận";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "Giao dịch có thể đã được gửi, nhưng mạng chưa xác nhận. Hãy kiểm tra số dư trước khi gửi lại.";
@@ -1320,8 +1272,6 @@
 "Use It" = "Dùng";
 "Tap Retry on the voice message to send the rest." = "Nhấn Thử lại trên tin nhắn thoại để gửi phần còn lại.";
 "Network fee: %@" = "Phí mạng: %@";
-"Couldn't Remove App Password" = "Không xoá được mật khẩu ứng dụng";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K không xoá được mật khẩu ứng dụng khỏi %@. Nó đã bị xoá khỏi điện thoại này nhưng vẫn có thể đăng nhập ở đó: hãy xoá nó trong Nextcloud tại Cài đặt > Bảo mật > Thiết bị & phiên.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "Địa chỉ trò chuyện của bạn cũng trả %@ KAS để báo cho %@ về khoản thanh toán này.";
 "Tap Retry on the photo to send the rest." = "Nhấn Thử lại trên ảnh để gửi phần còn lại.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "Tin nhắn này cần quá nhiều coin cho một giao dịch. Hãy dùng Compound UTXOs cho địa chỉ trò chuyện, rồi thử lại.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "Hết hạn sau";
 "Send Offer" = "Gửi đề nghị";
 "Offers open when .kachat names launch." = "Đề nghị sẽ mở khi tên .kachat ra mắt.";
-"Pick a CSV file from your Nextcloud." = "Chọn một tệp CSV từ Nextcloud của bạn.";
-"Save the CSV to the K folder in your Nextcloud." = "Lưu tệp CSV vào thư mục K trên Nextcloud của bạn.";
 "Names this address claims or buys show here once .kachat names launch." = "Các tên mà địa chỉ này nhận hoặc mua sẽ hiện ở đây khi tên .kachat ra mắt.";
 "Move to Portfolio" = "Chuyển sang danh mục";
 "Create another portfolio first, then you can move transactions into it." = "Hãy tạo thêm một danh mục trước, rồi bạn có thể chuyển giao dịch vào đó.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld giao dịch mạng.)";
 "Couldn't load that photo. Please try another." = "Không thể tải ảnh đó. Vui lòng thử ảnh khác.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "Không thể tải ảnh đó. Vui lòng thử ảnh PNG, JPEG hoặc HEIF.";
-"Audio export is unavailable on this device." = "Không thể xuất âm thanh trên thiết bị này.";
-"Audio export failed." = "Xuất âm thanh thất bại.";
 "Invites resent to all members." = "Đã gửi lại lời mời cho tất cả thành viên.";
 "Invite resent." = "Đã gửi lại lời mời.";
 "Message copied to clipboard." = "Đã sao chép tin nhắn vào bộ nhớ tạm.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Chưa có trình lập chỉ mục Bài đăng cho testnet. Tắt Testnet trong Cài đặt > Nâng cao để đọc và đăng trên mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Máy chủ Bài đăng không phản hồi. Đang hiển thị bài đã lưu và bài mới từ mạng.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Bài đăng, Trò chuyện công khai và Cờ vua cũng được đọc từ trình lập chỉ mục này.";
-"No K backup was found on this Nextcloud server." = "Không tìm thấy bản sao lưu K trên máy chủ Nextcloud này.";
 "That file isn't a K contacts export." = "Tệp này không phải bản xuất danh bạ của K.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "Đăng lại";
 "Shows this message in %@." = "Hiển thị tin nhắn này bằng %@.";
 "Enter as host:port, grpcs://host or wss://host" = "Nhập dạng host:port, grpcs://host hoặc wss://host";
-"%@ (default)" = "%@ (mặc định)";
 "Notification permission denied" = "Quyền thông báo bị từ chối";
 "No device token available. Please enable notifications." = "Không có mã thiết bị. Hãy bật thông báo.";
 "Invalid response from server" = "Phản hồi không hợp lệ từ máy chủ";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "Danh mục đầu tư %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Không thể kết nối tới nút Kaspa. Hãy kiểm tra kết nối rồi thử lại.";
 "No Kaspa node answered. Try again in a moment." = "Không có nút Kaspa nào phản hồi. Hãy thử lại sau giây lát.";
-"That doesn't look like a valid server URL." = "Đây có vẻ không phải là URL máy chủ hợp lệ.";
-"Nextcloud rejected the username or app password." = "Nextcloud đã từ chối tên người dùng hoặc mật khẩu ứng dụng.";
-"Sign in to a K account before connecting Nextcloud." = "Hãy đăng nhập vào một tài khoản K trước khi kết nối Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud đã trả về HTTP %lld.";
-"Unexpected response from the Nextcloud server." = "Phản hồi không mong đợi từ máy chủ Nextcloud.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Quá trình tải bản sao lưu dừng sớm (%lld trên %lld byte). Không có gì trên máy chủ bị thay đổi, nên thử lại là an toàn.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud đang khóa tệp sao lưu (HTTP 423): một thiết bị hoặc quá trình đồng bộ khác đang đọc hoặc ghi tệp này. Hãy thử lại sau một phút. Nếu vẫn tiếp diễn, khóa đã bị kẹt trên máy chủ - hãy gỡ bằng occ (bật chế độ bảo trì, xóa các khóa tệp, tắt).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Quá trình tải lên bản sao lưu bị cắt: máy chủ chỉ lưu %lld trên %lld byte. Có thứ gì đó giữa thiết bị này và Nextcloud đang ngắt sớm các lượt tải lên lớn.";
 "Could not decrypt the backup. It may belong to a different account." = "Không thể giải mã bản sao lưu. Có thể nó thuộc về một tài khoản khác.";
 "The wallet key needed to encrypt the backup is not available." = "Không có khóa ví cần thiết để mã hóa bản sao lưu.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "Tệp này không phải là kho lưu trữ KaChat được mã hóa nên không thể nhập.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K không thể dùng nút đã ghim %@, nên đang tự tìm nút. Hãy chọn lại một nút trong Cài đặt kết nối.";
 "Failing" = "Đang lỗi";
 "Not Registered" = "Chưa đăng ký";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud không còn chấp nhận mật khẩu ứng dụng của K, nên Đồng bộ tự động đã dừng. Hãy ngắt kết nối, rồi kết nối lại bằng mật khẩu ứng dụng mới.";
-"Couldn't check for a backup: %@" = "Không thể kiểm tra bản sao lưu: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Máy chủ Nextcloud của bạn không cho phép liên kết công khai, nên không thể chia sẻ tệp trong cuộc trò chuyện. Hãy nhờ quản trị viên bật chia sẻ bằng liên kết.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Bộ nhớ Nextcloud của bạn đã đầy. Hãy giải phóng dung lượng ở đó rồi thử lại.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "Bạn đang nhận %@ rồi. Tiến trình nằm trong mục Các tên đang được nhận.";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "Không tải được lịch sử của phòng này.";
-"Nextcloud upload failed." = "Tải lên Nextcloud thất bại.";
-"Retry Upload" = "Thử tải lên lại";
-"Send the first %@ on chain" = "Gửi %@ đầu tiên qua chuỗi";
 "The price is out of date." = "Giá đã cũ.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "Bạn sẽ không tham gia nhóm này. Câu trả lời của bạn được gửi dưới dạng một giao dịch nhỏ đã mã hóa.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Không xóa được vị trí trong ảnh GIF này nên nó chưa được tải lên. Khi gửi, nó sẽ đi qua chuỗi.";
 "Offline: showing saved posts" = "Ngoại tuyến: đang hiện bài đã lưu";
 "Not delivered" = "Chưa gửi tới";
 "Resend" = "Gửi lại";

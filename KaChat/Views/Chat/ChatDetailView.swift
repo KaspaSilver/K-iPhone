@@ -454,10 +454,6 @@ struct ChatDetailView: View {
     @State private var recordingTimer: Timer?
     @State private var recordingDuration: TimeInterval = 0
     @State private var recordingFeeSompi: UInt64?
-    /// Untouched copy of the recorder's full-length PCM, kept only in Nextcloud mode — the
-    /// on-chain WebM/Opus encode truncates to the ~13KB payload cap (≈9s), and exporting the
-    /// M4A from that would silently re-cap a long Nextcloud recording.
-    @State private var nextcloudOriginalRecordingURL: URL?
     @State private var recordingFeeTask: Task<Void, Never>?
     @State private var previewPlayer: AVAudioPlayer?
     @State private var previewIsPlaying = false
@@ -469,39 +465,25 @@ struct ChatDetailView: View {
     @State private var composerAudio = ComposerAudioSession()
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var showPhotoPickerFromMenu = false
-    /// The photo / voice note in the composer was sent "via Nextcloud" from the "+" panel.
-    /// Everything else (on-chain rows, paste, drop, share extension) goes on chain. Cleared when
-    /// the attachment is sent or discarded.
-    @State private var nextcloudPhotoRequested = false
     /// The "+" panel's GIF: the picker shows only animated images (`GIFPrep`).
     @State private var gifPickerRequested = false
     /// The pending photo is an animated GIF going on chain: its tiers are GIFs, not JPEGs.
     @State private var pendingPhotoIsGIF = false
 
-    /// GIF: only animated images. Videos only go via Nextcloud: no on-chain path fits one.
+    /// GIF: only animated images. Otherwise images only: no on-chain path fits a video.
     private var photoPickerFilter: PHPickerFilter {
         if gifPickerRequested { return .playbackStyle(PHAsset.PlaybackStyle.imageAnimated) }
-        return nextcloudPhotoRequested ? .any(of: [.images, .videos]) : .images
+        return .images
     }
-    @State private var nextcloudVoiceRequested = false
-    /// A "via Nextcloud" voice note whose upload failed: it stays in the composer with this
-    /// error, Retry Upload and "Send the first … on chain" (audit 2026-12-10-5 M10).
-    @State private var nextcloudVoiceFailure: String?
-    /// "Send the first … on chain" was picked for that note.
-    @State private var voiceOnChainChosen = false
-    @State private var showNextcloudPicker = false
     /// The + panel's Send > Kaspa Gift: a gift's own steps, ending on its QR code and link (owner, 2026-12-07).
     @State private var showGiftSheet = false
-    /// With a Nextcloud server linked, the "+" panel's Camera / Photo / Voice Message rows ask
-    /// on chain or via Nextcloud, and File appears.
-    @ObservedObject private var nextcloudService = NextcloudService.shared
     @State private var showCamera = false
     /// Camera or microphone access is off: `mediaAccessAlert` explains it and opens Settings.
     @State private var deniedMediaAccess: MediaAccess?
     @State private var pendingPhotoImage: UIImage?
     /// The exact bytes the pending photo was attached from (picker/camera/paste/drop), kept so
-    /// a photo sent via Nextcloud can upload the untouched original (HEIC/PNG/JPEG, full
-    /// resolution) instead of a re-encode of the decoded UIImage. Cleared with the pending photo.
+    /// an animated GIF goes on chain from its own frames instead of a re-encode of the decoded
+    /// UIImage. Cleared with the pending photo.
     @State private var pendingPhotoOriginalData: Data?
     @State private var isCompressingPhoto = false
     /// Send on an on-chain photo: High / Medium / Low (`PhotoQualitySheet`).
@@ -510,7 +492,7 @@ struct ChatDetailView: View {
     @State private var pendingPhotoTier: PhotoTier?
     /// Its speed, from the fee pill's panel: every transaction pays its own fee times this.
     @State private var photoFeeScale: Double = 1
-    /// Send tapped with no quality yet (a Nextcloud upload that failed): the photo goes once one is picked.
+    /// Send tapped with no quality yet: the photo goes once one is picked.
     @State private var sendAfterQuality = false
     /// The pending photo compressed for each tier, as the sheet works it out; and for which image.
     @State private var photoTierData: [PhotoTier: Data] = [:]
@@ -519,10 +501,6 @@ struct ChatDetailView: View {
     /// or tap its quality to try again (audit 2026-12-10-6 B8).
     @State private var photoTierFailed = false
     @State private var photoTierTask: Task<Void, Never>?
-    /// The pending photo or video's Nextcloud upload, running while it waits in the composer
-    /// (see `startNextcloudUpload`). Nil for an on-chain photo.
-    @State private var nextcloudStaged: NextcloudStagedMedia?
-    @State private var nextcloudUploadTask: Task<Void, Never>?
     @State private var hasPerformedInitialSetup = false
     @State private var isImageDropTarget = false
     @State private var isMessageFocused = false
@@ -547,24 +525,6 @@ struct ChatDetailView: View {
     private let voicePolicy = VoiceNotePolicy.oneToOne
     private var maxRecordingDuration: TimeInterval { voicePolicy.maxSeconds }
 
-    /// Nextcloud-uploaded voice notes aren't payload-bound - only the server carries them - so
-    /// a "Record via Nextcloud" note runs to the app-wide Nextcloud ceiling.
-    private var effectiveMaxRecordingDuration: TimeInterval {
-        voiceViaNextcloud ? ComposerMediaLimits.nextcloudVoiceSeconds : maxRecordingDuration
-    }
-
-    /// The pending photo / voice note goes via Nextcloud: chosen in the "+" panel, and the server
-    /// is still connected.
-    private var photoViaNextcloud: Bool { nextcloudPhotoRequested && nextcloudService.isConnected }
-
-    /// The pending photo goes on chain: no Nextcloud upload for it, or the upload failed. Then
-    /// Send asks for a quality first (`PhotoQualitySheet`).
-    private var pendingPhotoGoesOnChain: Bool {
-        guard let staged = nextcloudStaged else { return true }
-        if case .failed = staged.phase { return true }
-        return false
-    }
-    private var voiceViaNextcloud: Bool { nextcloudVoiceRequested && nextcloudService.isConnected }
     /// Hard ceiling for one part's WebM file: one transaction carries it with margin at
     /// 2 grams of transient mass per payload byte.
     private var maxAudioBytes: Int { voicePolicy.maxBytes }
@@ -1384,7 +1344,7 @@ struct ChatDetailView: View {
         // a route elsewhere closes the chat's sheets (audit 2026-12-08-5 L13); never one that can't be swiped away
         .closesOnRoute {
             dollarSendToken = nil; paymentDetailMessage = nil; reactionsSheetTarget = nil; showChatInfo = false
-            emojiPickerTarget = nil; showCamera = false; showNextcloudPicker = false; showGiftSheet = false
+            emojiPickerTarget = nil; showCamera = false; showGiftSheet = false
             showPhotoPickerFromMenu = false  // the menu's Photos picker too (audit 2026-12-10-2 M6)
             if paymentInFullSheet, !isSendingPayment { showPaymentSheet = false }
         }
@@ -1681,7 +1641,6 @@ struct ChatDetailView: View {
             if let heldGiftLink { ChatGiftLinkHold.appendToDraft(heldGiftLink.url, chat: heldGiftLink.chat) }
             // a picker still up would hand its photo to the next person (audit 2026-12-04 M10)
             showPhotoPickerFromMenu = false
-            showNextcloudPicker = false
             showGiftSheet = false
             chatService.cancelReply()
             chatService.leaveConversation(viewer: viewerId)
@@ -2452,155 +2411,17 @@ struct ChatDetailView: View {
             CameraCaptureView(
                 onCapture: { data in
                     showCamera = false
-                    if !attachImageData(data) { nextcloudPhotoRequested = false }
+                    _ = attachImageData(data)
                 },
                 onCancel: {
                     showCamera = false
-                    nextcloudPhotoRequested = false
-                },
-                // Video mode only exists on "Take Photo via Nextcloud" - there is no on-chain
-                // path that fits a video.
-                onCaptureVideo: photoViaNextcloud
-                    ? { fileURL in
-                        showCamera = false
-                        stageNextcloudVideo(fileURL)
-                    }
-                    : nil
+                }
             )
             .ignoresSafeArea()
         }
     }
 
-    /// Pre-seeds the link-preview cache with what we just uploaded — the sender's own bubble
-    /// renders the media card instantly with zero network, no probe round trip needed (we
-    /// KNOW the kind/name/size; only recipients have to discover them).
-    private func seedNextcloudPreview(for shareURL: URL, kind: NextcloudMediaKind, title: String, byteSize: Int) async {
-        guard let endpoints = LinkPreviewService.nextcloudShareEndpoints(for: shareURL) else { return }
-        await LinkPreviewService.shared.seed(LinkPreviewData(
-            url: shareURL,
-            title: title,
-            description: nil,
-            imageURLString: endpoints.previewURL.absoluteString,
-            siteName: shareURL.host.map { "Nextcloud · \($0)" } ?? "Nextcloud",
-            nextcloudMedia: kind,
-            mediaDownloadURLString: endpoints.downloadURL.absoluteString,
-            mediaByteSize: Int64(byteSize)
-        ))
-    }
-
-    // MARK: - Nextcloud staged media (uploads while it waits in the composer)
-
-    /// A video picked or recorded "via Nextcloud" waits in the composer like a photo (its first
-    /// frame as the thumbnail) and starts uploading right away. It used to send on its own the
-    /// moment it was picked.
-    private func stageNextcloudVideo(_ fileURL: URL) {
-        // it stays with the person it was picked for (audit 2026-12-04 M10)
-        let picked = contact.address
-        Task {
-            defer { try? FileManager.default.removeItem(at: fileURL) }
-            let data: Data
-            let ext: String
-            let contentType: String
-            do {
-                // its location and other metadata out first: the share link is public (audit 2026-12-10-4 M5)
-                guard let clean = await MediaLocationStrip.videoWithoutLocation(fileURL) else { throw CocoaError(.fileReadUnknown) }
-                defer { try? FileManager.default.removeItem(at: clean.url) }
-                let cleanURL = clean.url
-                data = try await Task.detached { try Data(contentsOf: cleanURL) }.value
-                // the name and type of the file as cleaned, not as picked (audit 2026-12-10-5 L1)
-                ext = clean.ext
-                contentType = clean.contentType
-            } catch {
-                await MainActor.run {
-                    nextcloudPhotoRequested = false
-                    self.error = "Couldn't load that video. Please try another."
-                }
-                return
-            }
-            let thumbnail = await VideoThumbnail.image(for: fileURL)
-            let filename = "video_\(Self.mediaTimestampFormatter.string(from: Date())).\(ext)"
-            await MainActor.run {
-                guard contact.address == picked, canAcceptImageAttachment else { return }
-                pendingPhotoImage = thumbnail ?? UIImage(systemName: "video.fill")
-                pendingPhotoOriginalData = nil
-                isMessageFocused = false
-                schedulePhotoFeeEstimate()
-                startNextcloudUpload(kind: .video, data: data, filename: filename, contentType: contentType)
-            }
-        }
-    }
-
-    /// A photo staged "via Nextcloud" starts uploading its best-quality bytes right away.
-    private func startNextcloudPhotoUpload(for image: UIImage) {
-        guard let upload = nextcloudPhotoUpload(for: image) else {
-            nextcloudStaged = NextcloudStagedMedia(kind: .image, phase: .failed)
-            nextcloudPhotoRequested = false
-            schedulePhotoFeeEstimate()
-            showToast("Nextcloud upload failed. Send puts the photo on chain instead.", style: .error)
-            return
-        }
-        startNextcloudUpload(kind: .image, data: upload.data, filename: upload.filename, contentType: upload.contentType)
-    }
-
-    /// Uploads the staged media while it sits in the composer; the send button spins until the
-    /// share link is back, and a tap then sends it (`sendPendingPhotoAsync`). A photo that fails
-    /// to upload goes on chain when sent; a video that fails is dropped, as nothing else carries
-    /// one. Removing the pending media cancels the upload.
-    private func startNextcloudUpload(kind: NextcloudStagedMedia.Kind, data: Data, filename: String, contentType: String) {
-        nextcloudUploadTask?.cancel()
-        let staged = NextcloudStagedMedia(kind: kind)
-        nextcloudStaged = staged
-        nextcloudUploadTask = Task {
-            // a GIF whose location couldn't be removed: not uploaded, and said so (audit 2026-12-10-5 L1)
-            var gifNotCleaned = false
-            do {
-                // a photo's GPS out before it goes to a public link (M5); a video was cleaned when staged
-                var data = data, filename = filename, contentType = contentType
-                if kind == .image {
-                    let (raw, name, type) = (data, filename, contentType)
-                    guard let clean = await Task.detached(priority: .userInitiated, operation: {
-                        MediaLocationStrip.shareablePhoto(raw, filename: name, contentType: type)
-                    }).value else {
-                        gifNotCleaned = MediaLocationStrip.isGIF(raw)
-                        throw CocoaError(.fileReadCorruptFile)
-                    }
-                    try Task.checkCancellation()
-                    (data, filename, contentType) = (clean.data, clean.filename, clean.contentType)
-                }
-                let shareURL = try await NextcloudService.shared.uploadMediaAndShare(
-                    data: data,
-                    filename: filename,
-                    contentType: contentType
-                )
-                await seedNextcloudPreview(for: shareURL, kind: kind == .video ? .video : .image, title: filename, byteSize: data.count)
-                await MainActor.run {
-                    guard nextcloudStaged?.id == staged.id else { return }
-                    nextcloudStaged?.phase = .ready(shareURL)
-                }
-            } catch {
-                guard !Task.isCancelled else { return }
-                AppLog.log("[ChatDetailView] Nextcloud %@ upload failed: %@",
-                           kind == .video ? "video" : "photo", error.localizedDescription)
-                await MainActor.run {
-                    guard nextcloudStaged?.id == staged.id else { return }
-                    if kind == .video {
-                        cancelPendingPhoto()
-                        self.error = displayErrorMessage(error)
-                    } else {
-                        nextcloudStaged?.phase = .failed
-                        nextcloudPhotoRequested = false
-                        schedulePhotoFeeEstimate()
-                        showToast(gifNotCleaned
-                                  ? AppLocalization.string("This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead.")
-                                  : AppLocalization.string("Nextcloud upload failed. Send puts the photo on chain instead."),
-                                  style: .error)
-                    }
-                }
-            }
-        }
-    }
-
-    private func takePhoto(viaNextcloud: Bool = false) {
+    private func takePhoto() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
             self.error = "Camera not available on this device."
             return
@@ -2612,7 +2433,6 @@ struct ChatDetailView: View {
         Task { @MainActor in
             // A fresh Don't Allow just closes: they've only now said no.
             guard await MediaAccess.camera.request() else { return }
-            nextcloudPhotoRequested = viaNextcloud
             showCamera = true
         }
     }
@@ -2765,16 +2585,11 @@ struct ChatDetailView: View {
         .photosPicker(
             isPresented: $showPhotoPickerFromMenu,
             selection: $photoPickerItem,
-            // Videos only go via Nextcloud - there is no on-chain path that fits one. GIF shows
-            // only animated images, handed over as they are.
+            // Images only: there is no on-chain path that fits a video. GIF shows only animated
+            // images, handed over as they are.
             matching: photoPickerFilter,
             preferredItemEncoding: gifPickerRequested ? .current : .automatic
         )
-        .sheet(isPresented: $showNextcloudPicker) {
-            NextcloudPickerView { url, file in
-                stageNextcloudLink(url, file: file)
-            }
-        }
         .sheet(isPresented: $showGiftSheet) {
             if let wallet = walletManager.currentWallet {
                 WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
@@ -2785,23 +2600,6 @@ struct ChatDetailView: View {
             let picked = contact.address
             Task {
                 defer { photoPickerItem = nil }
-                if newItem.isMovie {
-                    guard let movie = try? await newItem.loadTransferable(type: PickedMovieFile.self) else {
-                        await MainActor.run {
-                            nextcloudPhotoRequested = false
-                            self.error = "Couldn't load that video. Please try another."
-                        }
-                        return
-                    }
-                    await MainActor.run {
-                        guard contact.address == picked else {
-                            try? FileManager.default.removeItem(at: movie.url)
-                            return
-                        }
-                        stageNextcloudVideo(movie.url)
-                    }
-                    return
-                }
                 guard let data = try? await newItem.loadTransferable(type: Data.self) else {
                     await MainActor.run {
                         gifPickerRequested = false
@@ -2816,41 +2614,9 @@ struct ChatDetailView: View {
                         self.error = "That isn't an animated GIF. Please pick another."
                         return
                     }
-                    // The route was chosen in the "+" panel before the picker opened.
-                    if !attachImageData(data) { nextcloudPhotoRequested = false }
+                    _ = attachImageData(data)
                 }
             }
-        }
-    }
-
-    /// Camera, Photo or Voice Message in the + panel: with Nextcloud connected, on chain or via
-    /// Nextcloud is asked next in the same panel (owner, 2026-12-05; a half sheet before); without
-    /// one, it goes straight on chain.
-    private func mediaItem(_ kind: ComposerMediaKind, title: String, hint: String, icon: String) -> FloatingActionMenu.Item {
-        guard nextcloudService.isConnected else {
-            return .init(title: title, hint: hint, icon: icon) { startMedia(kind, viaNextcloud: false) }
-        }
-        return .init(title: title, hint: hint, icon: icon,
-                     next: ComposerMediaRouteStep.choices(kind: kind, onChainVoiceSeconds: Int(maxRecordingDuration)) { viaNextcloud in
-                         startMedia(kind, viaNextcloud: viaNextcloud)
-                     })
-    }
-
-    private func startMedia(_ kind: ComposerMediaKind, viaNextcloud: Bool) {
-        switch kind {
-        case .camera:
-            takePhoto(viaNextcloud: viaNextcloud)
-        case .photo:
-            nextcloudPhotoRequested = viaNextcloud
-            gifPickerRequested = false
-            showPhotoPickerFromMenu = true
-        case .voice:
-            if MediaAccess.microphone.isDenied {
-                deniedMediaAccess = .microphone
-                return
-            }
-            switchMode(.audio)
-            startRecording(viaNextcloud: viaNextcloud)
         }
     }
 
@@ -2963,23 +2729,25 @@ struct ChatDetailView: View {
         var items: [FloatingActionMenu.Item] = [
             .init(title: "Send", hint: "Send Kaspa, kUSDT or a Kaspa Gift.", icon: "k.circle", showsAssetLogos: true, next: sendChoices),
         ]
-        // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
-        // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
-        // straight on chain when none is.
-        items.append(mediaItem(.camera, title: "Camera", hint: "Take a photo and send it.", icon: "camera"))
-        items.append(mediaItem(.photo, title: "Photo", hint: "Pick an image from your library and send it.", icon: "photo"))
+        // Camera, Photo and Voice Message go on chain.
+        items.append(.init(title: "Camera", hint: "Take a photo and send it.", icon: "camera") { takePhoto() })
+        items.append(.init(title: "Photo", hint: "Pick an image from your library and send it.", icon: "photo") {
+            gifPickerRequested = false
+            showPhotoPickerFromMenu = true
+        })
         // Always on chain: a GIF from your library, made to fit the quality you pick.
         items.append(.init(title: "GIF", hint: "Send an animated GIF from your library.", icon: "play.rectangle.on.rectangle") {
-            nextcloudPhotoRequested = false
             gifPickerRequested = true
             showPhotoPickerFromMenu = true
         })
-        items.append(mediaItem(.voice, title: "Voice Message", hint: "Record a voice message and send it.", icon: "mic"))
-        if nextcloudService.isConnected {
-            items.append(.init(title: "File", hint: "Send any file from your Nextcloud. It shows as a preview.", icon: "doc") {
-                showNextcloudPicker = true
-            })
-        }
+        items.append(.init(title: "Voice Message", hint: "Record a voice message and send it.", icon: "mic") {
+            if MediaAccess.microphone.isDenied {
+                deniedMediaAccess = .microphone
+                return
+            }
+            switchMode(.audio)
+            startRecording()
+        })
         items.append(.init(title: "Play Chess", hint: "Invite this contact to a game on chain.", icon: "", isChess: true,
                            next: chessItems, nextNote: "Timed games count down only while the board is open on your turn."))
         // Only where first contact still needs one: an indexer without inbox lookups.
@@ -3115,9 +2883,8 @@ struct ChatDetailView: View {
         if isSending && inputMode != .message {
             return true
         }
-        // A pending photo or video: spinning while its Nextcloud upload runs and while it sends.
-        if inputMode == .message && pendingPhotoImage != nil
-            && (isCompressingPhoto || nextcloudStaged?.isUploading == true) {
+        // A pending photo: spinning while it sends.
+        if inputMode == .message && pendingPhotoImage != nil && isCompressingPhoto {
             return true
         }
         return false
@@ -3128,10 +2895,10 @@ struct ChatDetailView: View {
         case .message:
             // A pending photo isn't cleared from state until its send actually finishes (unlike
             // text, which clears `messageText` immediately), so without this the button stays
-            // tappable for the whole compress+upload window and a second tap starts a fully
+            // tappable for the whole compress+send window and a second tap starts a fully
             // concurrent duplicate send of the same photo.
             if pendingPhotoImage != nil {
-                return !isSending && !isCompressingPhoto && nextcloudStaged?.isUploading != true
+                return !isSending && !isCompressingPhoto
             }
             return true
         case .audio:
@@ -3253,34 +3020,6 @@ struct ChatDetailView: View {
         }
     }
 
-    /// Sends a just-created Nextcloud share link as a normal text message — the recipient's
-    /// link-preview feature renders it as tappable media. Same send path and error handling as
-    /// a typed message; the link is tiny, so no fee override machinery is needed.
-    /// Stages a picked file's share link in the composer instead of auto-sending — the user
-    /// reviews it in the input bubble and taps send themselves. The link-preview cache is
-    /// seeded from the picker's own metadata so the bubble renders its media card instantly
-    /// once sent.
-    private func stageNextcloudLink(_ url: URL, file: NextcloudFile) {
-        let kind: NextcloudMediaKind
-        if file.isImage {
-            kind = .image
-        } else if file.isVideo {
-            kind = .video
-        } else {
-            switch (file.name as NSString).pathExtension.lowercased() {
-            case "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus": kind = .audio
-            case "pdf": kind = .pdf
-            default: kind = .file
-            }
-        }
-        if let size = file.size {
-            Task { await seedNextcloudPreview(for: url, kind: kind, title: file.name, byteSize: Int(size)) }
-        }
-        switchMode(.message)
-        messageText = messageText.isEmpty ? url.absoluteString : messageText + " " + url.absoluteString
-        isMessageFocused = true
-    }
-
     private var inputField: some View {
         Group {
             switch inputMode {
@@ -3343,24 +3082,20 @@ struct ChatDetailView: View {
                 }
             case .audio:
                 VStack(spacing: 8) {
-                if let failure = nextcloudVoiceFailure, !isSending, !isRecording, !isEncodingAudio,
-                   recordedAudioURL != nil {
-                    nextcloudVoiceFailureNote(failure)
-                }
                 HStack {
                     if isRecording {
-                        // A ring that fills toward the limit (2:50 on chain, 5:00 via Nextcloud).
+                        // A ring that fills toward the limit (2:50 on chain).
                         ZStack {
                             Circle()
                                 .stroke(Color.secondary.opacity(0.25), lineWidth: 3)
                             Circle()
-                                .trim(from: 0, to: min(1, recordingDuration / max(1, effectiveMaxRecordingDuration)))
+                                .trim(from: 0, to: min(1, recordingDuration / max(1, maxRecordingDuration)))
                                 .stroke(Color.red, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                                 .rotationEffect(.degrees(-90))
                                 .animation(.linear(duration: 1), value: recordingDuration)
                         }
                         .frame(width: 20, height: 20)
-                        Text(verbatim: "\(AppLocalization.string("Recording...")) \(formatDuration(recordingDuration)) / \(formatDuration(effectiveMaxRecordingDuration))")
+                        Text(verbatim: "\(AppLocalization.string("Recording...")) \(formatDuration(recordingDuration)) / \(formatDuration(maxRecordingDuration))")
                             .monospacedDigit()
                         Spacer()
                         Button {
@@ -3422,48 +3157,6 @@ struct ChatDetailView: View {
         }
     }
 
-    /// How much of the note "Send the first … on chain" sends: the one part encoded for it.
-    private var voiceOnChainFallbackLength: String {
-        formatDuration(min(recordingDuration, voicePolicy.partSeconds))
-    }
-
-    /// A failed Nextcloud upload of a voice note: what went wrong, Retry Upload, and the on-chain
-    /// choice with how much of the note it keeps (audit 2026-12-10-5 M10).
-    private func nextcloudVoiceFailureNote(_ failure: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Nextcloud upload failed.")
-                .font(.subheadline.weight(.semibold))
-            Text(failure)
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Button {
-                    Task { await sendAudioAsync() }
-                } label: {
-                    Text("Retry Upload")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-                Button {
-                    voiceOnChainChosen = true
-                    Task { await sendAudioAsync() }
-                } label: {
-                    Text(String(format: AppLocalization.string("Send the first %@ on chain"), voiceOnChainFallbackLength))
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(glassBackground(cornerRadius: 16))
-    }
-
     private func pendingPhotoRow(_ image: UIImage) -> some View {
         HStack(spacing: 10) {
             Image(uiImage: image)
@@ -3472,12 +3165,7 @@ struct ChatDetailView: View {
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay {
-                    if nextcloudStaged?.kind == .video {
-                        Image(systemName: "play.fill")
-                            .font(.caption)
-                            .foregroundColor(.white)
-                            .shadow(radius: 2)
-                    } else if pendingPhotoIsGIF {
+                    if pendingPhotoIsGIF {
                         GIFBadge()
                     }
                 }
@@ -3487,23 +3175,6 @@ struct ChatDetailView: View {
                 ProgressView()
                 Text("Sending…")
                     .foregroundColor(.secondary)
-            } else if let staged = nextcloudStaged {
-                switch staged.phase {
-                case .uploading:
-                    ProgressView()
-                    Text("Uploading to Nextcloud…")
-                        .foregroundColor(.secondary)
-                case .ready:
-                    Image(systemName: "checkmark.icloud")
-                        .foregroundColor(.accentColor)
-                    Text(staged.kind == .video ? "Video" : "Photo")
-                        .foregroundColor(.primary)
-                case .failed:
-                    Image(systemName: "exclamationmark.icloud")
-                        .foregroundColor(.orange)
-                    Text("Upload failed. Sends on chain.")
-                        .foregroundColor(.secondary)
-                }
             } else {
                 Text("Photo")
                     .foregroundColor(.primary)
@@ -3584,11 +3255,6 @@ struct ChatDetailView: View {
     /// A voice note recorded and ready (not being recorded or encoded), with its fee known.
     private var voiceFeeIsAdjustable: Bool {
         inputMode == .audio && !isRecording && !isEncodingAudio && recordingFeeSompi != nil
-    }
-
-    /// A one-transaction voice note's (or its Nextcloud link's) own fee at a faster speed; nil at Normal.
-    private var voiceFeeOverride: UInt64? {
-        voiceFeeScale > 1.0001 ? scaledVoiceFeeSompi : nil
     }
 
     /// The whole voice note's fee at its speed.
@@ -5112,18 +4778,14 @@ struct ChatDetailView: View {
         switch inputMode {
         case .message:
             if pendingPhotoImage != nil {
-                if pendingPhotoGoesOnChain {
-                    // On chain: at the quality and speed its pills show; none yet (a Nextcloud upload that failed), asked now
-                    guard !isSending, !isCompressingPhoto else { return }
-                    if let tier = pendingPhotoTier {
-                        sendPendingPhoto(tier: tier, feeScale: photoFeeScale)
-                    } else {
-                        preparePhotoTiers()
-                        sendAfterQuality = true
-                        showPhotoQualitySheet = true
-                    }
+                // On chain: at the quality and speed its pills show; none yet, asked now
+                guard !isSending, !isCompressingPhoto else { return }
+                if let tier = pendingPhotoTier {
+                    sendPendingPhoto(tier: tier, feeScale: photoFeeScale)
                 } else {
-                    sendPendingPhoto()
+                    preparePhotoTiers()
+                    sendAfterQuality = true
+                    showPhotoQualitySheet = true
                 }
             } else {
                 sendMessage()
@@ -5140,8 +4802,7 @@ struct ChatDetailView: View {
                 }
                 sendAudio()
             } else {
-                // Recording again after discarding one keeps the route chosen in the "+" panel.
-                startRecording(viaNextcloud: nextcloudVoiceRequested)
+                startRecording()
             }
         }
     }
@@ -6001,35 +5662,12 @@ struct ChatDetailView: View {
         }
     }
 
-    /// Rough live estimate for a picked-but-not-yet-compressed photo, matching Android's
-    /// formula - the real send always measures the actual compressed bytes.
+    /// A picked photo has no fee to show yet: the quality sheet shows each tier's fee at Send.
     private func schedulePhotoFeeEstimate() {
         feeEstimateTask?.cancel()
-        guard let wallet = walletManager.currentWallet,
-              let senderScriptPubKey = KaspaAddress.scriptPublicKey(from: wallet.publicAddress) else {
-            feeEstimateSompi = nil
-            isEstimatingFee = false
-            return
-        }
-        // Via Nextcloud, the chain only carries the ~80-byte share link — the photo bytes live
-        // on the server — so the fee shown is the link-message fee, not the envelope fee.
-        // On chain, the quality sheet shows each tier's fee at Send; there is none to show yet.
-        guard photoViaNextcloud else {
-            feeEstimateSompi = nil
-            isEstimatingFee = false
-            return
-        }
-        let payloadSize = Self.nextcloudLinkPayloadSize
-        feeEstimateSompi = KasiaTransactionBuilder.estimateContextualMessageFee(
-            payload: Data(count: payloadSize),
-            inputCount: 1,
-            senderScriptPubKey: senderScriptPubKey
-        )
+        feeEstimateSompi = nil
         isEstimatingFee = false
     }
-
-    /// Representative encrypted-payload size of a Nextcloud `/s/TOKEN` share-link message.
-    private static let nextcloudLinkPayloadSize = 96
 
     private func schedulePaymentFee(for text: String) {
         paymentFeeTask?.cancel()
@@ -6095,8 +5733,7 @@ struct ChatDetailView: View {
         }
     }
 
-    private func startRecording(viaNextcloud: Bool = false) {
-        nextcloudVoiceRequested = viaNextcloud
+    private func startRecording() {
         if MediaAccess.microphone.isDenied {
             deniedMediaAccess = .microphone
             return
@@ -6182,14 +5819,8 @@ struct ChatDetailView: View {
                     self.isRecording = true
                     self.recordedAudioURL = nil
                     self.recordedAudioPreviewURL = nil
-                    if let stale = self.nextcloudOriginalRecordingURL {
-                        self.secureDeleteTempFile(stale)
-                        self.nextcloudOriginalRecordingURL = nil
-                    }
                     self.isEncodingAudio = false
                     self.recordingDuration = 0
-                    self.nextcloudVoiceFailure = nil
-                    self.voiceOnChainChosen = false
                     self.feeEstimateSompi = nil
                     self.recordingFeeSompi = nil
                     self.isEstimatingFee = true
@@ -6214,7 +5845,7 @@ struct ChatDetailView: View {
         recordingTimer?.invalidate()
         recordingTimer = nil
         if let captured, captured > 0 {
-            recordingDuration = min(captured, effectiveMaxRecordingDuration)
+            recordingDuration = min(captured, maxRecordingDuration)
         }
         isRecording = false
     }
@@ -6236,10 +5867,6 @@ struct ChatDetailView: View {
             secureDeleteTempFile(url)
         }
         discardEncodedAudio()
-        if let originalURL = nextcloudOriginalRecordingURL {
-            secureDeleteTempFile(originalURL)
-            nextcloudOriginalRecordingURL = nil
-        }
         recorder = nil
         recordedAudioURL = nil
         recordedAudioPreviewURL = nil
@@ -6247,8 +5874,6 @@ struct ChatDetailView: View {
         isEncodingAudio = false
         recorderDelegate.onFinish = nil
         recordingDuration = 0
-        nextcloudVoiceFailure = nil
-        voiceOnChainChosen = false
         recordingFeeTask?.cancel()
         recordingFeeSompi = nil
         isEstimatingFee = false
@@ -6263,9 +5888,6 @@ struct ChatDetailView: View {
         photoTierData = [:]
         photoTierImageID = nil
         photoTierFailed = false
-        nextcloudUploadTask?.cancel()
-        nextcloudUploadTask = nil
-        nextcloudStaged = nil
         pendingPhotoImage = nil
         pendingPhotoOriginalData = nil
         pendingPhotoIsGIF = false
@@ -6275,7 +5897,6 @@ struct ChatDetailView: View {
         messageFeeTier = .normal
         gifPickerRequested = false
         photoPickerItem = nil
-        nextcloudPhotoRequested = false
         feeEstimateSompi = nil
         isEstimatingFee = false
     }
@@ -6301,16 +5922,12 @@ struct ChatDetailView: View {
 
         pendingPhotoImage = image
         pendingPhotoOriginalData = data
-        // A GIF (picked, pasted or dropped) goes on chain as a GIF; via Nextcloud it uploads as is.
-        pendingPhotoIsGIF = !photoViaNextcloud && GIFPrep.isAnimated(data)
+        // A GIF (picked, pasted or dropped) goes on chain as a GIF.
+        pendingPhotoIsGIF = GIFPrep.isAnimated(data)
         isMessageFocused = false
         schedulePhotoFeeEstimate()
-        if photoViaNextcloud {
-            startNextcloudPhotoUpload(for: image)
-        } else {
-            // on chain: its quality now, then it waits in the bubble (owner, 2026-12-08)
-            askPhotoQuality()
-        }
+        // on chain: its quality now, then it waits in the bubble (owner, 2026-12-08)
+        askPhotoQuality()
         return true
     }
 
@@ -6359,7 +5976,7 @@ struct ChatDetailView: View {
         // once the photo picker has gone
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
             // never over a send already going (audit 2026-12-08 L6)
-            if pendingPhotoImage != nil, pendingPhotoGoesOnChain, !isSending, !isCompressingPhoto { showPhotoQualitySheet = true }
+            if pendingPhotoImage != nil, !isSending, !isCompressingPhoto { showPhotoQualitySheet = true }
         }
     }
 
@@ -6389,7 +6006,7 @@ struct ChatDetailView: View {
 
     /// The photo in the bubble goes on chain: its quality and fee pills show, and the fee panel is its.
     private var photoFeeIsAdjustable: Bool {
-        inputMode == .message && pendingPhotoImage != nil && pendingPhotoGoesOnChain
+        inputMode == .message && pendingPhotoImage != nil
     }
 
     /// The quality pill: tap to pick again.
@@ -6494,7 +6111,7 @@ struct ChatDetailView: View {
     private func sendPendingPhotoAsync(tier: PhotoTier = .low, feeScale: Double = 1) async {
         // the person on screen now: the chat can be swapped for another while this runs
         let contact = contact
-        // Guards against double-send: the button stays tappable during the compress+upload
+        // Guards against double-send: the button stays tappable during the compress+send
         // window (see `canSend`), and `pendingPhotoImage` itself isn't cleared until the send
         // actually finishes, so without this a second tap mid-send would start a second,
         // fully concurrent send of the same photo.
@@ -6519,30 +6136,6 @@ struct ChatDetailView: View {
             if !isShown {
                 isCompressingPhoto = false
                 isSending = false
-            }
-        }
-
-        // "Via Nextcloud": the upload ran while the photo or video waited in the composer
-        // (`startNextcloudUpload`), and send stays disabled until it finishes. The share link goes
-        // out as a normal text message (the recipient's link preview renders it as media). A photo
-        // whose upload failed falls through to the on-chain envelope below.
-        if let staged = nextcloudStaged {
-            switch staged.phase {
-            case .uploading:
-                return
-            case .ready(let shareURL):
-                do {
-                    try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil, replyTo: reply, owner: owner, onShown: shown)
-                } catch {
-                    // The chain send itself failed; an on-chain image envelope would fail the
-                    // same way, so surface the error instead of falling back.
-                    await MainActor.run {
-                        self.error = displayErrorMessage(error)
-                    }
-                }
-                return
-            case .failed:
-                break
             }
         }
 
@@ -6602,26 +6195,6 @@ struct ChatDetailView: View {
         guard let audioURL = recordedAudioURL else { return }
         stopPreview()
 
-        // Nextcloud mode: preview the full-length original — that's what actually uploads.
-        // The WebM decode below reflects only the payload-capped on-chain encode (~9s), which
-        // would make a long recording sound truncated in preview while sending fine.
-        if voiceViaNextcloud,
-           let originalURL = nextcloudOriginalRecordingURL,
-           FileManager.default.fileExists(atPath: originalURL.path) {
-            do {
-                if let oldPreview = recordedAudioPreviewURL, oldPreview != originalURL {
-                    secureDeleteTempFile(oldPreview)
-                }
-                recordedAudioPreviewURL = originalURL
-                let player = try AVAudioPlayer(contentsOf: originalURL, fileTypeHint: AVFileType.caf.rawValue)
-                previewPlayer = player
-                previewLabel = formatDuration(player.duration)
-                return
-            } catch {
-                // Original unreadable for some reason — fall through to the WebM-decode preview.
-            }
-        }
-
         do {
             // Decode WebM/Opus to CAF for preview playback (same quality as recipient will hear)
             let decoded: (url: URL, duration: TimeInterval)
@@ -6637,9 +6210,8 @@ struct ChatDetailView: View {
                 VoiceNoteInfoCache.prime([audioData], preview: decoded.url, duration: decoded.duration)
             }
 
-            // Clean up old preview file (never the stashed Nextcloud original — the upload
-            // path still needs it).
-            if let oldPreview = recordedAudioPreviewURL, oldPreview != nextcloudOriginalRecordingURL {
+            // Clean up old preview file
+            if let oldPreview = recordedAudioPreviewURL {
                 secureDeleteTempFile(oldPreview)
             }
             recordedAudioPreviewURL = decoded.url
@@ -6689,96 +6261,6 @@ struct ChatDetailView: View {
         return (decoded.url, decoded.duration)
     }
 
-    // MARK: - Nextcloud media send helpers ("via Nextcloud" in the "+" panel)
-
-    /// Human-sortable timestamp for uploaded media filenames (photo_20260811-101502.jpg).
-    private static let mediaTimestampFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        return formatter
-    }()
-
-    /// The best-quality photo bytes available for a Nextcloud upload: the exact original data
-    /// the photo was attached from (untouched HEIC/PNG/JPEG at full resolution) when the
-    /// composer still holds it, else a high-quality JPEG re-encode of the decoded image.
-    /// Nil only if even the JPEG re-encode fails (caller treats that as an upload failure).
-    private func nextcloudPhotoUpload(for image: UIImage) -> (data: Data, filename: String, contentType: String)? {
-        let stamp = Self.mediaTimestampFormatter.string(from: Date())
-        if let original = pendingPhotoOriginalData {
-            let format = Self.sniffImageFormat(original)
-            return (original, "photo_\(stamp).\(format.ext)", format.contentType)
-        }
-        guard let jpeg = image.jpegData(compressionQuality: 0.9) else { return nil }
-        return (jpeg, "photo_\(stamp).jpg", "image/jpeg")
-    }
-
-    /// Magic-byte sniff so the uploaded file keeps an extension matching its actual container —
-    /// Nextcloud derives the served Content-Type from the extension, and the recipient's media
-    /// card branches on that Content-Type. Unknown formats default to .jpg: any image/* type
-    /// still renders as an image card, and UIImage decodes from the real bytes regardless.
-    private static func sniffImageFormat(_ data: Data) -> (ext: String, contentType: String) {
-        if data.starts(with: [0xFF, 0xD8, 0xFF]) { return ("jpg", "image/jpeg") }
-        if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return ("png", "image/png") }
-        if data.starts(with: [0x47, 0x49, 0x46, 0x38]) { return ("gif", "image/gif") }
-        if data.count >= 12,
-           data.prefix(4) == Data("RIFF".utf8),
-           data[data.startIndex + 8 ..< data.startIndex + 12] == Data("WEBP".utf8) {
-            return ("webp", "image/webp")
-        }
-        if data.count >= 12, data[data.startIndex + 4 ..< data.startIndex + 8] == Data("ftyp".utf8) {
-            return ("heic", "image/heic")
-        }
-        return ("jpg", "image/jpeg")
-    }
-
-    /// Builds an AAC .m4a of the current recording for the Nextcloud upload. PCM source: the
-    /// already-decoded preview CAF when it exists (decoded from the same Opus bytes the
-    /// recipient would have heard), else the WebM payload is decoded again on the spot.
-    private func exportRecordingAsM4A(webmData: Data) async throws -> URL {
-        let pcmURL: URL
-        let deletePCMAfter: Bool
-        if let originalURL = nextcloudOriginalRecordingURL,
-           FileManager.default.fileExists(atPath: originalURL.path) {
-            // The pre-encode original: full length, never truncated by the payload cap.
-            pcmURL = originalURL
-            deletePCMAfter = false // cleaned up by the send/cancel paths, not here
-        } else if let previewURL = recordedAudioPreviewURL, FileManager.default.fileExists(atPath: previewURL.path) {
-            pcmURL = previewURL
-            deletePCMAfter = false
-        } else {
-            pcmURL = try decodeWebMForPreview(data: webmData).url
-            deletePCMAfter = true
-        }
-        defer {
-            if deletePCMAfter { secureDeleteTempFile(pcmURL) }
-        }
-
-        guard let export = AVAssetExportSession(asset: AVURLAsset(url: pcmURL),
-                                                presetName: AVAssetExportPresetAppleM4A) else {
-            throw KasiaError.networkError("Audio export is unavailable on this device.")
-        }
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("kachat-voice-\(UUID().uuidString).m4a")
-        export.outputURL = outputURL
-        export.outputFileType = .m4a
-        // AVAssetExportSession isn't Sendable, but this is safe: after exportAsynchronously
-        // starts, the session is only touched from its own one-shot completion callback —
-        // `nonisolated(unsafe)` records that reasoning for the strict-concurrency checker.
-        nonisolated(unsafe) let session = export
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            session.exportAsynchronously {
-                if session.status == .completed {
-                    continuation.resume()
-                } else {
-                    continuation.resume(throwing: session.error
-                        ?? KasiaError.networkError("Audio export failed."))
-                }
-            }
-        }
-        return outputURL
-    }
-
     private func stopPreview() {
         // The finish callback captures this view, whose state holds `composerAudio`: dropped
         // here so the two don't keep each other alive after the chat closes (audit 2026-11-25 M4).
@@ -6812,8 +6294,8 @@ struct ChatDetailView: View {
             // paused by a call or Siri: currentTime reads 0 then, so keep what's shown
             if let recorder, !recorder.isRecording { return }
             let current = recorder?.currentTime ?? Date().timeIntervalSince(fallbackStart)
-            if current >= effectiveMaxRecordingDuration {
-                recordingDuration = effectiveMaxRecordingDuration
+            if current >= maxRecordingDuration {
+                recordingDuration = maxRecordingDuration
                 stopRecording()
                 updateRecordingFee()
                 return
@@ -6835,7 +6317,7 @@ struct ChatDetailView: View {
         VoiceNoteLayout.partSizes(
             duration: min(duration, maxRecordingDuration),
             partSeconds: voicePolicy.partSeconds,
-            maxParts: voiceViaNextcloud ? 1 : VoicePartTag.maxParts,
+            maxParts: VoicePartTag.maxParts,
             bitrate: opusBitrate,
             frameMs: opusFrameMs,
             maxBytes: maxAudioBytes,
@@ -6845,21 +6327,6 @@ struct ChatDetailView: View {
 
     private func updateRecordingFee() {
         recordingFeeTask?.cancel()
-
-        // Via Nextcloud, the recording uploads to the server and the chain only carries the
-        // share link — the fee is the link-message fee regardless of recording length.
-        if voiceViaNextcloud {
-            if let wallet = walletManager.currentWallet,
-               let senderScriptPubKey = KaspaAddress.scriptPublicKey(from: wallet.publicAddress) {
-                recordingFeeSompi = KasiaTransactionBuilder.estimateContextualMessageFee(
-                    payload: Data(count: Self.nextcloudLinkPayloadSize),
-                    inputCount: 1,
-                    senderScriptPubKey: senderScriptPubKey
-                )
-            }
-            isEstimatingFee = false
-            return
-        }
 
         // During recording, estimate from the duration; after encoding, from the real parts.
         // A long note is the sum over its parts (no reply envelope on them); full parts are
@@ -6942,26 +6409,8 @@ struct ChatDetailView: View {
         }
         await waitForRecordingFile(url)
         guard await isCurrent() else { return }
-        // Nextcloud mode: stash the full-length original BEFORE the payload-capped encode —
-        // the M4A upload exports from this copy so long recordings survive intact.
-        if voiceViaNextcloud {
-            let keepURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("kachat-voice-original-\(UUID().uuidString).caf")
-            if (try? FileManager.default.copyItem(at: url, to: keepURL)) != nil {
-                await MainActor.run {
-                    guard self.recordingEncodeToken == token else {
-                        secureDeleteTempFile(keepURL)
-                        return
-                    }
-                    if let stale = nextcloudOriginalRecordingURL { secureDeleteTempFile(stale) }
-                    nextcloudOriginalRecordingURL = keepURL
-                }
-            }
-        }
-        // On chain: parts of at most 14.5 s, up to 12 (a note that short is one file, sent
-        // as before). Via Nextcloud only the fallback is encoded - one part, as before - since
-        // the upload is made from the full-length original.
-        let maxParts = voiceViaNextcloud ? 1 : VoicePartTag.maxParts
+        // Parts of at most 14.5 s, up to 12 (a note that short is one file, sent as before).
+        let maxParts = VoicePartTag.maxParts
         func encodeParts() async throws -> [URL] {
             try await WebMOpusEncoder.encodeParts(
                 pcmURL: url,
@@ -7081,13 +6530,6 @@ struct ChatDetailView: View {
             // another chat's own recording stays
             guard self.contact.address == contact.address else { return }
             if let previewURL = recordedAudioPreviewURL { secureDeleteTempFile(previewURL) }
-            // a note sent on chain after its upload failed still holds its full-length original (M10)
-            if let originalURL = nextcloudOriginalRecordingURL {
-                secureDeleteTempFile(originalURL)
-                nextcloudOriginalRecordingURL = nil
-            }
-            nextcloudVoiceFailure = nil
-            voiceOnChainChosen = false
             discardEncodedAudio()
             recordedAudioURL = nil
             recordedAudioPreviewURL = nil
@@ -7106,76 +6548,13 @@ struct ChatDetailView: View {
         do {
             let payloadData = try Data(contentsOf: url)
             let mime = mimeType(for: url)
-
-            // "Record via Nextcloud" (chosen in the "+" panel): upload an AAC .m4a of
-            // the recording and send the public share link instead of the on-chain WebM/Opus
-            // envelope. The .m4a re-export matters: the recipient's link-preview audio card
-            // streams through AVPlayer, which cannot decode WebM/Opus, so uploading the
-            // envelope bytes verbatim would produce an unplayable card. A failed upload keeps
-            // the note in the composer with Retry Upload and "Send the first 0:14 on chain"
-            // (audit 2026-12-10-5 M10: it went on chain cut short, without asking). An on-chain
-            // voice note skips all of this.
-            if voiceViaNextcloud, !voiceOnChainChosen {
-                recordingFeeTask?.cancel()
-                isSending = true
-                nextcloudVoiceFailure = nil
-                var shareURL: URL?
-                do {
-                    let m4aURL = try await exportRecordingAsM4A(webmData: payloadData)
-                    let m4aData = try Data(contentsOf: m4aURL)
-                    secureDeleteTempFile(m4aURL)
-                    let stamp = Self.mediaTimestampFormatter.string(from: Date())
-                    let voiceFilename = "voice_\(stamp).m4a"
-                    shareURL = try await NextcloudService.shared.uploadMediaAndShare(
-                        data: m4aData,
-                        filename: voiceFilename,
-                        contentType: "audio/mp4"
-                    )
-                    // the full-length original goes only once uploaded: Retry Upload needs it (M10)
-                    if let originalURL = nextcloudOriginalRecordingURL {
-                        secureDeleteTempFile(originalURL)
-                        nextcloudOriginalRecordingURL = nil
-                    }
-                    if let shareURL {
-                        await seedNextcloudPreview(for: shareURL, kind: .audio, title: voiceFilename, byteSize: m4aData.count)
-                    }
-                } catch {
-                    AppLog.log("[ChatDetailView] Nextcloud audio upload failed: %@", error.localizedDescription)
-                    isSending = false
-                    // still this chat's note: kept, with the choices (M10)
-                    if self.contact.address == contact.address, recordedAudioURL != nil {
-                        nextcloudVoiceFailure = UserFacingError.message(for: error)
-                    }
-                    return
-                }
-                if let shareURL {
-                    let reply = chatService.takeReply(in: contact.address)
-                    do {
-                        try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: voiceFeeOverride,
-                                                          replyTo: reply, owner: owner)
-                        clearSentRecording()
-                    } catch {
-                        // The chain send itself failed — an on-chain audio envelope would fail
-                        // the same way, so surface the error instead of falling back.
-                        self.error = displayErrorMessage(error)
-                    }
-                    isSending = false
-                    return
-                }
-                isSending = false
-                return
-            }
-            // taken only now that the note goes on chain: a failed upload left it in place (M10)
             let reply = chatService.takeReply(in: contact.address)
 
             // A long note goes as its parts (MESSAGING.md, "Long voice notes (multi-part)"); one
             // of one part's length or less is a single ordinary message.
             let partDatas = try readEncodedParts()
-            // the speed picked in the fee panel, taken now (the composer clears as it shows); a note going on chain
-            // because its Nextcloud upload failed goes at Normal: its speed was checked against the link's fee (audit
-            // 2026-12-08-2 L1)
-            let feeScale = voiceViaNextcloud ? 1 : voiceFeeScale
-            nextcloudVoiceFailure = nil
+            // the speed picked in the fee panel, taken now (the composer clears as it shows)
+            let feeScale = voiceFeeScale
             recordingFeeTask?.cancel()
             isSending = true
             // out of the composer as soon as it's in the chat, as a photo

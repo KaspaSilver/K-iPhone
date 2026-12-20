@@ -283,13 +283,6 @@
 "Network fee" = "رسوم الشبكة";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "استيراد من Nextcloud";
-"Export to Nextcloud" = "تصدير إلى Nextcloud";
-"Saved to %@ in Nextcloud." = "تم الحفظ في %@ على Nextcloud.";
-"Export to Nextcloud failed: %@" = "فشل التصدير إلى Nextcloud: %@";
-"Import from Nextcloud failed: %@" = "فشل الاستيراد من Nextcloud: %@";
-"All Files" = "كل الملفات";
-"This folder is empty." = "هذا المجلد فارغ.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "يريد %@ الدردشة معك.";
 "No new requests" = "لا توجد طلبات جديدة";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud مقفول طول ما الشبكة التجريبية شغالة.";
 "Cancelled." = "تم الإلغاء.";
 "Confirm this .kachat transaction" = "تأكيد معاملة .kachat هذه";
 "Set as Primary" = "تعيين كاسم أساسي";
@@ -363,27 +355,15 @@
 "Voice Message" = "رسالة صوتية";
 "Back" = "رجوع";
 "File" = "ملف";
-"Take On-Chain Photo" = "صوّر على السلسلة";
-"Send Photo On-Chain" = "ابعت الصورة على السلسلة";
-"Record On-Chain" = "سجّل على السلسلة";
-"Take a photo and send it on chain, compressed to fit." = "صوّر صورة وابعتها على السلسلة، متضغطة عشان تكفي.";
-"Pick an image and send it on chain, compressed to fit." = "اختار صورة وابعتها على السلسلة، متضغطة عشان تكفي.";
-"Take Photo via Nextcloud" = "صوّر عن طريق Nextcloud";
-"Record via Nextcloud" = "سجّل عن طريق Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "جودة كاملة، أو فيديو. بتترفع على Nextcloud بتاعك؛ والشات فيه اللينك.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "لحد 5 دقايق. بتترفع على Nextcloud بتاعك؛ والشات فيه اللينك.";
 "Send Kaspa to this contact." = "ابعت Kaspa لجهة الاتصال دي.";
 "Take a photo and send it." = "صوّر صورة وابعتها.";
 "Pick an image from your library and send it." = "اختار صورة من مكتبتك وابعتها.";
 "Record a voice message and send it." = "سجّل رسالة صوتية وابعتها.";
-"Send any file from your Nextcloud. It shows as a preview." = "ابعت أي ملف من Nextcloud بتاعك. بيظهر كمعاينة.";
 "Take a photo and send it to the group." = "صوّر صورة وابعتها للجروب.";
 "Pick an image from your library and send it to the group." = "اختار صورة من مكتبتك وابعتها للجروب.";
 "Record a voice message and send it to the group." = "سجّل رسالة صوتية وابعتها للجروب.";
 "Add a memo (encrypted)" = "ضيف ملاحظة (متشفرة)";
 "Switch between Kaspa and your currency" = "بدّل بين Kaspa وعملتك";
-"Send Photo or Video via Nextcloud" = "ابعت صورة أو فيديو عن طريق Nextcloud";
-"Couldn't load that video. Please try another." = "مقدرناش نحمّل الفيديو ده. جرّب واحد تاني.";
 "Opens this transaction in the block explorer." = "بيفتح المعاملة دي في مستكشف البلوكات.";
 "Copies the transaction ID to your clipboard." = "بينسخ رقم المعاملة للحافظة.";
 "Transaction ID copied" = "اتنسخ رقم المعاملة";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "استيراد ملف";
 "Export File" = "تصدير ملف";
-"Save it to the K folder in your Nextcloud, to import on any device." = "احفظه في مجلد K على Nextcloud لاستيراده على أي جهاز.";
 "Couldn't read that file." = "تعذّرت قراءة هذا الملف.";
 "Nothing to export yet. Add a contact first." = "مافيش حاجة تتصدّر لسه. ضيف جهة اتصال الأول.";
 "Export failed. Couldn't write the file." = "فشل التصدير. تعذّرت كتابة الملف.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%lld من %lld معروضة";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "حتى %@، تُرسل على السلسلة.";
 "Photo Quality" = "جودة الصورة";
 "High" = "عالية";
 "Medium" = "متوسطة";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "بيترفع على Nextcloud…";
-"Upload failed. Sends on chain." = "الرفع فشل. هيتبعت على السلسلة.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "الرفع على Nextcloud فشل. لما تبعت، الصورة هتروح على السلسلة بدل كده.";
 "Video" = "فيديو";
-"Sending video…" = "بيتبعت الفيديو…";
-"Video ready to send" = "الفيديو جاهز يتبعت";
 "Photo ready to send" = "الصورة جاهزة تتبعت";
 "Sending photo…" = "بتتبعت الصورة…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "لا أعضاء بعد. أضف أشخاصًا من جهات اتصالك أو بعنوان أدناه.";
 "Add contacts from a contacts export." = "أضف جهات اتصال من ملف تصدير جهات اتصال.";
 "Save your contacts, with their photos, to a file." = "احفظ جهات اتصالك مع صورها في ملف.";
-"Pick a contacts export from your Nextcloud." = "اختر ملف تصدير جهات اتصال من Nextcloud.";
 "Delete Contact" = "حذف جهة الاتصال";
 "Not in your contacts" = "ليس في جهات اتصالك";
 "Add them in Contacts." = "أضفهم في جهات الاتصال.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "التخزين المحلي المستخدم: %@";
 "On This Device" = "على الجهاز ده";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "التخزين السحابي";
 "Complete Your Backup" = "كمّل نسختك الاحتياطية";
 "Back Up to NFC Card" = "نسخ احتياطي على كارت NFC";
 "Wipe and re-sync incoming messages?" = "تمسح الرسايل الواردة وتعيد مزامنتها؟";
@@ -831,22 +802,9 @@
 "Primary: %@" = "الأساسي: %@";
 "%lldms" = "%lldms";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "قطع اتصال Nextcloud";
-"Connected Account" = "الحساب المتصل";
-"Server" = "السيرفر";
 "Username" = "اسم المستخدم";
-"Start Folder" = "فولدر البداية";
-"No backup on this server yet." = "مفيش نسخة احتياطية على السيرفر ده لسه.";
-"Automatic Sync" = "مزامنة تلقائية";
-"Last synced" = "آخر مزامنة";
-"Backup Folder" = "فولدر النسخ الاحتياطي";
-"Last backup" = "آخر نسخة احتياطية";
-"Disconnect" = "قطع الاتصال";
 "Use https. Unencrypted connections are not supported." = "استخدم https. الاتصالات من غير تشفير مش مدعومة.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "باسورد التطبيق";
 "Connect" = "اتصال";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "باسورد التطبيق بيتشال من سلسلة المفاتيح (Keychain) في الجهاز ده. تقدر ترجع تتصل في أي وقت.";
 "Restore Complete" = "الاستعادة خلصت";
 "Restore Failed" = "الاستعادة فشلت";
 "Restoring Backup" = "بنستعيد النسخة الاحتياطية";
@@ -976,9 +934,6 @@
 "Removing…" = "بنشيل…";
 "Remove This Account From the Phone" = "شيل الحساب ده من الموبايل";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "الحساب وسجل رسايله بيتمسحوا من الموبايل ده. مفيش حاجة بتتغير على البلوكتشين، وتقدر تضيف الحساب تاني بعدين بكلماته الـ 12 أو 24.";
-"Use All Files" = "استخدام كل الملفات";
-"Use This Folder" = "استخدام الفولدر ده";
-"No subfolders." = "مفيش فولدرات فرعية.";
 "What is a passphrase?" = "يعني إيه عبارة المرور؟";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "لو مش متأكد، الإجابة غالبًا لأ. عبارة المرور حاجة كنت هتكتبها بنفسك عن قصد.";
 "No" = "لأ";
@@ -1160,9 +1115,6 @@
 "Invited" = "متدعي";
 "Declined" = "رفض";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "مش هتبقى في الجروب ده غير لو قبلت. ردك بيتبعت كمعاملة صغيرة مشفرة عشان الجروب وأجهزتك التانية يعرفوا.";
-"Back Up Contacts Now" = "خد نسخة احتياطية من جهات الاتصال دلوقتي";
-"Contact Backup" = "النسخة الاحتياطية لجهات الاتصال";
-"Contacts backed up." = "اتاخدت نسخة احتياطية من جهات الاتصال.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "هنا بيتاخد نسخة احتياطية من جهات الاتصال بس، ومشفّرة. رسايلك ومحادثاتك الجماعية بترجع بعبارة الاسترداد بتاعتك.";
 "Not confirmed" = "ما اتأكدش";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "ممكن تكون العملية تمت، بس الشبكة ما أكدتهاش. راجع رصيدك قبل ما تبعت تاني.";
@@ -1320,8 +1272,6 @@
 "Use It" = "استخدمها";
 "Tap Retry on the voice message to send the rest." = "دوس على حاول تاني في الرسالة الصوتية عشان تبعت الباقي.";
 "Network fee: %@" = "رسوم الشبكة: %@";
-"Couldn't Remove App Password" = "مقدرناش نشيل باسورد التطبيق";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K مقدرش يشيل باسورد التطبيق من %@. اتمسح من التليفون ده، بس لسه يقدر يدخل هناك: امسحه من Nextcloud في الإعدادات > الأمان > الأجهزة والجلسات.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "عنوان الشات بتاعك هيدفع كمان %@ KAS عشان يبلّغ %@ بالدفعة دي.";
 "Tap Retry on the photo to send the rest." = "دوس على حاول تاني في الصورة عشان تبعت الباقي.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "الرسالة دي محتاجة عملات كتير قوي لمعاملة واحدة. استخدم Compound UTXOs على عنوان الشات بتاعك وجرّب تاني.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "تنتهي بعد";
 "Send Offer" = "إرسال العرض";
 "Offers open when .kachat names launch." = "تُفتح العروض عند إطلاق أسماء ‎.kachat.";
-"Pick a CSV file from your Nextcloud." = "اختر ملف CSV من Nextcloud الخاص بك.";
-"Save the CSV to the K folder in your Nextcloud." = "يحفظ ملف CSV في مجلد K على Nextcloud الخاص بك.";
 "Names this address claims or buys show here once .kachat names launch." = "تظهر هنا الأسماء التي يحصل عليها هذا العنوان أو يشتريها عند إطلاق أسماء ‎.kachat.";
 "Move to Portfolio" = "نقل إلى محفظة";
 "Create another portfolio first, then you can move transactions into it." = "أنشئ محفظة أخرى أولًا، ثم يمكنك نقل المعاملات إليها.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld معاملات شبكة.)";
 "Couldn't load that photo. Please try another." = "مقدرناش نحمّل الصورة دي. جرّب صورة تانية.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "مقدرناش نحمّل الصورة دي. جرّب صورة PNG أو JPEG أو HEIF.";
-"Audio export is unavailable on this device." = "تصدير الصوت مش متاح على الجهاز ده.";
-"Audio export failed." = "تصدير الصوت فشل.";
 "Invites resent to all members." = "الدعوات اتبعتت تاني لكل الأعضاء.";
 "Invite resent." = "الدعوة اتبعتت تاني.";
 "Message copied to clipboard." = "الرسالة اتنسخت للحافظة.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "مفيش مفهرس للبوستات على الشبكة التجريبية. اقفل الشبكة التجريبية من الإعدادات > إعدادات متقدمة علشان تقرا وتنشر على الشبكة الرئيسية.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "سيرفر البوستات مش بيرد. بنعرض البوستات المحفوظة والجديدة من الشبكة.";
 "Posts, Public Chats and Chess are read from this indexer too." = "البوستات والمحادثات العامة والشطرنج بيتقروا من المفهرس ده كمان.";
-"No K backup was found on this Nextcloud server." = "مفيش نسخة احتياطية لـ K على سيرفر Nextcloud ده.";
 "That file isn't a K contacts export." = "الملف ده مش تصدير جهات اتصال من K.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "إعادة نشر";
 "Shows this message in %@." = "بيعرض الرسالة دي بـ%@.";
 "Enter as host:port, grpcs://host or wss://host" = "اكتبه كده host:port أو grpcs://host أو wss://host";
-"%@ (default)" = "%@ (افتراضي)";
 "Notification permission denied" = "إذن الإشعارات مرفوض";
 "No device token available. Please enable notifications." = "مفيش رمز للجهاز. شغّل الإشعارات.";
 "Invalid response from server" = "رد مش صالح من السيرفر";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "الاستثمارات %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "مقدرناش نوصل لعقدة Kaspa. اتأكد من الاتصال وجرّب تاني.";
 "No Kaspa node answered. Try again in a moment." = "مفيش عقدة Kaspa ردّت. جرّب تاني كمان شوية.";
-"That doesn't look like a valid server URL." = "ده مش شكله عنوان URL صحيح لسيرفر.";
-"Nextcloud rejected the username or app password." = "Nextcloud رفض اسم المستخدم أو باسورد التطبيق.";
-"Sign in to a K account before connecting Nextcloud." = "سجّل دخول لحساب K قبل ما توصّل Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud رجّع HTTP ‏%lld.";
-"Unexpected response from the Nextcloud server." = "رد مش متوقع من سيرفر Nextcloud.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "تنزيل النسخة الاحتياطية وقف بدري (%lld من %lld بايت). مفيش حاجة اتغيّرت على السيرفر، فتقدر تجرّب تاني بأمان.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "ملف النسخة الاحتياطية مقفول في Nextcloud ‏(HTTP 423): جهاز تاني أو مزامنة بتقرأه أو بتكتب فيه دلوقتي. جرّب تاني بعد دقيقة. لو فضل يحصل، يبقى القفل عالق على السيرفر - شيله بـ occ (شغّل وضع الصيانة، فضّي أقفال الملفات، وبعدين اقفله).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "رفع النسخة الاحتياطية اتقطع: السيرفر خزّن %lld من %lld بايت. فيه حاجة بين الجهاز ده وNextcloud بتقفل الرفع الكبير بدري.";
 "Could not decrypt the backup. It may belong to a different account." = "مقدرناش نفك تشفير النسخة الاحتياطية. ممكن تكون تبع حساب تاني.";
 "The wallet key needed to encrypt the backup is not available." = "مفتاح المحفظة اللي محتاجينه لتشفير النسخة الاحتياطية مش متاح.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "الملف ده مش أرشيف KaChat مشفّر، فمينفعش يتستورد.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K معرفش يستخدم العقدة المثبتة %@، فهو بيدور على عقد بنفسه. اختار عقدة تاني من إعدادات الاتصال.";
 "Failing" = "بيفشل";
 "Not Registered" = "مش متسجل";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud مبقاش بيقبل باسورد التطبيق بتاع K، فالمزامنة التلقائية وقفت. افصل الاتصال، وبعدين اتصل تاني بباسورد تطبيق جديد.";
-"Couldn't check for a backup: %@" = "معرفناش نتأكد من وجود نسخة احتياطية: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "سيرفر Nextcloud بتاعك مش بيسمح بالروابط العامة، فمينفعش تشارك الملف في شات. اطلب من الأدمن يشغّل المشاركة بالرابط.";
-"Your Nextcloud storage is full. Free up space there and try again." = "مساحة Nextcloud بتاعتك مليانة. فضّي مساحة هناك وجرّب تاني.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "أنت تطالب بالفعل بـ %@. تجد تقدّمه ضمن «الأسماء قيد المطالبة».";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "مقدرناش نحمّل تاريخ الأوضة دي.";
-"Nextcloud upload failed." = "الرفع على Nextcloud فشل.";
-"Retry Upload" = "جرّب الرفع تاني";
-"Send the first %@ on chain" = "ابعت أول %@ على السلسلة";
 "The price is out of date." = "السعر مش محدّث.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "مش هتنضم للجروب ده. ردّك بيتبعت كمعاملة صغيرة متشفّرة.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "مقدرناش نشيل الموقع من الـ GIF ده، فمترفعش. لما تبعت، هيروح على السلسلة بدل كده.";
 "Offline: showing saved posts" = "أوفلاين: بنعرض البوستات المحفوظة";
 "Not delivered" = "متوصّلش";
 "Resend" = "ابعت تاني";

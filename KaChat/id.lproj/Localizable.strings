@@ -283,13 +283,6 @@
 "Network fee" = "Biaya jaringan";
 
 /* 5.2: Portfolio export/import with Nextcloud */
-"Import from Nextcloud" = "Impor dari Nextcloud";
-"Export to Nextcloud" = "Ekspor ke Nextcloud";
-"Saved to %@ in Nextcloud." = "Tersimpan di %@ di Nextcloud.";
-"Export to Nextcloud failed: %@" = "Ekspor ke Nextcloud gagal: %@";
-"Import from Nextcloud failed: %@" = "Impor dari Nextcloud gagal: %@";
-"All Files" = "Semua File";
-"This folder is empty." = "Folder ini kosong.";
 
 /* Kaspa Hub empty state (Swap off) */
 
@@ -321,7 +314,6 @@
 "%@ wants to chat with you." = "%@ ingin mengobrol denganmu.";
 "No new requests" = "Tidak ada permintaan baru";
 
-"Nextcloud is off while Testnet is on." = "Nextcloud nonaktif selama Testnet aktif.";
 "Cancelled." = "Dibatalkan.";
 "Confirm this .kachat transaction" = "Konfirmasi transaksi .kachat ini";
 "Set as Primary" = "Jadikan Utama";
@@ -363,27 +355,15 @@
 "Voice Message" = "Pesan Suara";
 "Back" = "Kembali";
 "File" = "File";
-"Take On-Chain Photo" = "Ambil Foto On-Chain";
-"Send Photo On-Chain" = "Kirim Foto On-Chain";
-"Record On-Chain" = "Rekam On-Chain";
-"Take a photo and send it on chain, compressed to fit." = "Ambil foto dan kirim on-chain, dikompres agar muat.";
-"Pick an image and send it on chain, compressed to fit." = "Pilih gambar dan kirim on-chain, dikompres agar muat.";
-"Take Photo via Nextcloud" = "Ambil Foto via Nextcloud";
-"Record via Nextcloud" = "Rekam via Nextcloud";
-"Full quality, or a video. Uploads to your Nextcloud; the chat carries the link." = "Kualitas penuh, atau video. Diunggah ke Nextcloud Anda; chat membawa tautannya.";
-"Up to 5 minutes. Uploads to your Nextcloud; the chat carries the link." = "Hingga 5 menit. Diunggah ke Nextcloud Anda; chat membawa tautannya.";
 "Send Kaspa to this contact." = "Kirim Kaspa ke kontak ini.";
 "Take a photo and send it." = "Ambil foto dan kirim.";
 "Pick an image from your library and send it." = "Pilih gambar dari pustaka Anda dan kirim.";
 "Record a voice message and send it." = "Rekam pesan suara dan kirim.";
-"Send any file from your Nextcloud. It shows as a preview." = "Kirim file apa pun dari Nextcloud Anda. Tampil sebagai pratinjau.";
 "Take a photo and send it to the group." = "Ambil foto dan kirim ke grup.";
 "Pick an image from your library and send it to the group." = "Pilih gambar dari pustaka Anda dan kirim ke grup.";
 "Record a voice message and send it to the group." = "Rekam pesan suara dan kirim ke grup.";
 "Add a memo (encrypted)" = "Tambahkan catatan (terenkripsi)";
 "Switch between Kaspa and your currency" = "Beralih antara Kaspa dan mata uang Anda";
-"Send Photo or Video via Nextcloud" = "Kirim Foto atau Video via Nextcloud";
-"Couldn't load that video. Please try another." = "Tidak dapat memuat video itu. Silakan coba yang lain.";
 "Opens this transaction in the block explorer." = "Membuka transaksi ini di penjelajah blok.";
 "Copies the transaction ID to your clipboard." = "Menyalin ID transaksi ke papan klip.";
 "Transaction ID copied" = "ID transaksi disalin";
@@ -524,7 +504,6 @@
 /* Address Book import / export */
 "Import File" = "Impor File";
 "Export File" = "Ekspor File";
-"Save it to the K folder in your Nextcloud, to import on any device." = "Simpan ke folder K di Nextcloud Anda, untuk diimpor di perangkat mana pun.";
 "Couldn't read that file." = "File itu tidak bisa dibaca.";
 "Nothing to export yet. Add a contact first." = "Belum ada yang bisa diekspor. Tambahkan kontak dulu.";
 "Export failed. Couldn't write the file." = "Ekspor gagal. File tidak bisa ditulis.";
@@ -699,7 +678,6 @@
 "%lld of %lld shown" = "%lld dari %lld ditampilkan";
 
 /* Chats: higher quality photos; longer on-chain voice notes */
-"Up to %@, sent on chain." = "Hingga %@, dikirim di chain.";
 "Photo Quality" = "Kualitas Foto";
 "High" = "Tinggi";
 "Medium" = "Sedang";
@@ -713,12 +691,7 @@
 /* Group Chats tab */
 
 /* Nextcloud media waits in the composer while it uploads */
-"Uploading to Nextcloud…" = "Mengunggah ke Nextcloud…";
-"Upload failed. Sends on chain." = "Unggahan gagal. Dikirim lewat chain.";
-"Nextcloud upload failed. Send puts the photo on chain instead." = "Unggahan ke Nextcloud gagal. Saat dikirim, foto akan lewat chain.";
 "Video" = "Video";
-"Sending video…" = "Mengirim video…";
-"Video ready to send" = "Video siap dikirim";
 "Photo ready to send" = "Foto siap dikirim";
 "Sending photo…" = "Mengirim foto…";
 
@@ -769,7 +742,6 @@
 "No members added yet. Add people from your contacts or by address below." = "Belum ada anggota. Tambahkan orang dari kontakmu atau lewat alamat di bawah.";
 "Add contacts from a contacts export." = "Tambahkan kontak dari ekspor kontak.";
 "Save your contacts, with their photos, to a file." = "Simpan kontakmu, beserta fotonya, ke sebuah file.";
-"Pick a contacts export from your Nextcloud." = "Pilih ekspor kontak dari Nextcloud-mu.";
 "Delete Contact" = "Hapus Kontak";
 "Not in your contacts" = "Tidak ada di kontakmu";
 "Add them in Contacts." = "Tambahkan di Kontak.";
@@ -805,7 +777,6 @@
 "Local storage used: %@" = "Penyimpanan lokal terpakai: %@";
 "On This Device" = "Di Perangkat Ini";
 "Nextcloud" = "Nextcloud";
-"Cloud Storage" = "Penyimpanan Cloud";
 "Complete Your Backup" = "Selesaikan Cadangan Anda";
 "Back Up to NFC Card" = "Cadangkan ke Kartu NFC";
 "Wipe and re-sync incoming messages?" = "Hapus bersih dan sinkronkan ulang pesan masuk?";
@@ -831,22 +802,9 @@
 "Primary: %@" = "Utama: %@";
 "%lldms" = "%lldmd";
 "DAA: %@" = "DAA: %@";
-"Disconnect Nextcloud" = "Putuskan Nextcloud";
-"Connected Account" = "Akun Terhubung";
-"Server" = "Server";
 "Username" = "Nama pengguna";
-"Start Folder" = "Folder Awal";
-"No backup on this server yet." = "Belum ada cadangan di server ini.";
-"Automatic Sync" = "Sinkronisasi Otomatis";
-"Last synced" = "Sinkronisasi terakhir";
-"Backup Folder" = "Folder Cadangan";
-"Last backup" = "Cadangan terakhir";
-"Disconnect" = "Putuskan";
 "Use https. Unencrypted connections are not supported." = "Gunakan https. Koneksi tanpa enkripsi tidak didukung.";
-"cloud.example.com" = "cloud.example.com";
-"App password" = "Kata sandi aplikasi";
 "Connect" = "Hubungkan";
-"The app password is removed from this device's Keychain. You can reconnect any time." = "Kata sandi aplikasi dihapus dari Keychain perangkat ini. Anda dapat menghubungkan kembali kapan saja.";
 "Restore Complete" = "Pemulihan Selesai";
 "Restore Failed" = "Pemulihan Gagal";
 "Restoring Backup" = "Memulihkan Cadangan";
@@ -976,9 +934,6 @@
 "Removing…" = "Menghapus…";
 "Remove This Account From the Phone" = "Hapus Akun Ini dari Ponsel";
 "The account and its message history are deleted from this phone. Nothing on the blockchain changes, and you can add the account again later with its 12 or 24 words." = "Akun dan riwayat pesannya dihapus dari ponsel ini. Tidak ada yang berubah di blockchain, dan Anda dapat menambahkan akun ini lagi nanti dengan 12 atau 24 katanya.";
-"Use All Files" = "Gunakan Semua File";
-"Use This Folder" = "Gunakan Folder Ini";
-"No subfolders." = "Tidak ada subfolder.";
 "What is a passphrase?" = "Apa itu frasa sandi?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Jika Anda tidak yakin, jawabannya hampir pasti tidak. Frasa sandi adalah sesuatu yang Anda ketik dengan sengaja.";
 "No" = "Tidak";
@@ -1160,9 +1115,6 @@
 "Invited" = "Diundang";
 "Declined" = "Ditolak";
 "You're not in this group unless you accept. Your answer goes out as a small encrypted transaction, so the group and your other devices know." = "Anda tidak masuk grup ini kecuali menerima. Jawaban Anda dikirim sebagai transaksi kecil terenkripsi, agar grup dan perangkat Anda yang lain mengetahuinya.";
-"Back Up Contacts Now" = "Cadangkan Kontak Sekarang";
-"Contact Backup" = "Cadangan Kontak";
-"Contacts backed up." = "Kontak dicadangkan.";
 "Only your contacts are backed up here, encrypted. Your messages and group chats come back with your seed phrase." = "Hanya kontak Anda yang dicadangkan di sini, terenkripsi. Pesan dan obrolan grup Anda kembali dengan frasa benih Anda.";
 "Not confirmed" = "Belum dikonfirmasi";
 "This may have gone through, but the network didn't confirm it. Check your balance before sending again." = "Ini mungkin sudah terkirim, tetapi jaringan belum mengonfirmasinya. Periksa saldo Anda sebelum mengirim lagi.";
@@ -1320,8 +1272,6 @@
 "Use It" = "Pakai";
 "Tap Retry on the voice message to send the rest." = "Ketuk Coba lagi pada pesan suara untuk mengirim sisanya.";
 "Network fee: %@" = "Biaya jaringan: %@";
-"Couldn't Remove App Password" = "Kata Sandi Aplikasi Tidak Terhapus";
-"K couldn't remove its app password from %@. It is gone from this phone, but it can still sign in there: delete it in Nextcloud under Settings > Security > Devices & sessions." = "K tidak bisa menghapus kata sandi aplikasinya dari %@. Kata sandi itu sudah hilang dari ponsel ini, tetapi masih bisa masuk di sana: hapus di Nextcloud lewat Pengaturan > Keamanan > Perangkat & sesi.";
 "Your chatting address also pays %@ KAS to tell %@ about this payment." = "Alamat chat Anda juga membayar %@ KAS untuk memberi tahu %@ tentang pembayaran ini.";
 "Tap Retry on the photo to send the rest." = "Ketuk Coba lagi pada foto untuk mengirim sisanya.";
 "This message needs too many coins for one transaction. Use Compound UTXOs on your chatting address, then try again." = "Pesan ini butuh terlalu banyak koin untuk satu transaksi. Gunakan Compound UTXOs pada alamat chat Anda, lalu coba lagi.";
@@ -1520,8 +1470,6 @@
 "Expires after" = "Kedaluwarsa setelah";
 "Send Offer" = "Kirim Penawaran";
 "Offers open when .kachat names launch." = "Penawaran dibuka saat nama .kachat diluncurkan.";
-"Pick a CSV file from your Nextcloud." = "Pilih file CSV dari Nextcloud-mu.";
-"Save the CSV to the K folder in your Nextcloud." = "Simpan CSV ke folder K di Nextcloud-mu.";
 "Names this address claims or buys show here once .kachat names launch." = "Nama yang diklaim atau dibeli alamat ini muncul di sini setelah nama .kachat diluncurkan.";
 "Move to Portfolio" = "Pindahkan ke Portofolio";
 "Create another portfolio first, then you can move transactions into it." = "Buat portofolio lain dulu, lalu kamu bisa memindahkan transaksi ke sana.";
@@ -2836,8 +2784,6 @@
 "(%lld network transactions.)" = "(%lld transaksi jaringan.)";
 "Couldn't load that photo. Please try another." = "Tidak dapat memuat foto itu. Silakan coba yang lain.";
 "Couldn't load that photo. Please try a PNG, JPEG, or HEIF image." = "Tidak dapat memuat foto itu. Silakan coba gambar PNG, JPEG, atau HEIF.";
-"Audio export is unavailable on this device." = "Ekspor audio tidak tersedia di perangkat ini.";
-"Audio export failed." = "Ekspor audio gagal.";
 "Invites resent to all members." = "Undangan dikirim ulang ke semua anggota.";
 "Invite resent." = "Undangan dikirim ulang.";
 "Message copied to clipboard." = "Pesan disalin ke papan klip.";
@@ -3245,7 +3191,6 @@
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Belum ada indexer Postingan untuk testnet. Matikan Testnet di Pengaturan > Lanjutan untuk membaca dan memposting di mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Server Postingan tidak merespons. Menampilkan postingan tersimpan dan yang baru dari jaringan.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Postingan, Obrolan Publik, dan Catur juga dibaca dari indexer ini.";
-"No K backup was found on this Nextcloud server." = "Tidak ditemukan cadangan K di server Nextcloud ini.";
 "That file isn't a K contacts export." = "File itu bukan ekspor kontak K.";
 
 /* Per-address Received notifications (2026-11-28) */
@@ -3297,7 +3242,6 @@
 "Repost" = "Posting Ulang";
 "Shows this message in %@." = "Menampilkan pesan ini dalam %@.";
 "Enter as host:port, grpcs://host or wss://host" = "Masukkan sebagai host:port, grpcs://host, atau wss://host";
-"%@ (default)" = "%@ (bawaan)";
 "Notification permission denied" = "Izin notifikasi ditolak";
 "No device token available. Please enable notifications." = "Token perangkat tidak ada. Aktifkan notifikasi.";
 "Invalid response from server" = "Respons server tidak valid";
@@ -3521,14 +3465,6 @@
 "Portfolio %lld" = "Portofolio %lld";
 "Couldn't reach a Kaspa node. Check your connection and try again." = "Tidak dapat menjangkau node Kaspa. Periksa koneksi Anda lalu coba lagi.";
 "No Kaspa node answered. Try again in a moment." = "Tidak ada node Kaspa yang menjawab. Coba lagi sebentar lagi.";
-"That doesn't look like a valid server URL." = "Itu tidak tampak seperti URL server yang valid.";
-"Nextcloud rejected the username or app password." = "Nextcloud menolak nama pengguna atau kata sandi aplikasi.";
-"Sign in to a K account before connecting Nextcloud." = "Masuk ke akun K sebelum menghubungkan Nextcloud.";
-"Nextcloud returned HTTP %lld." = "Nextcloud mengembalikan HTTP %lld.";
-"Unexpected response from the Nextcloud server." = "Respons tak terduga dari server Nextcloud.";
-"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Unduhan cadangan berhenti lebih awal (%lld dari %lld byte). Tidak ada yang berubah di server, jadi aman untuk mencoba lagi.";
-"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud mengunci file cadangan (HTTP 423): perangkat lain atau sinkronisasi sedang membaca atau menulisnya. Coba lagi dalam satu menit. Jika terus terjadi, kunci tersebut macet di server - hapus dengan occ (mode pemeliharaan aktif, kosongkan kunci file, nonaktifkan).";
-"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Unggahan cadangan terpotong: server menyimpan %lld dari %lld byte. Ada sesuatu di antara perangkat ini dan Nextcloud yang menghentikan unggahan besar lebih awal.";
 "Could not decrypt the backup. It may belong to a different account." = "Tidak dapat mendekripsi cadangan. Mungkin cadangan ini milik akun lain.";
 "The wallet key needed to encrypt the backup is not available." = "Kunci dompet yang diperlukan untuk mengenkripsi cadangan tidak tersedia.";
 "This file isn't an encrypted KaChat archive, so it can't be imported." = "File ini bukan arsip KaChat terenkripsi, jadi tidak dapat diimpor.";
@@ -3988,10 +3924,6 @@
 "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K tidak dapat memakai node yang disematkan %@, jadi K mencari node sendiri. Pilih node lagi di Pengaturan Koneksi.";
 "Failing" = "Gagal";
 "Not Registered" = "Belum Terdaftar";
-"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud tidak lagi menerima kata sandi aplikasi K, jadi Sinkronisasi Otomatis berhenti. Putuskan sambungan, lalu sambungkan lagi dengan kata sandi aplikasi yang baru.";
-"Couldn't check for a backup: %@" = "Tidak dapat memeriksa cadangan: %@";
-"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Server Nextcloud Anda tidak mengizinkan tautan publik, jadi file tidak dapat dibagikan di chat. Minta admin server untuk mengaktifkan berbagi tautan.";
-"Your Nextcloud storage is full. Free up space there and try again." = "Penyimpanan Nextcloud Anda penuh. Kosongkan ruang di sana lalu coba lagi.";
 /* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
 "You're already claiming %@. Its progress is under Names being claimed." = "Anda sudah mengklaim %@. Progresnya ada di Nama yang sedang diklaim.";
 
@@ -4001,12 +3933,8 @@
 
 /* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
 "Couldn't load this room's history." = "Riwayat ruangan ini tidak dapat dimuat.";
-"Nextcloud upload failed." = "Unggahan ke Nextcloud gagal.";
-"Retry Upload" = "Coba Unggah Lagi";
-"Send the first %@ on chain" = "Kirim %@ pertama lewat chain";
 "The price is out of date." = "Harganya sudah usang.";
 "You won't join this group. Your answer goes out as a small encrypted transaction." = "Kamu tidak akan bergabung dengan grup ini. Jawabanmu dikirim sebagai transaksi kecil yang terenkripsi.";
-"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Lokasi di GIF ini tidak bisa dihapus, jadi tidak diunggah. Saat dikirim, GIF akan lewat chain.";
 "Offline: showing saved posts" = "Offline: menampilkan postingan tersimpan";
 "Not delivered" = "Tidak terkirim";
 "Resend" = "Kirim Ulang";
