@@ -919,6 +919,16 @@ struct ConversationRoutingState: Codable {
     var peerSupportsDeterministic: Bool
     var lastLegacyIncomingAtMs: UInt64?
     var lastDeterministicIncomingAtMs: UInt64?
+
+    /// One of this chat's own deterministic aliases, which is never a legacy one.
+    func isDeterministic(_ alias: String) -> Bool {
+        alias == deterministicMyAlias || alias == deterministicTheirAlias
+    }
+
+    /// Whether any alias from an older, random-alias chat is known (older builds also listed the deterministic ones).
+    var hasRealLegacyAliases: Bool {
+        legacyIncomingAliases.contains { !isDeterministic($0) } || legacyOutgoingAliases.contains { !isDeterministic($0) }
+    }
 }
 
 struct MessagePayload: Codable {

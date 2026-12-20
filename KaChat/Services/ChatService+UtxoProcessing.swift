@@ -1645,8 +1645,10 @@ extension ChatService {
             conversationPrimaryAliases[address] = alias
         }
 
-        // Keep routing state legacy set in sync; upgrade to hybrid if needed
-        if routingStates[address] != nil {
+        // Keep routing state legacy set in sync; upgrade to hybrid if needed. The chat's own deterministic aliases
+        // aren't legacy: counting them made every chat hybrid on its first message, so no contact note was ever
+        // written and a phone restored from the words couldn't find a chat it had started
+        if let state = routingStates[address], !state.isDeterministic(alias) {
             routingStates[address]?.legacyIncomingAliases.insert(alias)
             if let blockTime, blockTime > (routingStates[address]?.lastLegacyIncomingAtMs ?? 0) {
                 routingStates[address]?.lastLegacyIncomingAtMs = blockTime
@@ -1672,8 +1674,9 @@ extension ChatService {
             ourPrimaryAliases[address] = alias
         }
 
-        // Keep routing state legacy set in sync; upgrade to hybrid if needed
-        if routingStates[address] != nil {
+        // Keep routing state legacy set in sync; upgrade to hybrid if needed (never for the chat's own deterministic
+        // aliases: see `addConversationAlias`)
+        if let state = routingStates[address], !state.isDeterministic(alias) {
             routingStates[address]?.legacyOutgoingAliases.insert(alias)
             if routingStates[address]?.mode == .deterministicOnly {
                 routingStates[address]?.mode = .hybrid

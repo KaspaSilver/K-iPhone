@@ -5928,7 +5928,10 @@ extension ChatService {
     /// Only chats with no handshake need one: a handshake chat is found again by its handshake
     /// (and already writes its own note). Deterministic-only routing and no handshake message.
     private func needsContactStash(_ contactAddress: String) -> Bool {
-        guard routingStates[contactAddress]?.mode == .deterministicOnly else { return false }
+        // A chat counts as deterministic-only when its only "legacy" aliases are its own deterministic ones: older builds
+        // put those there on the first message sent, made the chat hybrid and so never wrote its note
+        guard let state = routingStates[contactAddress],
+              state.mode == .deterministicOnly || !state.hasRealLegacyAliases else { return false }
         if let conversation = conversations.first(where: { $0.contact.address == contactAddress }),
            conversation.messages.contains(where: { $0.messageType == .handshake }) {
             return false
