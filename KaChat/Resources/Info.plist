@@ -21,13 +21,13 @@
 	<string>$(KACHAT_IS_RELEASE)</string>
 	<key>AppIdentifierPrefix</key>
 	<string>$(AppIdentifierPrefix)</string>
-	<!-- Export compliance (owner, 2026-12-21): YES, as K encrypts chats with its own code (secp256k1, AES, ML-KEM,
-	     ML-DSA: published standards, not iOS's own encryption). App Store Connect asks its questions on each upload
-	     until App Information > App Encryption Documentation is approved; then add ITSEncryptionExportComplianceCode
-	     with the code Apple gives. France is left out of K's App Store availability from 5.6 (owner), so no French
-	     encryption declaration is filed; selling there again needs one first. -->
+	<!-- Export compliance (owner, 2026-12-21): NO means "exempt from Apple's export documentation", not "no encryption".
+	     K encrypts chats with its own code, but with published standards (secp256k1, ChaCha20-Poly1305, AES, ML-KEM,
+	     ML-DSA), and the only document Apple lists for those is France's declaration. France is left out of K's App
+	     Store availability from 5.6, so none is needed. Selling there again needs that declaration first, then YES here
+	     with ITSEncryptionExportComplianceCode: YES without the code is refused (ITMS-90592, build 134). -->
 	<key>ITSAppUsesNonExemptEncryption</key>
-	<true/>
+	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>K uses Face ID to show your seed phrase and private keys, to confirm deleting an account and .kachat name transactions, and to sign back in when turned on in Settings.</string>
 	<!-- Every usage string lives here and only here. They used to be split between this file and
