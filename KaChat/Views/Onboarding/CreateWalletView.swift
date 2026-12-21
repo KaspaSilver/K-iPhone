@@ -66,13 +66,43 @@ struct AccountNameForm: View {
             }
             .padding()
         }
-        .onAppear { nameFocused = true }
+        // Once the screen has slid in, never in onAppear: with the keyboard coming up mid-slide, iOS scrolled the title and the
+        // field up behind the bar and left them there (2026-12-21).
+        .background(SlideFinished { nameFocused = true })
     }
 
     private func next() {
         guard hasName else { return }
         nameFocused = false
         onNext()
+    }
+}
+
+/// Runs `action` when the screen it's on has finished sliding in, or back in: UIKit's own word for it, not a guessed delay.
+struct SlideFinished: UIViewControllerRepresentable {
+    let action: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.action = action }
+
+    final class Controller: UIViewController {
+        var action: () -> Void = {}
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            // a turn later, once UIKit is done with the slide
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.viewIfLoaded?.window != nil else { return }
+                self.action()
+            }
+        }
     }
 }
 
