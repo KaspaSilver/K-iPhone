@@ -256,7 +256,6 @@
 "Share" = "공유";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "도메인 없음";
 "Couldn't check" = "확인할 수 없음";
 "Edit KaChat Profile" = "KaChat 프로필 편집";
 "None yet" = "아직 없음";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "주소 공개 설정";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "지금은 이 주소들을 생성할 수 없습니다. 이전 페이지로 가거나 이 화면을 다시 열어 재시도하세요.";
-"Add, import or export" = "추가, 가져오기 또는 내보내기";
 "KaChat Contact" = "KaChat 연락처";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K은 이 오픈 소스 라이브러리로 만들어졌습니다. 제작자들의 요청에 따라 이 고지가 앱과 함께 제공됩니다.";
 "24 words" = "24개 단어";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "이 이름을 받기에 채팅 주소의 KAS가 부족해요.";
 "Not enough KAS on your chatting address for this." = "채팅 주소에 이 작업을 할 KAS가 부족합니다.";
 "This offer holds a different amount than was shown. Nothing was sent." = "이 제안의 금액이 표시된 금액과 다릅니다. 아무것도 전송되지 않았습니다.";
-"Mining reward, not spendable here" = "채굴 보상, 여기서 사용할 수 없음";
 "Not confirmed yet" = "아직 확인되지 않음";
 "Just spent by a send" = "방금 전송에 사용됨";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "KasSigner 기기에서 내보낸 kpub를 붙여넣으세요. 개인 키 자료는 포함되어 있지 않습니다.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@가 이제 신뢰 주소로 갈 수 있습니다. K를 열고 체크인하면 유지됩니다.";
 "An Inheritance May Be Ready" = "상속받을 준비가 되었을 수 있습니다";
 "Open K to see whether it can be claimed." = "K를 열어 받을 수 있는지 확인하세요.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K는 이 계정의 모든 주소를 이미 확인합니다. 이것은 다른 지갑의 주소를 위한 것입니다. 종료된 금고는 어느 K에서나 보낼 수 있으며 신뢰 주소로만 갈 수 있습니다.";
 "K stops following it. You can look up its Trusted Address again later." = "K가 더 이상 추적하지 않습니다. 나중에 신뢰 주소를 다시 조회할 수 있습니다.";
 "Look Up" = "조회";
 "Look Up a Trusted Address" = "신뢰 주소 조회";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "알림에 표시되는 내용은 잠금 화면에 나타날 수 있고 휴대폰의 알림 기록에 남아요. '이름만'은 누가 보냈는지만, '표시 안 함'은 K에 새로운 것이 있다는 것만 보여 줘요.";
 "Testnet Only" = "Testnet 전용";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "가치가 없는 Kaspa로 Testnet에서 시간 잠금 금고와 상속 금고를 사용해 보세요.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@은(는) %2$@(으)로 가며, 그 후에는 취소할 수 없습니다.";
+"K is busy with another vault action. Try again in a moment." = "K가 다른 금고 작업을 하고 있어요. 잠시 후 다시 시도하세요.";
+"Give this shortcut %lld of your contacts?" = "이 단축어에 연락처 %lld개를 전달할까요?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "이 결제에는 메모가 있어 금액을 바꿀 수 없고, 수수료를 올릴 남은 금액도 없습니다.";

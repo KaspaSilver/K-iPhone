@@ -638,7 +638,12 @@ struct ChatRequestState: Codable, Equatable {
     var inboxCursor: UInt64 = 0
     /// When this wallet first ran with Message Requests. A chat whose first message is older is
     /// an ordinary chat - nothing that existed before becomes a request.
-    var startedAt = Date()
+    /// A state made now (a new phone, a reinstall, an import) starts when Message Requests shipped, not today:
+    /// a restore would otherwise take every stranger who ever wrote for a chat from before (audit 2026-12-20 M4).
+    var startedAt = Self.shipped
+
+    /// 2026-10-01 00:00 UTC, the day Message Requests came in (5.2).
+    static let shipped = Date(timeIntervalSince1970: 1_790_812_800)
 
     init() {}
 
@@ -649,7 +654,7 @@ struct ChatRequestState: Codable, Equatable {
         blocked = try container.decodeIfPresent(Set<String>.self, forKey: .blocked) ?? []
         inboxTagged = try container.decodeIfPresent(Set<String>.self, forKey: .inboxTagged) ?? []
         inboxCursor = try container.decodeIfPresent(UInt64.self, forKey: .inboxCursor) ?? 0
-        startedAt = try container.decodeIfPresent(Date.self, forKey: .startedAt) ?? Date()
+        startedAt = try container.decodeIfPresent(Date.self, forKey: .startedAt) ?? Self.shipped
     }
 }
 
@@ -1298,6 +1303,9 @@ struct PaymentNoticeContent: Codable, Equatable {
     let amountSompi: UInt64
     let address: String
     var memo: String? = nil
+    /// The try a raised fee took the place of (`SlowSends`): its notice's bubble goes, on both sides (audit 2026-12-20 M1).
+    /// Optional, so older clients ignore it.
+    var replaces: String? = nil
 
     /// The longest note a notice carries or shows.
     static let maxMemoLength = 500
@@ -1865,7 +1873,7 @@ enum PublicChatVoiceParts {
 
 /// On-chain voice notes, 1:1 and groups (MESSAGING.md, "Long voice notes (multi-part)"):
 /// 16 kbps CBR Opus in 60 ms frames everywhere, parts as long as the path's per-transaction cap
-/// allows, and a note only as long as 1 KAS of fees allows. The Nextcloud route is separate.
+/// allows, and a note only as long as 1 KAS of fees allows.
 ///
 /// Part layout at 16 kbps (`VoiceNoteLayout`): libopus 1.5.2 CBR gives
 /// (12 x 16000 / 8 + 100) / 200 = 120 bytes a packet; a SimpleBlock is 1 ID + 1 size + 4 header

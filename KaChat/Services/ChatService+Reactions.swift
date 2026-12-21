@@ -247,13 +247,17 @@ extension ChatService {
     /// avatars/names warm the same way. Cheap: one Core Data scan across every reaction row, not
     /// per-conversation, since the underlying key is wallet-wide rather than per-contact.
     func refreshLatestReactionPreviews() async {
-        guard let key = messageEncryptionKey() else { return }
         let owner = WalletManager.shared.currentWallet?.publicAddress
+        // only when a reaction was written since the last read for this account: every return to Chats read every row (audit 2026-12-20)
+        let revision = messageStore.reactionRevision
+        if let last = lastReactionPreviewRead, last.owner == owner, last.revision == revision { return }
+        guard let key = messageEncryptionKey() else { return }
         // none under K's own rows (audit 2026-12-08 L24)
         let latest = await messageStore.fetchLatestReactionPerContact(decryptionKey: key)
             .filter { !GiftRequestChat.contains($0.value.targetTxId) }
         // read for the account signed in when it started: never another's previews (audit 2026-12-08-3 L10)
         guard WalletManager.shared.currentWallet?.publicAddress == owner else { return }
+        if messageStore.isStoreLoaded { lastReactionPreviewRead = (owner, revision) }
         await MainActor.run {
             // Runs on every return to the chat list; unchanged, it must not re-render the list.
             if latestReactionByContact != latest { latestReactionByContact = latest }

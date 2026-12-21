@@ -142,7 +142,7 @@ Hub's dock badge list only those on; with one on, a Kaspa Hub tap opens it, neve
 none, Kaspa Hub leaves the dock, and anything that opens a
 section shows it full screen with a Close button at the bottom (`sectionWithoutHub`, a safe-area strip, so it never covers the section's own toolbar; audit 2026-12-01 L16). **Posts can't be turned off** (owner, 2026-12-03;
 it could from 2026-11-28): there is no switch, and anyone who had it off has it back (`DockLayout.hiddenSet` never holds Posts, so
-`KaPostsFeature.isEnabled` is always true; the checks below that say "Posts off" are still in the code but never taken). The top bar's chatting
+`KaPostsFeature.isEnabled` is true for every social account; a wallet-only account turns it off, so the "Posts off" checks below run there). The top bar's chatting
 balance at exactly 0 KAS is a "Tap To Fund Your Chatting Address" button instead
 (`FundChattingAddressButton`, owner 2026-11-28): the Buy half sheet with Receive Kaspa too (the Chatting Address QR, to copy it; `buyKaspaFlow(offersReceive:)`), buying with Crypto or Debit Card landing on the
 Chatting Address. A section's link is
@@ -392,7 +392,7 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   poll and the group pass (no group open) sleep to the
   same wall-clock beat, 30 s on Wi-Fi and 60 s on cellular, a second or two apart, so the radio
   wakes once per beat instead of about ten times. A new foreground poll uses it, not its own
-  interval. The open chat (2 s), open room (8 s) and open group keep their own cadence, as does
+  interval. The open chat (2 s while busy, else 8 s; see Live Message Delivery), open room (8 s) and open group keep their own cadence, as does
   Buy/Sell's deposit screen (10 s, only while it shows: someone is watching for their payment).
 - **Audio** (audit 2026-11-25): no category at launch. Every voice player and recorder (1:1,
   groups, rooms) goes through `VoicePlaybackCoordinator`, which sets the category right before
@@ -689,6 +689,24 @@ looks for its Kaspa at the places the contract lets it go.
 - K Android, K Desktop and the extension don't read them yet: there they're "[Encrypted message]" until they do.
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
+
+**Rules from the whole-app audit of 2026-12-20 (fixed 2026-12-20, AUDIT_2026-12-20.md; code only, nothing run):**
+- A group is marked quantum-safe only from a root whose admin is the held group's admin (a held invite's mark is kept by group and
+  admin, and moves to the group only when that invite is accepted). A root raising an epoch that rows were turned away for re-reads
+  that group's message lanes (`rereadGroupMessagesAfterLateRoot`). Paid group catch-up sends run only while K is active.
+- Raise the Fee: the new try's `payment_notice` names the one it `replaces`; a notice for a lost try is dropped (MESSAGING.md).
+  Every payment notice is sent by the account captured before the send's first await (`owner:`), kept when the account changed.
+- A new Message Requests state starts at 2026-10-01 (`ChatRequestState.shipped`), so a restore never grandfathers strangers.
+- Sync cursors are saved only after the batch's messages (`cursorsOwedAfterWrite`); a failed store save keeps the dirty set.
+- A Timed Vault hold whose stop (Put Back, Cancel, a sweep or escape) was tried is never let through by K itself (`stopTriedAt`,
+  `letsThroughBySelf`): it waits for Send It.
+- The push extension rings a v2 gift request box at most once per 30 minutes (`shared_gift_request_box_rang_at_v1`) and honors an
+  address's own mute and Cold Storage Alerts Off for `address_activity` (`shared_receive_silenced_v2`, per account, `shareSilencedReceives`).
+- AVFoundation gets a link's URL only after its host resolves to public addresses; every preview fetch, HEAD included, goes through
+  `fetchCapped`. Address Book photos are kept and decoded at 384 px at most.
+- Gift and invite links and the testnet Recovery Phrase go on the clipboard for this phone only, with an expiry. A Kasshi connection
+  is for the host that made it.
+- The bell, arcade bests and Trestly's bell list go through `SavedList`. Translations are dropped when K's language changes.
 
 **Rules from the whole-app audit of 2026-12-17 evening (fixed the same evening, AUDIT_2026-12-17-2.md; code only, nothing run):**
 - A waiting payment is called dropped (`SlowSends.dropped`) only after several looks over more than 15 minutes, and its coins are released
@@ -1465,7 +1483,7 @@ The app uses MVVM architecture with global singleton services injected via Swift
   up to three public wss nodes from the same resolvers as `.seed` records (`NodeProfiler.refreshWssSeeds`),
   dials new ones at once and saves them like any node, so a launch where gRPC is blocked connects
   through a known wss node in about a second. **Idle connections**: the subscription's primary
-  is pinged every 15 s (45 s on cellular or Low Data Mode, and skipped when a notification
+  is pinged every 15 s (60 s on cellular or Low Data Mode, on `ForegroundBeat`; skipped when a notification
   arrived within that time); the standby gets a GetInfo every 60 s (`pingStandbyIfDue`), since a
   proxy such as Cloudflare closes a connection idle for about 100 s. wss nodes rank below gRPC
   (`NodeRecord.rankingLatencyMs`, a NodeSelector penalty), so they win only when gRPC fails.
@@ -1553,7 +1571,9 @@ conversation level, so overlap is harmless:
    and re-sends `notifyUtxosChangedRequest` when it moved (15s health check +
    `verifyPrimarySubscription()` right after foreground reconnect), then posts
    `.rpcSubscriptionsRestored` so `ChatService` runs a catch-up sync for the dead window.
-2. **Open-chat poll** (`startActiveChatPoll`, ~2s) for the conversation on screen only.
+2. **Open-chat poll** (`startActiveChatPoll`) for the conversation on screen only: every 2 s while the subscription
+   is down or for a minute after anything in the chat moved (opening it, a send, a message in), else 8 s, 24 s on an
+   expensive path (owner, 2026-12-21). It checks the chat in memory each second, so activity brings the fast pace back at once.
 3. **Foreground contact sweep** (`startForegroundContactSweep`): runs only while the UTXO
    subscription is down or not verified alive within 45s (`isUtxoSubscriptionHealthy`), 30s
    between sequential sweeps (60s on cellular, backs off to 120s on indexer errors), 120ms
@@ -1591,7 +1611,7 @@ The app uses a sophisticated gRPC-based node pool architecture (see `POOLS_v2.md
 
 **UTXO Subscriptions (`UtxoSubscriptionManager`):**
 - Sticky primary + warm standby pattern
-- Keepalive ping (`getInfoRequest`) on the subscription channel: 15 s, 45 s on an expensive path
+- Keepalive ping (`getInfoRequest`) on the subscription channel: 15 s, 60 s on the foreground beat on an expensive path
 - **Block-added is stopped on the wire** (`notifyStop`, audit 2026-11-25) when the last client
   (groups, rooms, the inbox scan, KaPost's fallback, the Explorer) leaves, and while the app is in
   the background; `ScannedBlock` is built only while a handler listens. Before, a node kept
@@ -2008,9 +2028,9 @@ Timed Vaults' Recovery Phrase too: its making screen has Show SeedQR for KasSign
 Recovery Phrase has Scan beside Paste (12 words only), so the phrase can live on a KasSigner and come back by scan.
 
 **NFC is out of 5.5.1 and 5.6** (owner, 2026-12-15, App Review 2.1 asked for a hardware video; 5.6 by merging main): NFCCard.swift,
-NFCCardBackupView.swift and NFCCardRestoreView.swift aren't in the app target's Sources, their two buttons are behind
+NFCCardBackupView.swift and NFCCardRestoreView.swift (and RevealableSecureField.swift, which only they use) aren't in the app target's Sources, their two buttons are behind
 `#if KACHAT_NFC` (never set), and the NFC entitlement, `NFCReaderUsageDescription` and the ISO 7816 identifiers are gone.
-To bring it back: the three files into Sources, the flag (or the old `#if`), and those keys. What follows is how it works.
+To bring it back: the four files into Sources, the flag (or the old `#if`), and those keys. What follows is how it works.
 
 **NFC card backup** (`Services/NFCCard.swift`, in production builds since 2026-11-04;
 `NFCCard.isAvailable` hides it where NFC can't read these cards, such as iPad): an extra copy of the words of a seed phrase the user
@@ -2307,7 +2327,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   script address of `m/22'/111111'/0'/0/0`'s key; K keeps only the public keys and the Trusted Address, on this phone) cancels them or sweeps the vault, and only to the Safe Address; Move from Safe Address
   spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
   `contracts/vault.sil`, `vault_hold.sil`, `vault_safe.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
-  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (228 of 228 on 2026-12-16; it
+  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (244 of 244 on 2026-12-21; it
   builds with gift_request_check's Cargo.lock, a dependency was yanked).
   The Recovery Phrase has a Copy on testnet only (owner, 2026-12-17); on mainnet it's never copied.
   **Trusted Address** (owner, 2026-12-15): the vault's setup has Choose a Trusted Address before the Recovery Phrase (owner, 2026-12-17: nobody writes a phrase down only to find they have no address yet; never this account's own,
@@ -2318,7 +2338,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   Address (now a contract: the phrase's key anywhere, the account's escape key to the Trusted Address only) to the Trusted
   Address at once, then the reset.
   **Reset** (owner, 2026-12-16, `VaultResetView`, `planReset`): Reset Timed Vaults, red, in Vault Actions, always there with a setup. It lists
-  every vault of the setup and the Safe Address with what each still holds, read again every 10 s, and goes on only once nothing
+  every vault of the setup and the Safe Address with what each still holds, read again on the foreground beat, and goes on only once nothing
   holds Kaspa or is waiting to leave; its Review deletes the vaults for good and brings the whole backup back, then the new Recovery Phrase,
   Trusted Address and vault are set up right there. Nothing ever asks for a reset but I Lost My Recovery Phrase's end. Its red warning (these
   vaults can't be recovered, Kaspa sent to them later can be lost for good) needs a tick before Continue (owner: "very clear"); keep it.
@@ -2330,6 +2350,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   with no history hands out no address (`isPlaceKnown`).
   **Speed Up and Put Back in Vault** (owner, 2026-12-16): a hold's card has Speed Up (`planHurry`, the Recovery Phrase, at once to who it's for)
   and Cancel, which asks Put Back in Vault (`planBack`, the account's words alone) or Send to Safe Address (`planCancel`, the Recovery Phrase).
+  Put Back goes straight to the address the vault is on now (owner, 2026-12-21): the hold's `back` takes any later rule, proved against `ahead`,
+  a tree of the later rules' scripts (`WaitingPeriod.Ahead`), so nothing walks it on from a used address any more.
   With K closed nothing sends a withdrawal: no node keeps a transaction for later, and the owner said no to the push server doing it
   (2026-12-16). The contract lets anyone push one through once its wait is over.
   **Every rule has keys of its own from the Recovery Phrase** (`WaitingPeriod.Place`): a new Safe Address for every withdrawal, and a recovery
@@ -2402,8 +2424,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   What follows about Waiting Period describes the same machinery.
   **After the 2026-12-16 audit** (AUDIT_2026-12-16.md; the owner approved the contract changes): what leaves a vault for good may pay 1 KAS in fees
   (`maxExitFeeSompi`) at the node's own rate (`urgentRate`); the Trusted Address is in the contracts only as a hash with a secret of the words'
-  (`trustedSecret`); the last rule leads to its own Safe Address (`isLast`); key names start `mainnet:` or `testnet2:` (`CovenantKeys.name`; raise
-  testnet's number, and the saved keys' `_v4_`, with every change of the contracts). **Specks** (0.05 KAS or less on an address, `isWorthMoving`) count as
+  (`trustedSecret`); the last rule leads to its own Safe Address (`isLast`); key names start `mainnet:`, or on testnet `testnet3:` for Timed Vaults (since 2026-12-21) and `testnet2:` for Inheritance Vaults (`CovenantKeys.name`; raise
+  testnet's number, and the saved keys' `_v5_` (Timed) or `_v4_` (Inheritance), with every change of that kind's contracts). **Specks** (0.05 KAS or less on an address, `isWorthMoving`) count as
   nothing and never stop a plan: anyone can send one. An empty read never forgets a vault that held Kaspa. A setup is saved before its first payment
   and finished or given back; vaults other phones made are added from their markers. Never give back a backup that can't be read.
 - **Inheritance Vaults** (owner, 2026-12-16, the name too; Wallet > Covenants; **testnet only** until the owner says mainnet, `InheritanceManager.isComingSoon`): a vault that
@@ -2580,8 +2602,9 @@ asked for exchange licensing per country): the Wallet tab's Buy and Swap buttons
 - The screen is Buy/Sell (You Pay / You Get, no flip, Buy/Sell History, Add to Portfolio; both amounts group thousands as you type, `KaspaAmountEntry.grouped` / `ungrouped`, owner 2026-11-26):
   KAS is always one side. Any other coin goes through ChangeNOW: a deposit address and QR, paid by
   the person; swapped KAS lands on a fresh spending address. Its key is built in:
-  `KaChat/Secrets.xcconfig` (gitignored, from `Secrets.xcconfig.example`) feeds `ChangeNowAPIKey`
-  in Info.plist through Version.xcconfig's `#include?`; Xcode Cloud writes the file from the
+  `KaChat/Secrets.xcconfig` (gitignored, from `Secrets.xcconfig.example`) fed `ChangeNowAPIKey`
+  in Info.plist through Version.xcconfig's `#include?` (the Info.plist entry was removed 2026-12-20 while exchanges are off, so
+  no build ships the key: put it back with them); Xcode Cloud writes the file from the
   workflow's secret `CHANGENOW_API_KEY` (`ci_scripts/ci_post_clone.sh`). With no key, ChangeNOW
   coins say "ChangeNOW swaps aren't available in this build."
 - kUSDT (first in the coin picker, `SwapCoin.kusdt`) goes through Trestly's pool instead: the quote

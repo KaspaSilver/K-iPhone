@@ -462,12 +462,27 @@ final class KaspaGiftManager: ObservableObject {
         return nil
     }
 
-    /// Once per account on this phone: gifts still waiting that only the words know of. Notes bring them back too, with the
-    /// ones that are over, but a note needs Kaspa on the Chatting Address.
+    /// Once a month per account on this phone, on Wi-Fi (audit 2026-12-20 M8: once ever missed a gift given on another device after
+    /// it): gifts still waiting that only the words know of. A look costs nearly a full discovery (the range reaches the longest gift's
+    /// end), so not more often; a gift found late is still taken back. Notes bring them back too, but a note needs Kaspa on the
+    /// Chatting Address.
+    private static let rediscoverEvery: TimeInterval = 30 * 86_400
+
     private func discover() async {
         // An account made here is marked looked by `commitCreatedWallet`; owing a backup says nothing more, and could skip
-        // gifts made on another device (audit 2026-12-10-2 L9).
-        guard let owner = account, !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)) else { return }
+        // gifts made on another device (audit 2026-12-10-2 L9). The key holds when the last look finished; `true` from
+        // older builds and `commitCreatedWallet` reads 1, a look at an unknown time, counted from now.
+        guard let owner = account else { return }
+        let lookedAt = UserDefaults.standard.double(forKey: Self.lookedKey(owner))
+        if lookedAt > 0, lookedAt < 1_000_000_000 {
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner))
+            return
+        }
+        if lookedAt > 0, Date().timeIntervalSince1970 - lookedAt < Self.rediscoverEvery || NetworkEpochMonitor.shared.isExpensivePath { return }
+        // a look again starts a day before the last one finished: a gift given since ends after it
+        let firstMoment = lookedAt > 0
+            ? max(KaspaGiftSlots.first, KaspaGiftSlots.moment(from: Date(timeIntervalSince1970: lookedAt - 86_400), step: KaspaGiftSlots.quarter))
+            : KaspaGiftSlots.first
         guard let root = CovenantKeys.root(), let sender = Self.ownKey else { return }
         // the range is kept per account while K runs, so a failed read resumes where it stopped; the end reaches 2 days
         // past the longest gift, so a day-old range still covers anything given since (audit 2026-12-10 M10)
@@ -489,7 +504,7 @@ final class KaspaGiftManager: ObservableObject {
         var start = resumeAt
         // the moments are listed once per discovery (about 1 MB), not again for every chunk (audit 2026-12-10-6 B9)
         let moments = await Task.detached(priority: .utility) {
-            KaspaGiftSlots.moments(from: KaspaGiftSlots.first, to: end, now: now)
+            KaspaGiftSlots.moments(from: firstMoment, to: end, now: now)
         }.value
         while true {
             let from = start
@@ -518,7 +533,7 @@ final class KaspaGiftManager: ObservableObject {
             if discovery?.owner == owner { discovery?.next = start }
         }
         guard owner == account else { return }
-        UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner))
         if discovery?.owner == owner { discovery = nil }
     }
 
@@ -590,8 +605,18 @@ final class KaspaGiftManager: ObservableObject {
         case .returned(let sompi): over[address] = "returned:\(sompi ?? 0)"
         case .unknown, .empty, .waiting: return
         }
+        // other people's gifts (cards in chats) are kept too, so a read one isn't asked again, but no more than a few hundred
+        // of them (audit 2026-12-20: never trimmed); one's own always stay
+        let mine = Set(given.map(\.address))
+        let others = over.keys.filter { !mine.contains($0) && $0 != address }
+        if others.count > Self.othersKept {
+            for key in others.dropFirst(Self.othersKept) { over.removeValue(forKey: key) }
+        }
         save()
     }
+
+    /// How many other people's gifts' outcomes are kept.
+    private static let othersKept = 300
 
     private func update(_ address: String, _ change: (inout Given) -> Void) {
         guard let at = given.firstIndex(where: { $0.address == address }) else { return }

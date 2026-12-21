@@ -2318,6 +2318,8 @@ struct CoinControlView: View {
     /// an empty address when the coins here are about to be spent.
     @State private var loadError: String?
     @State private var utxoLabels: [String: String] = [:]
+    /// The toolbar's options (`PanelMenuOverlay` draws them). Held, not observed.
+    @State private var optionsMenu = PanelMenu()
 
     private func loadUtxos() async {
         isLoading = true
@@ -2379,13 +2381,13 @@ struct CoinControlView: View {
                             Button("Cancel") { dismiss() }
                         }
                         ToolbarItem(placement: .navigationBarTrailing) {
-                            Menu {
-                                Button("Select All") { selectedKeys = Set(availableUtxos.map(key)) }
-                                Button("Automatic (Clear Selection)") { selectedKeys.removeAll() }
-                            } label: {
-                                Image(systemName: "ellipsis.circle")
+                            // the app's panel, never the system's menu
+                            PanelMenuDots(menu: optionsMenu, look: .bar) {
+                                [
+                                    .init(title: "Select All", icon: "checkmark.circle") { selectedKeys = Set(availableUtxos.map(key)) },
+                                    .init(title: "Automatic (Clear Selection)", icon: "arrow.counterclockwise") { selectedKeys.removeAll() }
+                                ]
                             }
-                            .accessibilityLabel(Text("More"))
                         }
                     }
                     .safeAreaInset(edge: .bottom) {
@@ -2406,6 +2408,7 @@ struct CoinControlView: View {
                     }
                     .task { await load() }
             }
+            .overlay { PanelMenuOverlay(menu: optionsMenu) }
         }
     }
 

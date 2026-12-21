@@ -46,7 +46,9 @@ struct RaiseFeeView: View {
     private var problem: String? {
         guard let item, let fee, !isLoading else { return nil }
         if item.isSpentOn { return SlowSends.Failure.dependedOn.errorDescription }
-        if quote == nil || item.outputs(fee: fee) == nil, fee > item.fee { return SlowSends.Failure.notEnough.errorDescription }
+        if quote == nil || item.outputs(fee: fee) == nil, fee > item.fee {
+            return (item.amountIsFixed ? SlowSends.Failure.amountFixed : SlowSends.Failure.notEnough).errorDescription
+        }
         return item.replaces(at: fee) ? nil : String(format: AppLocalization.string("It pays %@ now. Pick a higher fee."), "\(KaspaUnit.plain(item.fee)) \(KaspaUnit.symbol)")
     }
 

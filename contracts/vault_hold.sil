@@ -9,8 +9,12 @@
 // `send`: after `wait` (the coin's age in DAA score: ten a second) to whoever it was started for. No signature: anyone can
 // push it through, with coins of their own beside it (each hold pays the output at its own place), and keep what's under
 // MAX_FEE. `hurry` (Speed Up): the same at once, by the recovery key. `cancel`: the recovery key, to the Safe Address.
-// `back` (Put Back in Vault): the key of the rule that started it, the account's own words, to the vault's next rule, where
-// everything waits as before. `escape` (a lost Recovery Phrase): the same key, to the Trusted Address.
+// `back` (Put Back in Vault): the key of the rule that started it, the account's own words, to any later rule of the same vault,
+// where everything waits as before (owner, 2026-12-21: straight to the rule the vault is on now, not the one after the hold's,
+// which K then walked on one address a beat). `ahead` is the root of a tree of every later rule's script: 1,024 leaves, leaf i
+// the BLAKE2b of rule i's script (version and all) when i comes after this rule, 32 zero bytes otherwise, each node the BLAKE2b
+// of its two children, left first. `path` is the ten siblings from leaf `place` up. Someone with the words could already walk
+// the Kaspa along the chain one rule at a time; this only saves the steps. `escape` (a lost Recovery Phrase): the same key, to the Trusted Address.
 //
 // Someone with the account's words can start, put back and escape, and never get anything out early; the recovery key
 // alone can't start one. `trusted` is a hash, as in the rule.
@@ -22,7 +26,7 @@
 
 pragma silverscript ^0.1.0;
 
-contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[32] trusted, byte[37] next) {
+contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[32] trusted, byte[32] ahead) {
     int constant MAX_FEE = 10000000;
     // what leaves for good, as in the rule
     int constant MAX_EXIT_FEE = 100000000;
@@ -67,12 +71,21 @@ contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, by
         require(tx.outputs[0].value >= tx.inputs[0].value - MAX_EXIT_FEE);
     }
 
-    entry back(sig ownerSig) {
+    entry back(int place, byte[] path, sig ownerSig) {
         require(checkSig(ownerSig, owner));
         require(tx.version == 0);
         require(tx.inputs.length == 1);
         require(tx.outputs.length == 1);
-        require(tx.outputs[0].scriptPubKey == byte[](next));
         require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+        require(place >= 0 && place < 1024);
+        require(path.length == 320);
+        byte[32] node = blake2b(tx.outputs[0].scriptPubKey);
+        int at = place;
+        for (i, 0, 10, 10) {
+            byte[] sibling = path.slice(i * 32, i * 32 + 32);
+            node = blake2b(at % 2 == 0 ? byte[](node) + sibling : sibling + byte[](node));
+            at = at / 2;
+        }
+        require(node == ahead);
     }
 }

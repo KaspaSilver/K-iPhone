@@ -522,8 +522,18 @@ final class InviteManager: ObservableObject {
         case .returned(let sompi): over[address] = "returned:\(sompi ?? 0)"
         case .unknown, .empty, .waiting: return
         }
+        // other people's invites (cards in chats) are kept too, but no more than a few hundred of them (audit 2026-12-20:
+        // never trimmed); one's own always stay
+        let mine = Set(made.map(\.address))
+        let others = over.keys.filter { !mine.contains($0) && $0 != address }
+        if others.count > Self.othersKept {
+            for key in others.dropFirst(Self.othersKept) { over.removeValue(forKey: key) }
+        }
         save()
     }
+
+    /// How many other people's invites' outcomes are kept.
+    private static let othersKept = 300
 
     @discardableResult
     /// `prefetched`: the link address's coins from `run`'s one read for all of them (audit 2026-12-10-2 L10).

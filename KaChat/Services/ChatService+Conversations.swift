@@ -247,32 +247,58 @@ extension ChatService {
     }
 
     /// While a 1:1 chat is open and the app is foregrounded, poll the indexer for new messages
-    /// from that contact every ~2s (mirrors Android's live-UI DM loop). Idempotent with the
-    /// utxosChanged push — both dedupe by txId; this just guarantees prompt delivery for the
-    /// chat you're looking at instead of waiting on a confirmation-gated notification.
+    /// from that contact. Idempotent with the utxosChanged push (both dedupe by txId), which
+    /// already shows a message about a second after its block, so the poll's pace follows how
+    /// much it's needed (owner, 2026-12-21; audit 2026-12-20 Battery 1): every 2 s while the
+    /// subscription is down or for a minute after anything in the chat moved (opening it, a send,
+    /// a message in), else every 8 s, 24 s on cellular or Low Data Mode. The loop wakes each
+    /// second only to look at the chat in memory, so a send or a message brings the fast pace
+    /// back at once; nothing goes on the network between polls.
     private func startActiveChatPoll(for address: String) {
         activeChatPollTask?.cancel()
         activeChatPollTask = Task { [weak self] in
             AppLog.log("[ChatService] Active chat poll started")
             defer { AppLog.log("[ChatService] Active chat poll stopped") }
+            var lastActivity = Date()   // opening the chat counts
+            var lastMark = self?.openChatActivityMark(address)
+            var lastFetch = Date.distantPast
             while !Task.isCancelled {
                 guard let self else { return }
                 if self.activeConversationAddress != address { return }
-                if UIApplication.shared.applicationState == .active,
+                let mark = self.openChatActivityMark(address)
+                if mark != lastMark {
+                    lastMark = mark
+                    lastActivity = Date()
+                }
+                if Date().timeIntervalSince(lastFetch) >= self.activeChatPollInterval(lastActivity: lastActivity),
+                   UIApplication.shared.applicationState == .active,
                    let wallet = WalletManager.shared.currentWallet,
                    let privateKey = WalletManager.shared.getPrivateKey() {
                     _ = await self.fetchContextualMessagesFromContact(
                         contactAddress: address, myAddress: wallet.publicAddress, privateKey: privateKey,
                         reorgRewindMs: self.liveTailReorgBufferMs
                     )
+                    lastFetch = Date()
                 }
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
     }
 
+    /// How long the open-chat poll waits between reads (see `startActiveChatPoll`).
+    private func activeChatPollInterval(lastActivity: Date) -> TimeInterval {
+        if !isUtxoSubscriptionHealthy || Date().timeIntervalSince(lastActivity) < 60 { return 2 }
+        return NetworkEpochMonitor.shared.isExpensivePath ? 24 : 8
+    }
+
+    /// Changes whenever a message is added to or removed from the chat with `address`.
+    private func openChatActivityMark(_ address: String) -> String {
+        guard let conversation = conversations.first(where: { $0.contact.address == address }) else { return "" }
+        return "\(conversation.messages.count)|\(conversation.messages.last?.id.description ?? "")"
+    }
+
     /// Cancel the open-chat poll while the app is backgrounded. The loop already skips its fetch
-    /// when the app is not active, but it still woke every 2s to find that out; the scene-phase
+    /// when the app is not active, but it still woke every second to find that out; the scene-phase
     /// handler stops it outright, the same way it stops the foreground contact sweep. The chat
     /// stays "open" (`activeConversationAddress` is kept) so `resumeActiveChatPollIfNeeded()` can
     /// bring the poll back on the next `.active`.
@@ -300,7 +326,7 @@ extension ChatService {
     /// This is a backstop for any silent failure of the utxosChanged subscription, not the primary
     /// delivery path - so it is deliberately gentle: serial fetches with a short gap (never N
     /// concurrent requests), the next sweep starts only after the previous one finishes, the
-    /// currently-open chat is skipped (`startActiveChatPoll` already covers it at 2s), nothing
+    /// currently-open chat is skipped (`startActiveChatPoll` already covers it), nothing
     /// runs while a full sync is in flight or before the initial sync has completed, and a failed
     /// sweep doubles the interval (up to 60s) until a sweep succeeds again.
     ///
@@ -2990,8 +3016,11 @@ extension ChatService {
 
     /// The message about a chat's payment goes with the try that counts: its id, its amount where the fee came out of that, and the notice the
     /// other person gets. Nothing about the other try stays, here or in the store.
-    func movePaymentRow(from old: String, to new: String, chat: SlowSends.Chat, was: UInt64, sompi: UInt64) {
+    func movePaymentRow(from old: String, to new: String, chat: SlowSends.Chat, was: UInt64, sompi: UInt64, owner: String) {
         guard old != new else { return }
+        // the try that lost: its notice, read back or still on its way, never files a bubble again (audit 2026-12-20 M1)
+        noteLostPaymentTry(old, wallet: owner)
+        forgetLostPaymentTry(new, wallet: owner)
         if let postId = chat.tipPostId { KaPostTipLedger.shared.record(txId: new, postId: postId) }
         if let index = conversations.firstIndex(where: { $0.messages.contains { $0.txId.lowercased() == old } }),
            let row = conversations[index].messages.first(where: { $0.txId.lowercased() == old }) {
@@ -3011,7 +3040,7 @@ extension ChatService {
         }
         dropUnsentNotice(old)
         if chat.tells, let contact = ContactsManager.shared.getContact(byAddress: chat.contact) {
-            sendSpendingPaymentNotice(to: contact, txId: new, amountSompi: sompi, memo: chat.memo)
+            sendSpendingPaymentNotice(to: contact, txId: new, amountSompi: sompi, memo: chat.memo, owner: owner, replaces: old)
         }
     }
 
@@ -3545,6 +3574,9 @@ extension ChatService {
 
             try checkFeeAgainstReview(tx, spending: quantumCoins ?? spendable, expectedFeeSompi: expectedFeeSompi)
             changeLanded = changeAddress.map { tx.pays(to: $0) } ?? false
+            // checked again after the reads above, as the other sends are (audit 2026-12-20 M2)
+            try refuseIfAccountChanged(ownerAddress: wallet.publicAddress, currentAddress: WalletManager.shared.currentWallet?.publicAddress ?? "",
+                                       pendingTxId: activePendingTxId, contactAddress: contact.address)
 
             // Submit via RPC manager
             AppLog.log("[ChatService] Submitting payment via RPC manager...")
@@ -3591,7 +3623,7 @@ extension ChatService {
                                            spentOutpoints: Set(tx.inputs.map { outpointKey($0.previousOutpoint) }))
             }
             if !fromChattingAddress {
-                sendSpendingPaymentNotice(to: contact, txId: txId, amountSompi: amountSompi, memo: note)
+                sendSpendingPaymentNotice(to: contact, txId: txId, amountSompi: amountSompi, memo: note, owner: wallet.publicAddress)
             }
             return txId
         } catch {
@@ -3622,7 +3654,7 @@ extension ChatService {
                                                owner: wallet.publicAddress, sourceAddress: sourceAddress)
                 }
                 if !fromChattingAddress {
-                    sendSpendingPaymentNotice(to: contact, txId: acceptedTxId, amountSompi: amountSompi, memo: note)
+                    sendSpendingPaymentNotice(to: contact, txId: acceptedTxId, amountSompi: amountSompi, memo: note, owner: wallet.publicAddress)
                 }
                 return acceptedTxId
             }

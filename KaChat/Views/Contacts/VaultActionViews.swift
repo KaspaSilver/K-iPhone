@@ -942,7 +942,10 @@ struct VaultResetView: View {
             switch step {
             case .check: check.transition(.move(edge: .leading))
             case .review:
-                VaultActionView(make: { try await manager.planReset() }, onBack: { go(.check) }, onCancel: { dismiss() }) { _, _ in go(.done) }
+                VaultActionView(make: { try await manager.planReset() }, onBack: { go(.check) }, onCancel: { dismiss() }) { _, allSent in
+                    // nor a reset that didn't all go (audit 2026-12-20)
+                    if allSent { go(.done) } else { dismiss() }
+                }
                     .transition(.move(edge: .trailing))
             case .done: done.transition(.move(edge: .trailing))
             case .recovery: VaultRecoverySetupView { go(.setUp) }.transition(.move(edge: .trailing))
@@ -996,7 +999,7 @@ struct VaultResetView: View {
                 .padding(.bottom, 8)
         }
         .background(Color(.systemBackground).ignoresSafeArea())
-        // again every 10 s while it's up: Kaspa on its way out is seen to have gone
+        // again on the shared beat while it's up: Kaspa on its way out is seen to have gone (audit 2026-12-20: its own 10 s timer before)
         .task {
             while !Task.isCancelled {
                 if UIApplication.shared.applicationState == .active {
@@ -1005,7 +1008,7 @@ struct VaultResetView: View {
                     if let read { withAnimation { places = read } }
                     failed = read == nil
                 }
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 4)
             }
         }
     }

@@ -1518,30 +1518,18 @@ struct ExplorerAddressView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The QR screen everything else in K uses (`AddressReceiveView`: tap anywhere to copy), as a profile's Show QR.
     private var qrSheet: some View {
-        VStack(spacing: 18) {
-            Text("Address")
-                .font(.headline)
-                .padding(.top, 24)
-            if let image = AddressReceiveView<EmptyView, EmptyView>.qrImage(for: info.address) {
-                Image(uiImage: image)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 220, height: 220)
-                    .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
-                    // an edge, so the white card shows on Light's white page (audit 2026-12-10-6 L10)
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(KPalette.hairline, lineWidth: 1))
-            }
-            Text(verbatim: info.address)
-                .font(.system(.footnote, design: .monospaced))
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            Spacer(minLength: 0)
+        NavigationStack {
+            AddressReceiveView(title: "Address", address: info.address, icon: { KaspaLogoIcon() })
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showQR = false }
+                    }
+                }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 }

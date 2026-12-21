@@ -95,6 +95,8 @@ final class ChatService: ObservableObject {
     /// list needs this for every row at once. Refreshed by `refreshLatestReactionPreviews()`; see
     /// `ChatListView`'s `ConversationRow` for where it's compared against `lastMessage.timestamp`.
     @Published var latestReactionByContact: [String: MessageStore.LatestReactionPreview] = [:]
+    /// The account and the store's reaction revision `latestReactionByContact` was last read for (audit 2026-12-20).
+    var lastReactionPreviewRead: (owner: String?, revision: Int)?
     var settingsViewModel: SettingsViewModel?
     var cachedSettings = SettingsViewModel.loadSettings()
     @Published var activeConversationAddress: String?
@@ -290,6 +292,11 @@ final class ChatService: ObservableObject {
     var olderHistoryPageTasks: [String: Task<Int, Never>] = [:]
     var olderHistoryExhaustedContacts: Set<String> = []
     var needsMessageStoreSyncAfterBatch = false
+    /// A batch's cursors (and `lastPollTime`) wait for its messages to be written: killed between the two, the next sync reads them
+    /// again rather than past them (audit 2026-12-20).
+    var cursorsOwedAfterWrite = false
+    /// Writes of dirty chats under way: their set is emptied as they start, so an empty set alone doesn't mean nothing is only in memory.
+    var dirtyWritesInFlight = 0
     var lastMessageStoreSyncScheduledAt: Date?
     /// A save put off to the end of the throttle window is waiting; later saves ride on it.
     var messageStoreSyncTrailingPending = false
@@ -391,7 +398,8 @@ final class ChatService: ObservableObject {
     /// Fast per-contact indexer poll for the CURRENTLY-OPEN 1:1 chat. iOS otherwise relies only
     /// on the confirmation-gated utxosChanged push for live DMs (no foreground indexer poll at
     /// all, unlike desktop's 5s and Android's 2s loops), which made new incoming messages in an
-    /// open chat lag. This gives the actively-viewed conversation ~2s delivery.
+    /// open chat lag. This gives the actively-viewed conversation 2 s delivery while it's busy or the
+    /// subscription is down, 8 s (24 s on cellular) otherwise.
     var activeChatPollTask: Task<Void, Never>?
     /// Foreground defense-in-depth indexer sweep over ALL active contacts (desktop polls every
     /// 5s, Android every 2s; iOS otherwise trusts the utxosChanged push alone for closed chats).
@@ -955,6 +963,7 @@ final class ChatService: ObservableObject {
         pendingSelfStash = []
         declinedContacts = []
         lastPollTime = 0
+        cursorsOwedAfterWrite = false
         syncObjectCursors = [:]
         readCursorByAddress = [:]
         readCursorsSeededFor = nil

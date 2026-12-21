@@ -152,10 +152,8 @@ struct KaPostBotChallengeCard: View {
     let challenge: KaPlayBotChallenge
 
     var body: some View {
-        Button {
-            Haptics.impact(.light)
-            ChessBotLinks.open(challenge.url)
-        } label: {
+        // A tap opens it; a hold lifts it with the app's panel, as Kaspa Hub's card (never the system's menu)
+        Group {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: "crown.fill")
@@ -200,17 +198,28 @@ struct KaPostBotChallengeCard: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Opens Chess to play this bot."))
-        .contextMenu {
-            Button {
-                UIPasteboard.general.string = challenge.url.absoluteString
-                Haptics.success()
-            } label: {
-                Label("Copy Link", systemImage: "doc.on.doc")
-            }
+        .onTapGesture { open() }
+        .messageActions(cornerRadius: 16) {
+            [
+                .copyLink { copyLink() },
+                MessageAction(title: "Challenge", subtitle: "Opens Chess to play this bot.", systemImage: "crown", action: { open() })
+            ]
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Opens Chess to play this bot."))
+        .accessibilityAction { open() }
+        .accessibilityAction(named: Text("Copy Link")) { copyLink() }
+    }
+
+    private func open() {
+        Haptics.impact(.light)
+        ChessBotLinks.open(challenge.url)
+    }
+
+    private func copyLink() {
+        UIPasteboard.general.string = challenge.url.absoluteString
+        Haptics.success()
     }
 }
 

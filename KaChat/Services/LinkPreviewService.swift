@@ -1087,6 +1087,20 @@ actor LinkPreviewService {
         }
     }
 
+    /// The URL AVFoundation may be given for a shared video, after a tap (audit 2026-12-20 M7): one ranged read through the capped
+    /// reader, whose redirects stay on public names, then the final URL's host must resolve to public addresses. AVFoundation follows
+    /// redirects itself, so it gets the URL the redirects ended at. nil when any of that fails.
+    func mediaURLSafeForPlayer(_ url: URL) async -> URL? {
+        guard let host = url.host?.lowercased(), await Self.resolvesToPublicAddresses(host) else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        guard let (_, response) = try? await fetchCapped(request, limit: 4_096, onOverflow: .truncate),
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let final = http.url, let finalHost = final.host?.lowercased(),
+              await Self.resolvesToPublicAddresses(finalHost) else { return nil }
+        return final
+    }
+
     /// A body read no further than `limit` bytes, on the shared session with the reader as the
     /// task's delegate (audit 2026-12-10-2 M11). See `CappedResponseReader`.
     private func fetchCapped(_ request: URLRequest, limit: Int, onOverflow: CappedResponseReader.Overflow, redirectPolicy: (@Sendable (URL) -> Bool)? = nil) async throws -> (Data, URLResponse) {
@@ -1449,7 +1463,8 @@ actor LinkPreviewService {
             if http == nil, revokedStatus == nil {
                 var headRequest = URLRequest(url: endpoints.downloadURL)
                 headRequest.httpMethod = "HEAD"
-                let (_, headResponse) = try await session.data(for: headRequest)
+                // through the capped reader, whose redirects stay off the phone's own network (audit 2026-12-20 M7)
+                let (_, headResponse) = try await fetchCapped(headRequest, limit: 64_000, onOverflow: .truncate)
                 if let headHTTP = headResponse as? HTTPURLResponse {
                     if (200..<300).contains(headHTTP.statusCode) {
                         http = headHTTP

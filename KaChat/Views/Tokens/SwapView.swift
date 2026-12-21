@@ -1990,7 +1990,9 @@ private struct SwapDepositSendSheet: View {
     /// Kaspa sold from one of K's addresses, not paid yet.
     @MainActor
     static func canSend(_ swap: SwapTransaction) -> Bool {
-        swap.fromTicker == "kas" && swap.kasSendTxId == nil && SwapService.shared.sellSourceBySwapId[swap.id] != nil
+        // No ChangeNOW where K offers none (audit 2026-12-20 M3): an old unpaid sale isn't payable from K.
+        ExchangeAvailability.allows(.changeNow)
+            && swap.fromTicker == "kas" && swap.kasSendTxId == nil && SwapService.shared.sellSourceBySwapId[swap.id] != nil
             && ["new", "waiting"].contains(swap.status.lowercased())
             && KaspaUnit.sompi(fromUserText: swap.fromAmount) != nil
     }

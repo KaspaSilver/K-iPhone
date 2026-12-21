@@ -256,7 +256,6 @@
 "Share" = "Bagikan";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "Tidak ada domain";
 "Couldn't check" = "Tidak dapat memeriksa";
 "Edit KaChat Profile" = "Edit Profil KaChat";
 "None yet" = "Belum ada";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "Visibilitas Alamat";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "Alamat-alamat ini tidak dapat diturunkan saat ini. Kembali satu halaman atau buka ulang layar ini untuk mencoba lagi.";
-"Add, import or export" = "Tambah, impor, atau ekspor";
 "KaChat Contact" = "Kontak KaChat";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K dibangun dengan pustaka sumber terbuka ini. Para pembuatnya meminta agar pemberitahuan ini disertakan bersama aplikasi.";
 "24 words" = "24 kata";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "KAS di alamat obrolan Anda tidak cukup untuk nama ini.";
 "Not enough KAS on your chatting address for this." = "KAS di alamat chat Anda tidak cukup untuk ini.";
 "This offer holds a different amount than was shown. Nothing was sent." = "Penawaran ini berisi jumlah yang berbeda dari yang ditampilkan. Tidak ada yang dikirim.";
-"Mining reward, not spendable here" = "Hadiah penambangan, tidak bisa dibelanjakan di sini";
 "Not confirmed yet" = "Belum dikonfirmasi";
 "Just spent by a send" = "Baru saja dibelanjakan oleh pengiriman";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "Tempel kpub yang diekspor dari perangkat KasSigner Anda. Ini tidak berisi materi kunci privat apa pun.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ kini bisa dikirim ke Alamat Tepercaya-mu. Buka K dan lapor untuk menyimpannya.";
 "An Inheritance May Be Ready" = "Warisan Mungkin Sudah Siap";
 "Open K to see whether it can be claimed." = "Buka K untuk melihat apakah bisa diklaim.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K sudah memeriksa semua alamat di akun ini. Ini untuk alamat di dompet lain. Brankas yang berakhir bisa dikirim dari K mana pun: hanya bisa ke Alamat Tepercayanya.";
 "K stops following it. You can look up its Trusted Address again later." = "K berhenti mengikutinya. Kamu bisa mencari Alamat Tepercayanya lagi nanti.";
 "Look Up" = "Cari";
 "Look Up a Trusted Address" = "Cari Alamat Tepercaya";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Isi notifikasi bisa muncul di layar kunci dan tersimpan di riwayat notifikasi ponselmu. \"Nama Saja\" menampilkan dari siapa, dan \"Tidak Ada\" hanya bahwa K punya sesuatu yang baru.";
 "Testnet Only" = "Hanya Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Coba Brankas Berwaktu dan Brankas Warisan di Testnet, dengan Kaspa yang tidak bernilai.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ akan dikirim ke %2$@ dan tidak bisa dibatalkan setelah itu.";
+"K is busy with another vault action. Try again in a moment." = "K sedang sibuk dengan tindakan brankas lain. Coba lagi sebentar lagi.";
+"Give this shortcut %lld of your contacts?" = "Berikan %lld kontak Anda ke pintasan ini?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Pembayaran ini membawa catatan, jadi jumlahnya tidak bisa berubah, dan tidak ada sisa untuk menaikkan biayanya.";

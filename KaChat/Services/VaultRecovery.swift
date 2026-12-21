@@ -95,10 +95,11 @@ enum VaultRecovery {
 
     // MARK: This account's
 
-    /// Setups of contracts before 2026-12-16 (testnet only), never read: theirs aren't in K any more.
-    private static func oldKeys(_ account: String) -> [String] { ["kachat_vault_recovery_v3_", "kachat_vault_setups_v1_", "kachat_vault_setups_v2_", "kachat_vault_generation_"].map { $0 + account.lowercased() } }
-    private static func setupsKey(_ account: String) -> String { "kachat_vault_setups_v4_\(account.lowercased())" }
-    private static func generationKey(_ account: String) -> String { "kachat_vault_generation_v4_\(account.lowercased())" }
+    /// Setups of contracts before 2026-12-16 and 2026-12-21 (testnet only), never read: theirs aren't in K any more.
+    private static func oldKeys(_ account: String) -> [String] { ["kachat_vault_recovery_v3_", "kachat_vault_setups_v1_", "kachat_vault_setups_v2_", "kachat_vault_generation_",
+                                                                       "kachat_vault_setups_v4_", "kachat_vault_generation_v4_"].map { $0 + account.lowercased() } }
+    private static func setupsKey(_ account: String) -> String { "kachat_vault_setups_v5_\(account.lowercased())" }
+    private static func generationKey(_ account: String) -> String { "kachat_vault_generation_v5_\(account.lowercased())" }
 
     /// The setup in use: 0 for the first.
     static func generation(account: String) -> Int { UserDefaults.standard.integer(forKey: generationKey(account)) }

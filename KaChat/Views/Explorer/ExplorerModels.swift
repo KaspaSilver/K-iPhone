@@ -560,6 +560,9 @@ enum ExplorerSearchMatch: Equatable {
 /// somewhere believable. Replaced by the node pool and the 30-day history once the design is
 /// settled.
 enum ExplorerDemo {
+    // The made-up numbers are Debug's only: Release shows "–" where they would be (audit 2026-12-20). The emission
+    // schedule and market cap below (ExplorerChartView.swift) are real and stay.
+    #if DEBUG
     /// A deterministic generator: the same seed, the same numbers.
     struct Seeded {
         private var state: UInt64
@@ -680,6 +683,7 @@ enum ExplorerDemo {
             isDemo: true
         )
     }
+    #endif
 }
 
 extension UInt64 {

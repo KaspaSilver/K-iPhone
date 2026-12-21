@@ -256,7 +256,6 @@
 "Share" = "Paylaş";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "Alan adı yok";
 "Couldn't check" = "Kontrol edilemedi";
 "Edit KaChat Profile" = "KaChat profilini düzenle";
 "None yet" = "Henüz yok";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "Adres Görünürlüğü";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "Bu adresler şu anda türetilemedi. Bir sayfa geri git veya tekrar denemek için bu ekranı yeniden aç.";
-"Add, import or export" = "Ekle, içe aktar veya dışa aktar";
 "KaChat Contact" = "KaChat Kişisi";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K bu açık kaynaklı kütüphanelerle geliştirildi. Yazarları, bu bildirimlerin uygulamayla birlikte bulunmasını istiyor.";
 "24 words" = "24 kelime";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "Sohbet adresinizde bu ad için yeterli KAS yok.";
 "Not enough KAS on your chatting address for this." = "Sohbet adresinizde bunun için yeterli KAS yok.";
 "This offer holds a different amount than was shown. Nothing was sent." = "Bu teklif, gösterilenden farklı bir tutar içeriyor. Hiçbir şey gönderilmedi.";
-"Mining reward, not spendable here" = "Madencilik ödülü, burada harcanamaz";
 "Not confirmed yet" = "Henüz onaylanmadı";
 "Just spent by a send" = "Az önce bir gönderimde harcandı";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "KasSigner cihazından dışa aktarılan kpub'i yapıştır. Özel anahtar materyali içermez.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ artık Güvenilir Adresine gidebilir. Sende kalması için K'yi açıp yokla.";
 "An Inheritance May Be Ready" = "Bir Miras Hazır Olabilir";
 "Open K to see whether it can be claimed." = "Alınıp alınamayacağını görmek için K'yi aç.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K bu hesaptaki her adresi zaten kontrol eder. Bu, başka bir cüzdandaki adres içindir. Süresi dolan bir kasa herhangi bir K'den gönderilebilir: yalnızca kendi Güvenilir Adresine gidebilir.";
 "K stops following it. You can look up its Trusted Address again later." = "K onu takip etmeyi bırakır. Güvenilir Adresini daha sonra yeniden arayabilirsin.";
 "Look Up" = "Ara";
 "Look Up a Trusted Address" = "Güvenilir Adres Ara";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Bir bildirimin gösterdiği şey kilit ekranında görünebilir ve telefonunun bildirim geçmişinde kalır. \"Yalnızca Ad\" kimden geldiğini, \"Hiçbir Şey\" ise yalnızca K'de yeni bir şey olduğunu gösterir.";
 "Testnet Only" = "Yalnızca Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Zamanlı Kasalar ve Miras Kasaları özelliklerini Testnet'te, değeri olmayan Kaspa ile deneyin.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@, %2$@ adresine gidecek ve bundan sonra iptal edilemez.";
+"K is busy with another vault action. Try again in a moment." = "K başka bir kasa işlemiyle meşgul. Birazdan tekrar deneyin.";
+"Give this shortcut %lld of your contacts?" = "Bu kısayola %lld kişiniz verilsin mi?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Bu ödemede bir not var; bu yüzden tutarı değişemez ve ücreti artırmak için geriye bir şey kalmadı.";

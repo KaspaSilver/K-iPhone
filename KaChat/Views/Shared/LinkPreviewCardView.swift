@@ -518,26 +518,9 @@ private struct NextcloudPosterImage: View {
                 uiImage = image
                 return
             }
-            guard let downloadURL else { return }
-            switch kind {
-            case .video:
-                let generator = AVAssetImageGenerator(asset: AVURLAsset(url: downloadURL))
-                generator.appliesPreferredTrackTransform = true
-                generator.maximumSize = CGSize(width: 640, height: 640)
-                generator.requestedTimeToleranceBefore = .zero
-                generator.requestedTimeToleranceAfter = CMTime(seconds: 1, preferredTimescale: 600)
-                let time = CMTime(seconds: 0.1, preferredTimescale: 600)
-                let frame: UIImage? = await withCheckedContinuation { continuation in
-                    generator.generateCGImagesAsynchronously(forTimes: [NSValue(time: time)]) { _, cgImage, _, _, _ in
-                        continuation.resume(returning: cgImage.map { UIImage(cgImage: $0) })
-                    }
-                }
-                if let frame { uiImage = frame }
-            case .image, .audio, .pdf, .file:
-                // An image's original waits for a tap (see above). Attachment-card kinds never
-                // mount this poster view (they render an icon card, not a media bubble).
-                break
-            }
+            // Nothing more with no tap. A video's poster is the server's preview image above, never a frame AVFoundation reads
+            // (it follows any redirect, so a link could reach the reader's own network: audit 2026-12-20 M7); an image's
+            // original waits for a tap; attachment-card kinds never mount this poster view.
         }
     }
 }
@@ -683,6 +666,10 @@ private final class NextcloudMediaPlayback: NSObject, ObservableObject, @uncheck
     /// True while the coordinator counts this viewer as the one playing.
     private var ownsSession = false
     private var statusObservation: NSKeyValueObservation?
+    /// The host found public, and whether the viewer is still up when that look answers.
+    /// The URL the player was cleared to use, for the link it was asked to play (`mediaURLSafeForPlayer`).
+    private var clearedURL: (asked: URL, play: URL)?
+    private var visible = false
 
     deinit {
         statusObservation?.invalidate()
@@ -692,8 +679,20 @@ private final class NextcloudMediaPlayback: NSObject, ObservableObject, @uncheck
 
     /// The viewer appeared: take the session (stopping any voice note), then play.
     func play(_ url: URL) {
+        visible = true
         if player == nil {
-            let player = AVPlayer(url: url)
+            // AVFoundation follows any redirect and any name: a link's server must be a public one before it
+            // gets the URL, so a shared link can't reach the reader's own network (audit 2026-12-20 M7)
+            guard let cleared = clearedURL, cleared.asked == url else {
+                Task { @MainActor [weak self] in
+                    let playable = await LinkPreviewService.shared.mediaURLSafeForPlayer(url)
+                    guard let self, let playable else { return }
+                    self.clearedURL = (url, playable)
+                    if self.visible { self.play(url) }
+                }
+                return
+            }
+            let player = AVPlayer(url: cleared.play)
             // KVO can report on another thread; the coordinator is main-thread only.
             statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
                 DispatchQueue.main.async { [weak self] in self?.statusChanged() }
@@ -706,6 +705,7 @@ private final class NextcloudMediaPlayback: NSObject, ObservableObject, @uncheck
 
     /// The viewer closed: stop, and give the session back so other audio resumes.
     func stop() {
+        visible = false
         player?.pause()
         releaseSession()
     }

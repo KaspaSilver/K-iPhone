@@ -188,7 +188,6 @@
 		PUSH00010001000100000002 /* SharedDataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = PUSH00010001000000000002 /* SharedDataManager.swift */; };
 		QRBV00010001000100000001 /* QuickReactionBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = QRBV00010001000000000001 /* QuickReactionBarView.swift */; };
 		RDSS00010001000100000001 /* ReadStatusSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = RDSS00010001000000000001 /* ReadStatusSyncManager.swift */; };
-		RS0001B0000000000000001 /* RevealableSecureField.swift in Sources */ = {isa = PBXBuildFile; fileRef = RS0001A0000000000000001 /* RevealableSecureField.swift */; };
 		PRIV00010001000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = PRIV00010001000000000001 /* PrivacyInfo.xcprivacy */; };
 		SA0001B0000000000000001 /* ManageAddressesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = SA0001A0000000000000001 /* ManageAddressesView.swift */; };
 		WV0001B0000000000000001 /* WalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = WV0001A0000000000000001 /* WalletView.swift */; };
@@ -1894,7 +1893,6 @@
 				OBC00010001000000000002 /* OutgoingBubbleColor.swift in Sources */,
 				ARC0001B000000000000001 /* AddressResolutionCard.swift in Sources */,
 				DECI00010001000100000001 /* DecimalInput.swift in Sources */,
-				RS0001B0000000000000001 /* RevealableSecureField.swift in Sources */,
 				E8F100152D4C0001000001FF /* QRScannerView.swift in Sources */,
 				KNAV00010001000100000001 /* KNSAvatarView.swift in Sources */,
 				E81000212D4C000100000011 /* Models.swift in Sources */,

@@ -256,7 +256,6 @@
 "Share" = "اشتراک‌گذاری";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "بدون دامنه";
 "Couldn't check" = "بررسی ممکن نشد";
 "Edit KaChat Profile" = "ویرایش نمایه KaChat";
 "None yet" = "هنوز ندارد";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "نمایان بودن آدرس";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "این آدرس‌ها فعلاً قابل استخراج نیستند. یک صفحه برگردید یا این صفحه را دوباره باز کنید تا دوباره امتحان شود.";
-"Add, import or export" = "افزودن، وارد کردن یا خروجی گرفتن";
 "KaChat Contact" = "مخاطب KaChat";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K با این کتابخانه‌های متن‌باز ساخته شده است. نویسندگان آن‌ها می‌خواهند این اطلاعیه‌ها همراه برنامه باشند.";
 "24 words" = "۲۴ کلمه";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "برای این نام KAS کافی در نشانی گفتگوی شما نیست.";
 "Not enough KAS on your chatting address for this." = "برای این کار KAS کافی در نشانی گفت‌وگوی شما نیست.";
 "This offer holds a different amount than was shown. Nothing was sent." = "مبلغ این پیشنهاد با مبلغ نمایش‌داده‌شده فرق دارد. چیزی ارسال نشد.";
-"Mining reward, not spendable here" = "پاداش استخراج، اینجا قابل خرج نیست";
 "Not confirmed yet" = "هنوز تأیید نشده";
 "Just spent by a send" = "همین حالا در یک ارسال خرج شد";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "kpub صادرشده از دستگاه KasSigner خود را بچسبانید. این شامل هیچ ماده کلید خصوصی نمی‌شود.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ اکنون می‌تواند به آدرس مورد اعتماد شما برود. K را باز کنید و برای نگه داشتن آن اعلام حضور کنید.";
 "An Inheritance May Be Ready" = "شاید ارثی آماده باشد";
 "Open K to see whether it can be claimed." = "K را باز کنید تا ببینید قابل دریافت است یا نه.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K از قبل همهٔ آدرس‌های این حساب را بررسی می‌کند. این برای آدرسی در کیف پول دیگر است. گاوصندوق پایان‌یافته را از هر K می‌توان فرستاد: فقط به آدرس مورد اعتماد خودش می‌رود.";
 "K stops following it. You can look up its Trusted Address again later." = "K دیگر آن را دنبال نمی‌کند. بعداً می‌توانید دوباره آدرس مورد اعتمادش را جستجو کنید.";
 "Look Up" = "جستجو";
 "Look Up a Trusted Address" = "جستجوی آدرس مورد اعتماد";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "آنچه یک اعلان نشان می‌دهد ممکن است روی صفحهٔ قفل دیده شود و در تاریخچهٔ اعلان‌های گوشی بماند. «فقط نام» نشان می‌دهد از طرف کیست و «هیچ» فقط اینکه K چیز تازه‌ای دارد.";
 "Testnet Only" = "فقط Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "گاوصندوق‌های زمان‌دار و گاوصندوق‌های ارث را در Testnet امتحان کنید، با Kaspa بی‌ارزش.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ به %2$@ می‌رود و پس از آن لغو نمی‌شود.";
+"K is busy with another vault action. Try again in a moment." = "K مشغول کار دیگری روی گاوصندوق است. کمی بعد دوباره امتحان کنید.";
+"Give this shortcut %lld of your contacts?" = "%lld مخاطب شما به این میان‌بر داده شود؟";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "این پرداخت یادداشت دارد، پس مبلغش تغییر نمی‌کند و چیزی باقی نمانده که کارمزد از آن بالا برود.";

@@ -70,14 +70,6 @@ enum BackupEnvelope {
     /// Detects the v1 envelope. The literal-marker scan keeps legacy multi-MB archives cheap
     /// (no full JSON decode attempt); a legacy archive that happens to CONTAIN the marker text
     /// inside a message simply fails the decode and is treated as plaintext.
-    /// True when `data` is a v1 envelope carrying THIS wallet's walletHint - so a failed decrypt
-    /// means our own file is damaged, not that it belongs to someone else. An envelope without a
-    /// hint can't be attributed and is never treated as ours.
-    static func isOwnUnreadableEnvelope(_ data: Data, walletAddress: String) -> Bool {
-        guard let envelope = parse(data), let hint = envelope.walletHint else { return false }
-        return hint == walletHint(for: walletAddress)
-    }
-
     static func parse(_ data: Data) -> Envelope? {
         guard data.range(of: Data("\"kachatEncryptedBackup\"".utf8)) != nil,
               let envelope = try? JSONDecoder().decode(Envelope.self, from: data),

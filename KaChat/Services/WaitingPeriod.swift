@@ -44,7 +44,9 @@ enum CovenantKeys {
     /// change. Testnet's number goes up when the contracts do: what older ones made isn't looked for.
     static func name(_ info: String, mainnet: Bool = AppSettings.activeNetwork == .mainnet) -> String {
         guard info.hasPrefix("vault:") || info.hasPrefix("inherit:") else { return info }
-        return (mainnet ? "mainnet:" : "testnet2:") + info
+        if mainnet { return "mainnet:" + info }
+        // Timed Vaults' contracts changed on 2026-12-21 (Put Back straight to the vault's address now); Inheritance Vaults' didn't
+        return (info.hasPrefix("vault:") ? "testnet3:" : "testnet2:") + info
     }
 }
 
@@ -236,6 +238,8 @@ struct WaitingPeriod: Equatable {
     /// end was an address nobody has, and someone with the words could have walked the vault there (owner, 2026-12-16).
     let next: Data
     var isLast: Bool { next == safe }
+    /// The root of the tree of every later rule's script (`Ahead`), where Put Back in Vault may go (owner, 2026-12-21).
+    let ahead: Data
     /// The Trusted Address's script (owner, 2026-12-15): where `escape` takes everything when the Recovery Phrase is lost,
     /// from the rule, its holds and the Safe Address, and nowhere else. Picked when the vault was made; never changed.
     let trusted: Data
@@ -248,13 +252,14 @@ struct WaitingPeriod: Equatable {
     /// What every withdrawal this rule starts waits in (`holdRedeem`).
     private(set) var holdAddress: String?
 
-    init(vault: VaultID, index: Int, owner: Data, recoveryHash: Data, safe: Data, next: Data, trusted: Data, trustedSecret: Data) {
+    init(vault: VaultID, index: Int, owner: Data, recoveryHash: Data, safe: Data, next: Data, ahead: Data, trusted: Data, trustedSecret: Data) {
         self.vault = vault
         self.index = index
         self.owner = owner
         self.recoveryHash = recoveryHash
         self.safe = safe
         self.next = next
+        self.ahead = ahead
         self.trusted = trusted
         self.trustedSecret = trustedSecret
         holdScript = KachatNames.Codec.p2shScript(holdRedeem)
@@ -273,8 +278,8 @@ struct WaitingPeriod: Equatable {
     private static let cancelTag = Data([0x76, 0x68, 0x51, 0x1c])
     /// The same tag in the rule, the hold and the Safe Address: silverc's for `escape`.
     private static let escapeTag = Data([0x5c, 0x36, 0x47, 0x51])
-    /// Put Back in Vault: by the account's words.
-    private static let backTag = Data([0xf9, 0x67, 0xd5, 0x89])
+    /// Put Back in Vault: by the account's words, to any later rule (owner, 2026-12-21).
+    private static let backTag = Data([0x8a, 0x3a, 0xe8, 0x21])
     private static let safeSpendTag = Data([0xbf, 0x4a, 0x16, 0x60])
     /// A start's payload: this, then the script (its version first) of who it's for, last. The hold's contract reads it there.
     static let payloadPrefix = Data("kvt:2:hold:".utf8)
@@ -343,15 +348,18 @@ struct WaitingPeriod: Equatable {
         guard recoveryKey.count == 32, safeKey.count == 32, !trusted.isEmpty else { return [] }
         var rules: [WaitingPeriod] = []
         var next: Data?
+        // what each rule's holds may put back into: the rules after it, so a rule's leaf goes in once it's made
+        var ahead = Ahead()
         for index in (0..<length).reversed() {
             let place = Place(vault: vault, index: index)
             guard let owner = publicKey(spendKey(root: root, vault: vault, index: index)),
                   let recovery = placePublicKey(recoveryKey, .recovery, at: place),
                   let safe = safeScript(safeKey, at: place, trusted: trusted, root: root) else { return [] }
-            let rule = WaitingPeriod(vault: vault, index: index, owner: owner, recoveryHash: KachatNames.blake2b256(recovery), safe: safe, next: next ?? safe, trusted: trusted,
-                                     trustedSecret: trustedSecret(root: root, at: place))
+            let rule = WaitingPeriod(vault: vault, index: index, owner: owner, recoveryHash: KachatNames.blake2b256(recovery), safe: safe, next: next ?? safe,
+                                     ahead: ahead.root, trusted: trusted, trustedSecret: trustedSecret(root: root, at: place))
             rules.append(rule)
             next = rule.lockingScript
+            ahead.set(index, script: rule.lockingScript)
         }
         return rules.reversed()
     }
@@ -371,6 +379,15 @@ struct WaitingPeriod: Equatable {
         }
         if let last = bytes.last, last & 0x80 != 0 { bytes.append(0) }
         return Data([UInt8(bytes.count)] + bytes)
+    }
+
+    /// A small script number as a signature script must push it: the fewest bytes (OP_0, OP_1 to OP_16, else its bytes).
+    private static func pushed(small number: Int) -> Data {
+        switch number {
+        case 0: return Data([0x00])
+        case 1...16: return Data([UInt8(0x50 + number)])
+        default: return pushed(number: UInt64(number))
+        }
     }
 
     private static func pushed(_ data: Data) -> Data {
@@ -398,9 +415,15 @@ struct WaitingPeriod: Equatable {
         static let holdCancel = hex("8769765279ac69b3519c69b4519c6900") + free + hex("6900c3")
         static let holdEscape = hex("876900c200be0400e1f50594a269757551677604") + escapeTag + hex("876375788201209d75768201419d757620")
         static let holdEscapeMiddle = hex("ac69b3519c69b4519c6900") + free + hex("697800c37eaa20")
-        static let holdBackMiddle = hex("ac69b2009c69b3519c69b4519c6900c3")
-        static let holdBack = hex("876900c200be0400e1f50594a269757551677604") + backTag + hex("876375768201419d757620")
-        static let holdEnd = hex("876900c200be048096980094a2697551676a6868686868")
+        static let holdBack = hex("876900c200be0400e1f50594a269757551677604") + backTag + hex("876375527982599f697578825197009d75768201419d757620")
+        /// The output's script, hashed, climbs the ten siblings `path` holds to `ahead` (the loop, unrolled ten times).
+        static let holdBackMiddle = hex("ac69b2009c69b3519c69b4519c6900c200be048096980094a269527900a253790200049f9a6978827c7551960240019c6900c3aa5379")
+            + (0..<10).reduce(into: Data()) { made, level in
+                made += pushedLevel(level) + hex("54797801209552790120950120937f0053795297009c63547952797e77677855797e776876aa557a7554795296557a757b757b757b75")
+            } + hex("7820")
+        static let holdEnd = hex("8769757575757551676a6868686868")
+        /// The loop's counter as silverc pushes it: 0 for the first, then OP_1 to OP_9.
+        private static func pushedLevel(_ level: Int) -> Data { level == 0 ? Data([0x00]) : Data([UInt8(0x50 + level)]) }
         /// The payload's prefix and the output's script after what was shown, hashed as a transaction's id is, against the outpoint.
         static let provesWho = Data([UInt8(payloadPrefix.count)]) + payloadPrefix + hex("7e78c37e760d") + Data("TransactionID".utf8) + hex("a75279ba8769")
         // the rule
@@ -426,7 +449,7 @@ struct WaitingPeriod: Equatable {
     var holdRedeem: Data {
         Self.joined([Piece.holdStart, Self.pushed(number: waitScore), Piece.holdSend, recoveryHash, Piece.holdHurry, recoveryHash, Piece.holdCancel,
                      Self.pushed(Self.versioned(safe)), Piece.holdEscape, owner, Piece.holdEscapeMiddle, Self.trustedHash(trusted, secret: trustedSecret),
-                     Piece.holdBack, owner, Piece.holdBackMiddle, Self.pushed(Self.versioned(next)), Piece.holdEnd])
+                     Piece.holdBack, owner, Piece.holdBackMiddle, ahead, Piece.holdEnd])
     }
 
     var redeem: Data {
@@ -439,8 +462,71 @@ struct WaitingPeriod: Equatable {
     }
 
     var safeAddress: String? { KachatNamesService.p2shAddress(script: safe) }
-    /// Where Put Back in Vault goes; nil for the last rule.
+    /// The rule after this one; nil for the last.
     var nextAddress: String? { isLast ? nil : KachatNamesService.p2shAddress(script: next) }
+
+    /// The tree a hold's `back` checks its output against (contracts/vault_hold.sil): 1,024 leaves, leaf i the BLAKE2b of rule i's
+    /// script (version and all) when i comes after the hold's rule, 32 zero bytes otherwise; a node is the BLAKE2b of its two
+    /// children, left first.
+    struct Ahead {
+        static let depth = 10
+        static let width = 1 << depth
+        /// levels[0] the leaves, levels[depth] the root
+        private var levels: [[Data]]
+
+        init() {
+            var empty = Data(repeating: 0, count: 32)
+            var made: [[Data]] = []
+            for level in 0...Self.depth {
+                made.append(Array(repeating: empty, count: Self.width >> level))
+                empty = KachatNames.blake2b256(empty + empty)
+            }
+            levels = made
+        }
+
+        var root: Data { levels[Self.depth][0] }
+
+        static func leaf(_ script: Data) -> Data { KachatNames.blake2b256(Data([0, 0]) + script) }
+
+        mutating func set(_ place: Int, script: Data) {
+            guard (0..<Self.width).contains(place) else { return }
+            levels[0][place] = Self.leaf(script)
+            var at = place
+            for level in 1...Self.depth {
+                at /= 2
+                levels[level][at] = KachatNames.blake2b256(levels[level - 1][at * 2] + levels[level - 1][at * 2 + 1])
+            }
+        }
+
+        /// The ten siblings from leaf `place` up.
+        func path(_ place: Int) -> Data {
+            var at = place
+            return (0..<Self.depth).reduce(into: Data()) { made, level in
+                made += levels[level][at ^ 1]
+                at /= 2
+            }
+        }
+
+        /// The root `path` climbs to from `script` at `place`, as the contract works it out.
+        static func climb(_ script: Data, place: Int, path: Data) -> Data? {
+            guard (0..<width).contains(place), path.count == depth * 32 else { return nil }
+            var node = leaf(script)
+            var at = place
+            for level in 0..<depth {
+                let sibling = path.subdata(in: level * 32..<(level + 1) * 32)
+                node = KachatNames.blake2b256(at % 2 == 0 ? node + sibling : sibling + node)
+                at /= 2
+            }
+            return node
+        }
+
+        /// The tree `rule`'s holds were made with, from its vault's whole chain.
+        static func of(_ chain: [WaitingPeriod], after index: Int) -> Ahead {
+            var tree = Ahead()
+            for rule in chain where rule.index > index { tree.set(rule.index, script: rule.lockingScript) }
+            return tree
+        }
+    }
 
     /// Who a start was for, as its payload says it; nil when it isn't one.
     static func recipient(payload: Data) -> String? {
@@ -546,9 +632,10 @@ struct WaitingPeriod: Equatable {
     }
 
     /// One coin on hold: `arguments`, then the signature unless there's no key.
-    private func spendHold(_ coin: UTXO, tag: Data, arguments: Data = Data(), sequence: UInt64 = 0, privateKey: Data?, to destination: Data, feeRate: Double = 0, cap: UInt64 = maxFeeSompi) throws -> KaspaRpcTransaction {
+    private func spendHold(_ coin: UTXO, tag: Data, arguments: Data = Data(), sequence: UInt64 = 0, privateKey: Data?, to destination: Data, feeRate: Double = 0, cap: UInt64 = maxFeeSompi,
+                           sigOps: UInt8 = 1) throws -> KaspaRpcTransaction {
         try KasiaTransactionBuilder.buildContractSpend(
-            coins: [coin], redeem: holdRedeem, lockingScript: holdScript, arguments: arguments, tag: tag, sigOps: 1,
+            coins: [coin], redeem: holdRedeem, lockingScript: holdScript, arguments: arguments, tag: tag, sigOps: sigOps,
             lockTime: 0, sequence: sequence, payload: Data(), privateKey: privateKey
         ) { least in
             let fee = Self.priced(least, feeRate: feeRate, moving: coin.amount, cap: cap)
@@ -582,10 +669,17 @@ struct WaitingPeriod: Equatable {
         return try spendHold(coin, tag: Self.cancelTag, arguments: Self.pushed(key.shown), privateKey: key.key, to: safe, feeRate: feeRate, cap: Self.maxExitFeeSompi)
     }
 
-    /// Put Back in Vault, at any time until it has left: the account's words. To the next rule, where everything waits again.
-    func back(_ coin: UTXO, root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
-        guard !isLast else { throw Failure.lastAddress }
-        return try spendHold(coin, tag: Self.backTag, privateKey: Self.spendKey(root: root, vault: vault, index: index), to: next, feeRate: feeRate)
+    /// Put Back in Vault, at any time until it has left: the account's words. Straight to `target`, a later rule of the same vault
+    /// (the one it's on now: owner, 2026-12-21), where everything waits again. `chain` is the vault's, for the path.
+    func back(_ coin: UTXO, to target: WaitingPeriod, chain: [WaitingPeriod], root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
+        guard target.vault == vault, target.index > index, chain.indices.contains(target.index), chain[target.index] == target else { throw Failure.lastAddress }
+        let path = Ahead.of(chain, after: index).path(target.index)
+        // what the contract will work out, checked here first
+        guard Ahead.climb(target.lockingScript, place: target.index, path: path) == ahead else { throw Failure.notThisVault }
+        return try spendHold(coin, tag: Self.backTag, arguments: Self.pushed(small: target.index) + Self.pushed(path),
+                             privateKey: Self.spendKey(root: root, vault: vault, index: index), to: target.lockingScript, feeRate: feeRate,
+                             // its ten hashes run past what one signature operation's worth of script units covers (Kaspa's engine)
+                             sigOps: 2)
     }
 
     /// Everything one spend can carry from this rule to the Safe Address, at any time: the recovery key only.

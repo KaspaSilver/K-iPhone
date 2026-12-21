@@ -225,17 +225,15 @@ enum TrestlyTrade {
         guard let saved = WalletManager.shared.savedAccounts.first(where: { $0.publicAddress.lowercased() == account }) else { return }
         // GlobalNotificationCenter's own key for that account's feed
         let key = "globalNotifCenter.entries.\(saved.publicAddress)"
-        var stored: [GlobalNotificationCenter.Entry] = []
-        if let data = UserDefaults.standard.data(forKey: key) {
-            // a feed this build can't read is left as it is, never overwritten
-            guard let decoded = try? JSONDecoder().decode([GlobalNotificationCenter.Entry].self, from: data) else { return }
-            stored = decoded
-        }
+        // entry by entry, keeping any this build can't read (`SavedList`, audit 2026-12-20): one unreadable row no longer
+        // keeps the line out
+        let list = SavedList.load(GlobalNotificationCenter.Entry.self, key: key)
+        var stored = list?.items ?? []
         guard !stored.contains(where: { $0.id == id }) else { return }
         stored.insert(GlobalNotificationCenter.Entry(id: id, source: .token, title: title, body: body, timestamp: now,
                                                      targetId: WalletToken.kusdt.id, recordedAt: now), at: 0)
         if stored.count > 100 { stored.removeLast(stored.count - 100) }
-        if let data = try? JSONEncoder().encode(stored) { UserDefaults.standard.set(data, forKey: key) }
+        SavedList.save(stored, keeping: list?.unreadable ?? [], key: key)
     }
 
     // MARK: K's own reservations (audit 2026-12-01 M3)

@@ -1069,7 +1069,10 @@ final class TokenWallet: ObservableObject {
                     return
                 }
                 guard UIApplication.shared.applicationState == .active else { continue }
-                await self.refreshIfStale(maxAge: Self.notificationsEnabled ? 25 : 290, background: true)
+                // an account that never held kUSDT, with nothing on its way, is looked at every 5 minutes, not every beat
+                // (audit 2026-12-20 B3)
+                let quiet = !Self.notificationsEnabled || (self.pendingCoins.isEmpty && !self.mayHold(.kusdt))
+                await self.refreshIfStale(maxAge: quiet ? 290 : 25, background: true)
             }
         }
     }

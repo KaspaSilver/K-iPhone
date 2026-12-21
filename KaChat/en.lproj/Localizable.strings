@@ -256,7 +256,6 @@
 "Share" = "Share";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "No domain";
 "Couldn't check" = "Couldn't check";
 "Edit KaChat Profile" = "Edit KaChat Profile";
 "None yet" = "None yet";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "Address Visibility";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry.";
-"Add, import or export" = "Add, import or export";
 "KaChat Contact" = "KaChat Contact";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K is built with these open source libraries. Their authors ask that these notices travel with the app.";
 "24 words" = "24 words";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "Not enough KAS on your chatting address for this name.";
 "Not enough KAS on your chatting address for this." = "Not enough KAS on your chatting address for this.";
 "This offer holds a different amount than was shown. Nothing was sent." = "This offer holds a different amount than was shown. Nothing was sent.";
-"Mining reward, not spendable here" = "Mining reward, not spendable here";
 "Not confirmed yet" = "Not confirmed yet";
 "Just spent by a send" = "Just spent by a send";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "Paste the kpub exported from your KasSigner device. It contains no private key material.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ can go to your Trusted Address now. Open K to check in and keep it.";
 "An Inheritance May Be Ready" = "An Inheritance May Be Ready";
 "Open K to see whether it can be claimed." = "Open K to see whether it can be claimed.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address.";
 "K stops following it. You can look up its Trusted Address again later." = "K stops following it. You can look up its Trusted Address again later.";
 "Look Up" = "Look Up";
 "Look Up a Trusted Address" = "Look Up a Trusted Address";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new.";
 "Testnet Only" = "Testnet Only";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ goes to %2$@ and can't be cancelled after that.";
+"K is busy with another vault action. Try again in a moment." = "K is busy with another vault action. Try again in a moment.";
+"Give this shortcut %lld of your contacts?" = "Give this shortcut %lld of your contacts?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from.";

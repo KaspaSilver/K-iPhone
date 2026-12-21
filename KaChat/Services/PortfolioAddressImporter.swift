@@ -475,7 +475,8 @@ enum PortfolioAddressImporter {
     /// change: an output to one of `ownAddresses` (lowercased) is neither the payment nor a sale.
     /// A send whose only other outputs went to them is a move, and nil. Without this, a send that
     /// paid its change to a fresh address (a quantum source, or one it emptied) recorded that
-    /// change, usually the smallest output, as the sale: 990 KAS sent, a sell of 9.99.
+    /// change, usually the smallest output, as the sale: 990 KAS sent, a sell of 9.99. Of the rest, the first output is
+    /// the payment.
     static func direction(
         of tx: KaspaFullTransactionResponse,
         for address: String,
@@ -486,7 +487,7 @@ enum PortfolioAddressImporter {
         var totalToUs: UInt64 = 0
         var totalToOthers: UInt64 = 0
         var recipientAmount: UInt64?
-        for output in tx.outputs {
+        for output in tx.outputs.enumerated().sorted(by: { ($0.element.index ?? $0.offset) < ($1.element.index ?? $1.offset) }).map(\.element) {
             guard let to = output.scriptPublicKeyAddress?.lowercased(), !to.isEmpty else { continue }
             if to == this {
                 let (sum, overflow) = totalToUs.addingReportingOverflow(output.amount)
@@ -498,7 +499,9 @@ enum PortfolioAddressImporter {
                 let (sum, overflow) = totalToOthers.addingReportingOverflow(output.amount)
                 if overflow { return nil }
                 totalToOthers = sum
-                recipientAmount = min(recipientAmount ?? output.amount, output.amount)
+                // the first one: wallets put the payment first and change last, so with change going to an address
+                // this account doesn't know, the smaller output was often the change, taken for the sale (audit 2026-12-20)
+                if recipientAmount == nil { recipientAmount = output.amount }
             }
         }
         if weAreSender {

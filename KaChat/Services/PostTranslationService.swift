@@ -69,7 +69,25 @@ final class PostTranslationService: ObservableObject {
     private var supportedLanguagesURL: String?
     private var isRefreshingSupportedLanguages = false
 
-    private init() {}
+    /// The language the translations on screen were asked in: K's language changing drops them, else a post read
+    /// before stayed in the old language (audit 2026-12-20).
+    private var statesLanguage: String?
+    private var settingsObserver: NSObjectProtocol?
+
+    private init() {
+        statesLanguage = Self.readerLanguageCode
+        settingsObserver = NotificationCenter.default.addObserver(forName: .settingsDidChange, object: nil, queue: nil) { _ in
+            // after every observer of this save ran, so the reader's settings are read fresh
+            Task { @MainActor in PostTranslationService.shared.languageMayHaveChanged() }
+        }
+    }
+
+    private func languageMayHaveChanged() {
+        let language = Self.readerLanguageCode
+        guard language != statesLanguage else { return }
+        statesLanguage = language
+        if !states.isEmpty || !showingOriginal.isEmpty { reset() }
+    }
 
     // MARK: - Detection
 

@@ -1556,7 +1556,7 @@ struct VaultHoldDropBanner: View {
     private func holdTime(_ first: WaitingPeriodManager.Hold) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             Text(verbatim: first.leavesAt <= context.date
-                 ? AppLocalization.string(first.wasStartedHere ? "Ready to leave the next time K is open." : "Not started on this phone")
+                 ? AppLocalization.string(first.letsThroughBySelf ? "Ready to leave the next time K is open." : first.wasStartedHere ? "Its wait is over, so it can leave at any moment." : "Not started on this phone")
                  // one waiting: when it sends; several: the soonest (owner, 2026-12-15: "Next leaves" read oddly)
                  : String(format: AppLocalization.string(waitingIds.count > 1 ? "Next one sends %@." : "Sends %@."),
                           Self.relative(first.leavesAt, now: context.date)))

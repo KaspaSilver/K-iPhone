@@ -256,7 +256,6 @@
 "Share" = "Condividi";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "Nessun dominio";
 "Couldn't check" = "Impossibile verificare";
 "Edit KaChat Profile" = "Modifica profilo KaChat";
 "None yet" = "Ancora nessuno";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "Visibilità dell'indirizzo";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "Non è stato possibile ricavare questi indirizzi ora. Torna indietro di una pagina o riapri questa schermata per riprovare.";
-"Add, import or export" = "Aggiungi, importa o esporta";
 "KaChat Contact" = "Contatto KaChat";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K è realizzato con queste librerie open source. I loro autori chiedono che queste note accompagnino l'app.";
 "24 words" = "24 parole";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "Non ci sono abbastanza KAS sul tuo indirizzo di chat per questo nome.";
 "Not enough KAS on your chatting address for this." = "Non ci sono abbastanza KAS sul tuo indirizzo chat per questo.";
 "This offer holds a different amount than was shown. Nothing was sent." = "Questa offerta contiene un importo diverso da quello mostrato. Non è stato inviato nulla.";
-"Mining reward, not spendable here" = "Ricompensa di mining, non spendibile qui";
 "Not confirmed yet" = "Non ancora confermato";
 "Just spent by a send" = "Appena speso da un invio";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "Incolla la kpub esportata dal tuo dispositivo KasSigner. Non contiene materiale di chiave privata.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ può andare ora al tuo indirizzo fidato. Apri K per confermare e tenerlo.";
 "An Inheritance May Be Ready" = "Un'eredità potrebbe essere pronta";
 "Open K to see whether it can be claimed." = "Apri K per vedere se si può riscattare.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K controlla già ogni indirizzo di questo account. Questo serve per un indirizzo in un altro wallet. Una cassaforte terminata può essere inviata da qualsiasi K: può andare solo al suo indirizzo fidato.";
 "K stops following it. You can look up its Trusted Address again later." = "K smette di seguirla. Puoi cercare di nuovo il suo indirizzo fidato più tardi.";
 "Look Up" = "Cerca";
 "Look Up a Trusted Address" = "Cerca un indirizzo fidato";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "Quello che mostra una notifica può apparire sulla schermata di blocco e resta nella cronologia delle notifiche del telefono. «Solo il nome» mostra da chi arriva, e «Niente» solo che K ha qualcosa di nuovo.";
 "Testnet Only" = "Solo Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Prova Casseforti a tempo e Casseforti di eredità su Testnet, con Kaspa senza valore.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ andrà a %2$@ e dopo non potrà più essere annullato.";
+"K is busy with another vault action. Try again in a moment." = "K è occupato con un'altra azione del caveau. Riprova tra un momento.";
+"Give this shortcut %lld of your contacts?" = "Dare a questa scorciatoia %lld dei tuoi contatti?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Questo pagamento contiene una nota, quindi l'importo non può cambiare e non resta nulla da cui alzare la commissione.";

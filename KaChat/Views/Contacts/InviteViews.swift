@@ -447,7 +447,8 @@ private struct InviteDetailView: View {
                 guard let item = manager.made.first(where: { $0.address == address }), let link = manager.link(item) else { return }
                 // nothing asked while K isn't active (audit 2026-12-10 L3)
                 if UIApplication.shared.applicationState == .active, await manager.refresh(link).isOver { return }
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                // on the shared beat, not a timer of its own (audit 2026-12-20)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 2)
             }
         }
     }

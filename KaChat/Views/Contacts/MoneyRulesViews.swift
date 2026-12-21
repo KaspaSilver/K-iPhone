@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum WaitingPeriodText {
     /// "1 day", in the app's language.
@@ -396,7 +397,9 @@ struct WaitingPeriodsView: View {
         .panelNotice("Scan for Past Vaults", $scanResult)
         .panelNotice("Not Sent Yet", $sendProblem)
         .panelQuestion("Send This Now?", note: sendingNow.map {
-            String(format: AppLocalization.string("%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone."), WaitingPeriodText.amount($0.sompi), WaitingPeriodManager.title(of: $0))
+            String(format: AppLocalization.string($0.wasStartedHere ? "%1$@ goes to %2$@ and can't be cancelled after that."
+                                                                    : "%1$@ goes to %2$@ and can't be cancelled after that. It wasn't started on this phone."),
+                   WaitingPeriodText.amount($0.sompi), WaitingPeriodManager.title(of: $0))
         } ?? "", isPresented: Binding(get: { sendingNow != nil }, set: { if !$0 { sendingNow = nil } }), choices: [
             .init(title: "Send It", icon: "arrow.up") { [hold = sendingNow] in
                 if let hold { Task { sendProblem = await manager.sendNow(hold) } }
@@ -703,7 +706,8 @@ struct WaitingPeriodsView: View {
                     // who it was for isn't known: it can only come back
                     if hold.isKnown {
                         // K never lets through by itself what it didn't start (audit 2026-12-17 V1)
-                        if !hold.wasStartedHere, hold.leavesAt <= context.date {
+                        // nor what a stop was tried on (audit 2026-12-20 M10)
+                        if !hold.letsThroughBySelf, hold.leavesAt <= context.date {
                             holdButton("Send It", tint: .accentColor, isBusy: false) { sendingNow = hold }
                         } else {
                             holdButton("Speed Up", tint: .accentColor, isBusy: false) { sheet = .hurry(hold) }
@@ -757,7 +761,7 @@ struct WaitingPeriodsView: View {
         guard hold.isKnown else { return AppLocalization.string("K can't find who this was for. Put it back in the vault, then send it again.") }
         if hold.isUnsure { return AppLocalization.string("Checking…") }
         guard let left = WaitingPeriodText.left(until: hold.leavesAt, now: now) else {
-            return AppLocalization.string(hold.wasStartedHere ? "Its wait is over. K is sending it." : "Its wait is over, so it can leave at any moment.")
+            return AppLocalization.string(hold.letsThroughBySelf ? "Its wait is over. K is sending it." : "Its wait is over, so it can leave at any moment.")
         }
         return String(format: AppLocalization.string("Leaves in %@"), left)
     }
@@ -1311,14 +1315,14 @@ struct WaitingPeriodSetUpView: View {
             .padding(.bottom, 8)
         }
         .background(Color(.systemBackground).ignoresSafeArea())
-        // the balances, again every 10 s while it's up, so Kaspa sent to one shows
+        // the balances, again on the shared beat while it's up, so Kaspa sent to one shows (audit 2026-12-20: its own 10 s timer before)
         .task {
             while !Task.isCancelled {
                 if !loadedPayers || UIApplication.shared.applicationState == .active {
                     payers = await manager.backupPayers()
                     loadedPayers = true
                 }
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 4)
             }
         }
     }
@@ -1615,7 +1619,10 @@ struct VaultRecoverySetupView: View {
                                 onChangeFrom: {
                                     payerBefore = payerIndex
                                     withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { changingPayer = true }
-                                }) { _, _ in onDone() }
+                                }) { _, allSent in
+                    // a backup that didn't all go never moves setup on: it's finished or given back (audit 2026-12-20)
+                    if allSent { onDone() } else { dismiss() }
+                }
                     .transition(.move(edge: .trailing))
             } else {
                 steps.transition(.move(edge: .leading))
@@ -1796,7 +1803,9 @@ struct VaultRecoverySetupView: View {
             // phrase is never put on the clipboard
             if AppSettings.activeNetwork == .testnet {
                 Button {
-                    UIPasteboard.general.string = SeedPhrase.numbered(made.words)
+                    // this phone only, and gone after a minute: a phrase left on the clipboard reaches every app and synced device (audit 2026-12-20)
+                    UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: SeedPhrase.numbered(made.words)]],
+                                                  options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(60)])
                     Haptics.success()
                     copiedWords = true
                     Task {
@@ -1906,11 +1915,11 @@ struct VaultRecoverySetupView: View {
                 .fixedSize(horizontal: false, vertical: true)
             VaultPayerList(payers: payers.filter { $0.balanceSompi >= needs }, isLoaded: loadedPayers, needs: nil, payerIndex: $payerIndex)
         }
-        // the balances, again every 10 s while it's up, so Kaspa sent here shows
+        // the balances, again on the shared beat while it's up, so Kaspa sent here shows (audit 2026-12-20)
         .task {
             while !Task.isCancelled {
                 if !loadedPayers || UIApplication.shared.applicationState == .active { await loadPayers() }
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 4)
             }
         }
     }

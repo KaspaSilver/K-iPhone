@@ -664,6 +664,7 @@ Message Request from a stranger on their side - XP-022). So:
    | `amountSompi` | integer | yes | Amount paid, in sompi |
    | `address` | string | yes | The address paid: the **payee's chatting address** |
    | `memo` | string | no | The payer's note, at most 500 characters; omitted when empty. It travels only here |
+   | `replaces` | string | no | Since 2026-12-20 (iOS 5.6): the txid of an earlier try of the same payment, when Raise the Fee replaced it (`SubmitTransactionReplacement`). Only one try can land |
 
    The payer's own bubble ("Sent X KAS - memo") is made by the send flow. If the notice fails
    to send, the payee still has the KAS (shown in their self-chat, below).
@@ -699,6 +700,12 @@ Message Request from a stranger on their side - XP-022). So:
 
 3. **Payer's other devices.** An outgoing `payment_notice` read back from the indexer makes the
    outgoing payment bubble ("Sent X KAS - memo") in that chat if no message with `txId` exists.
+
+4. **Raise the Fee** (2026-12-20). A replaced try's notice is still on chain, so a notice with `replaces` marks that
+   txid as a lost try (per account, newest 500) and removes the bubble its notice filed, if the same sender filed it;
+   a later notice naming a lost try is dropped, incoming or read back. If the earlier try lands after all, it stops
+   counting as lost. Clients that don't know `replaces` show both tries until the lost one's unverified bubble is
+   removed by its chain re-check.
 
 KaPosts tips and payment-request payments (`chat=1`) sent From a spending address follow the
 same rule. A plain transfer from an unknown address with no notice stays in the self-chat.
@@ -883,7 +890,12 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
      who it's for, so anyone can push several through at once beside coins of their own, and keep what's under the most fee.
    - *Hurry* (hold, Speed Up): `head`, the rule's recovery x-only key, its signature, tag `3d12c82f`: the same with no wait.
    - *Cancel* (hold): the rule's recovery x-only key, its signature, tag `7668511c`, one input, one output: its Safe Address.
-   - *Back* (hold, Put Back in Vault): the rule's owner signature, tag `f967d589`, one input, one output: `next`.
+   - *Back* (hold, Put Back in Vault): the place of a later rule (a script number, pushed with the fewest bytes), the path to it (320 bytes),
+     the rule's owner signature, tag `8a3ae821`, one input, one output: that rule (since 2026-12-21; `f967d589` and `next` only before). The
+     hold's last argument is `ahead`, the root of a tree of 1,024 leaves: leaf i is the BLAKE2b-256 of rule i's script public key (its two version
+     bytes first) when i comes after the hold's rule, 32 zero bytes otherwise; a node is the BLAKE2b-256 of its left child, then its right. The
+     path is the ten siblings from that leaf up. K puts it back on the rule the vault is on now; its input commits two sig ops (the ten hashes
+     need more script units than one covers).
    - *Escape* (vault): the secret and the owner's signature, tag `5c364751`. At most 8 coins, one output: the Trusted Address. *Escape* (hold):
      the secret and the signature of the owner key of the rule that started it, tag `5c364751`, one input, one output: the Trusted Address, any
      time until it has left. *Escape* (Safe Address): as above.

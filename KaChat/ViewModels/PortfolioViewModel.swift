@@ -1245,7 +1245,7 @@ final class PortfolioViewModel: ObservableObject {
         persist()
     }
 
-    /// Saves the ledger. Portfolios stay on the phone: KaChat's Nextcloud backs up contacts only.
+    /// Saves the ledger. Portfolios stay on the phone: nothing backs them up but an export.
     /// Refused because the file couldn't be read, it reads again, keeping what was added here, and
     /// says so if it still can't (audit 2026-12-10-6 R2).
     /// Returns whether it was saved (audit 2026-12-10-7: Add to Portfolio checks it).
@@ -1399,7 +1399,7 @@ final class PortfolioViewModel: ObservableObject {
     /// Fee Currency are written as zero and the row's currency — the ledger doesn't keep fee as a
     /// separate line item; any fee captured at import time is already folded into Total value.
     /// The export's file name: the name you gave the portfolio in the app ("Long Term.csv"), so each
-    /// portfolio has its own file, recognizable in Files and Nextcloud; "Portfolio" if it has no name.
+    /// portfolio has its own file, recognizable in Files; "Portfolio" if it has no name.
     /// Characters a file name can't hold are dropped.
     static func exportBaseName() -> String {
         let manager = PortfolioManager.shared

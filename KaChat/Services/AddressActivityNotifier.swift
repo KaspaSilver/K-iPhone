@@ -900,7 +900,7 @@ final class AddressActivityNotifier: ObservableObject {
             if spendingAddressSet != before { Self.pushAddressesMayHaveChanged() }
         }
 
-        if walletChanged { spendingNotifyLoadedForWallet = nil }
+        if walletChanged { spendingNotifyLoadedForWallet = nil; shareSilencedReceives() }
         reloadSpendingSwitchForCurrentWallet()
 
         cachedWalletAddress = wallet.publicAddress
@@ -1000,6 +1000,7 @@ final class AddressActivityNotifier: ObservableObject {
             self.multisigWalletOf = walletOf
             self.coldNotifySet = notify
             self.coldDeriveTask = nil
+            self.shareSilencedReceives()
             self.coldAbsorbPending.subtract(switchedOn)
             if !absorb.isEmpty { Task { await self.refreshBaselines(for: absorb, wallet: wallet) } }
             // the UTXO subscription takes the new watched set (a no-op before it's set up)
@@ -1047,7 +1048,37 @@ final class AddressActivityNotifier: ObservableObject {
 
     /// The push registration follows the Received KAS addresses (it skips an unchanged set).
     static func pushAddressesMayHaveChanged() {
-        Task { @MainActor in await PushNotificationManager.shared.updateWatchedAddresses() }
+        Task { @MainActor in
+            AddressActivityNotifier.shared.shareSilencedReceives()
+            await PushNotificationManager.shared.updateWatchedAddresses()
+        }
+    }
+
+    /// The addresses whose receives stay out of the bell (`listsInBell` false: an address switched off, a Cold Storage
+    /// account with Alerts Off), for the push extension, which otherwise rang them until the push service had the new
+    /// registration (audit 2026-12-20). Kept per account (a push can be for an account not signed in), written when an account
+    /// loads, when its Cold Storage set is known and whenever it may have changed; only when it changed.
+    func shareSilencedReceives() {
+        loadMutedIfNeeded()
+        guard let chatting = WalletManager.shared.currentWallet?.publicAddress else { return }
+        var silenced = Set(mutedAddresses.map { $0.lowercased() })
+        for address in coldOwnSet where !coldNotifySet.contains(address) && !spendingAddressSet.contains(address) && address != chatting {
+            silenced.insert(address.lowercased())
+        }
+        let list = Array(silenced).sorted()
+        Self.setSharedSilenced(list, account: chatting)
+    }
+
+    private static let sharedSilencedKey = "shared_receive_silenced_v2"
+
+    private static func setSharedSilenced(_ list: [String]?, account: String) {
+        let shared = UserDefaults(suiteName: "group.com.kachat.app")
+        var all = shared?.dictionary(forKey: sharedSilencedKey) as? [String: [String]] ?? [:]
+        let key = account.lowercased()
+        guard all[key] != list else { return }
+        all[key] = list
+        shared?.set(all, forKey: sharedSilencedKey)
+        shared?.removeObject(forKey: "shared_receive_silenced_v1")
     }
 
     /// Addresses whose receives should NOTIFY: the watched own addresses and the chatting
@@ -1125,6 +1156,7 @@ final class AddressActivityNotifier: ObservableObject {
     func removeAllData(forWallet wallet: String) {
         UserDefaults.standard.removeObject(forKey: Self.mutedKey(wallet: wallet))
         if mutedLoadedForWallet == wallet { mutedLoadedForWallet = nil; mutedAddresses = [] }
+        Self.setSharedSilenced(nil, account: wallet)
         UserDefaults.standard.removeObject(forKey: chattingCatchUpFloorKey(wallet))
         UserDefaults.standard.removeObject(forKey: addressFloorsKey(wallet))
         UserDefaults.standard.removeObject(forKey: baselinesKey(wallet: wallet))

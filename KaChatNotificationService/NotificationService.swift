@@ -322,7 +322,22 @@ class NotificationService: UNNotificationServiceExtension {
             // words, which the extension never has: the generic line rings, and K checks it when opened.
             let giftBoxPrefix = (Data("kchat:1:giftask:".utf8) + NotificationQuantumSafe.magic + Data([4]))
                 .map { String(format: "%02x", $0) }.joined()
+            // Anyone can make such a push for nothing (the pot pays the fee), so it rings only when its length is one a real
+            // box can have, and at most once every 30 minutes; the rest arrive silent and K lists what's real when opened
+            // (audit 2026-12-20 M6).
             if let payloadHex = userInfo["payload"] as? String, payloadHex.lowercased().hasPrefix(giftBoxPrefix) {
+                // prefix + the signed note's JSON (at least ~150 bytes) + the box's 1,156 bytes, at most version 2's 1,900
+                let bytes = payloadHex.count / 2
+                let plausible = payloadHex.count % 2 == 0 && bytes >= 16 + 150 + 1_156 && bytes <= 1_900
+                let shared = UserDefaults(suiteName: "group.com.kachat.app")
+                let key = "shared_gift_request_box_rang_at_v1"
+                let now = Date().timeIntervalSince1970
+                let last = shared?.double(forKey: key) ?? 0
+                if plausible, now - last >= 30 * 60 || last > now {
+                    shared?.set(now, forKey: key)
+                } else {
+                    silence(content)
+                }
                 contentHandler(content)
                 return
             }
@@ -453,6 +468,16 @@ class NotificationService: UNNotificationServiceExtension {
                 content.sound = nil
                 content.badge = nil
                 content.interruptionLevel = .passive
+                contentHandler(content)
+                return
+            }
+            // an address switched off, or a Cold Storage account with Alerts Off: nothing shows, as in K's bell, even
+            // before the push service has the new registration (audit 2026-12-20)
+            // per account (`shared_receive_silenced_v2`): an address is one account's, so any account's list may answer
+            if let landed = (userInfo["address"] as? String)?.lowercased(),
+               ((UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_receive_silenced_v2") as? [String: [String]]) ?? [:])
+                   .values.contains(where: { $0.contains(landed) }) {
+                silence(content)
                 contentHandler(content)
                 return
             }

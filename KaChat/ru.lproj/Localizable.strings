@@ -256,7 +256,6 @@
 "Share" = "Поделиться";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "Нет домена";
 "Couldn't check" = "Не удалось проверить";
 "Edit KaChat Profile" = "Изменить профиль KaChat";
 "None yet" = "Пока нет";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "Видимость адреса";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "Сейчас не удалось получить эти адреса. Вернитесь на страницу назад или снова откройте этот экран, чтобы повторить.";
-"Add, import or export" = "Добавить, импортировать или экспортировать";
 "KaChat Contact" = "Контакт KaChat";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K создан с использованием этих библиотек с открытым кодом. Их авторы просят, чтобы эти уведомления распространялись вместе с приложением.";
 "24 words" = "24 слова";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "На вашем адресе для чатов недостаточно KAS для этого имени.";
 "Not enough KAS on your chatting address for this." = "На вашем адресе для чатов недостаточно KAS для этого.";
 "This offer holds a different amount than was shown. Nothing was sent." = "В этом предложении сумма отличается от показанной. Ничего не отправлено.";
-"Mining reward, not spendable here" = "Награда за майнинг, здесь не тратится";
 "Not confirmed yet" = "Ещё не подтверждено";
 "Just spent by a send" = "Только что потрачено отправкой";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "Вставьте kpub, экспортированный с вашего устройства KasSigner. Он не содержит материала приватного ключа.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ может теперь уйти на ваш доверенный адрес. Откройте K, чтобы отметиться и оставить себе.";
 "An Inheritance May Be Ready" = "Возможно, наследство готово";
 "Open K to see whether it can be claimed." = "Откройте K, чтобы узнать, можно ли его получить.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K уже проверяет все адреса этого аккаунта. Это для адреса в другом кошельке. Завершённое хранилище можно отправить с любого K: оно может уйти только на свой доверенный адрес.";
 "K stops following it. You can look up its Trusted Address again later." = "K перестанет за ним следить. Позже можно снова найти его по доверенному адресу.";
 "Look Up" = "Найти";
 "Look Up a Trusted Address" = "Поиск по доверенному адресу";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "То, что показывает уведомление, может появиться на экране блокировки и остаётся в истории уведомлений телефона. «Только имя» показывает, от кого оно, а «Ничего» — только то, что в K есть что-то новое.";
 "Testnet Only" = "Только Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Попробуйте Хранилища с задержкой и Хранилища наследства в Testnet, с Kaspa без ценности.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ уйдёт на %2$@, и после этого отменить будет нельзя.";
+"K is busy with another vault action. Try again in a moment." = "K занят другим действием с хранилищем. Попробуйте ещё раз чуть позже.";
+"Give this shortcut %lld of your contacts?" = "Передать этой быстрой команде %lld ваших контактов?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "К этому платежу приложена заметка, поэтому его сумму нельзя изменить, а остатка, из которого можно поднять комиссию, нет.";

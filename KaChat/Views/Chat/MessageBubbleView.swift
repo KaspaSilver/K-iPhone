@@ -623,7 +623,18 @@ struct MessageBubbleView: View, Equatable {
                 ]
                 // never a Nextcloud share's address, as the message menu (audit 2026-12-06 L16)
                 if LinkPreviewService.nextcloudShareEndpoints(for: url) == nil {
-                    actions.append(.copyLink { handleCopy(url.absoluteString, toast: "Link copied to clipboard.") })
+                    actions.append(.copyLink {
+                        switch KaChatInternalLink.parse(url) {
+                        case .gift?, .invite?:
+                            // a gift's or invite's claim secret: this phone only, gone in two minutes (audit 2026-12-20)
+                            UIPasteboard.general.setItems([["public.utf8-plain-text": url.absoluteString]],
+                                                          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+                            Haptics.success()
+                            onCopy?(AppLocalization.string("Link copied to clipboard."), .success)
+                        default:
+                            handleCopy(url.absoluteString, toast: "Link copied to clipboard.")
+                        }
+                    })
                 }
                 if let onReply { actions.append(.reply(onReply)) }
                 return actions
@@ -1626,7 +1637,16 @@ struct KaChatInternalLinkCardView: View {
             MessageAction(title: "Open in K", subtitle: "Opens it right here in the app.", systemImage: "arrow.up.forward.app") {
                 KaChatLinkRouter.open(match.link, fromChat: true)
             },
-            .copyLink { UIPasteboard.general.string = match.url.absoluteString }
+            .copyLink {
+                switch match.link {
+                case .gift, .invite:
+                    // a gift's or invite's link is its claim secret: this phone only, gone in two minutes (audit 2026-12-20)
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": match.url.absoluteString]],
+                                                  options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+                default:
+                    UIPasteboard.general.string = match.url.absoluteString
+                }
+            }
         ]
         if let explorerURL = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {
             actions.append(.explorer(explorerURL))

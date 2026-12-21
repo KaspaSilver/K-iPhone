@@ -109,7 +109,12 @@ enum QuantumSafeSetupWatch {
             // on chain: done. Unaskable (the REST API down): nothing learned, and never a miss
             guard let onChain = await ChatService.shared.restHasAcceptedTransaction(txId: item.txId) else { kept.append(item); continue }
             if onChain { continue }
-            guard NodePoolService.shared.isConnected, let inputs = item.inputs, !inputs.isEmpty else { kept.append(item); continue }
+            guard let inputs = item.inputs, !inputs.isEmpty else {
+                // nothing to prove a miss with: followed a week, then let go, its key kept (audit 2026-12-20)
+                if Date().timeIntervalSince(item.at) < 7 * 86_400 { kept.append(item) }
+                continue
+            }
+            guard NodePoolService.shared.isConnected else { kept.append(item); continue }
             if await NodePoolService.shared.getMempoolEntry(txId: item.txId) != nil { kept.append(item); continue }
             guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([account]), !read.fromRest else {
                 kept.append(item); continue
@@ -126,6 +131,8 @@ enum QuantumSafeSetupWatch {
             kept.append(item)
         }
         guard ChatService.shared.isActiveWallet(account) else { return }
-        save(kept, account)
+        // read again: a setup sent while this looked stays followed (audit 2026-12-20)
+        let looked = Set(list.map(\.txId))
+        save(kept + load(account).filter { !looked.contains($0.txId) }, account)
     }
 }

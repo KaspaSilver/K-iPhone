@@ -77,11 +77,14 @@ final class SlowSends: ObservableObject {
             let extra = wanted - fee
             var made = outputs
             let from = made.count > 1 ? 1 : 0
-            guard from == 1 || !keepsAmount else { return nil }
+            // a payload (a chat payment's note, a tip) seals the amount: it can't change under it (audit 2026-12-20)
+            guard from == 1 || (!keepsAmount && payload.isEmpty) else { return nil }
             guard made.indices.contains(from), made[from].sompi > extra else { return nil }
             made[from].sompi -= extra
             return KasiaTransactionBuilder.fitsStorageMass(inputAmounts: coins.map(\.sompi), outputAmounts: made.map(\.sompi)) ? made : nil
         }
+        /// Nothing left over, and the amount can't pay the extra: a Max chat payment or tip (its note seals the amount).
+        var amountIsFixed: Bool { outputs.count < 2 && (keepsAmount || !payload.isEmpty) }
         /// Whether a node would take it in the first one's place: its rate has to be higher.
         func replaces(at wanted: UInt64) -> Bool {
             guard let made = outputs(fee: wanted) else { return false }
@@ -273,7 +276,7 @@ final class SlowSends: ObservableObject {
         func amount(_ txId: String) -> UInt64 {
             item.txIds.firstIndex(of: txId).flatMap { item.amounts.indices.contains($0) ? item.amounts[$0] : nil } ?? item.sompi
         }
-        if let chat = item.chat { ChatService.shared.movePaymentRow(from: old, to: new, chat: chat, was: amount(old), sompi: amount(new)) }
+        if let chat = item.chat { ChatService.shared.movePaymentRow(from: old, to: new, chat: chat, was: amount(old), sompi: amount(new), owner: item.owner) }
         KaspaGiftManager.shared.sendReplaced(old: old, new: new, sompi: amount(new))
         SwapService.shared.sendReplaced(old: old, new: new)
         AddressActivityNotifier.shared.markOwnTransaction(new)
@@ -396,13 +399,14 @@ final class SlowSends: ObservableObject {
     }
 
     enum Failure: LocalizedError {
-        case landed, tooLow, dependedOn, notEnough, gone
+        case landed, tooLow, dependedOn, notEnough, amountFixed, gone
         var errorDescription: String? {
             switch self {
             case .landed: return AppLocalization.string("It just went through, so its fee stays as it was.")
             case .tooLow: return AppLocalization.string("The network needs a higher fee than that to take it instead.")
             case .dependedOn: return AppLocalization.string("Something you sent after it uses what's left over from it, so its fee can't be raised any more.")
             case .notEnough: return AppLocalization.string("There isn't enough left on this address to raise the fee that much.")
+            case .amountFixed: return AppLocalization.string("This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from.")
             case .gone: return AppLocalization.string("This payment isn't waiting any more.")
             }
         }
@@ -417,7 +421,7 @@ final class SlowSends: ObservableObject {
         guard owner == account, let item = pending(id) else { throw Failure.gone }
         // where it goes is checked again: an Inheritance Vault's day may have passed since (audit 2026-12-17-2)
         if let refused = InheritanceManager.shared.refusal(item.recipient) { throw refused }
-        guard let outputs = item.outputs(fee: fee) else { throw Failure.notEnough }
+        guard let outputs = item.outputs(fee: fee) else { throw item.amountIsFixed ? Failure.amountFixed : Failure.notEnough }
         guard item.replaces(at: fee) else { throw Failure.tooLow }
         let old = item.shownId
         // a message since then spends its change: that one would go with it

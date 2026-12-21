@@ -24,7 +24,7 @@ enum WaitingPeriodSelfTest {
             for wait in WaitingPeriod.choices + WaitingPeriod.testWaits {
                 // compile.py's values
                 let rule = WaitingPeriod(vault: VaultID(generation: 0, slot: 0, nonce: 0, wait: wait), index: 0, owner: Data(repeating: 0x22, count: 32), recoveryHash: Data(repeating: 0x55, count: 32),
-                                         safe: placeholderSafe, next: Data(repeating: 0x33, count: 35), trusted: placeholderTrusted, trustedSecret: placeholderSecret)
+                                         safe: placeholderSafe, next: Data(repeating: 0x33, count: 35), ahead: Data(repeating: 0x33, count: 32), trusted: placeholderTrusted, trustedSecret: placeholderSecret)
                 guard let made = compiled["\(wait)"] else { continue }
                 let scripts = made["rule"] == rule.redeem.hexString && made["hold"] == rule.holdRedeem.hexString
                 let entries = ["start", "recover", "send", "hurry", "cancel", "escape", "back"].allSatisfy { made[$0] != nil && made[$0] == tags[$0]?.hexString }
@@ -100,7 +100,8 @@ enum WaitingPeriodSelfTest {
                 add("send to \(name)", try rule.send(held, to: to, proof: proof), [held])
                 add("hurry to \(name), at once, by the Recovery Phrase", try rule.hurry(held, to: to, proof: proof, recoveryKey: recoveryKey), [held])
                 add("cancel for \(name), to the Safe Address", try rule.cancel(held, recoveryKey: recoveryKey), [held])
-                add("back into the vault, for \(name)", try rule.back(held, root: root), [held])
+                add("back into the vault's next address, for \(name)", try rule.back(held, to: chain[4], chain: chain, root: root), [held])
+                add("back straight to where the vault is now, for \(name)", try rule.back(held, to: chain[640], chain: chain, root: root), [held])
                 add("escape for \(name), to the Trusted Address", try rule.escapeHold(held, root: root), [held])
             }
             add("start, all eight coins", try rule.start(amount: Optional<UInt64>.none, to: friend, coins: coins, root: root), coins)
@@ -132,7 +133,7 @@ enum WaitingPeriodSelfTest {
             let busy = paid(busyStart, coins) == WaitingPeriod.maxFeeSompi && paid(busySend, [busyHeld]) == WaitingPeriod.maxFeeSompi && paid(busyMove, coins) == WaitingPeriod.maxFeeSompi
                 && (try? rule.start(amount: 75_000_000, to: friend, coins: [tight], root: root, feeRate: 1_000_000)) == nil
             let fees = busy && dear[0].outputs[0].value == held.amount - WaitingPeriod.maxExitFeeSompi
-                && (try? rule.back(held, root: root, feeRate: 1_000_000))?.outputs[0].value == held.amount - WaitingPeriod.maxFeeSompi
+                && (try? rule.back(held, to: chain[9], chain: chain, root: root, feeRate: 1_000_000))?.outputs[0].value == held.amount - WaitingPeriod.maxFeeSompi
                 && WaitingPeriod.priced(2_000_000, feeRate: 200, moving: 10_000_000_000) == 4_000_000
                 && WaitingPeriod.priced(2_000_000, feeRate: 50, moving: 10_000_000_000) == 2_000_000
                 && WaitingPeriod.priced(200_000, feeRate: 100_000, moving: 20_000_000) == 2_000_000
@@ -147,7 +148,7 @@ enum WaitingPeriodSelfTest {
             add("sweep, a speck beside a coin", try rule.recover(beside[0], recoveryKey: recoveryKey), beside[0])
             // a vault's keys have names of their own on mainnet, gifts' and invites' don't change (MON-1)
             let names = CovenantKeys.name("vault:x", mainnet: true) == "mainnet:vault:x" && CovenantKeys.name("inherit:x", mainnet: true) == "mainnet:inherit:x"
-                && ["vault:x", "inherit:x"].allSatisfy { CovenantKeys.name($0, mainnet: false) == "testnet2:\($0)" }
+                && CovenantKeys.name("vault:x", mainnet: false) == "testnet3:vault:x" && CovenantKeys.name("inherit:x", mainnet: false) == "testnet2:inherit:x"
                 && ["gift:1", "gift-testnet:1", "invite:keeper", "invite:link:a", "kachat-covenants-v1"].allSatisfy { CovenantKeys.name($0, mainnet: true) == $0 }
             // the Safe Address: the Recovery Phrase's key anywhere, the account's escape key to the Trusted Address only
             let safeLocking = rule.safe
@@ -181,7 +182,14 @@ enum WaitingPeriodSelfTest {
                 && (try? rule.recover([probe], recoveryKey: Data(repeating: 0x32, count: 32))) == nil
                 && (try? rule.cancel(probe, recoveryKey: ownerKey)) == nil
                 && (try? rule.hurry(probe, to: friend, proof: Data([1]), recoveryKey: ownerKey)) == nil
-                && (try? chain[chain.count - 1].back(probe, root: root)) == nil
+                && (try? chain[chain.count - 1].back(probe, to: chain[chain.count - 1], chain: chain, root: root)) == nil
+                // never back to a rule the vault already left, nor to itself, nor into another vault (2026-12-21)
+                && (try? rule.back(probe, to: chain[2], chain: chain, root: root)) == nil
+                && (try? rule.back(probe, to: rule, chain: chain, root: root)) == nil
+                && (try? rule.back(probe, to: otherVault[2], chain: chain, root: root)) == nil
+                // every rule's tree holds exactly the rules after it
+                && [0, 3, 500, 998, 999].allSatisfy { chain[$0].ahead == WaitingPeriod.Ahead.of(chain, after: $0).root }
+                && chain[999].ahead == WaitingPeriod.Ahead().root
             // the cancel and the sweep pay the Safe Address, a quantum-resistant script address of the phrase's second key,
             // and no script holds the recovery key or the safe key themselves (only hashes until they're used)
             let safeScript = WaitingPeriod.safeScript(safePublic, at: place, trusted: trusted, root: root)!

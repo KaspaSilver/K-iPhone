@@ -745,6 +745,16 @@ struct KaPostPaymentRequestCard: View {
         return "\u{2248} " + formatFiatAmount(Double(request.amountSompi) / 100_000_000 * price, currency: currency)
     }
 
+    private func open() {
+        Haptics.impact(.light)
+        presented = request
+    }
+
+    private func copyLink() {
+        UIPasteboard.general.string = request.shareURLString
+        Haptics.success()
+    }
+
     private var creatorName: String? {
         guard let creator = request.creator else { return nil }
         if let name = KachatLive.identityName(creator) { return name }
@@ -753,10 +763,8 @@ struct KaPostPaymentRequestCard: View {
 
     var body: some View {
         let isOwn = request.isOwn
-        Button {
-            Haptics.impact(.light)
-            presented = request
-        } label: {
+        // A tap opens it; a hold lifts it with the app's panel, as Kaspa Hub's card (never the system's menu)
+        Group {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     Image("KaspaLogo")
@@ -836,17 +844,19 @@ struct KaPostPaymentRequestCard: View {
             )
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text(isOwn ? "Shows your payment request." : "Opens Send Kaspa to pay it."))
-        .contextMenu {
-            Button {
-                UIPasteboard.general.string = request.shareURLString
-                Haptics.success()
-            } label: {
-                Label("Copy Link", systemImage: "doc.on.doc")
-            }
+        .onTapGesture { open() }
+        .messageActions(cornerRadius: 16) {
+            [
+                .copyLink { copyLink() },
+                MessageAction(title: isOwn ? "View" : "Open", subtitle: isOwn ? "Shows your payment request." : "Opens Send Kaspa to pay it.",
+                              systemImage: isOwn ? "eye" : "arrow.up.circle", action: { open() })
+            ]
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text(isOwn ? "Shows your payment request." : "Opens Send Kaspa to pay it."))
+        .accessibilityAction { open() }
+        .accessibilityAction(named: Text("Copy Link")) { copyLink() }
         // what `PaymentRequestSheetPresenter` shows
         .sheet(item: $presented) { request in
             if request.isOwn {

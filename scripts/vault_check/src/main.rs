@@ -72,6 +72,49 @@ fn versioned(script: &[u8]) -> Vec<u8> {
     [&[0, 0], script].concat()
 }
 
+/// A script number as a signature script must push it: the fewest bytes.
+fn push_num(n: i64) -> Vec<u8> {
+    match n {
+        0 => vec![0x00],
+        1..=16 => vec![0x50 + n as u8],
+        -1 => vec![0x4f],
+        _ => {
+            let mut rest = n.unsigned_abs();
+            let mut b = vec![];
+            while rest > 0 {
+                b.push((rest & 0xff) as u8);
+                rest >>= 8;
+            }
+            if b.last().unwrap() & 0x80 != 0 {
+                b.push(if n < 0 { 0x80 } else { 0 });
+            } else if n < 0 {
+                *b.last_mut().unwrap() |= 0x80;
+            }
+            push(&b)
+        }
+    }
+}
+
+/// The hold's tree of later rules (vault_hold.sil's `back`): 1,024 leaves, each the BLAKE2b of a later rule's script (version and
+/// all) or 32 zero bytes, each node the BLAKE2b of its two children, left first. Every level, the leaves first.
+fn tree(leaves: &[(usize, Vec<u8>)]) -> Vec<Vec<[u8; 32]>> {
+    let mut level = vec![[0u8; 32]; 1024];
+    for (at, script) in leaves {
+        level[*at] = blake(&versioned(script));
+    }
+    let mut levels = vec![level];
+    while levels.last().unwrap().len() > 1 {
+        let made = levels.last().unwrap().chunks(2).map(|p| blake(&[p[0], p[1]].concat())).collect();
+        levels.push(made);
+    }
+    levels
+}
+
+/// The ten siblings from leaf `place` up.
+fn path_in(levels: &[Vec<[u8; 32]>], place: usize) -> Vec<u8> {
+    (0..10).flat_map(|l| levels[l][(place >> l) ^ 1]).collect()
+}
+
 fn pay_to_key(key: &[u8; 32]) -> Vec<u8> {
     [&[0x20], &key[..], &[0xac]].concat()
 }
@@ -159,8 +202,8 @@ enum Entry {
     Send(Vec<u8>),
     /// The hold: the same at once, by the recovery key.
     Hurry(Vec<u8>),
-    /// The hold: to the vault's next rule, by the owner's key.
-    Back,
+    /// The hold: to a later rule of the vault, by the owner's key: the leaf's place and the path up the tree.
+    Back(i64, Vec<u8>),
     /// The hold: to the Safe Address, by the recovery key.
     Cancel,
     /// The vault or the hold: everything to the Trusted Address, by the owner's key (a lost Recovery Phrase). On the Safe
@@ -200,7 +243,8 @@ fn attempt_from(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u
             },
             signature_script: vec![],
             sequence: c.sequence,
-            compute_commit: SigopCount(1).into(),
+            // Put Back's ten hashes need two signature operations' worth of script units, as K declares
+            compute_commit: SigopCount(if matches!(entry, Entry::Back(..)) { 2 } else { 1 }).into(),
         })
         .collect();
     let outputs = outputs
@@ -224,7 +268,7 @@ fn attempt_from(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u
             Entry::Recover => [push(&xonly), push(&signature), push(&tags.recover), push(redeem)].concat(),
             Entry::Send(proof) => [push(proof), push(&tags.send), push(redeem)].concat(),
             Entry::Hurry(proof) => [push(proof), push(&xonly), push(&signature), push(&tags.hurry), push(redeem)].concat(),
-            Entry::Back => [push(&signature), push(&tags.back), push(redeem)].concat(),
+            Entry::Back(place, path) => [push_num(*place), push(path), push(&signature), push(&tags.back), push(redeem)].concat(),
             Entry::Cancel => [push(&xonly), push(&signature), push(&tags.cancel), push(redeem)].concat(),
             Entry::Escape => [push(&SECRET), push(&signature), push(&tags.escape), push(redeem)].concat(),
             Entry::EscapeWith(secret) => [push(secret), push(&signature), push(&tags.escape), push(redeem)].concat(),
@@ -296,6 +340,12 @@ fn main() {
     let safe = p2sh(&safe_redeem);
     let recovery_own = pay_to_key(&recovery_x);
     let next = p2sh(&[0x51]);
+    // the hold is of rule 3: rule 4 is `next`, rule 700 one the vault moved on to since; nothing at 0 to 3
+    let later = p2sh(&[0x52]);
+    let levels = tree(&[(4, next.clone()), (700, later.clone()), (999, p2sh(&[0x53]))]);
+    let ahead = levels[10][0];
+    let to_next = Entry::Back(4, path_in(&levels, 4));
+    let to_later = Entry::Back(700, path_in(&levels, 700));
 
     let (hold_redeem, hold_tags) = compile(
         &silverc,
@@ -303,7 +353,7 @@ fn main() {
         "vault_hold.sil",
         "VaultHold",
         json!([bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), { "kind": "int", "value": WAIT },
-               bytes_arg(&owner_x), bytes_arg(&trusted_hash(&trusted)), bytes_arg(&versioned(&next))]),
+               bytes_arg(&owner_x), bytes_arg(&trusted_hash(&trusted)), bytes_arg(&ahead)]),
     );
     let hold = p2sh(&hold_redeem);
     let (rule, rule_tags) = compile(
@@ -459,7 +509,7 @@ fn main() {
     check("which the recovery key cancels", true, attempt(&tags, &recovery, Entry::Cancel, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, safe.clone())]));
     check("which can't leave early", false, attempt_from(&tags, &owner, Entry::Send(head_of(&begun_thief)), &hold_redeem, &[their_coin(WAIT - 1)], &[(100 * KAS - fee, thief_spk.clone())], Some(&begun_thief)));
     check("which the owner's key can't speed up", false, attempt_from(&tags, &owner, Entry::Hurry(head_of(&begun_thief)), &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, thief_spk.clone())], Some(&begun_thief)));
-    check("which the owner's key puts back in the vault", true, attempt_from(&tags, &owner, Entry::Back, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, next.clone())], Some(&begun_thief)));
+    check("which the owner's key puts back in the vault", true, attempt_from(&tags, &owner, to_next.clone(), &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, next.clone())], Some(&begun_thief)));
     check("which the owner's key can't cancel", false, attempt(&tags, &owner, Entry::Cancel, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, thief_spk.clone())]));
 
     // the recovery key on the vault: everything to the Safe Address, at any time
@@ -543,19 +593,30 @@ fn main() {
     check("speed up, to the recovery key's own address", false, hu(&recovery, &[(30 * KAS - fee, recovery_own.clone())]));
     check("speed up, the thief's start shown", false, h(&recovery, Entry::Hurry(head_of(&begun_thief)), &[held(30, 0)], &[(30 * KAS - fee, thief_spk.clone())]));
     check("speed up, burned as a fee", false, hu(&recovery, &[(30 * KAS - MAX_FEE - 1, friend.clone())]));
-    // Put Back in Vault: the owner's key, the account's words alone, to the next rule
-    let ba = |key: &secp256k1::Keypair, outputs: &[(u64, Vec<u8>)]| h(key, Entry::Back, &[held(30, 0)], outputs);
+    // Put Back in Vault: the owner's key, the account's words alone, to any later rule (2026-12-21)
+    let ba = |key: &secp256k1::Keypair, outputs: &[(u64, Vec<u8>)]| h(key, to_next.clone(), &[held(30, 0)], outputs);
+    let bat = |entry: Entry, outputs: &[(u64, Vec<u8>)]| h(&owner, entry, &[held(30, 0)], outputs);
     check("back, into the vault's next rule", true, ba(&owner, &[(30 * KAS - fee, next.clone())]));
-    check("back, after the wait too", true, h(&owner, Entry::Back, &[held(30, WAIT)], &[(30 * KAS - fee, next.clone())]));
-    check("back, to the rule it came from", false, ba(&owner, &[(30 * KAS - fee, vault.clone())]));
+    check("back, straight to where the vault is now", true, bat(to_later.clone(), &[(30 * KAS - fee, later.clone())]));
+    check("back, after the wait too", true, h(&owner, to_later.clone(), &[held(30, WAIT)], &[(30 * KAS - fee, later.clone())]));
+    check("back, to the rule it came from", false, bat(Entry::Back(3, path_in(&levels, 3)), &[(30 * KAS - fee, vault.clone())]));
     check("back, to the thief", false, ba(&owner, &[(30 * KAS - fee, thief_spk.clone())]));
+    check("back, to the thief with a path of their own", false,
+          bat(Entry::Back(5, path_in(&tree(&[(4, next.clone()), (5, thief_spk.clone()), (700, later.clone())]), 5)), &[(30 * KAS - fee, thief_spk.clone())]));
     check("back, to the one it was for", false, ba(&owner, &[(30 * KAS - fee, friend.clone())]));
+    check("back, the later rule at the next one's place", false, bat(Entry::Back(4, path_in(&levels, 700)), &[(30 * KAS - fee, later.clone())]));
+    check("back, the next rule with the later one's path", false, bat(Entry::Back(4, path_in(&levels, 700)), &[(30 * KAS - fee, next.clone())]));
+    check("back, a place past the tree", false, bat(Entry::Back(1028, path_in(&levels, 4)), &[(30 * KAS - fee, next.clone())]));
+    check("back, a place under it", false, bat(Entry::Back(-1, path_in(&levels, 1023)), &[(30 * KAS - fee, next.clone())]));
+    check("back, a path a node short", false, bat(Entry::Back(4, path_in(&levels, 4)[..288].to_vec()), &[(30 * KAS - fee, next.clone())]));
+    check("back, a path a node long", false, bat(Entry::Back(4, [path_in(&levels, 4), vec![0; 32]].concat()), &[(30 * KAS - fee, next.clone())]));
+    check("back, an empty leaf's place", false, bat(Entry::Back(5, path_in(&levels, 5)), &[(30 * KAS - fee, next.clone())]));
     check("back, part to the thief", false, ba(&owner, &[(1 * KAS, next.clone()), (29 * KAS - fee, thief_spk.clone())]));
     check("back, burned as a fee", false, ba(&owner, &[(30 * KAS - MAX_FEE - 1, next.clone())]));
     check("back, the recovery key", false, ba(&recovery, &[(30 * KAS - fee, next.clone())]));
     check("back, the thief's key", false, ba(&thief, &[(30 * KAS - fee, next.clone())]));
-    check("back, two as one", false, h(&owner, Entry::Back, &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, next.clone())]));
-    check("back on the vault itself", false, attempt(&tags, &owner, Entry::Back, &rule, &[coin(100)], &[(100 * KAS - fee, next.clone())]));
+    check("back, two as one", false, h(&owner, to_next.clone(), &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, next.clone())]));
+    check("back on the vault itself", false, attempt(&tags, &owner, to_next.clone(), &rule, &[coin(100)], &[(100 * KAS - fee, next.clone())]));
     check("speed up on the vault itself", false, attempt(&tags, &recovery, Entry::Hurry(proof.clone()), &rule, &[coin(100)], &[(100 * KAS - fee, friend.clone())]));
     check("cancel, at once", true, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
     check("cancel, after the wait too", true, h(&recovery, Entry::Cancel, &[held(30, WAIT)], &[(30 * KAS - fee, safe.clone())]));

@@ -537,7 +537,8 @@ struct InheritanceCreateView: View {
         // only Cancel closes it until it's made, as a Timed Vault's
         .interactiveDismissDisabled(step != .made)
         .idleSendSheet(busy: step == .made || isSending)
-        // the balances, again every 10 s, so Kaspa sent to one shows: only while they're on screen (audit 2026-12-16 BAT-9)
+        // the balances, again on the shared beat, so Kaspa sent to one shows: only while they're on screen (audit 2026-12-16 BAT-9,
+        // 2026-12-20: its own 10 s timer before)
         .task(id: step == .payer) {
             while step == .payer, !Task.isCancelled {
                 await AppActiveGate.untilActive()
@@ -545,7 +546,7 @@ struct InheritanceCreateView: View {
                 // the Trusted Address's coins, what tells it and the marker, and the Reset Address's the first time
                 busyExtra = await WaitingPeriodManager.shared.busyExtra(payments: isFirst ? 33 : 21)
                 loadedPayers = true
-                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 4)
             }
         }
     }

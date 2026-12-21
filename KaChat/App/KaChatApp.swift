@@ -684,10 +684,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
 #if targetEnvironment(macCatalyst)
-    func applicationShouldTerminateAfterLastWindowClosed(_ application: UIApplication) -> Bool {
-        false
-    }
-
     func applicationDidBecomeActive(_ application: UIApplication) {
         ensureMainWindow(application)
     }

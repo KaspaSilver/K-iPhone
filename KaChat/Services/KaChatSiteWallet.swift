@@ -73,6 +73,9 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
 
     @Published var pending: Request?
     @Published private(set) var connection: Connection?
+    /// The page the connection was made on (`pageKey`): another subdomain of the same site in the same browser isn't
+    /// connected by it (audit 2026-12-20).
+    private var connectedHost: String?
     /// A sheet is on screen (a send's Sent screen stays up after its answer): no new request
     /// until it's closed, so one sheet never replaces another.
     var sheetOpen = false
@@ -224,6 +227,13 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
 
     private func answer(_ method: String, params: [Any], host: String) async throws -> Any? {
         guard !closed else { throw SiteError(code: Code.unauthorized, message: "K closed this page.") }
+        // a connection made on one host says nothing to another (kasshi.io and www are one)
+        if connection != nil, connectedHost != Self.pageKey(host) {
+            connection = nil
+            connectedHost = nil
+            signInApproved = nil
+            emit("accountsChanged", payload: [String]())
+        }
         switch method {
         case "getNetwork":
             // only a connected site learns the network, as in the extension
@@ -415,6 +425,7 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
         do {
             let connected = try Self.connection(for: source)
             connection = connected
+            connectedHost = Self.pageKey(host)
             Self.rememberPick(source, host: host)
             pending = nil
             finish(.success([connected.address]))
@@ -434,6 +445,7 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
     func preConnect(source: SendSource, host: String) throws {
         let connected = try Self.connection(for: source)
         connection = connected
+        connectedHost = Self.pageKey(host)
         Self.rememberPick(source, host: host)
         signInApproved = (Self.siteKey(host), Date().addingTimeInterval(120))
         approvalLoadBudget = initialLoadDone ? 0 : 1
@@ -581,6 +593,12 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
               index >= 0, !WalletManager.isQuantumIndex(index),
               index <= WalletManager.shared.maxSpendingAddressIndex else { return nil }
         return index
+    }
+
+    /// The page a connection belongs to: its host, with www. as the bare name.
+    static func pageKey(_ host: String) -> String {
+        let lower = host.lowercased()
+        return lower.hasPrefix("www.") ? String(lower.dropFirst(4)) : lower
     }
 
     /// kasshi.io and www.kasshi.io are one site.

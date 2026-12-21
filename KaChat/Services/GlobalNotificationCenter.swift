@@ -79,6 +79,9 @@ final class GlobalNotificationCenter: ObservableObject {
     /// The coalesced save (`scheduleSave`): a room's backfill records many rows in a row, and
     /// encoding and writing the list for each one held the main thread (audit 2026-11-27 P9).
     private var pendingSave: Task<Void, Never>?
+    /// Saved rows this build can't read, written back as they were (`SavedList`): one row an older or newer build wrote
+    /// no longer empties the bell (audit 2026-12-20).
+    private var unreadableEntries: [Data] = []
 
     private init() {
         loadedAddress = WalletManager.shared.currentWallet?.publicAddress ?? ""
@@ -134,6 +137,7 @@ final class GlobalNotificationCenter: ObservableObject {
     /// one showing, so nothing saves it back).
     static func removeAllData(forWalletAddress walletAddress: String) {
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.entries.\(walletAddress)")
+        UserDefaults.standard.removeObject(forKey: "globalNotifCenter.entries.\(walletAddress)_unreadable")
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.seenAt.\(walletAddress)")
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.removed.\(walletAddress)")
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.mentionsCleared.\(walletAddress)")
@@ -143,6 +147,7 @@ final class GlobalNotificationCenter: ObservableObject {
             center.pendingSave?.cancel()
             center.pendingSave = nil
             center.entries = []
+            center.unreadableEntries = []
             center.lastSeenAt = 0
             center.removedIdList = []
             center.removedIds = []
@@ -155,6 +160,7 @@ final class GlobalNotificationCenter: ObservableObject {
         guard !loadedAddress.isEmpty else {
             // signed out: the bell is empty, never the last account's
             entries = []
+            unreadableEntries = []
             lastSeenAt = 0
             removedIdList = []
             removedIds = []
@@ -164,8 +170,10 @@ final class GlobalNotificationCenter: ObservableObject {
         mentionsClearedThrough = (UserDefaults.standard.object(forKey: mentionsClearedKey) as? NSNumber)?.int64Value ?? 0
         removedIdList = UserDefaults.standard.stringArray(forKey: removedKey) ?? []
         removedIds = Set(removedIdList)
-        if let data = UserDefaults.standard.data(forKey: entriesKey),
-           let decoded = try? JSONDecoder().decode([Entry].self, from: data) {
+        unreadableEntries = []
+        if let saved = SavedList.load(Entry.self, key: entriesKey) {
+            let decoded = saved.items
+            unreadableEntries = Array(saved.unreadable.prefix(maxEntries))
             // Wallet rows only (`inBell`). Group mentions carry their own counts in the Chats tab,
             // and KaPosts activity has its own center; anything an older build saved for those is
             // dropped here.
@@ -184,9 +192,7 @@ final class GlobalNotificationCenter: ObservableObject {
         pendingSave?.cancel()
         pendingSave = nil
         guard !loadedAddress.isEmpty else { return }
-        if let data = try? JSONEncoder().encode(Array(entries.prefix(maxEntries))) {
-            UserDefaults.standard.set(data, forKey: entriesKey)
-        }
+        SavedList.save(Array(entries.prefix(maxEntries)), keeping: unreadableEntries, key: entriesKey)
     }
 
     /// Saves within a second, once for any number of rows recorded meanwhile. The account it

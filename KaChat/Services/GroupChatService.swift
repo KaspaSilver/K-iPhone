@@ -311,12 +311,16 @@ final class GroupChatService: ObservableObject {
             // so lanes past the first 256 aren't skipped while the cursor advances
             // (audit 2026-11-24 #14).
             var reached: UInt64?
+            // A chunk read to its end holds nothing back: an empty one (no messages, no `latestBlockTime`) kept the
+            // whole cursor at its start (audit 2026-12-20, Battery 5). Only a chunk left mid-page limits it.
+            var newestOfAll: UInt64?
             var chunkStart = 0
             while chunkStart < blindedIds.count {
                 let chunk = Array(blindedIds[chunkStart..<min(chunkStart + Self.liveIdsPerRead, blindedIds.count)])
                 chunkStart += Self.liveIdsPerRead
                 var chunkNewest = startCursor
                 var page = since
+                var chunkComplete = false
                 for _ in 0..<10 {
                     guard let response = try await KasiaAPIClient.shared.getGroupMessagesSince(blindedGroupIds: chunk, sinceBlockTime: page, limit: 200) else {
                         indexerLiveDeliveryAvailable = false
@@ -348,12 +352,14 @@ final class GroupChatService: ObservableObject {
                     liveRejectionOldest = nil
                     let latest = response.latestBlockTime ?? response.messages.map(\.blockTime).max() ?? page
                     chunkNewest = max(chunkNewest, latest)
-                    guard response.messages.count >= 200, latest > page else { break }
+                    guard response.messages.count >= 200 else { chunkComplete = true; break }
+                    guard latest > page else { break }
                     page = latest
                 }
-                reached = min(reached ?? chunkNewest, chunkNewest)
+                newestOfAll = max(newestOfAll ?? chunkNewest, chunkNewest)
+                if !chunkComplete { reached = min(reached ?? chunkNewest, chunkNewest) }
             }
-            var next = max(startCursor, reached ?? startCursor)
+            var next = max(startCursor, reached ?? newestOfAll ?? startCursor)
             if let rejected = oldestRejected {
                 // Held just below the oldest rejected row, so the next pass reads it again once its
                 // root or roster has come (audit 2026-12-10-2 R1). Never further back than
@@ -676,6 +682,7 @@ final class GroupChatService: ObservableObject {
     private func loadGroupCatchUpCursors() {
         groupCatchUpCursors = loadScoped(groupCatchUpCursorsKey) ?? [:]
         groupDeepBackfilled = Set((loadScoped(groupDeepBackfilledKey) ?? []) as [String])
+        groupsAwaitingNewerRoot = loadScoped(groupAwaitingRootKey) ?? [:]
     }
 
     private func saveGroupCatchUpCursors() {
@@ -1199,6 +1206,9 @@ final class GroupChatService: ObservableObject {
         // What arrived while the app was away, now - a thread opened from a tapped
         // notification used to show its stored history and wait for the next app-active
         // catch-up for the message the notification was about.
+        // Not when the live pass (woken just above) completed within the beat: it read every group's new
+        // messages, and the whole catch-up is about 2N+1 indexer reads (audit 2026-12-20, Battery 4).
+        if let at = lastCompletedLivePassAt, Date().timeIntervalSince(at) < ForegroundBeat.interval { return }
         Task { [weak self] in
             guard let self, self.activeGroupId == groupId else { return }
             // Through the push manager's coalescing gate, so a tapped push (which runs the same
@@ -1276,6 +1286,7 @@ final class GroupChatService: ObservableObject {
         hasActiveWallet = walletAddress != nil
         currentWalletAddress = walletAddress
         walletGeneration &+= 1
+        groupsAwaitingNewerRoot = [:]
         keychain.setGroupBagWallet(walletAddress)
         // quantum-safe chat keys follow the same account (nil for a wallet-only one, as here): a send right after launch
         // is sealed with a chat's key before anything was read
@@ -1399,7 +1410,7 @@ final class GroupChatService: ObservableObject {
         groupDeepBackfilled = []
         // The two one-shots go too: left behind, restoring this account would skip marking its
         // groups read and stop their history walk at the first page.
-        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey] {
+        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey] {
             if let key = scopedDefaultsKey(baseKey) {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -2437,18 +2448,6 @@ final class GroupChatService: ObservableObject {
         )
     }
 
-    /// Heuristic fee preview for a text-form media message (today only the Nextcloud link's
-    /// envelope; photos and voice are framed - `estimateGroupVoiceFee`, `PhotoPolicy`), sized
-    /// for `gcomm`'s wire format: raw bytes -> base64 (1.33x) in the JSON envelope ->
-    /// ChaCha20-Poly1305 (+16 byte tag) -> hex (2x) for the ciphertext field, plus ~370 bytes of
-    /// fixed hex-encoded overhead (blinded_group_id/sender_id/sender_pub/msg_id/signature) that
-    /// 1:1's ECIES-only envelope doesn't carry.
-    func estimatedGroupWirePayloadSize(rawBytes: Int) -> Int {
-        let jsonEnvelopeBytes = Int(Double(rawBytes) * 1.33) + 150
-        let ciphertextHexBytes = (jsonEnvelopeBytes + 16) * 2
-        return ciphertextHexBytes + 370
-    }
-
     /// The `gcomm` payload size of a voice note of `rawBytes` of WebM, sealed as the binary media
     /// frame (`groupPlaintextData`): 9 bytes of magic and length + ~142 of header JSON (the
     /// `voicePart` tag included) + the raw bytes, +16 tag, as hex, + ~391 of fixed fields.
@@ -2466,20 +2465,6 @@ final class GroupChatService: ObservableObject {
             payload: Data(count: estimatedGroupVoiceWirePayloadSize(rawBytes: rawBytes)),
             inputCount: 1,
             senderScriptPubKey: senderScriptPubKey
-        )
-    }
-
-    /// Fee preview for a staged/in-progress photo or audio message, from an estimated raw byte
-    /// count - mirrors `estimateGroupMessageFee`'s real-payload version but for content that
-    /// doesn't exist yet.
-    func estimateGroupMediaFee(rawBytes: Int) -> UInt64? {
-        guard let wallet = WalletManager.shared.currentWallet,
-              let senderScriptPubKey = KaspaAddress.scriptPublicKey(from: wallet.publicAddress) else {
-            return nil
-        }
-        let dummyPayload = Data(count: estimatedGroupWirePayloadSize(rawBytes: rawBytes))
-        return KasiaTransactionBuilder.estimatePublicChatFee(
-            payload: dummyPayload, inputCount: 1, senderScriptPubKey: senderScriptPubKey
         )
     }
 
@@ -3678,6 +3663,11 @@ final class GroupChatService: ObservableObject {
 
             guard let root = groupRootEpoch(for: parsed.epoch, bag: bag, groupId: gid) else {
                 refreshRejections?.noRootForEpoch += 1
+                // a newer epoch's key hasn't come yet: once it does, this group's lanes are read again
+                if parsed.epoch > bag.currentEpoch, parsed.epoch > (groupsAwaitingNewerRoot[group.id] ?? 0) {
+                    groupsAwaitingNewerRoot[group.id] = parsed.epoch
+                    saveScoped(groupAwaitingRootKey, groupsAwaitingNewerRoot)
+                }
                 noteLiveRejection(blockTime: blockTime, txId: txId)
                 if firstRejectionLog(txId) {
                     AppLog.log("[GroupChatService] Rejected gcomm for group %@: no root for epoch %llu (local currentEpoch=%llu)",
@@ -4037,22 +4027,34 @@ final class GroupChatService: ObservableObject {
             // its keys came the quantum-safe way: that epoch is noted (a held invite's too, for when it's accepted)
             let wasQuantumSafe = !isNewGroup && isQuantumSafe(rootPayload.groupId)
             let isAdminHere = rootPayload.adminSigningPub == (try? schnorrXOnlyPublicKey(from: privateKey))?.hexString.lowercased()
-            if openedQuantumSafe,
-               openedKind == (isAdminHere ? QuantumSafeCipher.Kind.selfSealed.rawValue : QuantumSafeCipher.Kind.box.rawValue) {
-                QuantumSafeGroupEpochs.note(rootPayload.groupId, epoch: rootPayload.epoch, account: wallet.publicAddress)
-            }
             // Nobody joins a group by being added to it: a group this device doesn't hold waits in
             // Message Requests. Your own (the admin's recovery copy) just comes back, and so does one
             // you already said yes to: that admin's, not whoever else signs a root for this id.
             let myPub = (try? schnorrXOnlyPublicKey(from: privateKey))?.hexString.lowercased()
             let inviteKey = PendingGroupInvite.key(groupId: rootPayload.groupId, adminSigningPub: rootPayload.adminSigningPub)
-            if isNewGroup, rootPayload.adminSigningPub != myPub,
-               !loadInviteAnswers().accepted.contains(inviteKey) {
+            let isHeldInvite = isNewGroup && rootPayload.adminSigningPub != myPub
+                && !loadInviteAnswers().accepted.contains(inviteKey)
+            // Anyone who knows the id can sign a root naming themselves admin and box it to you (audit 2026-12-20 H1):
+            // only the held group's own admin marks it quantum-safe. A held invite's note is kept under its admin,
+            // and moves to the group when that invite is accepted (`joinGroupInvite`).
+            // as `completeJoin`: a held group with no admin recorded takes the root's
+            let storedAdmin = store.group(id: rootPayload.groupId)?.adminXOnlyPubKeyHex.lowercased() ?? ""
+            let heldAdmin: String? = storedAdmin.isEmpty ? nil : storedAdmin
+            if openedQuantumSafe,
+               openedKind == (isAdminHere ? QuantumSafeCipher.Kind.selfSealed.rawValue : QuantumSafeCipher.Kind.box.rawValue) {
+                if isHeldInvite {
+                    QuantumSafeGroupEpochs.note(inviteKey, epoch: rootPayload.epoch, account: wallet.publicAddress)
+                } else if heldAdmin == nil || heldAdmin == rootPayload.adminSigningPub {
+                    QuantumSafeGroupEpochs.note(rootPayload.groupId, epoch: rootPayload.epoch, account: wallet.publicAddress)
+                }
+            }
+            if isHeldInvite {
                 holdGroupInvite(rootPayload, blockTime: blockTime)
                 return
             }
             completeJoin(from: rootPayload, blockTime: blockTime)
             if isNewGroup { seedImportReadMarker(forRediscovered: rootPayload.groupId, inviteBlockTime: blockTime) }
+            rereadGroupsWithLateRoots(only: rootPayload.groupId)
             if openedQuantumSafe, !isNewGroup, !wasQuantumSafe, isQuantumSafe(rootPayload.groupId) {
                 noteGroupTurnedQuantumSafe(rootPayload.groupId, epoch: rootPayload.epoch)
             }
@@ -4175,7 +4177,12 @@ final class GroupChatService: ObservableObject {
     private func joinGroupInvite(_ invite: PendingGroupInvite) {
         groupInvites.removeAll { $0.groupId == invite.groupId && ($0.rejected != true || $0.id == invite.id) }
         saveGroupInvites()
+        let account = WalletManager.shared.currentWallet?.publicAddress
         for root in invite.roots.sorted(by: { $0.epoch > $1.epoch }) {
+            // the epochs this admin's invite came quantum-safe in (noted under the invite, audit 2026-12-20 H1)
+            if let account, QuantumSafeGroupEpochs.contains(invite.id, epoch: root.epoch, account: account) {
+                QuantumSafeGroupEpochs.note(invite.groupId, epoch: root.epoch, account: account)
+            }
             completeJoin(from: root)
         }
         seedImportReadMarker(forRediscovered: invite.groupId, inviteBlockTime: invite.invitedAt)
@@ -4640,11 +4647,14 @@ final class GroupChatService: ObservableObject {
     private func runCatchUpSync() async {
         guard hasActiveWallet else { return }
         guard let wallet = WalletManager.shared.currentWallet else { return }
+        // Every backfill below is a paid transaction: never from a push wake or with K in the background (audit
+        // 2026-12-20, Low); the next pass with K open sends what's owed.
+        let mayPay = AppActiveGate.isActive
 
         // Backfill recovery invites for any admin group that lacks one for its current epoch —
         // i.e. every group created before this feature existed. One-time per group per epoch;
         // once on chain, a seedless import of this wallet rediscovers the group with no backup.
-        if let privateKey = WalletManager.shared.getPrivateKey() {
+        if mayPay, let privateKey = WalletManager.shared.getPrivateKey() {
             for group in groups where group.isAdmin {
                 // signed with this account's key only while it's the one signed in: never the old one's groups as the
                 // account switched to (audit 2026-12-08-3 M13)
@@ -4657,7 +4667,7 @@ final class GroupChatService: ObservableObject {
         // Backfill delete markers for groups deleted while offline (or whose publish failed).
         guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
         let tombState = loadTombstoneState()
-        for entry in tombState.deleted where !tombState.published.contains(entry) {
+        for entry in tombState.deleted where mayPay && !tombState.published.contains(entry) {
             // the old account's markers are never published as the account switched to (audit 2026-12-08-3 M13)
             guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
             let parts = entry.split(separator: ":")
@@ -4670,7 +4680,7 @@ final class GroupChatService: ObservableObject {
         let stillThisAccount = { [weak self] in
             self?.walletGeneration == startGeneration && WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress
         }
-        await publishGroupAnswers()
+        if mayPay { await publishGroupAnswers() }
         guard stillThisAccount() else { return }
 
         // Not while the indexer is down: what's missed is read from the chain instead.
@@ -4686,7 +4696,7 @@ final class GroupChatService: ObservableObject {
         await catchUpGroupControlByRecipient(recipientAddress: wallet.publicAddress)
         guard stillThisAccount() else { return }
         // after the catch-up: an admin's second device must not sign a roster it hasn't updated
-        await resendSignedRootsToLegacyGroups()
+        if mayPay { await resendSignedRootsToLegacyGroups() }
         guard stillThisAccount() else { return }
         // keys a membership change still owes members, beside the catch-up, not before it (audit 2026-12-10-5 M5)
         if !groupRootOwed.isEmpty { Task { [weak self] in await self?.resendOwedRoots() } }
@@ -4703,6 +4713,7 @@ final class GroupChatService: ObservableObject {
             await catchUpGroupControl(adminAddress: group.adminAddress)
         }
         guard stillThisAccount() else { return }
+        rereadGroupsWithLateRoots()
 
         // Pass 2 - MESSAGES. Re-read `groups` (control catch-up above may have changed rosters/epoch)
         // so newly-added members are queried too and the current-epoch root is available.
@@ -5045,6 +5056,57 @@ final class GroupChatService: ObservableObject {
 
     /// Non-nil only for the duration of a `forceRefresh`.
     private(set) var refreshRejections: GroupRefreshRejections?
+
+    /// Groups that turned a message away for an epoch newer than the keys held (audit 2026-12-20 M5): the catch-up's
+    /// cursors moved past it, so when that epoch's root comes the group's message lanes are read again from the start
+    /// (`rereadGroupMessagesAfterLateRoot`; ingest dedupes by txId and message id). Saved per account, group id -> the newest epoch
+    /// turned away, and dropped only once the re-read ran: the root often comes in a later launch, its cursors already past the rows.
+    private var groupsAwaitingNewerRoot: [String: UInt64] = [:]
+    private var lateRootRereadsRunning: Set<String> = []
+    private let groupAwaitingRootKey = "kachat_group_awaiting_root_v1"
+
+    /// Re-reads every waiting group (or `only` that one) whose keys have reached the epoch it turned messages away for. Run when a root
+    /// lands and after each catch-up's control pass, which covers a root re-delivered unchanged (skipped before it reaches here).
+    private func rereadGroupsWithLateRoots(only: String? = nil) {
+        for (groupId, epoch) in groupsAwaitingNewerRoot where only == nil || only == groupId {
+            guard let bag = try? keychain.loadGroupBag(groupId: groupId) else { continue }
+            if bag.currentEpoch >= epoch { rereadGroupMessagesAfterLateRoot(groupId) }
+        }
+    }
+
+    private func rereadGroupMessagesAfterLateRoot(_ groupId: String) {
+        guard groupsAwaitingNewerRoot[groupId] != nil, !lateRootRereadsRunning.contains(groupId),
+              let bag = try? keychain.loadGroupBag(groupId: groupId),
+              let blindingKey = Data(hexString: bag.blindingKey),
+              let group = groups.first(where: { $0.id == groupId }) else { return }
+        lateRootRereadsRunning.insert(groupId)
+        for key in groupCatchUpCursors.keys where key.hasPrefix("gcomm|\(groupId)|") {
+            groupCatchUpCursors.removeValue(forKey: key)
+            groupDeepBackfilled.remove(key)
+        }
+        saveGroupCatchUpCursors()
+        saveScoped(groupDeepBackfilledKey, Array(groupDeepBackfilled))
+        let blindedIds: [String] = catchUpLanePubKeys(for: group).compactMap { pubKeyHex in
+            guard let memberPubKey = Data(hexString: pubKeyHex) else { return nil }
+            return GroupCipher.deriveBlindedGroupId(blindingKey: blindingKey, memberXOnlyPubKey: memberPubKey).hexString
+        }
+        let generation = walletGeneration
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.lateRootRereadsRunning.remove(groupId) }
+            guard self.walletGeneration == generation else { return }
+            if !(await self.catchUpGroupMessagesBatched(groupId: groupId, blindedIds: blindedIds)) {
+                for blindedId in blindedIds {
+                    await self.catchUpGroupMessages(groupId: groupId, blindedGroupIdHex: blindedId)
+                }
+            }
+            // done only for the account it ran for; an epoch turned away meanwhile (higher) keeps it waiting
+            guard self.walletGeneration == generation,
+                  let need = self.groupsAwaitingNewerRoot[groupId], bag.currentEpoch >= need else { return }
+            self.groupsAwaitingNewerRoot.removeValue(forKey: groupId)
+            self.saveScoped(self.groupAwaitingRootKey, self.groupsAwaitingNewerRoot)
+        }
+    }
 
     /// Live state for `forceRefresh`, so a repair that walks the whole chain reads as real work
     /// rather than a spinner that might mean nothing. nil while idle.

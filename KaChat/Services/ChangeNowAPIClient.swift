@@ -139,8 +139,10 @@ final class ChangeNowAPIClient {
         return key.hasPrefix("$(") ? "" : key.trimmingCharacters(in: .whitespacesAndNewlines)
     }()
 
-    /// Whether this build carries a ChangeNOW key (KaChat/Secrets.xcconfig, or Xcode Cloud's
-    /// CHANGENOW_API_KEY). Without one, ChangeNOW coins say Swap isn't available for them.
+    /// Whether this build carries a ChangeNOW key. Info.plist no longer has the `ChangeNowAPIKey` entry (audit
+    /// 2026-12-20: every App Store build shipped it, readable by anyone, while ChangeNOW is off), so only a run's
+    /// CHANGENOW_API_KEY environment has one; put the entry back with exchanges. Without one, ChangeNOW coins say Swap
+    /// isn't available for them.
     var hasKey: Bool { !apiKey.isEmpty }
 
     private func makeRequest(path: String, queryItems: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) throws -> URLRequest {

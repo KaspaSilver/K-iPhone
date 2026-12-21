@@ -21,12 +21,13 @@
 	<string>$(KACHAT_IS_RELEASE)</string>
 	<key>AppIdentifierPrefix</key>
 	<string>$(AppIdentifierPrefix)</string>
-	<!-- Export compliance, declared here so App Store Connect stops asking the encryption
-	     and France questions on every single TestFlight upload. If KaChat is ever filed for
-	     mass-market self-classification with the US BIS, flip this to <true/> and add
-	     ITSEncryptionExportComplianceCode with the code Apple issues. -->
+	<!-- Export compliance (owner, 2026-12-21): YES, as K encrypts chats with its own code (secp256k1, AES, ML-KEM,
+	     ML-DSA: published standards, not iOS's own encryption). App Store Connect asks its questions on each upload
+	     until App Information > App Encryption Documentation is approved; then add ITSEncryptionExportComplianceCode
+	     with the code Apple gives. France is left out of K's App Store availability from 5.6 (owner), so no French
+	     encryption declaration is filed; selling there again needs one first. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
+	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>K uses Face ID to show your seed phrase and private keys, to confirm deleting an account and .kachat name transactions, and to sign back in when turned on in Settings.</string>
 	<!-- Every usage string lives here and only here. They used to be split between this file and
@@ -130,8 +131,8 @@
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>
-	<key>ChangeNowAPIKey</key>
-	<string>$(CHANGENOW_API_KEY)</string>
+	<!-- ChangeNowAPIKey (CHANGENOW_API_KEY from Secrets.xcconfig) is left out while K offers no exchange of its own
+	     (2026-12-20), so no build ships the key: put it back with the exchanges. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -36,14 +36,21 @@ extension ChatService {
     /// `payment_notice` from the chatting address, so the payee's app files the payment (and its
     /// memo, which travels only here) in the chat with us. Our own bubble is already there.
     /// Fire-and-forget: if it fails, the payee still has the KAS, shown in their self-chat.
-    func sendSpendingPaymentNotice(to contact: Contact, txId: String, amountSompi: UInt64, memo: String) {
+    /// `owner`: the account that made the payment, captured before its first await. After a switch the notice is
+    /// kept under it, never sent from the other account's chatting address (audit 2026-12-20 M2). `replaces`: the
+    /// try this one's fee raise took the place of, so both sides drop that one's bubble (M1).
+    func sendSpendingPaymentNotice(to contact: Contact, txId: String, amountSompi: UInt64, memo: String,
+                                   owner: String, replaces: String? = nil) {
         let trimmedMemo = String(memo.trimmingCharacters(in: .whitespacesAndNewlines).prefix(PaymentNoticeContent.maxMemoLength))
         let payload = PaymentPoolCodec.encode(
             PaymentNoticeContent(txId: txId.lowercased(), amountSompi: amountSompi, address: contact.address,
-                                 memo: trimmedMemo.isEmpty ? nil : trimmedMemo)
+                                 memo: trimmedMemo.isEmpty ? nil : trimmedMemo, replaces: replaces?.lowercased())
         )
         guard !payload.isEmpty else { return }
-        let owner = WalletManager.shared.currentWallet?.publicAddress
+        guard WalletManager.shared.currentWallet?.publicAddress == owner else {
+            keepUnsentNotice(UnsentPaymentNotice(contactAddress: contact.address, payload: payload, txId: txId), owner: owner)
+            return
+        }
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
@@ -81,7 +88,7 @@ extension ChatService {
         guard WalletManager.shared.currentWallet?.publicAddress == owed.owner else { return }
         guard let contact = contactsManager.getContact(byAddress: owed.contactAddress) else { return }
         owedSpendingNotices.removeValue(forKey: key)
-        sendSpendingPaymentNotice(to: contact, txId: key, amountSompi: owed.amountSompi, memo: owed.memo)
+        sendSpendingPaymentNotice(to: contact, txId: key, amountSompi: owed.amountSompi, memo: owed.memo, owner: owed.owner)
     }
 
     // MARK: - Notices waiting for the chatting address
@@ -235,9 +242,28 @@ extension ChatService {
         let isOutgoing = message.isOutgoing
         let memo = String((notice.memo ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             .prefix(PaymentNoticeContent.maxMemoLength))
+        // A raised fee's notice names the try it took the place of: that one never lands (audit 2026-12-20 M1).
+        // A received notice's word holds only for that person's own notices: a contact naming someone else's payment can't hide it.
+        let lostScope: String? = isOutgoing ? nil : contactAddress
+        let replaced: String? = notice.replaces
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .flatMap { $0.count == 64 && $0.allSatisfy(\.isHexDigit) && $0 != txId ? $0 : nil }
+        // The newer word wins, whatever order notices are read in: an earlier try that landed after all is sent again naming the
+        // raised one, and reading that before the raise's own notice mustn't let the raise's undo it (audit 2026-12-20 review).
+        let noticeAt = Int64(message.timestamp.timeIntervalSince1970 * 1000)
+        if let replaced, (lostPaymentTryMark(txId, wallet: walletAddress, scope: lostScope) ?? .min) <= noticeAt {
+            // the try it names is the one that counts now, even one an earlier notice had replaced (it landed after all)
+            forgetLostPaymentTry(txId, wallet: walletAddress, scope: lostScope)
+            noteLostPaymentTry(replaced, wallet: walletAddress, scope: lostScope, at: noticeAt)
+        }
+        guard !isLostPaymentTry(txId, wallet: walletAddress, scope: lostScope) else {
+            AppLog.log("[ChatService] Dropped payment_notice %@ - a try whose fee was raised", String(txId.prefix(12)))
+            return
+        }
 
         Task { @MainActor [weak self] in
             guard let self, self.isActiveWallet(walletAddress) else { return }
+            if let replaced { await self.dropReplacedTryBubble(replaced, isOutgoing: isOutgoing, contactAddress: contactAddress, walletAddress: walletAddress) }
             let existing = await self.findLocalMessage(txId: txId)
             if let existing {
                 let counterpart = existing.isOutgoing ? existing.receiverAddress : existing.senderAddress
@@ -314,6 +340,69 @@ extension ChatService {
                                       walletAddress: walletAddress, isOutgoing: false, status: .warning, moving: false)
             }
         }
+    }
+
+    // MARK: Tries that lost to a raised fee (audit 2026-12-20 M1)
+    //
+    // A payment whose fee was raised has two ids; only one lands. The notice for the other one never stands for a payment: per account, the
+    // newest 500, noted when the payer's K moves the row (`movePaymentRow`) and when a notice names the try it replaced.
+
+    private static func lostTriesKey(wallet: String) -> String { "kachat_lost_payment_tries_v2_\(wallet.lowercased())" }
+
+    /// An entry is the bare txid when this account's own K said so (its own move or its own notice read back), else "<contact>|<txid>":
+    /// a contact's notice speaks only for the notices that contact sends. Each keeps when it was marked (ms), so a later word wins.
+    private static func lostTryEntry(_ txId: String, scope: String?) -> String {
+        scope.map { "\($0.lowercased())|\(txId.lowercased())" } ?? txId.lowercased()
+    }
+
+    private func lostTries(wallet: String) -> [String: Int64] {
+        (UserDefaults.standard.dictionary(forKey: Self.lostTriesKey(wallet: wallet)) as? [String: NSNumber] ?? [:]).mapValues { $0.int64Value }
+    }
+
+    private func saveLostTries(_ tries: [String: Int64], wallet: String) {
+        // the newest 500
+        let kept = tries.count > 500 ? Dictionary(tries.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) }, uniquingKeysWith: { a, _ in a }) : tries
+        UserDefaults.standard.set(kept.mapValues { NSNumber(value: $0) }, forKey: Self.lostTriesKey(wallet: wallet))
+    }
+
+    func noteLostPaymentTry(_ txId: String, wallet: String, scope: String? = nil, at: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
+        var tries = lostTries(wallet: wallet)
+        let entry = Self.lostTryEntry(txId, scope: scope)
+        guard (tries[entry] ?? .min) < at else { return }
+        tries[entry] = at
+        saveLostTries(tries, wallet: wallet)
+    }
+
+    func forgetLostPaymentTry(_ txId: String, wallet: String, scope: String? = nil) {
+        var tries = lostTries(wallet: wallet)
+        guard tries.removeValue(forKey: Self.lostTryEntry(txId, scope: scope)) != nil else { return }
+        saveLostTries(tries, wallet: wallet)
+    }
+
+    /// When the try was last marked lost, by this account's own word or (with `scope`) by that contact's; nil when it isn't.
+    func lostPaymentTryMark(_ txId: String, wallet: String, scope: String? = nil) -> Int64? {
+        let tries = lostTries(wallet: wallet)
+        let own = tries[txId.lowercased()]
+        let theirs = scope.flatMap { tries[Self.lostTryEntry(txId, scope: $0)] }
+        return [own, theirs].compactMap { $0 }.max()
+    }
+
+    func isLostPaymentTry(_ txId: String, wallet: String, scope: String? = nil) -> Bool {
+        lostPaymentTryMark(txId, wallet: wallet, scope: scope) != nil
+    }
+
+    /// The bubble a replaced try's notice filed in this chat goes: on the payee's side only one a notice from this same person filed,
+    /// on the payer's only their own payment row in this chat.
+    private func dropReplacedTryBubble(_ replaced: String, isOutgoing: Bool, contactAddress: String, walletAddress: String) async {
+        guard let row = await findLocalMessage(txId: replaced), isActiveWallet(walletAddress),
+              row.messageType == .payment, row.isOutgoing == isOutgoing else { return }
+        let counterpart = row.isOutgoing ? row.receiverAddress : row.senderAddress
+        guard counterpart.lowercased() == contactAddress.lowercased(), isOutgoing || isNoticeBubble(replaced) else { return }
+        unmarkNoticeBubble(replaced)
+        removeMessage(txId: replaced)
+        messageStore.deleteMessage(txId: replaced)
+        saveMessages()
+        AppLog.log("[ChatService] Removed payment bubble %@ - its fee was raised", String(replaced.prefix(12)))
     }
 
     /// A stored message a received notice may claim: an incoming payment from an address that is

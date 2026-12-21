@@ -108,9 +108,10 @@ final class SharedDataManager {
     /// Stamped with the wallet, written after the lists (same rule as the contacts).
     @MainActor
     static func syncChatRequestsForExtension(requests: [String], blocked: [String]) {
-        sharedDefaults?.set(requests.map { $0.lowercased() }, forKey: Keys.chatRequestAddresses)
-        sharedDefaults?.set(blocked.map { $0.lowercased() }, forKey: Keys.chatBlockedAddresses)
-        sharedDefaults?.set(WalletManager.shared.currentWallet?.publicAddress, forKey: Keys.chatRequestsWallet)
+        // written only when changed: this runs on every settle (audit 2026-12-20)
+        setIfChanged(requests.map { $0.lowercased() }, forKey: Keys.chatRequestAddresses)
+        setIfChanged(blocked.map { $0.lowercased() }, forKey: Keys.chatBlockedAddresses)
+        setIfChanged(WalletManager.shared.currentWallet?.publicAddress, forKey: Keys.chatRequestsWallet)
         // An Accept (or a chat turned Private) changes a contact's `accepted` in the shared list:
         // re-sync it then, not on every call (this runs on every conversations change).
         let accepted = acceptedChatAddresses()

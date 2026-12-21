@@ -114,11 +114,13 @@ final class UtxoSubscriptionManager: ObservableObject {
 
     // MARK: - Configuration
 
-    /// Health check interval: 15 s, or 45 s on an expensive path (cellular, hotspot, Low Data
-    /// Mode), where every wake-up keeps the radio from idling. Both stay well under the ~100 s a
-    /// proxy such as Cloudflare lets a connection sit idle. Read on every tick.
+    /// Health check interval: 15 s, or 60 s on an expensive path (cellular, hotspot, Low Data
+    /// Mode), where every wake-up keeps the radio from idling: there the tick sleeps to the shared
+    /// `ForegroundBeat`, so the ping rides the same radio wake-up as the other polls (audit
+    /// 2026-12-20, it ran on its own 45 s clock). Both stay under the ~100 s a proxy such as
+    /// Cloudflare lets a connection sit idle. Read on every tick.
     private var healthCheckInterval: TimeInterval {
-        epochMonitor.isExpensivePath ? 45 : 15
+        epochMonitor.isExpensivePath ? 60 : 15
     }
 
     /// The longest the primary can go between proofs of life while healthy: a tick whose ping
@@ -126,7 +128,13 @@ final class UtxoSubscriptionManager: ObservableObject {
     /// ping and its answer. Consumers that back the subscription up (ChatService's
     /// `isUtxoSubscriptionHealthy`) should trust `lastHealthyAt` for this long.
     var healthyWindow: TimeInterval {
-        2 * healthCheckInterval + pingTimeout + 5
+        pingSparedWithin + healthCheckInterval + pingTimeout + 5
+    }
+
+    /// How recent a notification must be to spare a tick's ping: the interval, but at most 35 s, so a 60 s tick never leaves the
+    /// stream idle past the ~100 s a proxy allows (spared at 59 s, then 60 s more: dropped).
+    private var pingSparedWithin: TimeInterval {
+        min(healthCheckInterval, 35)
     }
 
     /// Ping timeout
@@ -934,7 +942,11 @@ final class UtxoSubscriptionManager: ObservableObject {
         healthCheckTask?.cancel()
         healthCheckTask = Task {
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: UInt64(self.healthCheckInterval * 1_000_000_000))
+                if self.epochMonitor.isExpensivePath {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 0.4)
+                } else {
+                    try? await Task.sleep(nanoseconds: UInt64(self.healthCheckInterval * 1_000_000_000))
+                }
 
                 if !Task.isCancelled {
                     await checkPrimaryHealth()
@@ -973,7 +985,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         let interval = healthCheckInterval
         let liveGeneration = await conn.connectionGeneration
         guard primaryConnection === conn else { return }
-        if let spoke = lastNotificationAt, Date().timeIntervalSince(spoke) < interval,
+        if let spoke = lastNotificationAt, Date().timeIntervalSince(spoke) < min(interval, pingSparedWithin),
            liveGeneration == primaryConnectionGeneration {
             primaryFailures = 0
             if spoke > (lastHealthyAt ?? .distantPast) { lastHealthyAt = spoke }

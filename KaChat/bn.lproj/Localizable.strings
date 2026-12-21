@@ -256,7 +256,6 @@
 "Share" = "শেয়ার করুন";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "কোনো ডোমেইন নেই";
 "Couldn't check" = "যাচাই করা যায়নি";
 "Edit KaChat Profile" = "KaChat প্রোফাইল সম্পাদনা";
 "None yet" = "এখনো নেই";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "ঠিকানার দৃশ্যমানতা";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "এই ঠিকানাগুলো এখন বের করা যায়নি। এক পাতা পিছনে যান অথবা আবার চেষ্টা করতে এই স্ক্রিনটি আবার খুলুন।";
-"Add, import or export" = "যোগ করুন, ইমপোর্ট বা এক্সপোর্ট করুন";
 "KaChat Contact" = "KaChat কন্টাক্ট";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K এই ওপেন সোর্স লাইব্রেরিগুলো দিয়ে তৈরি। এগুলোর লেখকরা চান এই নোটিশগুলো অ্যাপের সাথে থাকুক।";
 "24 words" = "২৪টি শব্দ";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "এই নামের জন্য আপনার চ্যাটিং ঠিকানায় যথেষ্ট KAS নেই।";
 "Not enough KAS on your chatting address for this." = "এর জন্য আপনার চ্যাটিং ঠিকানায় যথেষ্ট KAS নেই।";
 "This offer holds a different amount than was shown. Nothing was sent." = "এই অফারে দেখানো পরিমাণের চেয়ে ভিন্ন পরিমাণ আছে। কিছুই পাঠানো হয়নি।";
-"Mining reward, not spendable here" = "মাইনিং পুরস্কার, এখানে খরচ করা যায় না";
 "Not confirmed yet" = "এখনও নিশ্চিত হয়নি";
 "Just spent by a send" = "এইমাত্র একটি পাঠানোয় খরচ হয়েছে";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "আপনার KasSigner ডিভাইস থেকে এক্সপোর্ট করা kpub পেস্ট করুন। এতে কোনো প্রাইভেট কী উপাদান নেই।";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ এখন আপনার বিশ্বস্ত ঠিকানায় যেতে পারে। রাখতে K খুলে চেক ইন করুন।";
 "An Inheritance May Be Ready" = "একটি উত্তরাধিকার প্রস্তুত থাকতে পারে";
 "Open K to see whether it can be claimed." = "নেওয়া যাবে কি না দেখতে K খুলুন।";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K আগে থেকেই এই অ্যাকাউন্টের সব ঠিকানা দেখে। এটি অন্য ওয়ালেটের ঠিকানার জন্য। শেষ হওয়া ভল্ট যেকোনো K থেকে পাঠানো যায়: এটি শুধু তার বিশ্বস্ত ঠিকানাতেই যেতে পারে।";
 "K stops following it. You can look up its Trusted Address again later." = "K এটি আর অনুসরণ করবে না। পরে আবার এর বিশ্বস্ত ঠিকানা দিয়ে খুঁজতে পারবেন।";
 "Look Up" = "খুঁজুন";
 "Look Up a Trusted Address" = "বিশ্বস্ত ঠিকানা দিয়ে খুঁজুন";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "নোটিফিকেশনে যা দেখায় তা লক স্ক্রিনে আসতে পারে এবং ফোনের নোটিফিকেশন ইতিহাসে থেকে যায়। \"শুধু নাম\" দেখায় কার কাছ থেকে, আর \"কিছুই না\" শুধু দেখায় যে K-তে নতুন কিছু আছে।";
 "Testnet Only" = "শুধু Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Testnet-এ, মূল্যহীন Kaspa দিয়ে, সময়বদ্ধ ভল্টসমূহ আর উত্তরাধিকার ভল্ট চেষ্টা করুন।";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ যাবে %2$@-এ, তারপর আর বাতিল করা যাবে না।";
+"K is busy with another vault action. Try again in a moment." = "K ভল্টের আরেকটি কাজে ব্যস্ত। একটু পরে আবার চেষ্টা করুন।";
+"Give this shortcut %lld of your contacts?" = "এই শর্টকাটকে আপনার %lld টি কন্ট্যাক্ট দেবেন?";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "এই পেমেন্টে একটি নোট আছে, তাই এর পরিমাণ বদলানো যায় না, আর ফি বাড়ানোর মতো কিছু বাকি নেই।";

@@ -8,10 +8,6 @@ struct MainTabView: View {
     /// A local Core Data store failed to open (see `CoreDataStoreLoader.reportFailure`).
     @State private var storeLoadFailure: String?
 
-    private var storeLoadFailureShown: Binding<Bool> {
-        Binding(get: { storeLoadFailure != nil }, set: { if !$0 { storeLoadFailure = nil } })
-    }
-
     private static func storeFailureMessage(from note: Notification) -> String {
         let detail = note.userInfo?["message"] as? String ?? ""
         return AppLocalization.string("K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support.") + "\n\n\(detail)"
@@ -256,11 +252,8 @@ struct MainTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .localStoreLoadFailed)) { note in
             storeLoadFailure = Self.storeFailureMessage(from: note)
         }
-        .alert("Storage problem", isPresented: storeLoadFailureShown) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(storeLoadFailure ?? "")
-        }
+        // the app's panel, never a system alert
+        .panelNotice("Storage problem", $storeLoadFailure)
     }
 
     /// The unread COUNT on the tabs that own one, and nothing on the rest.

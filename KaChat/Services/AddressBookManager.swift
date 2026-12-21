@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import ImageIO
 import UIKit
 
 /// A deleted Address Book entry, kept so a backup merge from another device never brings it back.
@@ -273,7 +274,8 @@ final class AddressBookManager: ObservableObject {
         let key = normalized as NSString
         if let cached = photoCache.object(forKey: key) { return cached }
         guard let url = photoURL(for: normalized) else { return nil }
-        guard let raw = UIImage(contentsOfFile: url.path) else {
+        // read at an avatar's size whatever the file holds (one an older build imported full size, audit 2026-12-20 M9)
+        guard let raw = Self.avatarImage(at: url) else {
             photolessAddresses.insert(normalized)
             return nil
         }
@@ -286,6 +288,38 @@ final class AddressBookManager: ObservableObject {
     func hasPhoto(for address: String?) -> Bool {
         guard let address, let url = photoURL(for: Self.normalize(address)) else { return false }
         return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// The largest side an assigned photo is kept and drawn at.
+    nonisolated static let avatarMaxPixels = 384
+
+    /// `data` as a photo an entry keeps: unchanged when it's already at most 384 px, else a 384 px JPEG made by ImageIO
+    /// without decoding the whole picture. Nil for anything that isn't an image.
+    nonisolated static func avatarSized(_ data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0 else { return nil }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let width = (properties?[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue ?? 0
+        let height = (properties?[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue ?? 0
+        if width > 0, height > 0, max(width, height) <= avatarMaxPixels { return data }
+        guard let thumbnail = thumbnail(source) else { return nil }
+        return UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.8)
+    }
+
+    /// The file at `url` decoded at no more than 384 px.
+    nonisolated static func avatarImage(at url: URL) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let thumbnail = thumbnail(source) else { return nil }
+        return UIImage(cgImage: thumbnail)
+    }
+
+    private nonisolated static func thumbnail(_ source: CGImageSource) -> CGImage? {
+        CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: avatarMaxPixels
+        ] as CFDictionary)
     }
 
     /// A picked image as the JPEG an entry keeps: at most 384 px on its longer side (an avatar is
@@ -373,6 +407,9 @@ final class AddressBookManager: ObservableObject {
 
     private func writePhoto(_ data: Data, for normalizedAddress: String) {
         guard let url = photoURL(for: normalizedAddress) else { return }
+        // an imported file or backup can carry a photo of any size: kept as an avatar's 384 px, as one picked by hand,
+        // so a crafted one can't cost hundreds of MB every time it draws (audit 2026-12-20 M9)
+        guard let data = Self.avatarSized(data) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
         photoCache.removeObject(forKey: normalizedAddress as NSString)
@@ -497,11 +534,6 @@ final class AddressBookManager: ObservableObject {
     }
 
     // MARK: - Backup
-
-    /// This book is `address`'s, not still the last account's during a switch.
-    func holdsWallet(_ address: String) -> Bool {
-        walletAddress == Self.normalize(address)
-    }
 
     /// What the chat backup carries for this wallet: each entry with its assigned photo (base64
     /// JPEG) attached.

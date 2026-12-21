@@ -256,7 +256,6 @@
 "Share" = "分享";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "无域名";
 "Couldn't check" = "无法检查";
 "Edit KaChat Profile" = "编辑 KaChat 资料";
 "None yet" = "暂无";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "地址可见性";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "暂时无法推导出这些地址。请返回上一页，或重新打开此页面再试。";
-"Add, import or export" = "添加、导入或导出";
 "KaChat Contact" = "KaChat 联系人";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K 使用这些开源库构建。它们的作者要求这些声明随 App 一同提供。";
 "24 words" = "24 个单词";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "你的聊天地址上的 KAS 不足以注册这个名称。";
 "Not enough KAS on your chatting address for this." = "你的聊天地址上没有足够的 KAS 来完成此操作。";
 "This offer holds a different amount than was shown. Nothing was sent." = "此报价的金额与显示的不同。未发送任何内容。";
-"Mining reward, not spendable here" = "挖矿奖励，此处不可花费";
 "Not confirmed yet" = "尚未确认";
 "Just spent by a send" = "刚被一笔发送花掉";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "粘贴从你的 KasSigner 设备导出的 kpub。它不包含任何私钥材料。";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ 现在可以转到你的可信地址。打开 K 签到即可保留。";
 "An Inheritance May Be Ready" = "可能有一份继承可以领取";
 "Open K to see whether it can be claimed." = "打开 K 查看是否可以领取。";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K 已经在检查此账户的所有地址。这里用于其他钱包中的地址。已到期的保险库可以从任何 K 发送：只能发往它的可信地址。";
 "K stops following it. You can look up its Trusted Address again later." = "K 将不再跟踪它。以后可以再次查找它的可信地址。";
 "Look Up" = "查找";
 "Look Up a Trusted Address" = "查找可信地址";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "通知显示的内容可能出现在锁定屏幕上，并保留在手机的通知历史中。“仅名字”只显示来自谁，“不显示”只表明 K 有新内容。";
 "Testnet Only" = "仅限 Testnet";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "在 Testnet 上用没有价值的 Kaspa 试用定时保险库和继承保险库。";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ 将发送到 %2$@，之后无法取消。";
+"K is busy with another vault action. Try again in a moment." = "K 正在处理另一项保险库操作。请稍后再试。";
+"Give this shortcut %lld of your contacts?" = "要把你的 %lld 个联系人提供给这个快捷指令吗？";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "这笔付款附有备注，金额不能更改，也没有剩余的余额可用来提高手续费。";

@@ -256,7 +256,6 @@
 "Share" = "مشاركة";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "لا يوجد نطاق";
 "Couldn't check" = "تعذّر التحقق";
 "Edit KaChat Profile" = "تعديل ملف KaChat";
 "None yet" = "لا يوجد بعد";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "ظهور العنوان";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "مقدرناش نستخرج العناوين دي دلوقتي. ارجع صفحة أو افتح الشاشة دي تاني علشان تحاول.";
-"Add, import or export" = "إضافة أو استيراد أو تصدير";
 "KaChat Contact" = "جهة اتصال KaChat";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "K متبني بالمكتبات المفتوحة المصدر دي. أصحابها بيطلبوا إن الإشعارات دي تفضل مع التطبيق.";
 "24 words" = "24 كلمة";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "لا يوجد ما يكفي من KAS على عنوان الدردشة لهذا الاسم.";
 "Not enough KAS on your chatting address for this." = "لا يوجد KAS كافٍ في عنوان الدردشة لهذا.";
 "This offer holds a different amount than was shown. Nothing was sent." = "العرض ده فيه مبلغ مختلف عن اللي ظهر. مفيش حاجة اتبعتت.";
-"Mining reward, not spendable here" = "مكافأة تعدين، ماينفعش تتصرف هنا";
 "Not confirmed yet" = "لسه ماتأكدش";
 "Just spent by a send" = "اتصرف حالاً في عملية إرسال";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "الصق الـ kpub اللي صدّرته من جهاز KasSigner بتاعك. مفيهوش أي بيانات مفتاح خاص.";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ ممكن يروح لعنوانك الموثوق دلوقتي. افتح K وأكد وجودك عشان تحتفظ بيه.";
 "An Inheritance May Be Ready" = "ممكن يكون فيه ميراث جاهز";
 "Open K to see whether it can be claimed." = "افتح K تشوف لو ينفع يتاخد.";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "K بيشوف كل عناوين الحساب ده أصلًا. ده لعنوان في محفظة تانية. الخزنة اللي خلصت ممكن تتبعت من أي K: مش بتروح غير لعنوانها الموثوق.";
 "K stops following it. You can look up its Trusted Address again later." = "K هيبطل يتابعها. تقدر تدوّر بعنوانها الموثوق تاني بعدين.";
 "Look Up" = "دوّر";
 "Look Up a Trusted Address" = "دوّر بعنوان موثوق";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "اللي الإشعار بيعرضه ممكن يظهر على شاشة القفل ويفضل في سجل إشعارات تليفونك. «الاسم بس» بيعرض هو من مين، و«ولا حاجة» بيعرض بس إن K عنده حاجة جديدة.";
 "Testnet Only" = "Testnet بس";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "جرّب الخزن الزمنية وخزن الميراث على Testnet، بـ Kaspa ملهاش قيمة.";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@ هيروح لـ %2$@ ومش هينفع يتلغى بعد كده.";
+"K is busy with another vault action. Try again in a moment." = "K مشغول بعملية تانية على الخزنة. جرّب تاني بعد شوية.";
+"Give this shortcut %lld of your contacts?" = "تدّي الاختصار ده %lld من جهات اتصالك؟";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "الدفعة دي معاها ملاحظة، فمبلغها مينفعش يتغيّر، ومفيش حاجة فاضلة نرفع منها الرسوم.";

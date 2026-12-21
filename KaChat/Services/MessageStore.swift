@@ -38,6 +38,12 @@ final class MessageStore {
     /// Bumped on every load. A load that finishes after a later one began belongs to a wallet
     /// the store has moved past; its file is detached instead of joining the new one.
     private var loadGeneration = 0
+    /// Moves after every reaction write that went in (and a clear): the Chats list reads the reaction previews again only then
+    /// (audit 2026-12-20). Written from the store's queues, read on the main thread.
+    private let reactionRevisionLock = NSLock()
+    private var reactionWrites = 0
+    var reactionRevision: Int { reactionRevisionLock.lock(); defer { reactionRevisionLock.unlock() }; return reactionWrites }
+    private func noteReactionWrite() { reactionRevisionLock.lock(); reactionWrites += 1; reactionRevisionLock.unlock() }
 
     /// Current wallet address. Each wallet has its own SQLite store.
     /// Call `setCurrentWallet()` to switch wallets - this reloads the persistent store.
@@ -765,7 +771,9 @@ final class MessageStore {
         retention: MessageRetention,
         performMaintenance: Bool = true,
         keepingPending: Set<String> = [],
-        onConversationProgress: (@Sendable (Int, Int) -> Void)? = nil
+        onConversationProgress: (@Sendable (Int, Int) -> Void)? = nil,
+        /// Called when the save itself failed (nothing written), before this returns.
+        onSaveFailed: (@Sendable () -> Void)? = nil
     ) async -> Bool {
         guard ensureStoreLoaded() else { return false }
         #if DEBUG
@@ -932,6 +940,7 @@ final class MessageStore {
                               updatedCount, skippedCount, saveTime, totalTime)
                     } catch {
                         self.logInfo("[MessageStore] Failed to save messages: \(error)")
+                        onSaveFailed?()
                     }
                 } else {
                     let totalTime = Date().timeIntervalSince(startTime) * 1000
@@ -1333,6 +1342,7 @@ final class MessageStore {
         guard ensureStoreLoaded() else { return }
         let walletAddr = currentWalletAddress
         self.logInfo("[MessageStore] clearAll() called for wallet: \(walletAddr ?? "default")")
+        defer { noteReactionWrite() }
 
         let context = container.newBackgroundContext()
         context.performAndWait {
@@ -1519,7 +1529,6 @@ final class MessageStore {
         .init(entityName: CDMessage.entityName, attributes: ["walletAddress", "contactAddress", "blockTime"]),
         .init(entityName: CDMessage.entityName, attributes: ["txId"]),
         .init(entityName: CDConversation.entityName, attributes: ["walletAddress", "contactAddress"]),
-        .init(entityName: CDReadMarker.entityName, attributes: ["walletAddress", "conversationId"]),
         .init(entityName: CDReaction.entityName, attributes: ["walletAddress", "targetTxId"]),
         .init(entityName: CDReaction.entityName, attributes: ["walletAddress", "contactAddress"]),
         .init(entityName: CDMessageEdit.entityName, attributes: ["walletAddress", "contactAddress"]),
@@ -1798,6 +1807,7 @@ final class MessageStore {
             }
             do {
                 try context.save()
+                self.noteReactionWrite()
             } catch {
                 self.logInfo("[MessageStore] Failed to upsert reaction: \(error)")
             }
@@ -1938,6 +1948,7 @@ final class MessageStore {
                     context.delete(record)
                 }
                 try context.save()
+                self.noteReactionWrite()
             } catch {
                 self.logInfo("[MessageStore] Failed to remove reaction: \(error)")
             }

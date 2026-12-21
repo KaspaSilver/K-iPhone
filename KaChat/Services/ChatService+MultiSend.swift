@@ -127,11 +127,21 @@ extension ChatService {
                                    sources: Dictionary(picks.compactMap { pick in pick.address.flatMap { address in pick.spendingIndex.map { (address, $0) } } }, uniquingKeysWith: { first, _ in first }),
                                    owner: owner, recipient: recipient)
             for pick in revealed { if let address = pick.address { wallet.markQuantumAddressSpent(address, owner: owner) } }
+            let primaryBefore = wallet.currentSpendingAddressIndex
             if let fresh, let from = picks.first(where: { $0.address == plan.changeOwner }), let index = from.spendingIndex {
                 let onIt = read.listed.filter { $0.scriptPublicKey == KaspaAddress.scriptPublicKey(from: from.address ?? "") }
                 await self.settleSpendingChange(from: index, to: fresh.index, sourceEmptied: self.sendEmptiesSource(listed: onIt, transaction: tx),
                                                 owner: owner, primaryFollows: index == wallet.currentSpendingAddressIndex,
                                                 sourceAddress: from.address, spentOutpoints: plan.estimate.spentOutpoints)
+            }
+            // the other quantum picks it emptied: the primary and Tips From go to the change's new address too, never stay on
+            // an empty address whose key is now on chain (audit 2026-12-20)
+            if let fresh {
+                for pick in revealed where pick.address != plan.changeOwner {
+                    guard let index = pick.spendingIndex else { continue }
+                    if index == primaryBefore { await wallet.setActiveSpendingAddress(fresh.index, owner: owner) }
+                    KaPostsTipSourceStore.shared.followChange(from: index, to: fresh.index, owner: owner)
+                }
             }
             return txId
         }

@@ -339,6 +339,10 @@ enum GiftRequestAsker {
         var potVersion: Int? = nil
 
         var allTried: [String] { Array(Set((triedTxIds ?? []) + [sentTxId].compactMap { $0 }).map { $0.lowercased() }) }
+
+        /// The pot a resume keeps to: none while nothing was ever tried on version 1, so a request whose owner moved the
+        /// pot to version 2 mid-wait asks there, never reading as closed (audit 2026-12-20). Once tried, kept.
+        var keptVersion: Int? { (potVersion ?? 1) == 1 && allTried.isEmpty ? nil : (potVersion ?? 1) }
     }
 
     /// A request checked and sealed, ready to go: the screen closes only once this is made, so what's wrong is said
@@ -414,7 +418,7 @@ enum GiftRequestAsker {
     static func status(of link: GiftAskLink) async -> (status: Status, readyAt: Date?) {
         // only the REST API answered, empty or not: it can't say which coins can take a request, so nothing is known yet
         // (audit 2026-12-08 M12, 2026-12-08-3 L16, 2026-12-08-4 L13)
-        let keeping = pending.flatMap { $0.owner == link.address ? ($0.potVersion ?? 1) : nil }
+        let keeping = pending.flatMap { $0.owner == link.address ? $0.keptVersion : nil }
         guard var pot = await pot(for: link, keeping: keeping), var address = pot.address,
               var coins = try? await ChatService.shared.nodeAnsweredUtxos([address]) else { return (.unknown, nil) }
         // version 1 closed while no key was known: the owner may have published one since (a "no key" is kept a day), and
@@ -455,7 +459,7 @@ enum GiftRequestAsker {
 
     /// Everything that can be told before anything waits: whose link, which account, asked before, the note sealed.
     /// The pot is the one `pot(for:)` found this run (the screen's check, or a resume): not read yet, it says so.
-    static func prepare(_ link: GiftAskLink, message: String) throws -> Prepared {
+    static func prepare(_ link: GiftAskLink, message: String, resealing: Bool = false) throws -> Prepared {
         guard let pot = chosen[link.address.lowercased()] else { throw Failure.unchecked }
         guard let potAddress = pot.address, let linkKey = pot.linkKey else { throw Failure.closed }
         guard let me = WalletManager.shared.currentWallet?.publicAddress.lowercased(), let key = WalletManager.shared.getPrivateKey() else {
@@ -464,7 +468,7 @@ enum GiftRequestAsker {
         guard me != pot.ownerAddress.lowercased() else { throw Failure.ownLink }
         guard !GiftRequestPhone.hasAsked(linkKey) else { throw Failure.alreadyAsked }
         // one at a time: a second one while another waits was dropped, or took its place (audit 2026-12-06 M3)
-        if running { throw Failure.anotherWaiting }
+        if running, !resealing { throw Failure.anotherWaiting }
         if let waiting = pending(for: me), waiting.owner != link.address, Date().timeIntervalSince(waiting.since) < 86_400 {
             throw Failure.anotherWaiting
         }
@@ -587,6 +591,13 @@ enum GiftRequestAsker {
                 guard closedReads >= 2, NodePoolService.shared.isConnected else {
                     try await Task.sleep(nanoseconds: 3_000_000_000)
                     continue
+                }
+                // version 1 closed with nothing tried on it: the owner may have moved the pot to version 2 meanwhile, so it
+                // asks there, sealed again for it (audit 2026-12-20)
+                if pot.version == 1, tried.isEmpty, QuantumSafe.sends,
+                   let other = await Self.pot(for: request.link), other.version == 2,
+                   let again = try? prepare(request.link, message: request.message, resealing: true) {
+                    return try await send(again, onWait: onWait)
                 }
                 setPending(nil, for: me)
                 throw Failure.closed
@@ -755,7 +766,7 @@ enum GiftRequestAsker {
         Task { @MainActor in
             // the pot it was asked of (a request from before two pots is version 1's); not readable now, the next time
             let link = GiftAskLink(address: saved.owner)
-            guard await pot(for: link, keeping: saved.potVersion ?? 1) != nil, !running,
+            guard await pot(for: link, keeping: saved.keptVersion) != nil, !running,
                   WalletManager.shared.currentWallet?.publicAddress.lowercased() == me else { return }
             do {
                 // counted down on its message in the owner's chat, as when it was asked (owner, 2026-12-06)
@@ -1029,6 +1040,8 @@ final class GiftRequestManager: ObservableObject {
     private var followLoop: Task<Void, Never>?
     private var followSleep: Task<Void, Never>?
     private var followStep = 0
+    /// When each pushed request joined the reads.
+    private var followAdded: [String: Date] = [:]
     private var followAccount: String?
     private static let followWaits: [UInt64] = [0, 3, 5, 8, 15, 30, 60, 120]
 
@@ -1042,7 +1055,7 @@ final class GiftRequestManager: ObservableObject {
     /// tapping it did nothing, and the request showed only after K was restarted). The push comes once the request is
     /// accepted, and the Kaspa REST API often lists it seconds later, so a single read right then found nothing and
     /// the next one was two minutes off. Reads again after 3, 5, 8, 15, 30, 60 and 120 seconds, stopping once it's in.
-    /// A new push starts the schedule over, at once, for every request still waiting.
+    /// A push while the reads run joins them (audit 2026-12-20).
     @discardableResult
     func follow(txId: String?) async -> Bool {
         guard let id = txId?.lowercased(), !id.isEmpty else {
@@ -1054,12 +1067,12 @@ final class GiftRequestManager: ObservableObject {
         if followAccount != account {
             finishAllFollows(false)
             followAccount = account
-        }
-        if followPending.insert(id).inserted {
             followStep = 0
-            // a read waiting out a long gap starts over now
-            followSleep?.cancel()
         }
+        // A push while the reads run joins them, never starting them over (audit 2026-12-20: a push every two minutes
+        // kept them reading every few seconds); it's read for the whole schedule's length from when it came.
+        if followPending.insert(id).inserted { followAdded[id] = Date() }
+        if followLoop == nil { followStep = 0 }
         startFollowLoop()
         return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             followWaiters[id, default: []].append(continuation)
@@ -1072,9 +1085,17 @@ final class GiftRequestManager: ObservableObject {
             while let self, !self.followPending.isEmpty {
                 let step = self.followStep
                 guard step < Self.followWaits.count else {
-                    AppLog.log("[GiftRequests] %d pushed requests were never found in the pot's history", self.followPending.count)
-                    self.finishAllFollows(false)
-                    break
+                    // the ones that came late get their last reads at the schedule's slowest pace
+                    let whole = TimeInterval(Self.followWaits.reduce(0, +))
+                    let late = self.followPending.filter { Date().timeIntervalSince(self.followAdded[$0] ?? .distantPast) < whole }
+                    let given = self.followPending.subtracting(late)
+                    if !given.isEmpty {
+                        AppLog.log("[GiftRequests] %d pushed requests were never found in the pot's history", given.count)
+                        for id in given { self.finishFollow(id, false) }
+                    }
+                    if late.isEmpty { break }
+                    self.followStep = Self.followWaits.count - 1
+                    continue
                 }
                 let wait = Self.followWaits[step]
                 if wait > 0 {
@@ -1089,8 +1110,7 @@ final class GiftRequestManager: ObservableObject {
                 }
                 await self.refresh(force: true, scansGifts: false)
                 for id in self.followPending where self.knows(id) { self.finishFollow(id, true) }
-                // a new request meanwhile reset the schedule: this read was its first
-                self.followStep = (self.followStep == step ? step : 0) + 1
+                self.followStep = step + 1
             }
             self?.followLoop = nil
         }
@@ -1098,6 +1118,7 @@ final class GiftRequestManager: ObservableObject {
 
     private func finishFollow(_ id: String, _ found: Bool) {
         followPending.remove(id)
+        followAdded.removeValue(forKey: id)
         let waiters = followWaiters.removeValue(forKey: id) ?? []
         for waiter in waiters { waiter.resume(returning: found) }
     }

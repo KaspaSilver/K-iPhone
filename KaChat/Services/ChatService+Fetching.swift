@@ -2180,7 +2180,8 @@ extension ChatService {
                 // involved. When we do not, all this can produce is a "Sent via another device"
                 // placeholder - so if the alias is ambiguous, skip it rather than write a message
                 // we sent to one person into the thread of another.
-                if existingMessage == nil,
+                // One held for another chat is that chat's: never filed here too (audit 2026-12-20).
+                if existingMessage.map({ $0.receiverAddress.lowercased() != contactAddress.lowercased() }) ?? true,
                    outgoingAliasBelongsToAnotherContact(ourAlias, excluding: contactAddress) {
                     AppLog.log("[ChatService] Outgoing %@: alias %@… is registered to more than one contact - not attributing to %@",
                           String(contextMsg.txId.prefix(12)), String(ourAlias.prefix(4)), String(contactAddress.suffix(10)))
@@ -3748,12 +3749,22 @@ extension ChatService {
     private func replaceUnreadableMessage(with message: ChatMessage, at index: Int, contactAddress: String) {
         Self.ingestUnreadableTxIds.remove(message.txId)
         var replaced: ChatMessage?
+        // Read late (a quantum-safe one whose chat key came after it): unread now, as it will be after a relaunch (audit 2026-12-20).
+        // Its unreadable copy never counted.
+        let counts = conversations[index].messages.last(where: { $0.txId == message.txId }).map { old in
+            !old.isOutgoing && old.content == ChatMessage.unreadablePlaceholder
+                && !(activeConversationAddress == contactAddress && UIApplication.shared.applicationState == .active)
+                && !VoicePartGrouping.isLaterPart(message, among: conversations[index].messages)
+                && countsAsUnread(blockTime: Int64(clamping: old.blockTime), contactAddress: contactAddress,
+                                  historyFloorMs: historyFloorMs(for: WalletManager.shared.currentWallet?.publicAddress))
+        } ?? false
         updateConversation(at: index) { conversation in
             guard let row = conversation.messages.lastIndex(where: { $0.txId == message.txId }) else { return }
             let old = conversation.messages[row]
             // a send of this account's read back later (a quantum-safe one whose chat key came after it) too
             guard old.content == ChatMessage.unreadablePlaceholder || ChatMessage.isSentPlaceholder(old.content)
                     || ChatListSnapshotStore.isStub(old.content) else { return }
+            if counts { conversation.unreadCount += 1 }
             let fixed = ChatMessage(
                 id: old.id, txId: old.txId, senderAddress: old.senderAddress, receiverAddress: old.receiverAddress,
                 content: message.content, timestamp: old.timestamp, blockTime: old.blockTime,

@@ -240,7 +240,8 @@ final class ColdStorageSendEngine {
         }
 
         let changeAmount = totalSelected - finalAmount - estimatedFee
-        return Selection(utxos: selected, feeSompi: estimatedFee, finalAmount: finalAmount, changeSompi: changeAmount)
+        return repricedForStorage(Selection(utxos: selected, feeSompi: estimatedFee, finalAmount: finalAmount, changeSompi: changeAmount),
+                                  rate: feeRateSompiPerGram)
     }
 
     /// Coin control: prices and validates a user-picked, fixed set of UTXOs instead of greedily
@@ -270,7 +271,45 @@ final class ColdStorageSendEngine {
         }
 
         let changeAmount = totalSelected - finalAmount - estimatedFee
-        return Selection(utxos: utxos, feeSompi: estimatedFee, finalAmount: finalAmount, changeSompi: changeAmount)
+        return repricedForStorage(Selection(utxos: utxos, feeSompi: estimatedFee, finalAmount: finalAmount, changeSompi: changeAmount),
+                                  rate: feeRateSompiPerGram)
+    }
+
+    /// A selection priced on the larger of its compute and storage masses, as a node judges its fee (rusty-kaspa
+    /// `calculated_feerate`; audit 2026-12-20: on compute mass alone, a small send carved out of a big coin paid a fraction
+    /// of its rate and waited hours). The extra comes out of the change, or out of the amount on a Max send; one the change
+    /// can't cover is left as it was, as before.
+    private static func repricedForStorage(_ selection: Selection, rate: UInt64) -> Selection {
+        let inputs = selection.utxos.map(\.amount)
+        let total = inputs.reduce(UInt64(0)) { $0.addingSaturated($1) }
+        let computeFee = selection.feeSompi
+        // everything to the recipient but the fee: a Max send, whose amount pays the extra
+        let isMax = selection.changeSompi == 0 && selection.finalAmount.addingSaturated(computeFee) == total
+        var amount = selection.finalAmount
+        var change = selection.changeSompi
+        var fee = computeFee
+        for _ in 0..<4 {
+            let storage = KasiaTransactionBuilder.storageMass(inputAmounts: inputs, outputAmounts: change > 0 ? [amount, change] : [amount])
+            let needed = max(computeFee, calculateFee(mass: storage, rateSompiPerGram: rate))
+            guard needed > fee else { break }
+            let extra = needed - fee
+            if change > extra {
+                change -= extra
+            } else if change > 0 {
+                // all of it to the fee: one output then, whose storage mass is less. Never more than the build would fold itself:
+                // past that the selection goes back as it was and the build refuses as before (audit 2026-12-20 review)
+                guard change <= KasiaTransactionBuilder.maxFoldedChangeSompi else { return selection }
+                fee += change
+                change = 0
+                continue
+            } else if isMax, amount > extra {
+                amount -= extra
+            } else {
+                return selection
+            }
+            fee = needed
+        }
+        return Selection(utxos: selection.utxos, feeSompi: fee, finalAmount: amount, changeSompi: change)
     }
 
     // MARK: - Build

@@ -89,7 +89,13 @@ extension ExplorerDemo {
     /// `metric` over `period`, oldest first. Only the block reward (the emission schedule) and Debug's made-up fees come
     /// here: hashrate, price and market cap are real histories (audit 2026-12-10-2 L16).
     static func series(_ metric: ExplorerChartMetric, period: ExplorerKPeriod, at now: Date) -> [ExplorerChartPoint] {
-        if metric == .networkFees { return feeTotals(period: period, at: now) }
+        if metric == .networkFees {
+            #if DEBUG
+            return feeTotals(period: period, at: now)
+            #else
+            return []
+            #endif
+        }
         let (start, count): (Date, Int)
         switch period {
         case .day: (start, count) = (now.addingTimeInterval(-86_400), 96)
@@ -104,8 +110,9 @@ extension ExplorerDemo {
         }
     }
 
+    #if DEBUG
     /// Fees paid per hour (24 hours), day (7 and 30 days) or month (all time), in KAS, oldest
-    /// first; each point's date is its bucket's start, the last bucket still filling.
+    /// first; each point's date is its bucket's start, the last bucket still filling. Made up: Debug only.
     static func feeTotals(period: ExplorerKPeriod, at now: Date) -> [ExplorerChartPoint] {
         var r = Seeded("fees-\(period.rawValue)")
         let calendar = Calendar.current
@@ -151,6 +158,7 @@ extension ExplorerDemo {
             return points
         }
     }
+    #endif
 
     /// Market cap from a price history: each price times the supply as it stood then, worked back
     /// from today's supply along the emission schedule.

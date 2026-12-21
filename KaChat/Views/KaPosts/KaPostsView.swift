@@ -6550,6 +6550,20 @@ struct KaPostsView: View {
         let startedAt = Date()
         Task {
             do {
+                // A quantum-protected Tips From spends every coin, up to what one send takes; the rest would stay behind the
+                // key this tip puts on chain, which only a Review says (audit 2026-12-20): an instant tip refuses instead.
+                if let sourceIndex, WalletManager.isQuantumIndex(sourceIndex),
+                   let from = WalletManager.shared.spendingAddress(at: sourceIndex),
+                   let listed = try? await NodePoolService.shared.getUtxosByAddresses([from]) {
+                    let vds = await NodePoolService.shared.currentVirtualDaaScore()
+                    let left = ChatService.quantumSendSet(listed.filter { $0.blockDaaScore > 0 }, virtualDaaScore: vds).leftBehind
+                    if left > 0 {
+                        holds.finish(postId)
+                        let why = String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."), left)
+                        instantTipFailed(String(format: AppLocalization.string("Tip didn't send: %@"), why))
+                        return
+                    }
+                }
                 let txId = try await ChatService.shared.sendPayment(
                     to: recipient, amountSompi: amountSompi, extraFeeSompi: 0,
                     sourceSpendingIndex: sourceIndex, tip: countsOnPost ? tip : nil

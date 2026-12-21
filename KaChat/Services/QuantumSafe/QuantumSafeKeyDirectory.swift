@@ -123,6 +123,10 @@ final class QuantumSafeKeyDirectory {
 @MainActor
 private enum QuantumSafeKeyPublishing {
     static var running = false
+    /// A try that didn't publish (nothing to pay with, a read that failed) waits before the next: every sync re-read the
+    /// directory and the coins for an unfunded account (audit 2026-12-20). In memory, per account.
+    static var notBefore: [String: Date] = [:]
+    static let rest: TimeInterval = 10 * 60
 }
 
 extension ChatService {
@@ -149,8 +153,14 @@ extension ChatService {
         let account = wallet.publicAddress
         let doneKey = Self.quantumSafeKeyPublishedKey(account)
         guard !UserDefaults.standard.bool(forKey: doneKey) else { return }
+        if let notBefore = QuantumSafeKeyPublishing.notBefore[account], Date() < notBefore { return }
         QuantumSafeKeyPublishing.running = true
-        defer { QuantumSafeKeyPublishing.running = false }
+        defer {
+            QuantumSafeKeyPublishing.running = false
+            // not done: rest a while before reading again
+            QuantumSafeKeyPublishing.notBefore[account] = UserDefaults.standard.bool(forKey: doneKey)
+                ? nil : Date().addingTimeInterval(QuantumSafeKeyPublishing.rest)
+        }
         switch await QuantumSafeKeyDirectory.shared.lookup(account, refresh: true) {
         case .key(let record):
             // ours, from another phone or before a restore: only if it's the key these words make

@@ -256,7 +256,6 @@
 "Share" = "共有";
 
 /* 5.2: name services, .kachat, Connection Settings, testnet */
-"No domain" = "ドメインなし";
 "Couldn't check" = "確認できませんでした";
 "Edit KaChat Profile" = "KaChatプロフィールを編集";
 "None yet" = "まだありません";
@@ -914,7 +913,6 @@
 "Coinbase" = "Coinbase";
 "Address Visibility" = "アドレスの表示設定";
 "These addresses couldn't be derived right now. Go back a page or reopen this screen to retry." = "現在、これらのアドレスを導出できません。前のページに戻るか、この画面を開き直して再試行してください。";
-"Add, import or export" = "追加、インポート、エクスポート";
 "KaChat Contact" = "KaChatの連絡先";
 "K is built with these open source libraries. Their authors ask that these notices travel with the app." = "Kは、これらのオープンソースライブラリを使って作られています。作者の希望により、これらの表示をアプリとともに掲載しています。";
 "24 words" = "24語";
@@ -1683,7 +1681,6 @@
 "Not enough KAS on your chatting address for this name." = "この名前にはチャットアドレスの KAS が足りません。";
 "Not enough KAS on your chatting address for this." = "チャット用アドレスにこれを行うのに十分なKASがありません。";
 "This offer holds a different amount than was shown. Nothing was sent." = "このオファーの金額は表示された金額と異なります。何も送信されていません。";
-"Mining reward, not spendable here" = "マイニング報酬（ここでは使えません）";
 "Not confirmed yet" = "未承認";
 "Just spent by a send" = "送金で使用済み";
 "Paste the kpub exported from your KasSigner device. It contains no private key material." = "KasSignerデバイスからエクスポートしたkpubを貼り付けてください。秘密鍵の情報は含まれていません。";
@@ -4243,7 +4240,6 @@
 "%@ can go to your Trusted Address now. Open K to check in and keep it." = "%@ は信頼できるアドレスへ送れる状態です。残すには K を開いてチェックインしてください。";
 "An Inheritance May Be Ready" = "相続を受け取れるかもしれません";
 "Open K to see whether it can be claimed." = "K を開いて、受け取れるか確認してください。";
-"K already checks every address on this account. This is for an address in another wallet. An ended vault can be sent on from any K: it can only go to its Trusted Address." = "Kはこのアカウントのすべてのアドレスをすでに確認しています。これは別のウォレットのアドレス用です。終了した金庫はどのKからでも送れますが、行き先はその信頼できるアドレスだけです。";
 "K stops following it. You can look up its Trusted Address again later." = "Kは追跡をやめます。後で信頼できるアドレスをもう一度検索できます。";
 "Look Up" = "検索";
 "Look Up a Trusted Address" = "信頼できるアドレスを検索";
@@ -4467,3 +4463,7 @@
 "What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new." = "通知に表示される内容はロック画面に出ることがあり、iPhoneの通知履歴に残ります。「名前のみ」は誰からかだけを、「表示しない」はKに新着があることだけを示します。";
 "Testnet Only" = "Testnet のみ";
 "Try Timed Vaults and Inheritance Vaults on Testnet, with Kaspa that has no value." = "Testnet で、価値のない Kaspa を使って時限金庫と相続金庫を試せます。";
+"%1$@ goes to %2$@ and can't be cancelled after that." = "%1$@は%2$@に送られ、その後は取り消せません。";
+"K is busy with another vault action. Try again in a moment." = "Kは別の金庫の操作中です。少ししてからもう一度お試しください。";
+"Give this shortcut %lld of your contacts?" = "このショートカットに連絡先%lld件を渡しますか？";
+"This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "この支払いにはメモが付いているため金額を変えられず、手数料を上げるための残りもありません。";

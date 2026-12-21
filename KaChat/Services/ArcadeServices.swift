@@ -210,21 +210,24 @@ final class ArcadeProgress: ObservableObject {
     private var rechecking = false
     private var lastRecheck: Date?
 
-    private func records(for address: String) -> [ArcadeRecord] {
-        guard let data = UserDefaults.standard.data(forKey: Self.key(address)),
-              let list = try? JSONDecoder().decode([ArcadeRecord].self, from: data) else { return [] }
-        return list
+    /// Read one record at a time (`SavedList`, audit 2026-12-20): one this build can't read (a game a newer build added)
+    /// is kept as it was, never the reason every best is lost on the next save.
+    private func saved(for address: String) -> (items: [ArcadeRecord], unreadable: [Data]) {
+        SavedList.load(ArcadeRecord.self, key: Self.key(address)) ?? ([], [])
     }
 
+    private func records(for address: String) -> [ArcadeRecord] { saved(for: address).items }
+
     func add(_ record: ArcadeRecord, address: String) {
-        var list = records(for: address)
+        let stored = saved(for: address)
+        var list = stored.items
         list.append(record)
         // the best 50 per game are plenty for any board
         var kept: [ArcadeRecord] = []
         for game in ArcadeGame.allCases {
             kept += list.filter { $0.game == game }.sorted { $0.score > $1.score }.prefix(50)
         }
-        if let data = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(data, forKey: Self.key(address)) }
+        SavedList.save(kept, keeping: stored.unreadable, key: Self.key(address))
         revision &+= 1
     }
 
@@ -238,8 +241,8 @@ final class ArcadeProgress: ObservableObject {
     /// A stamp the REST API says isn't accepted: off the board, still checked
     /// (`recheckUnconfirmed`).
     func takeBack(gameId: String, address: String) {
-        let list = records(for: address).filter { $0.gameId != gameId }
-        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: Self.key(address)) }
+        let stored = saved(for: address)
+        SavedList.save(stored.items.filter { $0.gameId != gameId }, keeping: stored.unreadable, key: Self.key(address))
         revision &+= 1
     }
 
@@ -259,16 +262,15 @@ final class ArcadeProgress: ObservableObject {
     // MARK: Stamps not confirmed yet
 
     private func unconfirmed(for address: String) -> [ArcadeRecord] {
-        guard let data = UserDefaults.standard.data(forKey: Self.unconfirmedKey(address)),
-              let list = try? JSONDecoder().decode([ArcadeRecord].self, from: data) else { return [] }
-        return list
+        SavedList.load(ArcadeRecord.self, key: Self.unconfirmedKey(address))?.items ?? []
     }
 
     private func setUnconfirmed(_ list: [ArcadeRecord], address: String) {
-        if list.isEmpty {
+        let unreadable = SavedList.load(ArcadeRecord.self, key: Self.unconfirmedKey(address))?.unreadable ?? []
+        if list.isEmpty, unreadable.isEmpty {
             UserDefaults.standard.removeObject(forKey: Self.unconfirmedKey(address))
-        } else if let data = try? JSONEncoder().encode(list) {
-            UserDefaults.standard.set(data, forKey: Self.unconfirmedKey(address))
+        } else {
+            SavedList.save(list, keeping: unreadable, key: Self.unconfirmedKey(address))
         }
     }
 

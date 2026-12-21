@@ -203,6 +203,19 @@ struct GetKaChatContactsIntent: AppIntent {
                 )
             }
 
+        // who this account talks to: an automation or an imported shortcut gets it only once the person says so, as
+        // Get Messages asks (audit 2026-12-20)
+        if !output.isEmpty {
+            let question = String(format: AppLocalization.string("Give this shortcut %lld of your contacts?"), output.count)
+            if #available(iOS 18.0, *) {
+                try await requestConfirmation(actionName: .`continue`, dialog: IntentDialog(stringLiteral: question))
+            } else {
+                guard try await $limit.requestConfirmation(for: limit, dialog: IntentDialog(stringLiteral: question)) else {
+                    throw ShortcutIntentError.cancelled
+                }
+            }
+        }
+
         return .result(value: Array(output), dialog: "Returned \(output.count) contacts")
     }
 }

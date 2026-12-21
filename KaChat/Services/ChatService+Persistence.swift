@@ -379,7 +379,9 @@ extension ChatService {
                 // Compute unread as messages with blockTime > lastReadBlockTime (incoming only);
                 // a long voice note's parts count once.
                 unreadCount = VoicePartGrouping.unreadUnits(dedupedFull.filter { msg in
-                    !msg.isOutgoing && Int64(clamping: msg.blockTime) > lastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
+                    // a row nobody can read is never unread, as when it came in (audit 2026-12-20)
+                    !msg.isOutgoing && !msg.isHiddenPlaceholder && Int64(clamping: msg.blockTime) > lastReadBlockTime
+                        && !quietRows.contains(msg.txId.lowercased())
                 })
             } else {
                 // Fallback to stored unreadCount (backward compatibility)
@@ -423,7 +425,8 @@ extension ChatService {
                 if storedLastReadBlockTime > 0 {
                     // Stored read cursor - recompute unread from combined messages
                     unreadCount = VoicePartGrouping.unreadUnits(combinedMessages.filter { msg in
-                        !msg.isOutgoing && Int64(clamping: msg.blockTime) > storedLastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
+                        !msg.isOutgoing && !msg.isHiddenPlaceholder && Int64(clamping: msg.blockTime) > storedLastReadBlockTime
+                            && !quietRows.contains(msg.txId.lowercased())
                     })
                 } else {
                     // No stored read cursor - prefer in-memory value
@@ -1351,16 +1354,31 @@ extension ChatService {
 
         if success, let candidate = syncMaxBlockTime, candidate > lastPollTime {
             lastPollTime = candidate
-            userDefaults.set(Int(candidate), forKey: lastPollTimeKey)
+            cursorsOwedAfterWrite = true
         }
         if syncDepth == 0, needsMessageStoreSyncAfterBatch {
             needsMessageStoreSyncAfterBatch = false
-            // Exempt from the throttle: the cursors below are written now, and must never sit
-            // past a batch that is still only in memory.
+            // Exempt from the throttle. The cursors are written once the batch is (`saveOwedCursors`), never
+            // past a batch that is still only in memory (audit 2026-12-20).
+            cursorsOwedAfterWrite = true
             scheduleMessageStoreSync(bypassThrottle: true)
+        } else if nothingOnlyInMemory {
+            // nothing only in memory: the cursors can go now (else the write on its way takes them)
+            saveOwedCursors()
+        }
+        flushPendingLastMessageUpdates()
+    }
+
+    /// No chat is waiting for its write and none is being written.
+    var nothingOnlyInMemory: Bool { dirtyConversationAddresses.isEmpty && dirtyWritesInFlight == 0 }
+
+    /// The cursors and `lastPollTime` a batch moved, written after its messages.
+    func saveOwedCursors() {
+        if cursorsOwedAfterWrite {
+            cursorsOwedAfterWrite = false
+            userDefaults.set(Int(lastPollTime), forKey: lastPollTimeKey)
         }
         saveSyncObjectCursorsIfNeeded()
-        flushPendingLastMessageUpdates()
     }
 
     func messageEncryptionKey() -> SymmetricKey? {
@@ -1403,6 +1421,8 @@ extension ChatService {
             // Maintenance (its batch deletes) never on a launch iOS made in the background, phone locked: the store
             // may not open, and Core Data's exception ends K (audit 2026-12-10 M1, the build-96 crash's second path).
             await self.writeDirtyConversations(owner: scheduledOwner, allowMaintenance: AppActiveGate.isActive)
+            // the batch is written (or still owed, and read again next time): now its cursors
+            if self.nothingOnlyInMemory { self.saveOwedCursors() }
         }
     }
 
@@ -1412,6 +1432,7 @@ extension ChatService {
         let owner = WalletManager.shared.currentWallet?.publicAddress
         Task { [weak self] in
             await self?.writeDirtyConversations(owner: owner, allowMaintenance: false)
+            if self?.nothingOnlyInMemory == true { self?.saveOwedCursors() }
         }
     }
 
@@ -1420,6 +1441,7 @@ extension ChatService {
         messageSyncTask?.cancel()
         messageStoreSyncTrailingPending = false
         await writeDirtyConversations(owner: owner, allowMaintenance: false)
+        if nothingOnlyInMemory { saveOwedCursors() }
     }
 
     private func writeDirtyConversations(owner: String?, allowMaintenance: Bool) async {
@@ -1445,20 +1467,24 @@ extension ChatService {
 
         if conversationsToSync.isEmpty { return }
 
+        dirtyWritesInFlight += 1
+        defer { dirtyWritesInFlight -= 1 }
+        let saveFailed = SaveFailedFlag()
         let didWrite = await messageStore.syncFromConversations(
             conversationsToSync,
             encryptionKey: key,
             retention: SettingsViewModel.loadSettings().messageRetention,
             performMaintenance: performMaintenance,
-            keepingPending: pendingOutgoingTxIds() // audit 2026-12-10-3 M3
+            keepingPending: pendingOutgoingTxIds(), // audit 2026-12-10-3 M3
+            onSaveFailed: { saveFailed.set() }
         )
         if performMaintenance {
             lastFullStoreMaintenanceAt = now
         }
 
-        if !didWrite, !dirtyAddresses.isEmpty, isActiveWallet(owner), !messageStore.isStoreLoaded {
-            // The store wasn't open: nothing was written, so these chats are still owed a write
-            // (audit 2026-12-06 L27).
+        if !didWrite, !dirtyAddresses.isEmpty, isActiveWallet(owner), saveFailed.isSet || !messageStore.isStoreLoaded {
+            // The store wasn't open, or its save failed: nothing was written, so these chats are still owed a write
+            // (audit 2026-12-06 L27, 2026-12-20).
             dirtyConversationAddresses.formUnion(dirtyAddresses)
         }
     }
@@ -2077,4 +2103,12 @@ extension ChatService {
     // MARK: - Decryption (nonisolated to run off main thread)
 
     /// Decrypt handshake payload on background thread
+}
+
+/// Set from the message store's background queue before its answer comes back.
+private final class SaveFailedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.lock(); value = true; lock.unlock() }
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }

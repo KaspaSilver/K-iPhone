@@ -261,8 +261,12 @@ final class KachatNamesService: ObservableObject {
     func liveUtxos(script: Data) async throws -> [KachatNames.Utxo] {
         try requireLaunched()
         guard let address = Self.p2shAddress(script: script) else { throw ServiceError.notOnChain("a non-P2SH script") }
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
-        return utxos.compactMap { try? Self.convert($0) }.filter { $0.entry.script == script }
+        let read = try await NodePoolService.shared.getUtxosByAddressesSourced([address])
+        let found = read.utxos.compactMap { try? Self.convert($0) }.filter { $0.entry.script == script }
+        // the REST API alone saying nothing is there says nothing: a claim's cancel would drop its salt on it, stranding
+        // the commit (audit 2026-12-20)
+        if found.isEmpty, read.fromRest { throw ServiceError.notOnChain("\(address): no Kaspa node answered") }
+        return found
     }
 
     /// `liveUtxo` for a gap or name, which must also carry the registry covenant id.

@@ -1287,7 +1287,17 @@ final class InheritanceManager: ObservableObject {
             guard InheritanceClock.days.now() <= InheritanceID.lastDay else { throw Failure.clock }
             // any of them, not the first: after a reinstall nothing says which were used, and one used before has an address that paid
             // for another vault
-            guard let place = free.filter({ !saved.used.contains($0) }).randomElement() ?? free.randomElement() else { throw Failure.tooMany }
+            var pick = free.filter({ !saved.used.contains($0) }).randomElement() ?? free.randomElement()
+            // nor, after a reinstall, a deleted vault's place: its funding address has been on chain, and paying from it again ties the
+            // two together (audit 2026-12-20). Asked of a node and the history; one that can't be checked keeps the pick above.
+            for candidate in free.filter({ !saved.used.contains($0) }).shuffled().prefix(8) {
+                guard let address = InheritanceData.fund(root: root, candidate)?.address else { continue }
+                let used = await ChatService.shared.freshAddressUsedState(address)
+                guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
+                if used == false { pick = candidate; break }
+                if used == nil { break }
+            }
+            guard let place = pick else { throw Failure.tooMany }
             id = InheritanceID(generation: setup, slot: place % InheritanceID.slots, months: months, madeDay: max(InheritanceID.firstDay, InheritanceClock.days.now()), nonce: Int.random(in: 0..<InheritanceID.nonces))
         }
         guard id.isValid, let seal = InheritanceSeal(root: root, place: id.place, reset: reset) else { throw WaitingPeriodManager.Failure.signedOut }
