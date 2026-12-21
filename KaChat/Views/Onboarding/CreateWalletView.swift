@@ -46,63 +46,37 @@ struct AccountNameForm: View {
     private var hasName: Bool { !alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Create a name for your wallet")
-                        .font(.title2.weight(.bold))
-                    Text("This name is only stored on this device, to tell your wallets apart. No one else will ever see it.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-
-                TextField("Enter account name", text: $alias)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($nameFocused)
-                    .submitLabel(.next)
-                    .onSubmit { next() }
-
-                CreateWalletNextButton(title: "Next", enabled: hasName) { next() }
+        // A fixed page, never a ScrollView (owner, 2026-12-21): iOS scrolled the title and the field up behind the bar when the
+        // keyboard came up. It covers the empty space below and moves nothing; its own key goes on too where it hides Next.
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Create a name for your wallet")
+                    .font(.title2.weight(.bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("This name is only stored on this device, to tell your wallets apart. No one else will ever see it.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding()
+
+            TextField("Enter account name", text: $alias)
+                .textFieldStyle(.roundedBorder)
+                .focused($nameFocused)
+                .submitLabel(.next)
+                .onSubmit { next() }
+
+            CreateWalletNextButton(title: "Next", enabled: hasName) { next() }
         }
-        // Once the screen has slid in, never in onAppear: with the keyboard coming up mid-slide, iOS scrolled the title and the
-        // field up behind the bar and left them there (2026-12-21).
-        .background(SlideFinished { nameFocused = true })
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(.keyboard)
+        .onAppear { nameFocused = true }
     }
 
     private func next() {
         guard hasName else { return }
         nameFocused = false
         onNext()
-    }
-}
-
-/// Runs `action` when the screen it's on has finished sliding in, or back in: UIKit's own word for it, not a guessed delay.
-struct SlideFinished: UIViewControllerRepresentable {
-    let action: () -> Void
-
-    func makeUIViewController(context: Context) -> Controller { Controller() }
-
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.action = action }
-
-    final class Controller: UIViewController {
-        var action: () -> Void = {}
-
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            view.isUserInteractionEnabled = false
-            view.backgroundColor = .clear
-        }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            // a turn later, once UIKit is done with the slide
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.viewIfLoaded?.window != nil else { return }
-                self.action()
-            }
-        }
     }
 }
 
