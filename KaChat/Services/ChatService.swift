@@ -295,6 +295,10 @@ final class ChatService: ObservableObject {
     /// A batch's cursors (and `lastPollTime`) wait for its messages to be written: killed between the two, the next sync reads them
     /// again rather than past them (audit 2026-12-20).
     var cursorsOwedAfterWrite = false
+    /// "account|cursor key" of the chats read again from `quantumSafeBeganMs` in this run (`quantumSafeCatchUpFloor`).
+    var quantumSafeReadAgain: Set<String> = []
+    /// The account whose catch-up is done once its messages are written (`saveOwedCursors`).
+    var quantumSafeCaughtUpOwed: String?
     /// Writes of dirty chats under way: their set is emptied as they start, so an empty set alone doesn't mean nothing is only in memory.
     var dirtyWritesInFlight = 0
     var lastMessageStoreSyncScheduledAt: Date?
@@ -964,6 +968,8 @@ final class ChatService: ObservableObject {
         declinedContacts = []
         lastPollTime = 0
         cursorsOwedAfterWrite = false
+        quantumSafeReadAgain = []
+        quantumSafeCaughtUpOwed = nil
         syncObjectCursors = [:]
         readCursorByAddress = [:]
         readCursorsSeededFor = nil

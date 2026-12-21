@@ -1869,7 +1869,8 @@ extension ChatService {
         myAddress: String,
         privateKey: Data?,
         fallbackSince: UInt64,
-        nowMs: UInt64
+        nowMs: UInt64,
+        quantumSafeFloor: UInt64? = nil
     ) async -> Bool {
         // Don't fetch/store this wallet's conversation history if it's no longer the active wallet.
         guard isActiveWallet(myAddress) else { return false }
@@ -1897,7 +1898,8 @@ extension ChatService {
                 myAddress: myAddress,
                 privateKey: privateKey,
                 fallbackSince: fallbackSince,
-                nowMs: nowMs
+                nowMs: nowMs,
+                quantumSafeFloor: quantumSafeFloor
             )
         }
         // Phase isolation: a failed incoming pass (some contact exhausted its retry budget)
@@ -1916,7 +1918,8 @@ extension ChatService {
                 myAddress: myAddress,
                 privateKey: privateKey,
                 fallbackSince: fallbackSince,
-                nowMs: nowMs
+                nowMs: nowMs,
+                quantumSafeFloor: quantumSafeFloor
             )
         }
         return incomingSucceeded && outgoingSucceeded
@@ -1963,7 +1966,8 @@ extension ChatService {
         myAddress: String,
         privateKey: Data?,
         fallbackSince: UInt64,
-        nowMs: UInt64
+        nowMs: UInt64,
+        quantumSafeFloor: UInt64? = nil
     ) async -> Bool {
         guard !contactsManager.isAddressDeleted(contactAddress) else { return true }
         let aliases = incomingAliases(for: contactAddress)
@@ -1983,12 +1987,14 @@ extension ChatService {
                 contactAddress: contactAddress
             )
             // Old-style (pre-deterministic) aliases ride the slow lane - see `shouldPollAlias`.
-            guard shouldPollAlias(alias, direction: "in", contactAddress: contactAddress, syncObjectKey: syncObjectKey, nowMs: nowMs) else { continue }
-            let startBlockTime = syncStartBlockTime(
+            guard quantumSafeFloor != nil || shouldPollAlias(alias, direction: "in", contactAddress: contactAddress, syncObjectKey: syncObjectKey, nowMs: nowMs) else { continue }
+            let ownStart = syncStartBlockTime(
                 for: syncObjectKey,
                 fallbackBlockTime: fallbackSince,
                 nowMs: nowMs
             )
+            let startBlockTime = quantumSafeCatchUpStart(ownStart, floor: quantumSafeFloor, objectKey: syncObjectKey, account: myAddress)
+            let readsAgain = startBlockTime < ownStart
             let effectiveSince = applyMessageRetention(to: startBlockTime)
             let fetchKey = contextualFetchKey(address: contactAddress, alias: alias, limit: 50, since: effectiveSince)
             guard beginContextualFetch(fetchKey) else {
@@ -2016,7 +2022,7 @@ extension ChatService {
                 fetchFailed = true
                 continue  // Skip this alias for this cycle; still try the contact's other aliases.
             }
-            advanceSyncCursor(for: syncObjectKey, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
             noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
 
             if !messages.isEmpty {
@@ -2050,7 +2056,11 @@ extension ChatService {
                 // A wallet switch may have happened during the fetch await above; don't append
                 // this wallet's history to the now-active wallet's conversation list.
                 guard isActiveWallet(myAddress) else { return false }
+                let unreadable = readsAgain && !message.isHiddenPlaceholder
+                    ? await storedUnreadable(txId: message.txId, contactAddress: contactAddress) : nil
+                guard isActiveWallet(myAddress) else { return false }
                 addMessageToConversation(message, contactAddress: contactAddress)
+                if unreadable != nil { keepReadAgain(txId: message.txId, contactAddress: contactAddress) }
 
                 // A message on an old-style alias keeps that contact's legacy aliases in the
                 // every-sync lane for a while (see `shouldPollAlias`).
@@ -2070,6 +2080,7 @@ extension ChatService {
                     updateLastPollTime(blockTime)
                 }
             }
+            if quantumSafeFloor != nil { quantumSafeReadAgain.insert("\(myAddress)|\(syncObjectKey)") }
         }
         return contactSuccess
     }
@@ -2083,7 +2094,8 @@ extension ChatService {
         myAddress: String,
         privateKey: Data?,
         fallbackSince: UInt64,
-        nowMs: UInt64
+        nowMs: UInt64,
+        quantumSafeFloor: UInt64? = nil
     ) async -> Bool {
         guard !contactsManager.isAddressDeleted(contactAddress) else { return true }
         // Self-chat: skip the outgoing scan. Self→self messages are already returned with real
@@ -2107,11 +2119,10 @@ extension ChatService {
                 contactAddress: contactAddress
             )
             // Old-style (pre-deterministic) aliases ride the slow lane - see `shouldPollAlias`.
-            guard shouldPollAlias(ourAlias, direction: "out", contactAddress: contactAddress, syncObjectKey: syncObjectKey, nowMs: nowMs) else { continue }
-            let startBlockTime = syncStartBlockTime(
-                for: syncObjectKey,
-                fallbackBlockTime: fallbackSince,
-                nowMs: nowMs
+            guard quantumSafeFloor != nil || shouldPollAlias(ourAlias, direction: "out", contactAddress: contactAddress, syncObjectKey: syncObjectKey, nowMs: nowMs) else { continue }
+            let startBlockTime = quantumSafeCatchUpStart(
+                syncStartBlockTime(for: syncObjectKey, fallbackBlockTime: fallbackSince, nowMs: nowMs),
+                floor: quantumSafeFloor, objectKey: syncObjectKey, account: myAddress
             )
             let effectiveSince = applyMessageRetention(to: startBlockTime)
             let fetchKey = contextualFetchKey(address: myAddress, alias: ourAlias, limit: 50, since: effectiveSince)
@@ -2139,7 +2150,7 @@ extension ChatService {
                 fetchFailed = true
                 continue  // Skip this alias for this cycle; still try the contact's other aliases.
             }
-            advanceSyncCursor(for: syncObjectKey, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
             noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
 
             if !messages.isEmpty {
@@ -2190,6 +2201,10 @@ extension ChatService {
                 // Held here with its text, or read back with the seed (`decryptSentMessage`). What
                 // can't be either way, a send from before that existed, stays a hidden placeholder.
                 let held = existingMessage.flatMap { $0.isHiddenPlaceholder ? nil : $0 }
+                if held != nil {
+                    await learnQuantumSafeSetup(contextMsg.messagePayload, contactAddress: contactAddress, isOutgoing: true,
+                                                privateKey: privateKey, txId: contextMsg.txId)
+                }
                 let recovered = held == nil
                     ? await decryptSentMessage(contextMsg.messagePayload, contactAddress: contactAddress, privateKey: privateKey, txId: contextMsg.txId)
                     : nil
@@ -2216,6 +2231,7 @@ extension ChatService {
                     updateLastPollTime(blockTime)
                 }
             }
+            if quantumSafeFloor != nil { quantumSafeReadAgain.insert("\(myAddress)|\(syncObjectKey)") }
         }
         return contactSuccess
     }
@@ -2282,7 +2298,7 @@ extension ChatService {
                 continue  // Skip this alias for this cycle; still try the remaining aliases.
                 }
                 if !forceExactBlockTime {
-                    advanceSyncCursor(for: syncObjectKey, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+                    advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
                     noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
                 }
 
@@ -2379,7 +2395,7 @@ extension ChatService {
                 continue  // Skip this alias for this cycle; still try the remaining aliases.
                 }
                 if !forceExactBlockTime {
-                    advanceSyncCursor(for: syncObjectKey, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+                    advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
                     noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
                 }
 
@@ -2410,6 +2426,10 @@ extension ChatService {
                     }
                     // Same as the sibling loop in `fetchOutgoingContextualMessages`.
                     let held = existingMessage.flatMap { $0.isHiddenPlaceholder ? nil : $0 }
+                    if held != nil {
+                        await learnQuantumSafeSetup(contextMsg.messagePayload, contactAddress: contactAddress, isOutgoing: true,
+                                                    privateKey: privateKey, txId: contextMsg.txId)
+                    }
                     let recovered = held == nil
                         ? await decryptSentMessage(contextMsg.messagePayload, contactAddress: contactAddress, privateKey: privateKey, txId: contextMsg.txId)
                         : nil
@@ -2491,7 +2511,7 @@ extension ChatService {
                     limit: 10,  // Only fetch recent messages
                     blockTime: effectiveSince
                 )
-                advanceSyncCursor(for: syncObjectKey, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+                advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
                 noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
 
                 if !messages.isEmpty {
@@ -2504,6 +2524,8 @@ extension ChatService {
                     // before its chat's setup was is fetched again once the setup's key is learned
                     if let held = await findLocalMessage(txId: contextMsg.txId, inConversationWith: contactAddress),
                        held.content != ChatMessage.unreadablePlaceholder {
+                        await learnQuantumSafeSetup(contextMsg.messagePayload, contactAddress: contactAddress, isOutgoing: false,
+                                                    privateKey: privateKey, txId: contextMsg.txId)
                         continue
                     }
 
@@ -4335,6 +4357,7 @@ extension ChatService {
             await processHandshakes(fetched, isOutgoing: false, myAddress: myAddress, privateKey: privateKey)
             advanceSyncCursor(
                 for: handshakeSyncObjectKey(direction: "in", address: myAddress),
+                from: 0,
                 maxBlockTime: fetched.compactMap { $0.blockTime }.max()
             )
         } else {

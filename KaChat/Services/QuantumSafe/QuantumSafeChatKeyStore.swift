@@ -26,8 +26,11 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
     /// The last read of the Keychain threw (the phone locked since it started, an unwrap failing): read again on the next
     /// use, and nothing is saved until one works (audit 2026-12-19: one failed read used to empty the store for the run).
     private var readFailed = false
-    /// Conversation ids a message named before its setup was read here.
+    /// Conversation ids a message named before its setup was read here. Saved: the setup is often read in a later launch.
     private var waiting: Set<String> = []
+    private static func waitingKey(_ account: String) -> String { "kachat_pq_waiting_v1_\(account)" }
+    /// Anyone can name a conversation that doesn't exist: no more than this are remembered.
+    private static let maxWaiting = 500
 
     private init() {}
 
@@ -38,7 +41,7 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
             guard next != account else { return }
             account = next
             entries = [:]
-            waiting = []
+            waiting = Set(next.flatMap { UserDefaults.standard.stringArray(forKey: Self.waitingKey($0)) } ?? [])
             loaded = false
             unreadable = false
             readFailed = false
@@ -119,18 +122,33 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
 
     /// A message named a chat key this phone hasn't learned yet.
     func noteWaiting(convId: Data) {
-        lock.withLock { _ = waiting.insert(convId.hexString) }
+        lock.withLock {
+            guard waiting.count < Self.maxWaiting, waiting.insert(convId.hexString).inserted else { return }
+            saveWaiting()
+        }
     }
 
     /// Whether a message waited for `convId`; forgets it.
     func takeWaiting(convId: Data) -> Bool {
-        lock.withLock { waiting.remove(convId.hexString) != nil }
+        lock.withLock {
+            guard waiting.remove(convId.hexString) != nil else { return false }
+            saveWaiting()
+            return true
+        }
+    }
+
+    private func saveWaiting() {
+        guard let account else { return }
+        if waiting.isEmpty { UserDefaults.standard.removeObject(forKey: Self.waitingKey(account)) } else {
+            UserDefaults.standard.set(Array(waiting), forKey: Self.waitingKey(account))
+        }
     }
 
     /// Delete Account: this account's keys go from the Keychain.
     func removeAll(forAccount address: String) {
         lock.withLock {
             if account == address.lowercased() { entries = [:]; waiting = []; loaded = true }
+            UserDefaults.standard.removeObject(forKey: Self.waitingKey(address.lowercased()))
         }
         try? KeychainService.shared.deleteQuantumSafeChatKeys(wallet: address)
     }

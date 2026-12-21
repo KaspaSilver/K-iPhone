@@ -1008,10 +1008,12 @@ extension ChatService {
         saveSyncObjectCursorsIfNeeded()
     }
 
-    func advanceSyncCursor(for objectKey: String, maxBlockTime: UInt64?) {
+    /// `start`: where the read began. A rewind while it was on the network put the cursor before that, and moving it on would skip
+    /// what lies between for good (2026-12-21): the rows it brought are filed, the cursor stays where the rewind left it.
+    func advanceSyncCursor(for objectKey: String, from start: UInt64, maxBlockTime: UInt64?) {
         guard let maxBlockTime, maxBlockTime > 0 else { return }
         let previous = syncObjectCursors[objectKey]?.lastFetchedBlockTime ?? 0
-        guard maxBlockTime > previous else { return }
+        guard maxBlockTime > previous, previous == 0 || start <= previous else { return }
         syncObjectCursors[objectKey] = SyncObjectCursor(lastFetchedBlockTime: maxBlockTime)
         syncObjectCursorsDirty = true
         if !isSyncInProgress {
@@ -1379,6 +1381,11 @@ extension ChatService {
             userDefaults.set(Int(lastPollTime), forKey: lastPollTimeKey)
         }
         saveSyncObjectCursorsIfNeeded()
+        if let account = quantumSafeCaughtUpOwed {
+            quantumSafeCaughtUpOwed = nil
+            userDefaults.set(true, forKey: Self.quantumSafeCaughtUpKey(account))
+            quantumSafeReadAgain = []
+        }
     }
 
     func messageEncryptionKey() -> SymmetricKey? {

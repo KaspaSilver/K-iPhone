@@ -11,10 +11,12 @@ extension ChatService {
     func refetchAfterQuantumSafeKey(peer: String, account: String) {
         guard isActiveWallet(account),
               let conversation = conversations.first(where: { $0.contact.address.lowercased() == peer.lowercased() }) else { return }
+        // none held in memory (read in an earlier launch, further back than what's loaded): from when they could first be sent
         let held = conversation.messages.filter {
-            ($0.content == ChatMessage.unreadablePlaceholder || ChatMessage.isSentPlaceholder($0.content)) && $0.blockTime > 0
+            ($0.content == ChatMessage.unreadablePlaceholder || ChatMessage.isSentPlaceholder($0.content))
+                && $0.blockTime >= Self.quantumSafeBeganMs
         }
-        guard let earliest = held.map(\.blockTime).min() else { return }
+        let earliest = held.map(\.blockTime).min() ?? Self.quantumSafeBeganMs
         let contactAddress = conversation.contact.address
         Task { [weak self] in
             // not while a sync is running: its fetches read the cursors this moves
@@ -29,6 +31,107 @@ extension ChatService {
             self.rewindSyncCursors(forContact: contactAddress, to: earliest > marginMs ? earliest - marginMs : 0)
             await self.fetchNewMessages()
         }
+    }
+
+    // MARK: - What an older K read past (2026-12-21, found by K Desktop)
+
+    /// 2026-12-18 00:00 UTC: a day before the first quantum-safe message could be sent.
+    nonisolated static let quantumSafeBeganMs: UInt64 = 1_797_552_000_000
+    nonisolated static func quantumSafeCaughtUpKey(_ account: String) -> String { "kachat_pq_caught_up_v1_\(account.lowercased())" }
+
+    /// A K from before quantum-safe chats filed what it couldn't open as unreadable and moved its cursors past it, the setup with
+    /// the chat's key included, so nothing here ever asked for it again. Once per account the next full sync reads every chat from
+    /// here, both ways, whatever its cursor says: a cursor moved back could be moved on again by a chat poll already running, and a
+    /// chat may have none. Nil once done (`saveOwedCursors`, after that sync's messages are saved), or while the account's keys can't
+    /// be read: it would only read past them again.
+    func quantumSafeCatchUpFloor(account: String) -> UInt64? {
+        guard !userDefaults.bool(forKey: Self.quantumSafeCaughtUpKey(account)),
+              QuantumSafeAccount.keys()?.account == account.lowercased(), !QuantumSafeChatKeyStore.shared.cannotReadNow,
+              WalletManager.shared.getPrivateKey() != nil else { return nil }
+        return Self.quantumSafeBeganMs
+    }
+
+    /// Where a chat's read starts: its own place, or the catch-up's while this alias hasn't been read from there in this run.
+    func quantumSafeCatchUpStart(_ start: UInt64, floor: UInt64?, objectKey: String, account: String) -> UInt64 {
+        guard let floor, !quantumSafeReadAgain.contains("\(account)|\(objectKey)") else { return start }
+        return min(start, floor)
+    }
+
+    /// The stored copy of `txId` when it's unreadable and its chat doesn't hold it in memory: the store keeps text it already has, so
+    /// `keepReadAgain` has to write the readable one over it.
+    func storedUnreadable(txId: String, contactAddress: String) async -> ChatMessage? {
+        if conversations.first(where: { $0.contact.address == contactAddress })?.messages.contains(where: { $0.txId == txId }) == true { return nil }
+        guard let key = messageEncryptionKey(), let stored = await messageStore.fetchMessage(txId: txId, decryptionKey: key),
+              stored.content == ChatMessage.unreadablePlaceholder else { return nil }
+        return stored
+    }
+
+    /// Only what the chat took as a message: an edit or a reaction was applied and has no row.
+    func keepReadAgain(txId: String, contactAddress: String) {
+        guard let key = messageEncryptionKey(),
+              let row = conversations.first(where: { $0.contact.address == contactAddress })?.messages.last(where: { $0.txId == txId }),
+              !row.isHiddenPlaceholder else { return }
+        messageStore.upsertMessage(row, contactAddress: contactAddress, encryptionKey: key, refile: true)
+    }
+
+    /// A message already held readable is never opened again, but it may be the setup its chat's key comes in, held from an imported
+    /// archive: without the key, everything after it stays unreadable. So a setup whose key isn't known is opened for that alone.
+    func learnQuantumSafeSetup(_ payload: String?, contactAddress: String, isOutgoing: Bool, privateKey: Data?, txId: String) async {
+        // a setup is over 1,230 bytes, base64, then hex: anything shorter is passed over without decoding it
+        guard let payload, let privateKey, payload.utf8.count > 3_200,
+              let text = Data(hexString: payload).flatMap({ String(data: $0, encoding: .utf8) }),
+              let sealed = Data(base64Encoded: text.split(separator: ":").last.map(String.init) ?? text),
+              let setup = QuantumSafeCipher.parseSetup(sealed), QuantumSafeChatKeyStore.shared.key(convId: setup.convId) == nil else { return }
+        if isOutgoing { _ = await decryptSentMessage(payload, contactAddress: contactAddress, privateKey: privateKey, txId: txId) } else {
+            _ = await decryptContextualMessage(payload, privateKey: privateKey, counterpart: contactAddress, txId: txId)
+        }
+    }
+
+    /// Payments an older K filed without the memo it couldn't open get it. After the chats, whose setups carry the keys. False when
+    /// they couldn't all be read.
+    func fillQuantumSafeMemos(since: UInt64, myAddress: String, privateKey: Data?) async -> Bool {
+        for isOutgoing in [false, true] {
+            guard let payments = await retryUntilSuccess(
+                label: "fetch payments whose memo may be quantum-safe",
+                maxAttempts: Self.syncPhaseMaxRetryAttempts,
+                operation: { [self] in
+                    isOutgoing ? try await fetchOutgoingPayments(for: myAddress, blockTime: since)
+                        : try await fetchIncomingPayments(for: myAddress, blockTime: since)
+                }
+            ) else { return false }
+            for payment in payments where payment.messagePayload?.isEmpty == false {
+                guard isActiveWallet(myAddress) else { return false }
+                guard let filed = await findLocalMessage(txId: payment.txId), filed.messageType == .payment,
+                      filed.isOutgoing == isOutgoing, !filed.content.contains(" — "),
+                      isActiveWallet(myAddress), let key = messageEncryptionKey() else { continue }
+                let opened: PaymentPayload?
+                if isOutgoing {
+                    opened = await decryptSentPayment(payment.messagePayload, contactAddress: payment.receiver, privateKey: privateKey, txId: payment.txId)
+                } else if let privateKey, let raw = await decryptPaymentPayloadFromRawPayload(payment.messagePayload, privateKey: privateKey,
+                                                                                               counterpart: payment.sender, txId: payment.txId) {
+                    opened = raw
+                } else {
+                    opened = decodePaymentPayload(payment.messagePayload)
+                }
+                // the same payment with its memo, nothing else about it changed; a tip's card names its poster on lines of its own
+                guard let memo = opened?.message, !memo.isEmpty, isActiveWallet(myAddress), !filed.content.contains("\n") else { continue }
+                let content = "\(filed.content) — \(memo)"
+                let fixed = ChatMessage(
+                    id: filed.id, txId: filed.txId, senderAddress: filed.senderAddress, receiverAddress: filed.receiverAddress,
+                    content: content, timestamp: filed.timestamp, blockTime: filed.blockTime, acceptingBlock: filed.acceptingBlock,
+                    isOutgoing: filed.isOutgoing, messageType: filed.messageType, deliveryStatus: filed.deliveryStatus
+                )
+                var chat = isOutgoing ? filed.receiverAddress : filed.senderAddress
+                if let index = conversations.firstIndex(where: { $0.messages.contains { $0.txId == filed.txId } }) {
+                    chat = conversations[index].contact.address
+                    updateConversation(at: index) { conversation in
+                        if let row = conversation.messages.lastIndex(where: { $0.txId == filed.txId }) { conversation.messages[row] = fixed }
+                    }
+                }
+                messageStore.upsertMessage(fixed, contactAddress: chat, encryptionKey: key, refile: true)
+            }
+        }
+        return true
     }
 
     // MARK: - Sending

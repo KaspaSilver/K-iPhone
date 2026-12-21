@@ -516,7 +516,7 @@ extension ChatService {
             return false
         }
         // Advanced only on a successful fetch, so a failed pass re-asks the same window.
-        advanceSyncCursor(for: key, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
+        advanceSyncCursor(for: key, from: since, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
         guard !incoming.isEmpty else { return true }
         AppLog.log("[ChatService] Foreground sweep picked up %d incoming handshake(s)", incoming.count)
         // Idempotent: `processHandshakes` dedupes by txId, so re-serving the same handshake
@@ -621,7 +621,7 @@ extension ChatService {
             operation: { [self] in try await fetchIncomingHandshakes(for: wallet.publicAddress, blockTime: incomingSince) }
         ) {
             incoming = fetched
-            advanceSyncCursor(for: incomingHandshakeKey, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: incomingHandshakeKey, from: incomingSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
             AppLog.log("[ChatService] Fetched %d incoming handshakes", fetched.count)
         } else {
             incoming = []
@@ -636,7 +636,7 @@ extension ChatService {
             operation: { [self] in try await fetchOutgoingHandshakes(for: wallet.publicAddress, blockTime: outgoingSince) }
         ) {
             outgoing = fetched
-            advanceSyncCursor(for: outgoingHandshakeKey, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
             AppLog.log("[ChatService] Fetched %d outgoing handshakes", fetched.count)
         } else {
             outgoing = []
@@ -771,7 +771,7 @@ extension ChatService {
             operation: { [self] in try await fetchIncomingHandshakes(for: wallet.publicAddress, blockTime: incomingHandshakeSince) }
         ) {
             incoming = fetched
-            advanceSyncCursor(for: incomingHandshakeKey, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: incomingHandshakeKey, from: incomingHandshakeSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
         } else {
             incoming = []
             allPhasesSucceeded = false
@@ -785,7 +785,7 @@ extension ChatService {
             operation: { [self] in try await fetchOutgoingHandshakes(for: wallet.publicAddress, blockTime: outgoingHandshakeSince) }
         ) {
             outgoing = fetched
-            advanceSyncCursor(for: outgoingHandshakeKey, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingHandshakeSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
         } else {
             outgoing = []
             allPhasesSucceeded = false
@@ -944,6 +944,9 @@ extension ChatService {
             AppLog.log("%@", "[ChatService] Current aliases: \(shortened(conversationAliases))")
             AppLog.log("%@", "[ChatService] Our aliases: \(shortened(ourAliases))")
         }
+        // once per account: what a K from before quantum-safe chats read past
+        let quantumSafeFloor = isFullFetch ? quantumSafeCatchUpFloor(account: wallet.publicAddress) : nil
+        if quantumSafeFloor != nil { AppLog.log("[ChatService] Quantum-safe chats: reading every chat again since December 18") }
         if let active = activeAddress {
             let completed = await fetchContextualMessagesForActive(
                 contactAddress: active,
@@ -959,9 +962,14 @@ extension ChatService {
                 myAddress: wallet.publicAddress,
                 privateKey: privateKey,
                 fallbackSince: fallbackSince,
-                nowMs: nowMs
+                nowMs: nowMs,
+                quantumSafeFloor: quantumSafeFloor
             )
             if !completed { allPhasesSucceeded = false }
+            if completed, let quantumSafeFloor, isActiveWallet(wallet.publicAddress),
+               await !fillQuantumSafeMemos(since: applyMessageRetention(to: quantumSafeFloor), myAddress: wallet.publicAddress, privateKey: privateKey) {
+                allPhasesSucceeded = false
+            }
         }
 
         // A contextual pass can come back false because the wallet changed mid-fetch; never
@@ -999,6 +1007,9 @@ extension ChatService {
         if isFullFetch {
             noteFullSyncFinished(succeeded: allPhasesSucceeded)
         }
+
+        // marked after its messages are saved: `endSyncBlockTime`, or the write it leaves them to
+        if allPhasesSucceeded, quantumSafeFloor != nil { quantumSafeCaughtUpOwed = wallet.publicAddress }
 
         syncSucceeded = allPhasesSucceeded
         AppLog.log("%@", "[ChatService] Fetch complete (allPhases=\(allPhasesSucceeded ? "ok" : "partial")). Total conversations: \(conversations.count), lastPollTime updated to: \(lastPollTime)")

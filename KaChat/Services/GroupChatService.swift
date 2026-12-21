@@ -683,6 +683,7 @@ final class GroupChatService: ObservableObject {
         groupCatchUpCursors = loadScoped(groupCatchUpCursorsKey) ?? [:]
         groupDeepBackfilled = Set((loadScoped(groupDeepBackfilledKey) ?? []) as [String])
         groupsAwaitingNewerRoot = loadScoped(groupAwaitingRootKey) ?? [:]
+        groupEpochsBeforeCatchUp = loadScoped(groupEpochsBeforeCatchUpKey) ?? [:]
     }
 
     private func saveGroupCatchUpCursors() {
@@ -1287,6 +1288,7 @@ final class GroupChatService: ObservableObject {
         currentWalletAddress = walletAddress
         walletGeneration &+= 1
         groupsAwaitingNewerRoot = [:]
+        groupEpochsBeforeCatchUp = [:]
         keychain.setGroupBagWallet(walletAddress)
         // quantum-safe chat keys follow the same account (nil for a wallet-only one, as here): a send right after launch
         // is sealed with a chat's key before anything was read
@@ -1410,7 +1412,7 @@ final class GroupChatService: ObservableObject {
         groupDeepBackfilled = []
         // The two one-shots go too: left behind, restoring this account would skip marking its
         // groups read and stop their history walk at the first page.
-        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey] {
+        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey, groupQuantumSafeCaughtUpKey, groupEpochsBeforeCatchUpKey] {
             if let key = scopedDefaultsKey(baseKey) {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -4692,6 +4694,7 @@ final class GroupChatService: ObservableObject {
         guard stillThisAccount() else { return }
 
         let restoringKeys = prepareToRestoreMissingGroupKeys()
+        beginQuantumSafeCatchUpIfNeeded()
 
         await catchUpGroupControlByRecipient(recipientAddress: wallet.publicAddress)
         guard stillThisAccount() else { return }
@@ -4713,6 +4716,7 @@ final class GroupChatService: ObservableObject {
             await catchUpGroupControl(adminAddress: group.adminAddress)
         }
         guard stillThisAccount() else { return }
+        noteEpochsFromQuantumSafeCatchUp(recipientAddress: wallet.publicAddress)
         rereadGroupsWithLateRoots()
 
         // Pass 2 - MESSAGES. Re-read `groups` (control catch-up above may have changed rosters/epoch)
@@ -5064,6 +5068,49 @@ final class GroupChatService: ObservableObject {
     private var groupsAwaitingNewerRoot: [String: UInt64] = [:]
     private var lateRootRereadsRunning: Set<String> = []
     private let groupAwaitingRootKey = "kachat_group_awaiting_root_v1"
+
+    /// A K from before quantum-safe groups couldn't open their keys (a box, or the admin's own copy) and moved its control cursors
+    /// past them, so 5.6 never asked for them again (2026-12-21, found by K Desktop). Once per account the control streams are walked
+    /// from the start again; the cursors dropped here are saved, so a walk cut short starts over by itself.
+    private let groupQuantumSafeCaughtUpKey = "kachat_group_pq_caught_up_v1"
+    /// Group id -> the epoch held before that walk: one that brings a newer one has messages that were turned away unnoted (that K
+    /// kept no list), so they're read again too. Empty once the walk is through.
+    private var groupEpochsBeforeCatchUp: [String: UInt64] = [:]
+    private let groupEpochsBeforeCatchUpKey = "kachat_group_pq_epochs_before_v1"
+
+    private func beginQuantumSafeCatchUpIfNeeded() {
+        guard (loadScoped(groupQuantumSafeCaughtUpKey) as Bool?) != true, QuantumSafeAccount.keys() != nil,
+              WalletManager.shared.getPrivateKey() != nil else { return }
+        for group in groups {
+            guard let bag = try? keychain.loadGroupBag(groupId: group.id) else { continue }
+            groupEpochsBeforeCatchUp[group.id] = bag.currentEpoch
+        }
+        saveScoped(groupEpochsBeforeCatchUpKey, groupEpochsBeforeCatchUp)
+        let control = Set(groupCatchUpCursors.keys).union(groupDeepBackfilled).filter { $0.hasPrefix("gctl|") || $0.hasPrefix("gctl-recipient|") }
+        for key in control {
+            groupCatchUpCursors.removeValue(forKey: key)
+            groupDeepBackfilled.remove(key)
+        }
+        saveGroupCatchUpCursors()
+        saveScoped(groupDeepBackfilledKey, Array(groupDeepBackfilled))
+        saveScoped(groupQuantumSafeCaughtUpKey, true)
+        AppLog.log("[GroupChatService] Quantum-safe groups: reading the group keys again, for any an older K couldn't open")
+    }
+
+    /// After a control pass: the groups it brought a newer epoch for wait for their messages to be read again.
+    private func noteEpochsFromQuantumSafeCatchUp(recipientAddress: String) {
+        guard !groupEpochsBeforeCatchUp.isEmpty else { return }
+        for (groupId, before) in groupEpochsBeforeCatchUp {
+            guard let bag = try? keychain.loadGroupBag(groupId: groupId), bag.currentEpoch > before else { continue }
+            groupEpochsBeforeCatchUp[groupId] = bag.currentEpoch
+            groupsAwaitingNewerRoot[groupId] = max(groupsAwaitingNewerRoot[groupId] ?? 0, bag.currentEpoch)
+        }
+        saveScoped(groupAwaitingRootKey, groupsAwaitingNewerRoot)
+        let streams = ["gctl-recipient|\(recipientAddress.lowercased())"]
+            + groups.filter { !$0.adminAddress.isEmpty }.map { "gctl|\($0.adminAddress.lowercased())" }
+        if streams.allSatisfy({ groupDeepBackfilled.contains($0) }) { groupEpochsBeforeCatchUp = [:] }
+        saveScoped(groupEpochsBeforeCatchUpKey, groupEpochsBeforeCatchUp)
+    }
 
     /// Re-reads every waiting group (or `only` that one) whose keys have reached the epoch it turned messages away for. Run when a root
     /// lands and after each catch-up's control pass, which covers a root re-delivered unchanged (skipped before it reaches here).

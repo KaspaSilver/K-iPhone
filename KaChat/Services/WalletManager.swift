@@ -1020,6 +1020,7 @@ final class WalletManager: ObservableObject {
                 QuantumSafeLedger.shared.removeAll(forAccount: variant)
                 QuantumSafeGroupEpochs.removeAll(forAccount: variant)
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeKeyPublishedKey(variant))
+                UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeCaughtUpKey(variant))
                 ChatListSnapshotStore.clear(walletAddress: variant)
                 SenderPictureSync.shared.forget(wallet: variant)
                 ChatService.shared.discardDrafts(forWallet: variant)

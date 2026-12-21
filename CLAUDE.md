@@ -686,7 +686,17 @@ looks for its Kaspa at the places the contract lets it go.
   `scripts/gift_request_check`. K Android and K Desktop ask version 1 only, so they meet an empty pot until they learn version 2.
 - Not covered, by design: handshakes and chat aliases come from today's chatting keys (`DeterministicAlias`), so who talks to
   whom isn't hidden from a quantum computer; what is said is.
-- K Android, K Desktop and the extension don't read them yet: there they're "[Encrypted message]" until they do.
+- K Desktop reads them from 5.6 (21), K Android from 5.6 build 5. The browser extension and any older K don't: "[Encrypted message]".
+- **What an older K read past** (2026-12-21, found by K Desktop): it couldn't open these and moved its cursors past them, the setup
+  with a chat's key and a group's boxed key included, so 5.6 never asked for them again. Once per account (`kachat_pq_caught_up_v1_`,
+  set only once that sync's messages are saved) a full sync reads every chat from 2026-12-18 both ways, and payments for memos
+  (`quantumSafeCatchUpFloor`); groups walk their control streams again and re-read a group whose key moved on
+  (`beginQuantumSafeCatchUpIfNeeded`). Never by moving cursors back: a chat poll under way moves them on again, and a first
+  contact's chat has none. A row not in memory needs `keepReadAgain`: the store keeps text it already has. Messages waiting
+  for their chat's key are remembered over a relaunch (`QuantumSafeChatKeyStore.waiting`). A new sealed type starts this over
+  with a new key and date.
+- `advanceSyncCursor(from:)` takes where its read began: a cursor rewound while that read was on the network stays rewound. A
+  message already held readable is still opened when it's a setup whose key isn't known (`learnQuantumSafeSetup`).
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
 
