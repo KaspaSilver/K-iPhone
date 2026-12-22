@@ -1438,11 +1438,12 @@ struct PanelMenuDots: View {
 
 extension View {
     /// An alert in the app's panel (owner, 2026-12-03), in the middle of the screen: for a question or a notice no
-    /// button on screen asks for. A tap outside is the last choice. `note` is a localization key, or text as it is.
+    /// button on screen asks for. A tap outside is the last choice, unless `tapOutsideCloses` is false: then only a choice
+    /// closes it (the starter tips, owner 2026-12-22). `note` is a localization key, or text as it is.
     func panelQuestion(_ title: String, note: String, warning: String = "", isPresented: Binding<Bool>,
-                       choices: [FloatingActionMenu.Item]) -> some View {
+                       tapOutsideCloses: Bool = true, choices: [FloatingActionMenu.Item]) -> some View {
         modifier(PanelQuestion(question: .init(title: title, note: note, warning: warning), isPresented: isPresented,
-                               choices: choices, waitsItsTurn: false))
+                               choices: choices, waitsItsTurn: false, tapOutsideCloses: tapOutsideCloses))
     }
 
     /// "Use a High Fee?" as the app's panel, never a system alert (audit 2026-12-08-4 L28). Shown while `isPresented`;
@@ -1487,6 +1488,8 @@ private struct PanelQuestion: ViewModifier {
     let choices: [FloatingActionMenu.Item]
     /// A notice: shown whatever else is up. A question asked while another panel is up is refused (M11).
     let waitsItsTurn: Bool
+    /// A tap on the dimmed screen picks the last choice; false, it does nothing (the backdrop still takes the tap).
+    var tapOutsideCloses = true
 
     @State private var slot = PanelSlot()
     @State private var shown = false
@@ -1503,7 +1506,7 @@ private struct PanelQuestion: ViewModifier {
                             Color.black.opacity(0.45)
                                 .ignoresSafeArea()
                                 .contentShape(Rectangle())
-                                .onTapGesture { if let last = choices.last { pick(last) } }
+                                .onTapGesture { if tapOutsideCloses, let last = choices.last { pick(last) } }
                                 .accessibilityHidden(true)
                                 .transition(.opacity)
                             FloatingActionPanel(items: choices, width: min(320, geo.size.width - 40), maxHeight: geo.size.height - 40,
@@ -2273,7 +2276,7 @@ struct StarterTipsPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .panelQuestion("Get a Username", note: "A username makes it easier for people to recognize you and find you on K.",
-                           isPresented: $showUsername, choices: [
+                           isPresented: $showUsername, tapOutsideCloses: false, choices: [
                 .init(title: "Claim a Username", icon: "at") {
                     StarterTips.username.markShown()
                     NotificationCenter.default.post(name: .openKachatName, object: nil)
@@ -2282,7 +2285,7 @@ struct StarterTipsPresenter: ViewModifier {
                 .init(title: "Not Now", icon: "xmark") { StarterTips.username.markShown(); askPublicChatsNext() },
             ])
             .panelQuestion("Find People to Talk To", note: "Public chats are where to meet other people on K and talk about anything.",
-                           isPresented: $showPublicChats, choices: [
+                           isPresented: $showPublicChats, tapOutsideCloses: false, choices: [
                 .init(title: "Find Public Chats", icon: "number") { StarterTips.publicChats.markShown(); AddPublicChatRoute.open() },
                 .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.publicChats.neverAgain() },
                 .init(title: "Not Now", icon: "xmark") { StarterTips.publicChats.markShown() },
