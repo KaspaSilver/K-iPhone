@@ -299,6 +299,16 @@ final class ChatService: ObservableObject {
     var quantumSafeReadAgain: Set<String> = []
     /// The account whose catch-up is done once its messages are written (`saveOwedCursors`).
     var quantumSafeCaughtUpOwed: String?
+    /// The account whose saved `quantumSafeReadAgain` was read in, and how many of its entries are saved (audit 2026-12-21 B5).
+    var quantumSafeReadAgainLoadedFor: String?
+    var quantumSafeReadAgainSavedCount = 0
+    /// Rows written straight to the store, which isn't waited for (`keepReadAgain`, memos, `replaceUnreadableMessage`): txId -> the
+    /// text written. Read back before the catch-up's state is saved (audit 2026-12-21 L-QS).
+    var quantumSafeRefiles: [String: String] = [:]
+    var quantumSafeRefilesChecking = false
+    /// Chats whose key came in this run after their messages (lowercased address -> when): a stored unreadable copy of one read
+    /// again is written over, as the catch-up does (audit 2026-12-21 L-QS).
+    var quantumSafeKeyLearnedAt: [String: UInt64] = [:]
     /// Writes of dirty chats under way: their set is emptied as they start, so an empty set alone doesn't mean nothing is only in memory.
     var dirtyWritesInFlight = 0
     var lastMessageStoreSyncScheduledAt: Date?
@@ -888,7 +898,8 @@ final class ChatService: ObservableObject {
         // A quantum-safe message read before its chat's setup was: fetch that chat again now its key is known.
         NotificationCenter.default.addObserver(forName: .quantumSafeChatKeyLearned, object: nil, queue: .main) { [weak self] note in
             guard let peer = note.userInfo?["peer"] as? String, let account = note.userInfo?["account"] as? String else { return }
-            Task { @MainActor in self?.refetchAfterQuantumSafeKey(peer: peer, account: account) }
+            let since = note.userInfo?["since"] as? UInt64
+            Task { @MainActor in self?.refetchAfterQuantumSafeKey(peer: peer, account: account, waitingSince: since) }
         }
         rpcReconnectObserver = NotificationCenter.default.addObserver(
             forName: .rpcSubscriptionsRestored,
@@ -967,9 +978,16 @@ final class ChatService: ObservableObject {
         pendingSelfStash = []
         declinedContacts = []
         lastPollTime = 0
+        // the last account's newest time, which a sync of it still running would save as this one's (audit 2026-12-21 M9);
+        // `syncDepth` stays: that sync still ends itself
+        syncMaxBlockTime = nil
         cursorsOwedAfterWrite = false
         quantumSafeReadAgain = []
         quantumSafeCaughtUpOwed = nil
+        quantumSafeReadAgainLoadedFor = nil
+        quantumSafeReadAgainSavedCount = 0
+        quantumSafeRefiles = [:]
+        quantumSafeKeyLearnedAt = [:]
         syncObjectCursors = [:]
         readCursorByAddress = [:]
         readCursorsSeededFor = nil

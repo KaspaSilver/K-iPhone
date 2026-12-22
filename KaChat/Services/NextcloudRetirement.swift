@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// K has no Nextcloud of its own since 5.6 (owner, 2026-12-19): no connection, no contacts sync, nothing sent
 /// through one. A Nextcloud link someone else sends still shows as a photo, video or voice note (`LinkPreviewService`).
@@ -10,6 +11,10 @@ import Foundation
 enum NextcloudRetirement {
     private static let triesKey = "kachat_nextcloud_retire_tries"
     private static let lastTryKey = "kachat_nextcloud_retire_last_try"
+    /// Set once nothing is left: later launches skip the Keychain and UserDefaults reads (audit 2026-12-21 B6).
+    private static let doneKey = "kachat_nextcloud_retire_done_v1"
+    /// Its own keys: never removed by `forgetSettings`' prefix (it reset the five tries).
+    private static let ownPrefix = "kachat_nextcloud_retire"
     private static let maxTries = 5
     /// At most one try counted a day: background launches and a phone offline for an afternoon don't use the five up
     /// (audit 2026-12-19).
@@ -24,10 +29,14 @@ enum NextcloudRetirement {
     }
 
     static func run() {
-        guard !running else { return }
+        guard !running, !UserDefaults.standard.bool(forKey: doneKey) else { return }
+        // Before the first unlock no login can be read: "none" then means nothing, so nothing is forgotten or marked done
+        // (audit 2026-12-21 B6).
+        guard keychainReadable() else { return }
         let logins = KeychainService.shared.storedNextcloudLogins()
         guard !logins.isEmpty else {
             forgetSettings()
+            markDone()
             return
         }
         running = true
@@ -47,7 +56,10 @@ enum NextcloudRetirement {
                     left += 1
                 }
             }
-            if left == 0 { forgetSettings() }
+            if left == 0 {
+                forgetSettings()
+                markDone()
+            }
             running = false
         }
     }
@@ -88,8 +100,30 @@ enum NextcloudRetirement {
 
     private static func forgetSettings() {
         let defaults = UserDefaults.standard
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("kachat_nextcloud") {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("kachat_nextcloud") && !key.hasPrefix(ownPrefix) {
             defaults.removeObject(forKey: key)
         }
+    }
+
+    private static func markDone() {
+        let defaults = UserDefaults.standard
+        defaults.set(true, forKey: doneKey)
+        defaults.removeObject(forKey: triesKey)
+        defaults.removeObject(forKey: lastTryKey)
+    }
+
+    /// Whether K's Keychain items can be read now: found, or none at all. Its items are after-first-unlock, so this is
+    /// false only before the first unlock (or on a Keychain error), when `storedNextcloudLogins` would read as none.
+    private static func keychainReadable() -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.kachat.app",
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }

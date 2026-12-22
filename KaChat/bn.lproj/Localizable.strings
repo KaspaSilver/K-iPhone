@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K ভল্টের আরেকটি কাজে ব্যস্ত। একটু পরে আবার চেষ্টা করুন।";
 "Give this shortcut %lld of your contacts?" = "এই শর্টকাটকে আপনার %lld টি কন্ট্যাক্ট দেবেন?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "এই পেমেন্টে একটি নোট আছে, তাই এর পরিমাণ বদলানো যায় না, আর ফি বাড়ানোর মতো কিছু বাকি নেই।";
+"Up" = "উপরে";
+"Down" = "নিচে";
+"Left" = "বাঁয়ে";
+"Right" = "ডানে";

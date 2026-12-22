@@ -421,6 +421,14 @@ enum GiftRequestAsker {
         let keeping = pending.flatMap { $0.owner == link.address ? $0.keptVersion : nil }
         guard var pot = await pot(for: link, keeping: keeping), var address = pot.address,
               var coins = try? await ChatService.shared.nodeAnsweredUtxos([address]) else { return (.unknown, nil) }
+        // version 2 closed while version 1 still takes requests: the owner's K hasn't moved its Kaspa over yet (or they use
+        // only K Desktop or K Android), so version 1 is asked, sealed today's way (audit 2026-12-21 M6)
+        if pot.version == 2, keeping == nil, !coins.contains(where: pot.takesRequests),
+           let old = GiftRequestPot(ownerAddress: link.address, version: 1), let oldAddress = old.address,
+           let oldCoins = try? await ChatService.shared.nodeAnsweredUtxos([oldAddress]), oldCoins.contains(where: old.takesRequests) {
+            chosen[link.address.lowercased()] = old
+            (pot, address, coins) = (old, oldAddress, oldCoins)
+        }
         // version 1 closed while no key was known: the owner may have published one since (a "no key" is kept a day), and
         // moved the pot to version 2 (audit 2026-12-19)
         if pot.version == 1, keeping == nil, QuantumSafe.sends, !coins.contains(where: pot.takesRequests),
@@ -499,7 +507,8 @@ enum GiftRequestAsker {
 
     /// The request, from this account's Chatting Address, waiting for the pot's turn for up to about twelve minutes;
     /// past that it stays `pending`. The transaction id once sent.
-    private static func send(_ request: Prepared, onWait: @escaping (Date?) -> Void) async throws -> String {
+    /// `fellBack`: this is already the other pot's try, so a closed one doesn't go back to the first.
+    private static func send(_ request: Prepared, onWait: @escaping (Date?) -> Void, fellBack: Bool = false) async throws -> String {
         let pot = request.pot
         let potAddress = request.potAddress
         let me = request.account
@@ -594,10 +603,20 @@ enum GiftRequestAsker {
                 }
                 // version 1 closed with nothing tried on it: the owner may have moved the pot to version 2 meanwhile, so it
                 // asks there, sealed again for it (audit 2026-12-20)
-                if pot.version == 1, tried.isEmpty, QuantumSafe.sends,
+                if pot.version == 1, tried.isEmpty, !fellBack, QuantumSafe.sends,
                    let other = await Self.pot(for: request.link), other.version == 2,
                    let again = try? prepare(request.link, message: request.message, resealing: true) {
-                    return try await send(again, onWait: onWait)
+                    return try await send(again, onWait: onWait, fellBack: true)
+                }
+                // version 2 closed with nothing tried on it while version 1 still takes requests (the owner's K hasn't moved
+                // it over): asked there, sealed today's way (audit 2026-12-21 M6)
+                if pot.version == 2, tried.isEmpty, !fellBack,
+                   let old = GiftRequestPot(ownerAddress: request.link.address, version: 1), let oldAddress = old.address,
+                   let oldCoins = try? await ChatService.shared.nodeAnsweredUtxos([oldAddress]), oldCoins.contains(where: old.takesRequests) {
+                    chosen[request.link.address.lowercased()] = old
+                    if let again = try? prepare(request.link, message: request.message, resealing: true) {
+                        return try await send(again, onWait: onWait, fellBack: true)
+                    }
                 }
                 setPending(nil, for: me)
                 throw Failure.closed
@@ -1502,8 +1521,11 @@ final class GiftRequestManager: ObservableObject {
         var changed = false
         // at most 10 a pass, the newest first: under spam every refresh walked them all, holding the next one back (audit
         // 2026-12-08-5 L24)
-        let unchecked = requests.filter { $0.isWaiting && $0.factsChecked != true }.sorted { $0.at > $1.at }.prefix(10)
+        // one whose read came back incomplete waits half an hour before its next (audit 2026-12-21 L-Gifts)
+        let unchecked = requests.filter { $0.isWaiting && $0.factsChecked != true && mayReadHistory("facts:" + $0.id) }
+            .sorted { $0.at > $1.at }.prefix(10)
         for request in unchecked {
+            historyReadAt["facts:" + request.id] = Date()
             let name = await KachatNamesRegistry.shared.verifiedUsername(address: request.address)
             let history = await ChatService.shared.fetchFullTransactionsResult(for: request.address, pageSize: 20, maxTransactions: 20)
             guard owner == account, let at = requests.firstIndex(where: { $0.id == request.id }) else { return }
@@ -1517,13 +1539,21 @@ final class GiftRequestManager: ObservableObject {
         if changed { save() }
     }
 
+    /// When each request's history was last read for its facts or its gift's amount (in memory): at most every half hour,
+    /// not on every pot read (audit 2026-12-21 L-Gifts).
+    private var historyReadAt: [String: Date] = [:]
+    private func mayReadHistory(_ key: String) -> Bool {
+        historyReadAt[key].map { Date().timeIntervalSince($0) > 30 * 60 } ?? true
+    }
+
     /// A gift sent through Send Kaspa is known by its transaction: how much it gave, once the network has it.
     private func fillGiftAmounts(owner: String) async {
         var changed = false
         // a week at most: a gift that never shows in their newest 20 isn't read again every two minutes for good
         // (audit 2026-12-07 L8)
         for request in requests where Date().timeIntervalSince(request.at) < 7 * 86_400 {
-            guard case .gifted(let sompi, let txId?) = request.answer, sompi == 0 else { continue }
+            guard case .gifted(let sompi, let txId?) = request.answer, sompi == 0, mayReadHistory("gift:" + request.id) else { continue }
+            historyReadAt["gift:" + request.id] = Date()
             let history = await ChatService.shared.fetchFullTransactionsResult(for: request.address, pageSize: 20, maxTransactions: 20)
             guard owner == account, let tx = history.transactions.first(where: { $0.transactionId == txId }),
                   let at = requests.firstIndex(where: { $0.id == request.id }) else { continue }
@@ -1534,6 +1564,33 @@ final class GiftRequestManager: ObservableObject {
             }
         }
         if changed, owner == account { save() }
+    }
+
+    /// Raise the Fee replaced a gift's payment (`SlowSends.follow`): the request it answered names the try that counts,
+    /// at its amount (audit 2026-12-21).
+    func sendReplaced(old: String, new: String, sompi: UInt64) {
+        load()
+        let old = old.lowercased()
+        var changed = false
+        for at in requests.indices {
+            guard case .gifted(_, let txId?) = requests[at].answer, txId.lowercased() == old else { continue }
+            requests[at].answer = .gifted(sompi: sompi, txId: new.lowercased())
+            changed = true
+        }
+        if changed { save() }
+    }
+
+    /// A gift's payment the network dropped: the request it answered waits again (audit 2026-12-21 review).
+    func sendDropped(_ txIds: [String]) {
+        load()
+        let dropped = Set(txIds.map { $0.lowercased() })
+        var changed = false
+        for at in requests.indices {
+            guard case .gifted(_, let txId?) = requests[at].answer, dropped.contains(txId.lowercased()) else { continue }
+            requests[at].answer = .waiting
+            changed = true
+        }
+        if changed { save() }
     }
 
     func answer(_ id: String, _ answer: Request.Answer) {

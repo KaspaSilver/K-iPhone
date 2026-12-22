@@ -691,9 +691,12 @@ struct OwnAddressHistorySheet: View {
         }
         if let match = spending.first(where: { $0.value.lowercased() == target }) {
             // A failed read says nothing about the balance: left unknown, never shown as 0.
-            guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else {
+            // nor does an empty answer only the REST API gave (audit 2026-12-21 L-UI)
+            guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]),
+                  !(read.fromRest && read.utxos.isEmpty) else {
                 return .balanceUnavailable
             }
+            let utxos = read.utxos
             let balance = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             return .spending(SpendingAddressEntry(
                 index: match.key,

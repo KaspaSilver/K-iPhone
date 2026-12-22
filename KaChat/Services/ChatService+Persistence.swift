@@ -1381,11 +1381,7 @@ extension ChatService {
             userDefaults.set(Int(lastPollTime), forKey: lastPollTimeKey)
         }
         saveSyncObjectCursorsIfNeeded()
-        if let account = quantumSafeCaughtUpOwed {
-            quantumSafeCaughtUpOwed = nil
-            userDefaults.set(true, forKey: Self.quantumSafeCaughtUpKey(account))
-            quantumSafeReadAgain = []
-        }
+        saveQuantumSafeCatchUpState()
     }
 
     func messageEncryptionKey() -> SymmetricKey? {

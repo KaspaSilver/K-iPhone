@@ -1441,8 +1441,9 @@ extension KaPostsAPIClient {
 
     /// Hands a signed post to the indexer for submission at `notBefore`.
     func scheduleOnServer(_ scheduled: ScheduledTransaction, notBefore: Date) async throws {
-        // Owed cancels are the only scheduled-post calls made with Posts off (audit 2026-12-01 L13).
-        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
+        // Owed cancels are the only scheduled-post calls made with Posts off (audit 2026-12-01 L13). A wallet-only account still
+        // hands over what its words scheduled, as it has no Posts screen to send it from (audit 2026-12-21 review of M5).
+        guard KaPostsFeature.isEnabled || WalletOnly.isOn else { throw KaPostsAPIError.postsOff }
         let pubkey = try requesterPubkey()
         let notBeforeMs = Int64(notBefore.timeIntervalSince1970 * 1000)
         let signature = try WalletManager.shared.signArbitraryMessage(
@@ -1467,7 +1468,8 @@ extension KaPostsAPIClient {
 
     func fetchScheduledPosts() async throws -> [KScheduledPost] {
         struct Page: Decodable { let posts: [KScheduledPost] }
-        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
+        // a wallet-only account still sends what its words scheduled, so it reads what the indexer did with them (audit 2026-12-21 M5)
+        guard KaPostsFeature.isEnabled || WalletOnly.isOn else { throw KaPostsAPIError.postsOff }
         let pubkey = try requesterPubkey()
         let page: Page = try await get("scheduled-posts", query: ["pubkey": pubkey])
         return page.posts

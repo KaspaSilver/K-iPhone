@@ -1531,7 +1531,11 @@ struct NotificationsHubPage: View {
                         Text(LocalizedStringKey(option.label)).tag(option)
                     }
                 }
-                .onChange(of: preview) { NotificationPrivacy.set($0) }
+                .onChange(of: preview) {
+                    NotificationPrivacy.set($0)
+                    // username reminders already waiting were written the old way (audit 2026-12-21 L-Push)
+                    KachatNameReminders.notificationSettingsChanged()
+                }
             } footer: {
                 Text("What a notification shows can appear on your lock screen and stays in your phone's notification history. Name Only shows who it's from, and Nothing only that K has something new.")
             }

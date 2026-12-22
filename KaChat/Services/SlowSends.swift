@@ -205,11 +205,11 @@ final class SlowSends: ObservableObject {
             guard let coins = try? await ChatService.shared.nodeAnsweredUtxos(Array(addresses)) else { return nil }
             return coins.first { $0.blockDaaScore > 0 && pending.txIds.contains($0.outpoint.transactionId.lowercased()) }?.outpoint.transactionId.lowercased()
         }
-        if let txId = await landed() { return .landed(txId) }
+        // a node holding it first: while it waits, no coin read (audit 2026-12-21 B3). A try a node still holds a moment after
+        // another landed only delays the answer to the next look; a raise then is refused by the node, never paid twice.
         for txId in pending.txIds.reversed() {
             if let entry = await NodePoolService.shared.getMempoolEntry(txId: txId), !entry.isOrphan { return .waiting }
         }
-        // into a block between the two looks
         if let txId = await landed() { return .landed(txId) }
         // paid, and spent again already
         if Date().timeIntervalSince(pending.startedAt) > 30 {
@@ -278,6 +278,8 @@ final class SlowSends: ObservableObject {
         }
         if let chat = item.chat { ChatService.shared.movePaymentRow(from: old, to: new, chat: chat, was: amount(old), sompi: amount(new), owner: item.owner) }
         KaspaGiftManager.shared.sendReplaced(old: old, new: new, sompi: amount(new))
+        // a gift request's Gifted names the try that counts (audit 2026-12-21 L-Gifts)
+        GiftRequestManager.shared.sendReplaced(old: old, new: new, sompi: amount(new))
         SwapService.shared.sendReplaced(old: old, new: new)
         AddressActivityNotifier.shared.markOwnTransaction(new)
     }
@@ -357,7 +359,30 @@ final class SlowSends: ObservableObject {
         // sent again, it spends these same coins first, so both can't land: no longer held back, and marked to lead the next pick
         let outpoints = item.coins.map { UTXO.Outpoint(transactionId: $0.txId, index: $0.index) }
         ChatService.shared.releaseSpentOutpoints(outpoints, owner: item.owner)
-        ChatService.shared.markUnknownOutcome(outpoints)
+        ChatService.shared.markUnknownOutcome(outpoints, owner: item.owner)
+        // its row in the chat goes, as a lost try's does: no try can land now, and a notice read back never files it again
+        // (audit 2026-12-21 M7)
+        // never for a try the built-in REST API says was accepted: a node behind can't make that permanent (audit 2026-12-21 review)
+        var accepted = false
+        for txId in item.txIds where await NodePoolService.isAcceptedViaREST(txId: txId, builtInOnly: true) { accepted = true; break }
+        if item.chat != nil, !accepted, owner == account {
+            let chats = ChatService.shared
+            for txId in item.txIds {
+                chats.noteLostPaymentTry(txId, wallet: item.owner)
+                chats.dropUnsentNotice(txId)
+                // in the person's chat, or Your Address for a tip; from the store too when it isn't loaded
+                if let row = chats.conversations.lazy.compactMap({ conversation in conversation.messages.first { message in
+                    message.txId.lowercased() == txId && message.messageType == .payment && message.isOutgoing } }).first {
+                    chats.removeMessage(txId: row.txId)
+                    chats.messageStore.deleteMessage(txId: row.txId)
+                } else {
+                    chats.messageStore.deleteMessage(txId: txId)
+                }
+            }
+            chats.saveMessages()
+            // a gift it paid for a request: that request waits again
+            GiftRequestManager.shared.sendDropped(item.txIds)
+        }
         let title = AppLocalization.string("Your Payment Didn't Go Through")
         let body = Self.summary(item) + ". " + AppLocalization.string("It waited too long, so the network dropped it. The Kaspa is still on your address.")
         GlobalNotificationCenter.shared.record(id: "slow-send-dropped-\(item.id)", source: .wallet, title: title, body: body,

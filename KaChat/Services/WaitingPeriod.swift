@@ -672,7 +672,9 @@ struct WaitingPeriod: Equatable {
     /// Put Back in Vault, at any time until it has left: the account's words. Straight to `target`, a later rule of the same vault
     /// (the one it's on now: owner, 2026-12-21), where everything waits again. `chain` is the vault's, for the path.
     func back(_ coin: UTXO, to target: WaitingPeriod, chain: [WaitingPeriod], root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
-        guard target.vault == vault, target.index > index, chain.indices.contains(target.index), chain[target.index] == target else { throw Failure.lastAddress }
+        // another vault's chain, or a target not on it, isn't "the last address" (audit 2026-12-21 L-Vaults)
+        guard target.vault == vault, chain.indices.contains(target.index), chain[target.index] == target else { throw Failure.notThisVault }
+        guard target.index > index else { throw Failure.lastAddress }
         let path = Ahead.of(chain, after: index).path(target.index)
         // what the contract will work out, checked here first
         guard Ahead.climb(target.lockingScript, place: target.index, path: path) == ahead else { throw Failure.notThisVault }

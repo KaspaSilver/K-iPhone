@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K مشغول بإجراء آخر على الخزنة. حاول مرة أخرى بعد قليل.";
 "Give this shortcut %lld of your contacts?" = "هل تعطي هذا الاختصار %lld من جهات اتصالك؟";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "تحمل هذه الدفعة ملاحظة، لذا لا يمكن تغيير مبلغها، ولم يتبقَّ شيء لرفع الرسوم منه.";
+"Up" = "أعلى";
+"Down" = "أسفل";
+"Left" = "يسار";
+"Right" = "يمين";

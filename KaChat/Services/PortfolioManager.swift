@@ -159,7 +159,7 @@ final class PortfolioManager: ObservableObject {
 
     /// Saves the list: anything added, renamed or moved is stamped (so a touched "Portfolio 1"
     /// is no longer the untouched seed, `PortfolioLedgerStore.isPristineSeed`). Portfolios stay on
-    /// the phone: KaChat's Nextcloud backs up contacts only (NEXTCLOUD_SYNC.md).
+    /// the phone (K has no Nextcloud of its own since 5.6).
     private func persist() {
         let stamped = PortfolioLedgerStore.stamped(previous: savedPortfolios, current: portfolios, now: Date()) { $0.updatedAt = $1 }
         if stamped != portfolios { portfolios = stamped }

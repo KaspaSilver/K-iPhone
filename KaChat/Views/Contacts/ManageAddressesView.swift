@@ -797,7 +797,13 @@ struct ManageAddressesView: View {
                     return
                 }
                 let funded = Set(read.utxos.map { $0.address.lowercased() })
-                let named = await KachatNamesRegistry.shared.readOwnersOfNames(among: targets.map(\.address)).owners.union(domainOwningAddresses)
+                // a names read that failed for any of them hides nothing: one holding a username could go (audit 2026-12-21 L-Sends)
+                let names = await KachatNamesRegistry.shared.readOwnersOfNames(among: targets.map(\.address))
+                guard names.complete else {
+                    if stillOwner() { showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."), style: .error) }
+                    return
+                }
+                let named = names.owners.union(domainOwningAddresses)
                 let tokens = TokenWallet.shared
                 let held = targets.contains { !$0.isQuantum } ? await tokens.freshHoldingIndices(of: .kusdt) : []
                 guard stillOwner() else { return }
@@ -1518,12 +1524,8 @@ struct SpendingAddressWithdrawView: View {
         return "\(source.index)|\(hasValidRecipient ? effectiveAddress : "")|\(amountSompi ?? 0)|\(manualKey)|\(feeTier.rawValue)|\(customExtraFeeSompi.map { String($0) } ?? "")|\(feeRefresh)"
     }
 
-    /// The spending address this send comes from: `entry` (the primary, from Profile or the
-    /// Chats New sheet), unless another was picked from the Available pill for this one send.
-    /// The primary itself doesn't change.
-    @State private var chosenSource: SpendingAddressEntry?
-    @State private var showSourcePicker = false
-    private var source: SpendingAddressEntry { chosenSource ?? entry }
+    /// The address this compounds: `entry`.
+    private var source: SpendingAddressEntry { entry }
 
     var body: some View {
         NavigationStack {
@@ -1653,26 +1655,14 @@ struct SpendingAddressWithdrawView: View {
                         .padding(.top, 8)
                     }
 
-                    // Tap to send from a different spending address (not in Compound, which is
-                    // about this one address).
-                    Button {
-                        showSourcePicker = true
-                    } label: {
-                        SendInfoPill {
-                            HStack(spacing: 6) {
-                                KaspaUnit.text("Available: %@ KAS", formatKasTrimmed(source.balanceSompi))
-                                Text(verbatim: "·")
-                                Text(source.displayLabel)
-                                if !isCompoundMode {
-                                    Image(systemName: "chevron.down")
-                                        .font(.caption2.weight(.bold))
-                                }
-                            }
+                    // the address it compounds (its one use: no other source)
+                    SendInfoPill {
+                        HStack(spacing: 6) {
+                            KaspaUnit.text("Available: %@ KAS", formatKasTrimmed(source.balanceSompi))
+                            Text(verbatim: "·")
+                            Text(source.displayLabel)
                         }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(isCompoundMode)
-                    .accessibilityHint(Text("Choose which spending address to send from"))
 
                     SendFeeControls(
                         feeTier: feeTierBinding,
@@ -1778,16 +1768,6 @@ struct SpendingAddressWithdrawView: View {
             .sheet(isPresented: $showQRScanner) {
                 QRScannerView { code in
                     handleScannedQRCode(code)
-                }
-            }
-            .sheet(isPresented: $showSourcePicker) {
-                SpendingSourcePicker(currentIndex: source.index) { picked in
-                    chosenSource = picked
-                    // Coin control and the fee belong to the address they were set for.
-                    manualUtxos = nil
-                    coinsPickedByHand = false
-                    customExtraFeeSompi = nil
-                    errorMessage = nil
                 }
             }
             .sheet(isPresented: $showCoinControl) {
@@ -2035,79 +2015,6 @@ struct SpendingAddressWithdrawView: View {
 /// White-background QR display for a single spending address, matching the same visual
 /// treatment as ChattingAddressQRView (literal colors, not adaptive semantic colors, so text
 /// stays readable regardless of system dark/light mode without affecting the nav bar).
-/// Which spending address a send comes from, picked from a Send screen's Available pill (the
-/// spending-address Send, and the 1:1 chat's Send KAS sheet):
-/// every spending address you can see (plus hidden ones that hold Kaspa), funded ones first, each
-/// with its balance. Picking one changes this send only - the primary stays where it is.
-struct SpendingSourcePicker: View {
-    let currentIndex: Int
-    let onPick: (SpendingAddressEntry) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var entries: [SpendingAddressEntry]?
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let entries {
-                    List(entries) { entry in
-                        Button {
-                            onPick(entry)
-                            dismiss()
-                        } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(entry.displayLabel)
-                                            .font(.subheadline.weight(.semibold))
-                                        if entry.isCurrent {
-                                            Text("Primary")
-                                                .font(.caption2.weight(.bold))
-                                                .foregroundColor(.accentColor)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                                        }
-                                    }
-                                    Text(verbatim: "\(entry.address.prefix(14))...\(entry.address.suffix(6))")
-                                        .font(.caption.monospaced())
-                                        .foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                Text(verbatim: "\(formatKasTrimmed(entry.balanceSompi)) \(KaspaUnit.symbol)")
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundColor(entry.balanceSompi > 0 ? .primary : .secondary)
-                                if entry.index == currentIndex {
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(.accentColor)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                } else {
-                    ProgressView()
-                }
-            }
-            .navigationTitle("Send From")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .task {
-            let all = await WalletManager.shared.getSpendingAddressList()
-            entries = all
-                .filter { !$0.hidden || $0.balanceSompi > 0 || $0.index == currentIndex }
-                .sorted { ($0.balanceSompi > 0 ? 0 : 1, $0.index) < ($1.balanceSompi > 0 ? 0 : 1, $1.index) }
-        }
-    }
-}
-
 /// One spending address's receive page, on the shared receive screen (`AddressReceiveView`). A
 /// quantum-resistant one says it's for Kaspa only: kUSDT can't be traded from it.
 private struct SpendingAddressQRView: View {

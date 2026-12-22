@@ -2099,6 +2099,8 @@ final class PublicChatService: ObservableObject {
         guard !gone.isEmpty else { return }
         guard await store.deleteMessages(ids: gone, inChannel: channel), isCurrentWallet(generation) else { return }
         for id in gone { absenceStrikes["\(channel)|\(id.lowercased())"] = nil }
+        // their reactions and edits went with them: applied again if the message comes back (audit 2026-12-21 L-Rooms)
+        appliedIndexerRows[channel] = nil
         AppLog.log("%@", "[PublicChat] #\(channel): \(gone.count) message(s) no longer on the indexer, removed here too")
         loadMessages(for: channel)
     }

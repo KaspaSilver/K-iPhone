@@ -1108,6 +1108,8 @@ struct WithdrawKaspaView: View {
     @State private var sentTransaction: SentTransaction?
     /// Out, and still not in a block (`SlowSends`); its fee being raised takes the screen's place.
     @State private var stillWaiting: SwipeUpWaiting?
+    /// The Still Waiting look that's current: an older one waking on the beat stops (audit 2026-12-21 B3).
+    @State private var waitingRound = 0
     @State private var raising: String?
 
     @State private var isResolvingKNS = false
@@ -1547,8 +1549,17 @@ struct WithdrawKaspaView: View {
         return InheritanceManager.shared.refusal(effectiveAddress)?.localizedDescription
     }
 
+    /// A fixed quantum-protected source sent to itself: refused here, since the From step that refuses it is skipped
+    /// (audit 2026-12-21 L-Sends).
+    private var lockedQuantumPaysItself: Bool {
+        guard hasValidRecipient, let lockedSource, let index = lockedSource.spendingIndex, WalletManager.isQuantumIndex(index),
+              let from = lockedSource.address?.lowercased() else { return false }
+        return from == recipientTrimmed.lowercased()
+    }
+
     private var recipientStep: some View {
         let vaultProblem = vaultProblem
+            ?? (lockedQuantumPaysItself ? AppLocalization.string("A quantum-protected address can't be used here.") : nil)
         return SendStepScreen(title: Text(LocalizedStringKey(screenTitle)), onCancel: { close() },
                        canContinue: hasValidRecipient && vaultProblem == nil, compact: inlineChat) {
             go(to: afterRecipient)
@@ -2684,13 +2695,25 @@ struct WithdrawKaspaView: View {
             close()
             onComplete?()
         })
+        waitingRound += 1
+        let round = waitingRound
+        var quickLooks = 4
         while stillWaiting != nil {
-            if case .landed(let landed) = await SlowSends.shared.landing(of: txId, within: 3), stillWaiting != nil {
+            // after its first ten seconds, four looks five seconds apart (a payment just landing turns to Sent soon), then one on
+            // the shared beat, only while K is active (audit 2026-12-21 B3)
+            if quickLooks > 0 {
+                quickLooks -= 1
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            } else {
+                await ForegroundBeat.sleepUntilNextBeat(offset: 4)
+            }
+            await AppActiveGate.untilActive()
+            guard stillWaiting != nil, waitingRound == round else { break }
+            if case .landed(let landed) = await SlowSends.shared.landing(of: txId, within: 0.5), stillWaiting != nil, waitingRound == round {
                 stillWaiting = nil
                 sentTransaction = SentTransaction(txId: landed, amountSompi: amountSompi, recipient: name)
                 isSending = false
             }
-            try? await Task.sleep(nanoseconds: 300_000_000)
         }
         return true
     }

@@ -26,11 +26,23 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
     /// The last read of the Keychain threw (the phone locked since it started, an unwrap failing): read again on the next
     /// use, and nothing is saved until one works (audit 2026-12-19: one failed read used to empty the store for the run).
     private var readFailed = false
-    /// Conversation ids a message named before its setup was read here. Saved: the setup is often read in a later launch.
-    private var waiting: Set<String> = []
-    private static func waitingKey(_ account: String) -> String { "kachat_pq_waiting_v1_\(account)" }
-    /// Anyone can name a conversation that doesn't exist: no more than this are remembered.
+    /// Conversation ids a message named before its setup was read here, with when that was and from when such a message could
+    /// be (`Waiting`). Saved: the setup is often read in a later launch.
+    private var waiting: [String: Waiting] = [:]
+    private static func waitingKey(_ account: String) -> String { "kachat_pq_waiting_v2_\(account)" }
+    private static func oldWaitingKey(_ account: String) -> String { "kachat_pq_waiting_v1_\(account)" }
+    /// Anyone can name a conversation that doesn't exist: no more than this are remembered, the oldest going first, and none
+    /// longer than `waitingLifeMs` (audit 2026-12-21 L-QS: a full list refused every new one, for good).
     private static let maxWaiting = 500
+    private static let waitingLifeMs: UInt64 = 14 * 86_400_000
+
+    struct Waiting {
+        /// When this phone first saw a message name it.
+        let notedMs: UInt64
+        /// The earliest such a message can be: when it was noted, or the day quantum-safe chats began while the account's
+        /// catch-up hadn't run (it reads history then). The chat is fetched again from there (audit 2026-12-21 B5).
+        let fromMs: UInt64
+    }
 
     private init() {}
 
@@ -41,7 +53,7 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
             guard next != account else { return }
             account = next
             entries = [:]
-            waiting = Set(next.flatMap { UserDefaults.standard.stringArray(forKey: Self.waitingKey($0)) } ?? [])
+            waiting = next.map(Self.loadWaiting) ?? [:]
             loaded = false
             unreadable = false
             readFailed = false
@@ -111,44 +123,83 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
             return true
         }
         guard isNew else { return false }
-        if takeWaiting(convId: chatKey.convId), let account = lock.withLock({ account }) {
+        if let waited = takeWaiting(convId: chatKey.convId), let account = lock.withLock({ account }) {
             let peer = chatKey.peer(of: account)
             DispatchQueue.main.async {
-                NotificationCenter.default.post(name: .quantumSafeChatKeyLearned, object: nil, userInfo: ["peer": peer, "account": account])
+                NotificationCenter.default.post(name: .quantumSafeChatKeyLearned, object: nil,
+                                                userInfo: ["peer": peer, "account": account, "since": waited.fromMs])
             }
         }
         return true
     }
 
-    /// A message named a chat key this phone hasn't learned yet.
+    /// A message named a chat key this phone hasn't learned yet. The first time counts.
     func noteWaiting(convId: Data) {
+        let id = convId.hexString
+        let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
         lock.withLock {
-            guard waiting.count < Self.maxWaiting, waiting.insert(convId.hexString).inserted else { return }
+            guard waiting[id] == nil, let account else { return }
+            Self.prune(&waiting, nowMs: nowMs)
+            if waiting.count >= Self.maxWaiting, let oldest = waiting.min(by: { $0.value.notedMs < $1.value.notedMs })?.key {
+                waiting[oldest] = nil
+            }
+            // still reading history (the catch-up not done): the message may be from any day since quantum-safe chats began
+            let caughtUp = UserDefaults.standard.bool(forKey: ChatService.quantumSafeCaughtUpKey(account))
+            // noted now, but the message may be weeks old (a phone back online after a while): read from a month back at most
+            // (audit 2026-12-21 review of B5)
+            let monthBack = nowMs > 30 * 86_400_000 ? nowMs - 30 * 86_400_000 : 0
+            waiting[id] = Waiting(notedMs: nowMs, fromMs: caughtUp ? max(monthBack, ChatService.quantumSafeBeganMs) : ChatService.quantumSafeBeganMs)
             saveWaiting()
         }
     }
 
-    /// Whether a message waited for `convId`; forgets it.
-    func takeWaiting(convId: Data) -> Bool {
+    /// What waited for `convId`, if anything; forgets it.
+    func takeWaiting(convId: Data) -> Waiting? {
         lock.withLock {
-            guard waiting.remove(convId.hexString) != nil else { return false }
+            guard let waited = waiting.removeValue(forKey: convId.hexString) else { return nil }
             saveWaiting()
-            return true
+            return waited
         }
+    }
+
+    private static func prune(_ list: inout [String: Waiting], nowMs: UInt64) {
+        list = list.filter { nowMs < $0.value.notedMs || nowMs - $0.value.notedMs < waitingLifeMs }
+    }
+
+    /// The saved list, as "convId": [noted, from]; a build before 2026-12-21's list of ids is read once as noted now, from the
+    /// day quantum-safe chats began.
+    private static func loadWaiting(_ account: String) -> [String: Waiting] {
+        let defaults = UserDefaults.standard
+        let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
+        var list: [String: Waiting] = [:]
+        for (id, value) in (defaults.dictionary(forKey: waitingKey(account)) as? [String: [NSNumber]]) ?? [:] where value.count == 2 {
+            list[id] = Waiting(notedMs: UInt64(clamping: value[0].int64Value), fromMs: UInt64(clamping: value[1].int64Value))
+        }
+        if let old = defaults.stringArray(forKey: oldWaitingKey(account)) {
+            for id in old where list[id] == nil { list[id] = Waiting(notedMs: nowMs, fromMs: ChatService.quantumSafeBeganMs) }
+            defaults.removeObject(forKey: oldWaitingKey(account))
+            save(list, account: account)
+        }
+        prune(&list, nowMs: nowMs)
+        return list
     }
 
     private func saveWaiting() {
         guard let account else { return }
-        if waiting.isEmpty { UserDefaults.standard.removeObject(forKey: Self.waitingKey(account)) } else {
-            UserDefaults.standard.set(Array(waiting), forKey: Self.waitingKey(account))
-        }
+        Self.save(waiting, account: account)
+    }
+
+    private static func save(_ list: [String: Waiting], account: String) {
+        if list.isEmpty { UserDefaults.standard.removeObject(forKey: waitingKey(account)); return }
+        UserDefaults.standard.set(list.mapValues { [Int64(clamping: $0.notedMs), Int64(clamping: $0.fromMs)] }, forKey: waitingKey(account))
     }
 
     /// Delete Account: this account's keys go from the Keychain.
     func removeAll(forAccount address: String) {
         lock.withLock {
-            if account == address.lowercased() { entries = [:]; waiting = []; loaded = true }
+            if account == address.lowercased() { entries = [:]; waiting = [:]; loaded = true }
             UserDefaults.standard.removeObject(forKey: Self.waitingKey(address.lowercased()))
+            UserDefaults.standard.removeObject(forKey: Self.oldWaitingKey(address.lowercased()))
         }
         try? KeychainService.shared.deleteQuantumSafeChatKeys(wallet: address)
     }

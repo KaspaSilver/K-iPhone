@@ -277,7 +277,8 @@ raw file bytes                      the JPEG / WebM-Opus exactly, no base64
 ### Photos: quality tiers and multi-part photos
 
 Since 2026-11-11, iOS asks for a quality when an on-chain photo is sent, in 1:1 chats and in
-groups (`PhotoQualitySheet`). The Nextcloud route (full quality, uploaded) never asks. Each
+groups (`PhotoQualitySheet`). The Nextcloud route (full quality, uploaded) never asked; iOS has had no
+Nextcloud of its own since 5.6, so every iOS photo goes on chain (K Android and K Desktop may still send a Nextcloud link, which iOS previews). Each
 tier is a fee budget, and it buys the largest JPEG whose parts' fees add up to no more than
 that. Older and other clients may show these photos broken or blank (the owner accepted this).
 
@@ -358,7 +359,7 @@ Since 2026-11-11 iOS sends on-chain voice notes at **16 kbps CBR Opus in 60 ms f
 **2:50 in 1:1, 1:50 in groups**. A note longer than one part is split into parts, and each part
 is sent as its own ordinary voice message, one transaction each, in the binary media frame (in
 groups, inside the `gcomm` payload: see below). A note of one part's length or less is still
-one message with no tag. Nextcloud voice notes are unchanged.
+one message with no tag. Nextcloud voice notes are unchanged (iOS sends none since 5.6, and still plays one received).
 
 - **Each part is a complete WebM-Opus file**, playable on its own. Each part's encoder is
   also fed the codec's 312-sample look-ahead from the next part, and the part's Info Duration
@@ -458,7 +459,8 @@ same frame (see "Groups" under multi-part photos above). Every other group messa
   Parts belong together by (group id, sender, `id`, `count`), with the same parsing rules.
 - **Encoding (iOS):** 16 kbps CBR in 60 ms frames, as in 1:1. Parts are at most 9.8 s and
   21,000 bytes of WebM. A note of one part's length or less is one untagged message. The old
-  6 kbps / 20 ms layout is left only for the Nextcloud route's on-chain fallback.
+  6 kbps / 20 ms layout was left only for the Nextcloud route's on-chain fallback, which iOS no
+  longer has since 5.6 (readers still decode it).
 - **Cost of a part of R bytes:**
   - Plaintext: 9 bytes of magic and length + ~142 of header + R.
   - Payload: ~391 + 2 x (151 + R + 16) bytes, about 2 payload bytes per audio byte (2.67 with
@@ -529,7 +531,9 @@ There is no per-contact "disable realtime" flag or spam detector on any platform
 
 Cloud copies (the Nextcloud `kachat-contacts.json`, the older clients' shared
 `kachat-backup.json`, and Android's per-account Google Drive files) are encrypted at rest. These are
-the only cloud copies that exist; iOS keeps nothing in iCloud, and on iOS Nextcloud holds contacts only.
+the only cloud copies that exist; iOS keeps nothing in iCloud, and since 5.6 iOS has no Nextcloud of its own
+(it wrote `kachat-contacts.json` until then; K Android and K Desktop may still use these files). The exported
+chat archive (a file the person keeps) uses the same envelope on iOS.
 
 **Envelope** (the file's entire content):
 
@@ -551,8 +555,8 @@ read the archive.
 
 **Plaintext** depends on the file: the older clients' `kachat-backup.json` and an exported chat
 archive hold the ChatHistoryArchive JSON, schema unchanged, including `desktopState` and any foreign
-keys; iOS's `kachat-contacts.json` holds the Address Book export JSON (NEXTCLOUD_SYNC.md, "Contacts
-only").
+keys; `kachat-contacts.json` holds the Address Book export JSON (NEXTCLOUD_SYNC.md, "Contacts
+only"; iOS wrote it until 5.6 and no longer reads or writes it).
 
 **Phantom rows**: a message whose `txId` is blank or carries a provisional `pending_` id
 never reached the chain; exporters MUST NOT emit such rows, and mergers MUST drop them when
@@ -560,8 +564,8 @@ encountered in an existing file (they can never be connected to their delivered 
 otherwise live in the union forever).
 
 **Readers**: if the parsed top level has `kachatEncryptedBackup == 1`, decrypt then parse.
-Writers ALWAYS encrypt. iOS refuses anything else: a plaintext `kachat-contacts.json` is never read
-or overwritten, and a chat archive imported from a file must be an envelope, because nothing in a
+Writers ALWAYS encrypt. iOS refuses anything else: a plaintext `kachat-contacts.json` was never read
+or overwritten (iOS reads none at all since 5.6), and a chat archive imported from a file must be an envelope, because nothing in a
 plaintext archive is checked against the chain or a key. (Older clients may still read a legacy
 plaintext `kachat-backup.json`.) For `kachat-contacts.json` the merge and overwrite rules are
 NEXTCLOUD_SYNC.md's "Contacts only", not the archive merge below. Merge-on-upload becomes download, decrypt (if

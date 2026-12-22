@@ -54,6 +54,10 @@ final class PushNotificationManager: ObservableObject {
     /// Which scheduling owns each `retryTasks` entry, so a finished task never clears a newer one.
     private var retryTaskTokens: [String: UUID] = [:]
     private var updateWatchedInFlight = false
+    /// A watched-set PUT on the network, and who waits for it: an unregister goes after it, so its DELETE can't land first and the
+    /// PUT bring the account left back (audit 2026-12-21 L-Push).
+    private var watchedPutInFlight = false
+    private var watchedPutWaiters: [CheckedContinuation<Void, Never>] = []
     private var updateWatchedPending = false
     private var updateWatchedTask: Task<Void, Never>?
     /// How long sign-out waits on the push service (see `unregister`).
@@ -524,6 +528,22 @@ final class PushNotificationManager: ObservableObject {
     }
 
     /// Returns once no registration is in flight.
+    private func endWatchedPut() {
+        guard watchedPutInFlight else { return }
+        watchedPutInFlight = false
+        let waiters = watchedPutWaiters
+        watchedPutWaiters = []
+        waiters.forEach { $0.resume() }
+    }
+
+    private func waitForWatchedPutToSettle() async {
+        while watchedPutInFlight {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                watchedPutWaiters.append(continuation)
+            }
+        }
+    }
+
     private func waitForRegistrationToSettle() async {
         while registrationInFlight {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -813,6 +833,11 @@ final class PushNotificationManager: ObservableObject {
     }
 
     private func runWatchedUpdate(fromDebounceTask: Bool = false) async {
+        // Whose update this is, before the first await, as `registerWithIndexer` (audit 2026-12-21 L-Push): an answer that comes
+        // after Log Out or a switch changes nothing.
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        let epoch = accountEpoch
+        var isStale: Bool { accountEpoch != epoch || WalletManager.shared.currentWallet?.publicAddress != owner }
         // CRITICAL: when running INSIDE the debounce task, do NOT cancel it - cancelling the very
         // task this code executes in poisons the subsequent URLSession call (it throws .cancelled),
         // which silently dropped every debounced update. Roster changes emit in bursts, so group
@@ -889,6 +914,10 @@ final class PushNotificationManager: ObservableObject {
             scheduleWatchedUpdateRetry()
             return
         }
+        guard !isStale else {
+            inFlightWatchedSignature = nil
+            return
+        }
 
         let kinds = AppSettings.load()
         // Posts switched off: every Posts kind off too, not only the key left out (audit 2026-11-28 M3)
@@ -933,8 +962,18 @@ final class PushNotificationManager: ObservableObject {
         urlRequest.httpBody = try? JSONEncoder().encode(request)
         urlRequest.timeoutInterval = 30
 
+        watchedPutInFlight = true
+        defer { endWatchedPut() }
         do {
             let (responseData, response) = try await URLSession.shared.data(for: urlRequest)
+            endWatchedPut()
+            guard !isStale else {
+                AppLog.log("[Push] Watched update answered after the account changed: not applied")
+                inFlightWatchedSignature = nil
+                // what the new account asked for meanwhile still goes (audit 2026-12-21 review)
+                await drainWatchedPending()
+                return
+            }
 
             guard let httpResponse = response as? HTTPURLResponse else {
                 AppLog.log("[Push] Failed to update watched addresses: invalid response")
@@ -994,11 +1033,21 @@ final class PushNotificationManager: ObservableObject {
             watchedUpdateRetryTask = nil
             AppLog.log("[Push] Updated watched addresses: %d (+%d group ids)", watchedAddresses.count, watchedGroupIds.count)
         } catch {
+            endWatchedPut()
             AppLog.log("[Push] Error updating addresses: %@", error.localizedDescription)
             inFlightWatchedSignature = nil
+            guard !isStale else {
+                await drainWatchedPending()
+                return
+            }
             scheduleWatchedUpdateRetry()
         }
 
+        await drainWatchedPending()
+    }
+
+    /// An update asked for while one was on its way goes now, built for whoever is signed in.
+    private func drainWatchedPending() async {
         if updateWatchedPending {
             updateWatchedPending = false
             lastWatchedUpdateAt = Date()
@@ -1248,6 +1297,7 @@ final class PushNotificationManager: ObservableObject {
             // next account's registration (which waits for this task) isn't skipped as in flight
             // (audit 2026-12-06 M10).
             await self.waitForRegistrationToSettle()
+            await self.waitForWatchedPutToSettle()
             await self.performUnregister(generation: generation)
             self.unregisterTask = nil
         }
@@ -1689,7 +1739,7 @@ final class PushNotificationManager: ObservableObject {
         if messageType == "contextual" {
             if let payload {
                 AppLog.log("[Push] Remote push payload len=%d tx=%@", payload.count, txId)
-                if let content = decryptContextualPayload(payload, sender: sender) {
+                if let content = decryptContextualPayload(payload, sender: sender, txId: txId) {
                     AppLog.log("[Push] Remote push handled via decrypt: %@", txId)
                     recentlyHandledPushes[txId] = Date()
                     if let task = retryTasks.removeValue(forKey: txId) {
@@ -2492,14 +2542,15 @@ final class PushNotificationManager: ObservableObject {
         return nil
     }
 
-    private func decryptContextualPayload(_ payload: String, sender: String? = nil) -> String? {
+    private func decryptContextualPayload(_ payload: String, sender: String? = nil, txId: String? = nil) -> String? {
         guard let privateKey = try? KeychainService.shared.loadPrivateKey() else {
             AppLog.log("[Push] Decrypt failed: missing private key")
             return nil
         }
         quantumSafe = ChatService.shared.quantumSafeContext(privateKey: privateKey,
                                                            counterpart: sender.flatMap { ChatService.shared.quantumSafeCounterpart($0) })
-        defer { quantumSafe = nil }
+        quantumSafeTxId = txId
+        defer { quantumSafe = nil; quantumSafeTxId = nil }
 
         // A first-contact `dm` message reads as `comm` (ContextualPayloadFormat).
         if let payloadString = decodePayloadString(from: payload).map(ContextualPayloadFormat.normalized),
@@ -2551,10 +2602,14 @@ final class PushNotificationManager: ObservableObject {
 
     /// The quantum-safe reader's keys while `decryptContextualPayload` runs.
     private var quantumSafe: QuantumSafeReader.Context?
+    /// The push's transaction while `decryptContextualPayload` runs: a quantum-safe one opened here goes in the ledger, as the
+    /// sync's opens do (audit 2026-12-21 L-Push).
+    private var quantumSafeTxId: String?
 
     private func decryptEncryptedBytes(_ encryptedData: Data, privateKey: Data) -> String? {
         if QuantumSafeCipher.kind(of: encryptedData) != nil,
            let text = ChatService.openSealed(encryptedData, privateKey: privateKey, quantumSafe: quantumSafe) {
+            if let quantumSafeTxId { QuantumSafeLedger.shared.note(quantumSafeTxId) }
             return text
         }
         guard let encrypted = KasiaCipher.EncryptedMessage(fromBytes: encryptedData) else {

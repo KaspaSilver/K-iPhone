@@ -23,6 +23,8 @@ struct RaiseFeeView: View {
     @State private var errorMessage: String?
     @State private var sent: SentTransaction?
     @State private var waiting: SwipeUpWaiting?
+    /// The Still Waiting look that's current: an older one waking on the beat stops (audit 2026-12-21 B3).
+    @State private var waitingRound = 0
     @State private var pendingHighFee: UInt64?
 
     /// A speed scales what the network asks now (the suggestion), never the stuck fee, which can't replace itself (audit 2026-12-17-2).
@@ -211,15 +213,27 @@ struct RaiseFeeView: View {
                 Task { await load() }
             }, onLeave: onDone)
             // it may still get there while this is read
+            waitingRound += 1
+            let round = waitingRound
+            var quickLooks = 4
             while waiting != nil {
-                let now = await sends.landing(of: txId, within: 3)
-                guard waiting != nil else { break }
+                // after its first ten seconds, four looks five seconds apart (a payment just landing turns to Sent soon), then one on
+                // the shared beat, only while K is active (audit 2026-12-21 B3)
+                if quickLooks > 0 {
+                    quickLooks -= 1
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                } else {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 4)
+                }
+                await AppActiveGate.untilActive()
+                guard waiting != nil, waitingRound == round else { break }
+                let now = await sends.landing(of: txId, within: 0.5)
+                guard waiting != nil, waitingRound == round else { break }
                 if case .landed(let landed) = now {
                     waiting = nil
                     sent = SentTransaction(txId: landed, amountSompi: sompi, recipient: name)
                     isSending = false
                 }
-                try? await Task.sleep(nanoseconds: 300_000_000)
             }
             return
         }

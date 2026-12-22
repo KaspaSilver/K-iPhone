@@ -1595,9 +1595,8 @@ struct GroupChatDetailView: View {
         feeEstimateSompi = nil
     }
 
-    /// Raw encoded-Opus-bytes/sec estimate for `VoiceNoteRecorder`'s fixed 6kbps/48kHz
-    /// config (bitrate/8 + WebM container overhead) - matches `ChatDetailView.estimateEncodedSize`'s
-    /// identical heuristic for the same recorder settings.
+    /// The fee of the recording so far, as the on-chain parts it will go as: `VoiceNoteRecorder.estimatedPartSizes`
+    /// (16 kbps CBR Opus in 60 ms frames, `VoiceNotePolicy`), each priced in the binary media frame.
     private func updateRecordingFeeEstimate(elapsedSeconds: TimeInterval) {
         guard recorder.state == .recording else { return }
         // The sum over the parts the recording will go as, each in the binary media frame.

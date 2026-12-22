@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K sedang sibuk dengan tindakan brankas lain. Coba lagi sebentar lagi.";
 "Give this shortcut %lld of your contacts?" = "Berikan %lld kontak Anda ke pintasan ini?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Pembayaran ini membawa catatan, jadi jumlahnya tidak bisa berubah, dan tidak ada sisa untuk menaikkan biayanya.";
+"Up" = "Atas";
+"Down" = "Bawah";
+"Left" = "Kiri";
+"Right" = "Kanan";

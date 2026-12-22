@@ -733,14 +733,14 @@ final class MultisigManager: ObservableObject {
         return min(KsptCodec.maxInputsV6, 7_500 / signedInput)
     }
 
-    private static func fee(_ group: MultisigGroup, coins: Int, outputs: [Int], rate: UInt64) -> UInt64 {
+    /// `storageMass`: the spend's storage mass when known; the fee is for the larger of the two masses, as a node judges it
+    /// (audit 2026-12-21 L-Cold: on compute mass alone a small send from a big coin waited hours).
+    private static func fee(_ group: MultisigGroup, coins: Int, outputs: [Int], rate: UInt64, storageMass: UInt64 = 0) -> UInt64 {
         // a gram over the worked-out mass: the node's minimum is strict, and a spend every KasSigner signed refused for
         // one gram means signing it all again (Android's audit 2026-12-07 L13)
-        ColdStorageSendEngine.calculateFee(
-            mass: ColdStorageSendEngine.calculateMass(numInputs: coins, outputScriptLens: outputs, payloadSize: 0,
-                                                      sigOpCountPerInput: group.total, sigScriptLenPerInput: UInt64(group.signatureScriptLength)) + 1,
-            rateSompiPerGram: rate
-        )
+        let compute = ColdStorageSendEngine.calculateMass(numInputs: coins, outputScriptLens: outputs, payloadSize: 0,
+                                                          sigOpCountPerInput: group.total, sigScriptLenPerInput: UInt64(group.signatureScriptLength))
+        return ColdStorageSendEngine.calculateFee(mass: max(compute, storageMass) + 1, rateSompiPerGram: rate)
     }
 
     /// The coins of this wallet's spends still waiting for signatures.
@@ -777,7 +777,10 @@ final class MultisigManager: ObservableObject {
         guard !taken.isEmpty else { throw Failure.noCoins }
         let total = taken.reduce(UInt64(0)) { $0.addingSaturated($1.utxo.amount) }
         let script = KaspaAddress.scriptPublicKey(from: address)?.count ?? 35
-        let fee = Self.fee(wallet.group, coins: taken.count, outputs: [script], rate: rate)
+        let computeFee = Self.fee(wallet.group, coins: taken.count, outputs: [script], rate: rate)
+        guard total > computeFee else { return 0 }
+        let fee = Self.fee(wallet.group, coins: taken.count, outputs: [script], rate: rate,
+                           storageMass: KasiaTransactionBuilder.storageMass(inputAmounts: taken.map(\.utxo.amount), outputAmounts: [total - computeFee]))
         return total > fee ? total - fee : 0
     }
 
@@ -802,13 +805,26 @@ final class MultisigManager: ObservableObject {
         for coin in available.prefix(limit) {
             taken.append(coin)
             total = total.addingSaturated(coin.utxo.amount)
-            let bare = Self.fee(group, coins: taken.count, outputs: [script.count], rate: rate)
-            let withChange = Self.fee(group, coins: taken.count, outputs: [script.count, 35], rate: rate)
-            guard total >= amount, total - amount >= bare else { continue }
+            guard total >= amount else { continue }
+            let inputs = taken.map(\.utxo.amount)
+            let bare = Self.fee(group, coins: taken.count, outputs: [script.count], rate: rate,
+                                storageMass: KasiaTransactionBuilder.storageMass(inputAmounts: inputs, outputAmounts: [amount]))
+            var withChange = Self.fee(group, coins: taken.count, outputs: [script.count, 35], rate: rate)
+            guard total - amount >= bare else { continue }
             let left = total - amount
+            // priced on storage mass too, the change being what's left after the fee (audit 2026-12-21 L-Cold)
+            for _ in 0..<4 where left > withChange {
+                let priced = Self.fee(group, coins: taken.count, outputs: [script.count, 35], rate: rate,
+                                      storageMass: KasiaTransactionBuilder.storageMass(inputAmounts: inputs, outputAmounts: [amount, left - withChange]))
+                guard priced > withChange else { break }
+                withChange = priced
+            }
             // Change that can stand as an output of its own stays in the wallet; a remainder too small for
             // one goes to the fee, up to the amount other sends allow. In between, another coin is added.
-            if left > withChange, fits(taken, [amount, left - withChange]) {
+            // and the fee covers the change it ends with, or the loop stopped short: then another coin (review)
+            let covers = left > withChange && Self.fee(group, coins: taken.count, outputs: [script.count, 35], rate: rate,
+                storageMass: KasiaTransactionBuilder.storageMass(inputAmounts: inputs, outputAmounts: [amount, left - withChange])) <= withChange
+            if covers, fits(taken, [amount, left - withChange]) {
                 change = left - withChange
                 chosen = true
                 break

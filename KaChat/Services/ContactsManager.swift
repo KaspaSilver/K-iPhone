@@ -329,8 +329,8 @@ final class ContactsManager: ObservableObject {
     /// its address like everyone without a .kachat name (`KNSService.showsDomainNamesAsIdentity`).
     /// A name linked from the Contacts app is left alone. Flagged per account rather than
     /// re-checked every launch, so a .kas-looking name typed after the update stays.
-    /// Every load, not once: a `.kas` name can come back later - restored from a Nextcloud backup
-    /// another platform wrote, or by an older build - and it must not stay (a removed one kept
+    /// Every load, not once: a `.kas` name can come back later - from an old backup or an older
+    /// build - and it must not stay (a removed one kept
     /// reappearing). The person is then shown by their .kachat name or address until named.
     private func clearKasDomainAliases(_ input: [Contact], contactsKey: String) -> [Contact] {
         var didClear = false

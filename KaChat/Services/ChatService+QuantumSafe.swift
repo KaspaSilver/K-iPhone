@@ -8,16 +8,21 @@ extension ChatService {
     /// chat's two directions are fetched apart): that chat's cursors go back to its earliest message held unreadable,
     /// and it's fetched again, so the readable copies replace them (`replaceUnreadableMessage`). At most three times a
     /// session per chat (`mayRewindForRecovery`).
-    func refetchAfterQuantumSafeKey(peer: String, account: String) {
+    func refetchAfterQuantumSafeKey(peer: String, account: String, waitingSince: UInt64? = nil) {
         guard isActiveWallet(account),
               let conversation = conversations.first(where: { $0.contact.address.lowercased() == peer.lowercased() }) else { return }
-        // none held in memory (read in an earlier launch, further back than what's loaded): from when they could first be sent
+        // none held in memory (read in an earlier launch, further back than what's loaded): from a day before the first message
+        // was seen waiting, else from when they could first be sent (audit 2026-12-21 B5: always December 18 before)
         let held = conversation.messages.filter {
             ($0.content == ChatMessage.unreadablePlaceholder || ChatMessage.isSentPlaceholder($0.content))
                 && $0.blockTime >= Self.quantumSafeBeganMs
         }
-        let earliest = held.map(\.blockTime).min() ?? Self.quantumSafeBeganMs
+        let dayMs: UInt64 = 86_400_000
+        let fallback = max(Self.quantumSafeBeganMs, waitingSince.map { $0 > dayMs ? $0 - dayMs : 0 } ?? Self.quantumSafeBeganMs)
+        let earliest = held.map(\.blockTime).min() ?? fallback
         let contactAddress = conversation.contact.address
+        // rows of this chat read again are written over their stored unreadable copies, outside what's loaded too (L-QS)
+        quantumSafeKeyLearnedAt[contactAddress.lowercased()] = UInt64(Date().timeIntervalSince1970 * 1000)
         Task { [weak self] in
             // not while a sync is running: its fetches read the cursors this moves
             var waited = 0
@@ -48,7 +53,66 @@ extension ChatService {
         guard !userDefaults.bool(forKey: Self.quantumSafeCaughtUpKey(account)),
               QuantumSafeAccount.keys()?.account == account.lowercased(), !QuantumSafeChatKeyStore.shared.cannotReadNow,
               WalletManager.shared.getPrivateKey() != nil else { return nil }
+        // the chats an earlier launch already read again (audit 2026-12-21 B5: every launch read them all from here until a
+        // full sync succeeded completely)
+        if quantumSafeReadAgainLoadedFor != account.lowercased() {
+            quantumSafeReadAgainLoadedFor = account.lowercased()
+            let saved = userDefaults.stringArray(forKey: Self.quantumSafeReadAgainKey(account)) ?? []
+            quantumSafeReadAgain.formUnion(saved)
+            quantumSafeReadAgainSavedCount = saved.count
+        }
         return Self.quantumSafeBeganMs
+    }
+
+    nonisolated static func quantumSafeReadAgainKey(_ account: String) -> String { "kachat_pq_read_again_v1_\(account.lowercased())" }
+
+    /// With the cursors, once the messages are written (`saveOwedCursors`): the chats read again so far, or the catch-up done. The
+    /// rows written straight to the store aren't waited for, so they're read back first, waiting up to a second for any not there
+    /// yet (audit 2026-12-21 L-QS: the flag could be saved a moment before them).
+    func saveQuantumSafeCatchUpState() {
+        guard quantumSafeCaughtUpOwed != nil || quantumSafeReadAgain.count != quantumSafeReadAgainSavedCount else {
+            // no catch-up under way: nothing to wait for
+            if quantumSafeReadAgain.isEmpty { quantumSafeRefiles = [:] }
+            return
+        }
+        let refiles = quantumSafeRefiles
+        guard !refiles.isEmpty else { writeQuantumSafeCatchUpState(); return }
+        guard !quantumSafeRefilesChecking, let key = messageEncryptionKey() else { return }
+        quantumSafeRefilesChecking = true
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        Task { [weak self] in
+            var patience = 5
+            for (txId, content) in refiles {
+                while true {
+                    guard let self else { return }
+                    if await self.messageStore.fetchMessage(txId: txId, decryptionKey: key)?.content == content { break }
+                    guard patience > 0 else { break }
+                    patience -= 1
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                }
+            }
+            guard let self else { return }
+            self.quantumSafeRefilesChecking = false
+            guard let owner, self.isActiveWallet(owner) else { return }
+            for (txId, content) in refiles where self.quantumSafeRefiles[txId] == content { self.quantumSafeRefiles[txId] = nil }
+            if self.quantumSafeRefiles.isEmpty { self.writeQuantumSafeCatchUpState() } else { self.saveQuantumSafeCatchUpState() }
+        }
+    }
+
+    private func writeQuantumSafeCatchUpState() {
+        if let account = quantumSafeCaughtUpOwed {
+            quantumSafeCaughtUpOwed = nil
+            userDefaults.set(true, forKey: Self.quantumSafeCaughtUpKey(account))
+            userDefaults.removeObject(forKey: Self.quantumSafeReadAgainKey(account))
+            quantumSafeReadAgain = []
+            quantumSafeReadAgainSavedCount = 0
+            return
+        }
+        guard let account = quantumSafeReadAgainLoadedFor, !userDefaults.bool(forKey: Self.quantumSafeCaughtUpKey(account)) else { return }
+        // entries are "account|cursor key", the account as the sync named it
+        let mine = quantumSafeReadAgain.filter { $0.lowercased().hasPrefix(account + "|") }
+        userDefaults.set(Array(mine), forKey: Self.quantumSafeReadAgainKey(account))
+        quantumSafeReadAgainSavedCount = quantumSafeReadAgain.count
     }
 
     /// Where a chat's read starts: its own place, or the catch-up's while this alias hasn't been read from there in this run.
@@ -71,20 +135,34 @@ extension ChatService {
         guard let key = messageEncryptionKey(),
               let row = conversations.first(where: { $0.contact.address == contactAddress })?.messages.last(where: { $0.txId == txId }),
               !row.isHiddenPlaceholder else { return }
+        quantumSafeRefiles[txId] = row.content
         messageStore.upsertMessage(row, contactAddress: contactAddress, encryptionKey: key, refile: true)
     }
 
     /// A message already held readable is never opened again, but it may be the setup its chat's key comes in, held from an imported
     /// archive: without the key, everything after it stays unreadable. So a setup whose key isn't known is opened for that alone.
     func learnQuantumSafeSetup(_ payload: String?, contactAddress: String, isOutgoing: Bool, privateKey: Data?, txId: String) async {
-        // a setup is over 1,230 bytes, base64, then hex: anything shorter is passed over without decoding it
-        guard let payload, let privateKey, payload.utf8.count > 3_200,
+        // a setup is over 1,230 bytes, base64, then hex: anything shorter is passed over without decoding it, and anything whose
+        // first bytes aren't a setup's too: a whole photo or voice part was decoded on the main thread every poll (audit 2026-12-21 B2)
+        guard let payload, let privateKey, payload.utf8.count > 3_200, Self.startsAsQuantumSafeSetup(payload),
               let text = Data(hexString: payload).flatMap({ String(data: $0, encoding: .utf8) }),
               let sealed = Data(base64Encoded: text.split(separator: ":").last.map(String.init) ?? text),
               let setup = QuantumSafeCipher.parseSetup(sealed), QuantumSafeChatKeyStore.shared.key(convId: setup.convId) == nil else { return }
         if isOutgoing { _ = await decryptSentMessage(payload, contactAddress: contactAddress, privateKey: privateKey, txId: txId) } else {
             _ = await decryptContextualMessage(payload, privateKey: privateKey, counterpart: contactAddress, txId: txId)
         }
+    }
+
+    /// Whether a payload (hex of "…:base64") claims to be a setup, from its first 512 bytes: the prefix before the last ":" is short,
+    /// and the setup's magic and kind are the first bytes after it.
+    nonisolated static func startsAsQuantumSafeSetup(_ payload: String) -> Bool {
+        let head = payload.utf8.prefix(1_024)
+        guard let bytes = Data(hexString: String(decoding: head.prefix(head.count & ~1), as: UTF8.self)) else { return false }
+        let text = String(decoding: bytes, as: UTF8.self)
+        let start = text.lastIndex(of: ":").map { text.index(after: $0) } ?? text.startIndex
+        let base64 = text[start...].prefix(8)
+        guard base64.count == 8, let blob = Data(base64Encoded: String(base64)) else { return false }
+        return QuantumSafeCipher.kind(of: blob) == QuantumSafeCipher.Kind.setup.rawValue
     }
 
     /// Payments an older K filed without the memo it couldn't open get it. After the chats, whose setups carry the keys. False when
@@ -94,9 +172,9 @@ extension ChatService {
             guard let payments = await retryUntilSuccess(
                 label: "fetch payments whose memo may be quantum-safe",
                 maxAttempts: Self.syncPhaseMaxRetryAttempts,
+                // read in full or not at all: a partial answer would mark the catch-up done with memos never filled (audit 2026-12-21 M8)
                 operation: { [self] in
-                    isOutgoing ? try await fetchOutgoingPayments(for: myAddress, blockTime: since)
-                        : try await fetchIncomingPayments(for: myAddress, blockTime: since)
+                    try await fetchPaymentsFromKaspaAPI(for: myAddress, blockTime: since, incoming: !isOutgoing, requireComplete: true)
                 }
             ) else { return false }
             for payment in payments where payment.messagePayload?.isEmpty == false {
@@ -128,6 +206,7 @@ extension ChatService {
                         if let row = conversation.messages.lastIndex(where: { $0.txId == filed.txId }) { conversation.messages[row] = fixed }
                     }
                 }
+                quantumSafeRefiles[fixed.txId] = fixed.content
                 messageStore.upsertMessage(fixed, contactAddress: chat, encryptionKey: key, refile: true)
             }
         }
@@ -173,23 +252,30 @@ enum QuantumSafeSetupWatch {
         var inputs: [String]? = nil
     }
 
-    private static func key(_ account: String) -> String { "kachat_pq_setups_sent_\(account.lowercased())" }
+    private nonisolated static func key(_ account: String) -> String { "kachat_pq_setups_sent_\(account.lowercased())" }
     private static var checking = false
 
-    private static func load(_ account: String) -> [Sent] {
-        UserDefaults.standard.data(forKey: key(account)).flatMap { try? JSONDecoder().decode([Sent].self, from: $0) } ?? []
+    /// Through `SavedList` (audit 2026-12-21 R): an entry this build can't read is kept as it was, never saved over with [].
+    private static func load(_ account: String) -> (items: [Sent], unreadable: [Data]) {
+        SavedList.load(Sent.self, key: key(account)) ?? ([], [])
     }
 
-    private static func save(_ list: [Sent], _ account: String) {
-        if list.isEmpty { UserDefaults.standard.removeObject(forKey: key(account)); return }
-        if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: key(account)) }
+    private static func save(_ list: [Sent], keeping unreadable: [Data], _ account: String) {
+        if list.isEmpty, unreadable.isEmpty { UserDefaults.standard.removeObject(forKey: key(account)); return }
+        SavedList.save(list, keeping: unreadable, key: key(account))
+    }
+
+    /// Delete Account (audit 2026-12-21 L-Push).
+    nonisolated static func removeAll(forAccount account: String) {
+        UserDefaults.standard.removeObject(forKey: key(account))
     }
 
     /// A setup went out with `txId`: looked at again in ten minutes, and on every sync after.
     static func sent(convId: Data, txId: String, inputs: [String], account: String) {
-        var list = load(account).filter { $0.txId != txId.lowercased() }
+        let saved = load(account)
+        var list = saved.items.filter { $0.txId != txId.lowercased() }
         list.append(Sent(convId: convId.hexString, txId: txId.lowercased(), at: Date(), inputs: inputs.map { $0.lowercased() }))
-        save(Array(list.suffix(200)), account)
+        save(Array(list.suffix(200)), keeping: saved.unreadable, account)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000_000)
             await check(account: account)
@@ -202,7 +288,7 @@ enum QuantumSafeSetupWatch {
     /// misses, at least half an hour after it went, and its key goes. Anything that can't be read says nothing.
     static func check(account: String) async {
         guard !checking, ChatService.shared.isActiveWallet(account) else { return }
-        let list = load(account)
+        let list = load(account).items
         guard !list.isEmpty else { return }
         checking = true
         defer { checking = false }
@@ -236,6 +322,7 @@ enum QuantumSafeSetupWatch {
         guard ChatService.shared.isActiveWallet(account) else { return }
         // read again: a setup sent while this looked stays followed (audit 2026-12-20)
         let looked = Set(list.map(\.txId))
-        save(kept + load(account).filter { !looked.contains($0.txId) }, account)
+        let now = load(account)
+        save(kept + now.items.filter { !looked.contains($0.txId) }, keeping: now.unreadable, account)
     }
 }

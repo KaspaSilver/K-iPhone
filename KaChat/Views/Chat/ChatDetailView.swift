@@ -4936,6 +4936,34 @@ struct ChatDetailView: View {
                     // another chat on screen now: its own state, untouched (audit 2026-12-08 L8)
                     guard self.contact.address.lowercased() == paidTo else { return }
                     self.paymentError = displayErrorMessage(error)
+                    // it may have landed (its row already reads Not confirmed): the card goes, so Send can never build a
+                    // second payment from other coins (audit 2026-12-21 H1)
+                    if error is SendOutcomeUnknownError, paymentStaged {
+                        let note = paymentNote.trimmingCharacters(in: .whitespacesAndNewlines)
+                        paymentStaged = false
+                        paymentManualUtxos = nil
+                        paymentMaxRequest = UUID()
+                        paymentUsedMax = false
+                        stagedMemoTask?.cancel()
+                        paymentFeeTask?.cancel()
+                        isEstimatingPaymentFee = false
+                        amountText = ""
+                        fiatAmountState.reset()
+                        paymentNote = ""
+                        paymentFeeSompi = nil
+                        paymentNoticeFeeSompi = nil
+                        // the memo went with it; anything typed since stays
+                        if messageText.trimmingCharacters(in: .whitespacesAndNewlines) == note {
+                            messageText = ""
+                            chatService.clearDraft(for: contact.address)
+                        } else {
+                            chatService.setDraft(messageText, for: contact.address)
+                            scheduleFeeEstimate(for: messageText, force: true)
+                        }
+                        showPaymentSheet = false
+                        showToast(self.paymentError ?? "", style: .error)
+                        return
+                    }
                     // from the composer: said there, the card stays to try again
                     if paymentStaged { showToast(self.paymentError ?? "", style: .error) }
                     // nothing went out; Try Again goes back to a Review with the fee of today's coins

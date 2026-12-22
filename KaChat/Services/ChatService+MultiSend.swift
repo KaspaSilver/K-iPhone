@@ -142,6 +142,17 @@ extension ChatService {
                     if index == primaryBefore { await wallet.setActiveSpendingAddress(fresh.index, owner: owner) }
                     KaPostsTipSourceStore.shared.followChange(from: index, to: fresh.index, owner: owner)
                 }
+            } else {
+                // no fresh slot: the change went back to a regular address (or there was none), so they go there, Tips From
+                // to the Chatting Address when that's where, or nothing came back (audit 2026-12-21 L-Sends)
+                let target = picks.first(where: { $0.address != nil && $0.address == plan.changeOwner })?.spendingIndex
+                for pick in revealed {
+                    guard let index = pick.spendingIndex else { continue }
+                    if index == primaryBefore, let target { await wallet.setActiveSpendingAddress(target, owner: owner) }
+                    if wallet.currentWallet?.publicAddress == owner, KaPostsTipSourceStore.shared.index == index {
+                        KaPostsTipSourceStore.shared.index = target
+                    }
+                }
             }
             return txId
         }

@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K занят другим действием с хранилищем. Попробуйте ещё раз чуть позже.";
 "Give this shortcut %lld of your contacts?" = "Передать этой быстрой команде %lld ваших контактов?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "К этому платежу приложена заметка, поэтому его сумму нельзя изменить, а остатка, из которого можно поднять комиссию, нет.";
+"Up" = "Вверх";
+"Down" = "Вниз";
+"Left" = "Влево";
+"Right" = "Вправо";

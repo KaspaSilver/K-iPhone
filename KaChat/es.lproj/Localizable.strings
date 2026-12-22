@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K está ocupado con otra acción de la bóveda. Inténtalo de nuevo en un momento.";
 "Give this shortcut %lld of your contacts?" = "¿Dar a este atajo %lld de tus contactos?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Este pago lleva una nota, así que su importe no puede cambiar y no queda nada de lo que subir la comisión.";
+"Up" = "Arriba";
+"Down" = "Abajo";
+"Left" = "Izquierda";
+"Right" = "Derecha";

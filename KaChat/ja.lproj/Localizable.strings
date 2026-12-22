@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "Kは別の金庫の操作中です。少ししてからもう一度お試しください。";
 "Give this shortcut %lld of your contacts?" = "このショートカットに連絡先%lld件を渡しますか？";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "この支払いにはメモが付いているため金額を変えられず、手数料を上げるための残りもありません。";
+"Up" = "上";
+"Down" = "下";
+"Left" = "左";
+"Right" = "右";

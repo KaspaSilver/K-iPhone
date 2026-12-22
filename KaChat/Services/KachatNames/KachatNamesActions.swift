@@ -1435,8 +1435,9 @@ final class KachatNamesActions: ObservableObject {
             if await NodePoolService.shared.getMempoolEntry(txId: tx) != nil { return false }
             if await KachatNamesRegistry.isAccepted(txId: tx) { return false }
         }
-        guard let held = try? await NodePoolService.shared.getUtxosByAddresses([s.address]) else { return false }
-        let unspent = Set(held.map { "\($0.outpoint.transactionId.lowercased()):\($0.outpoint.index)" })
+        // only a node can say the coins are gone: a REST-only read may lag (audit 2026-12-21 L-Cold)
+        guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([s.address]), !read.fromRest else { return false }
+        let unspent = Set(read.utxos.map { "\($0.outpoint.transactionId.lowercased()):\($0.outpoint.index)" })
         return inputs.allSatisfy { !unspent.contains($0) }
     }
 

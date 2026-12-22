@@ -866,7 +866,7 @@ final class NodePoolService: ObservableObject {
             // of the two can land. Held, it would pick others and both could pay. Remembered, so
             // the next automatic pick leads with one of them (`conflictingOutpoint`).
             ChatService.shared.releaseSubmitHold(hold)
-            if marksUnknownOutcome { ChatService.shared.markUnknownOutcome(spent) }
+            if marksUnknownOutcome { ChatService.shared.markUnknownOutcome(spent, owner: owner) }
             ChatService.shared.invalidateUtxoCache()
             throw unknown
         } catch {
@@ -1018,7 +1018,7 @@ final class NodePoolService: ObservableObject {
             // not held, for the reason in `submitTransaction`; remembered, so the next kUSDT send
             // from these coins spends one of them again (`KusdtTransfer.prepare`)
             ChatService.shared.releaseSubmitHold(hold)
-            if marksUnknownOutcome { ChatService.shared.markUnknownOutcome(spent) }
+            if marksUnknownOutcome { ChatService.shared.markUnknownOutcome(spent, owner: owner) }
             ChatService.shared.invalidateUtxoCache()
             throw unknown
         } catch {

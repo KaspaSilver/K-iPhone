@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K đang bận với một thao tác két khác. Hãy thử lại sau giây lát.";
 "Give this shortcut %lld of your contacts?" = "Cho phím tắt này %lld liên hệ của bạn?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Khoản thanh toán này có kèm ghi chú nên số tiền không thể thay đổi, và không còn gì để tăng phí.";
+"Up" = "Lên";
+"Down" = "Xuống";
+"Left" = "Trái";
+"Right" = "Phải";

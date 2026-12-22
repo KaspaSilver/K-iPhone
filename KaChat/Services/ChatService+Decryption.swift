@@ -458,17 +458,15 @@ extension ChatService {
         // recovers admin groups that have no on-chain invite addressed to it.
         let groups: [ChatHistoryArchiveGroup]?
         // Deletion tombstones (optional; older archives omit it): addresses whose chats the
-        // user deleted. A restore - local file, Nextcloud, or any other transport - must
-        // never resurrect them, even on a fresh install with no local tombstones.
+        // user deleted. A restore must never resurrect them, even on a fresh install with no
+        // local tombstones.
         let deletedContactAddresses: [String]?
         // Address Book (optional; older archives omit it): this wallet's saved addresses, and
-        // the deleted ones so a merge or restore never brings them back. NEXTCLOUD_SYNC.md.
+        // the deleted ones so a restore never brings them back.
         var addressBook: [AddressBookEntry]? = nil
         var addressBookDeleted: [AddressBookTombstone]? = nil
-        // Portfolios (`portfolios`, `portfolioTransactions`, `portfolioFees`, `portfolioDeleted`)
-        // are not read or written here: KaChat's Nextcloud backs up contacts only, and portfolios
-        // stay on the phone. The upload merge starts from the server copy, so portfolio keys an
-        // older app wrote are kept as they are (NEXTCLOUD_SYNC.md section 5).
+        // Portfolios are not read or written here: they stay on the phone. Archives from K
+        // Android or K Desktop may carry portfolio keys; they're ignored.
     }
 
     struct ChatHistoryArchiveConversation: Codable {

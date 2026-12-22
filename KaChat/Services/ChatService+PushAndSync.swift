@@ -57,7 +57,7 @@ extension ChatService {
 
     func exportChatHistoryArchive() async throws -> URL {
         let plaintext = try await buildChatHistoryArchiveData()
-        // Sealed with the same BackupEnvelope the Nextcloud contacts file uses: the archive carries
+        // Sealed with BackupEnvelope: the archive carries
         // the permanent group decryption keys and this file lands in the temp directory and then
         // wherever the share sheet sends it, so plaintext must never touch disk. The restore is
         // envelope-aware, so the export still round-trips.
@@ -177,9 +177,7 @@ extension ChatService {
 
         progress?(.validating)
 
-        // Decode off the main actor: this runs not just for the modal restore but also for the
-        // silent Nextcloud auto-restore and the foreground ETag watcher's merges, and a
-        // multi-MB JSON decode on the main actor is a visible hitch during normal use.
+        // Decode off the main actor: a multi-MB JSON decode on the main actor is a visible hitch.
         let archive: ChatHistoryArchive = try await Task.detached(priority: .utility) {
             do {
                 let isoDecoder = JSONDecoder()
@@ -614,8 +612,11 @@ extension ChatService {
             guard let self = self else { return }
 
             while !Task.isCancelled {
-                // Wait before next sync
-                try? await Task.sleep(nanoseconds: UInt64(self.pollDelayAfterSync * 1_000_000_000))
+                // Wait before next sync: about a minute, to the shared beat, so the radio wakes once (audit 2026-12-21 B8)
+                let waitStarted = Date()
+                repeat {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 2.2)
+                } while !Task.isCancelled && Date().timeIntervalSince(waitStarted) < self.pollDelayAfterSync - 5
 
                 guard !Task.isCancelled else { break }
 

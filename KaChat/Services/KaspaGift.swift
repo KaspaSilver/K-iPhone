@@ -235,7 +235,8 @@ enum KaspaGiftSlots {
 
     /// Every moment `addresses(from:to:now:)` looks at, always in the same order: cheap to list again, so discovery keeps
     /// only how far it read, not the ~130,000 addresses (audit 2026-12-10-3 R7).
-    static func moments(from start: UInt64, to end: UInt64, now: Date) -> [UInt64] {
+    /// `minutesFrom`: minutes are looked at from there when it's earlier than `minutesBack` before now.
+    static func moments(from start: UInt64, to end: UInt64, now: Date, minutesFrom: Date? = nil) -> [UInt64] {
         var found: [UInt64] = []
         func look(from start: UInt64, to end: UInt64, step: UInt64, skipping: UInt64? = nil) {
             var at = start
@@ -247,7 +248,8 @@ enum KaspaGiftSlots {
             }
         }
         look(from: start, to: end, step: quarter)
-        look(from: max(start, moment(from: now.addingTimeInterval(-minutesBack), step: minute)),
+        let minuteStart = min(now.addingTimeInterval(-minutesBack), minutesFrom ?? .distantFuture)
+        look(from: max(start, moment(from: minuteStart, step: minute)),
              to: min(end, moment(from: now.addingTimeInterval(minutesAhead), step: minute)), step: minute, skipping: quarter)
         return found
     }
@@ -462,22 +464,25 @@ final class KaspaGiftManager: ObservableObject {
         return nil
     }
 
-    /// Once a month per account on this phone, on Wi-Fi (audit 2026-12-20 M8: once ever missed a gift given on another device after
+    /// Every two weeks per account on this phone, on Wi-Fi (audit 2026-12-20 M8: once ever missed a gift given on another device after
     /// it): gifts still waiting that only the words know of. A look costs nearly a full discovery (the range reaches the longest gift's
     /// end), so not more often; a gift found late is still taken back. Notes bring them back too, but a note needs Kaspa on the
     /// Chatting Address.
-    private static let rediscoverEvery: TimeInterval = 30 * 86_400
+    /// Well under the 30 days of minutes a look covers (audit 2026-12-21 L-Gifts), and a look again reaches back to the last one
+    /// anyway (`minutesFrom`).
+    private static let rediscoverEvery: TimeInterval = 14 * 86_400
 
     private func discover() async {
         // An account made here is marked looked by `commitCreatedWallet`; owing a backup says nothing more, and could skip
         // gifts made on another device (audit 2026-12-10-2 L9). The key holds when the last look finished; `true` from
-        // older builds and `commitCreatedWallet` reads 1, a look at an unknown time, counted from now.
+        // older builds and `commitCreatedWallet` reads 1, a look at an unknown time.
         guard let owner = account else { return }
-        let lookedAt = UserDefaults.standard.double(forKey: Self.lookedKey(owner))
-        if lookedAt > 0, lookedAt < 1_000_000_000 {
-            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner))
-            return
-        }
+        let savedLook = UserDefaults.standard.double(forKey: Self.lookedKey(owner))
+        // `true` (1) is a look at an unknown time: one full look from the first moment, on Wi-Fi, never "looked just now",
+        // which left the gap before the update unlooked at (audit 2026-12-21 L-Gifts)
+        let isLegacyLook = savedLook > 0 && savedLook < 1_000_000_000
+        if isLegacyLook, NetworkEpochMonitor.shared.isExpensivePath { return }
+        let lookedAt = isLegacyLook ? 0 : savedLook
         if lookedAt > 0, Date().timeIntervalSince1970 - lookedAt < Self.rediscoverEvery || NetworkEpochMonitor.shared.isExpensivePath { return }
         // a look again starts a day before the last one finished: a gift given since ends after it
         let firstMoment = lookedAt > 0
@@ -503,8 +508,12 @@ final class KaspaGiftManager: ObservableObject {
         // the main thread when it's read, and dropped after (audit 2026-12-10-3 R7)
         var start = resumeAt
         // the moments are listed once per discovery (about 1 MB), not again for every chunk (audit 2026-12-10-6 B9)
+        // a look again covers every minute since a day before the last one (90 days at most), not only the last 30 days: a short
+        // gift given after a look ends on a minute the next look could miss (audit 2026-12-21 L-Gifts)
+        let minutesFrom = lookedAt > 0
+            ? Date(timeIntervalSince1970: max(lookedAt - 86_400, now.timeIntervalSince1970 - 90 * 86_400)) : nil
         let moments = await Task.detached(priority: .utility) {
-            KaspaGiftSlots.moments(from: firstMoment, to: end, now: now)
+            KaspaGiftSlots.moments(from: firstMoment, to: end, now: now, minutesFrom: minutesFrom)
         }.value
         while true {
             let from = start

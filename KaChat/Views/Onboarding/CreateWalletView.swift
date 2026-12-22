@@ -58,6 +58,9 @@ struct AccountNameForm: View {
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // at accessibility text sizes on a small phone these pushed the field under the keyboard: they stop growing at the
+            // largest standard size, the field and Next don't (audit 2026-12-21 L-UI); a no-op at every size below
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 
             TextField("Enter account name", text: $alias)
                 .textFieldStyle(.roundedBorder)
@@ -101,7 +104,7 @@ struct SeedLengthButton: View {
             .frame(maxWidth: .infinity)
             .padding()
             .background(chosen ? Color.accentColor : Color.clear)
-            .foregroundColor(chosen ? .white : .accentColor)
+            .foregroundColor(chosen ? .black : .accentColor) // text on the accent is black (audit 2026-12-21 R)
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, lineWidth: 1.5))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             // the whole card is the button: an unchosen one's clear background isn't hit-testable

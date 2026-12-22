@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K 正在处理另一项保险库操作。请稍后再试。";
 "Give this shortcut %lld of your contacts?" = "要把你的 %lld 个联系人提供给这个快捷指令吗？";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "这笔付款附有备注，金额不能更改，也没有剩余的余额可用来提高手续费。";
+"Up" = "上";
+"Down" = "下";
+"Left" = "左";
+"Right" = "右";

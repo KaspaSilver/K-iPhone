@@ -188,10 +188,17 @@ final class KaPostsScheduledStore: ObservableObject {
         publishReserved()
         // Posts off (owner, 2026-12-01): an account signed in with Posts off has its scheduled
         // posts cancelled and deleted too.
-        if !KaPostsFeature.isEnabled, !entries.isEmpty {
+        if !sendsScheduled, !entries.isEmpty {
             Task { await self.purgeForPostsOff() }
+        } else if WalletOnly.isOn, entries.contains(where: { $0.status == .scheduled }) {
+            // nothing on a wallet-only account's screens sends them, so the store does (audit 2026-12-21 M5)
+            Task { await self.sendDueLocally() }
         }
     }
+
+    /// Whether scheduled posts go out: with Posts on, and on a wallet-only account, which has no Posts but whose
+    /// words' scheduled posts still go out (audit 2026-12-21 M5: they stayed held, their coins reserved, for good).
+    private var sendsScheduled: Bool { KaPostsFeature.isEnabled || WalletOnly.isOn }
 
     private func persist() {
         guard let key = loadedKey else { return }
@@ -650,7 +657,7 @@ final class KaPostsScheduledStore: ObservableObject {
     /// to send, and retries handing still-local future ones to the indexer.
     func sendDueLocally() async {
         // Posts off: nothing is sent or scheduled, only owed cancels told (audit 2026-12-01 L13).
-        guard KaPostsFeature.isEnabled else {
+        guard sendsScheduled else {
             await purgeForPostsOff()
             return
         }
@@ -680,7 +687,7 @@ final class KaPostsScheduledStore: ObservableObject {
             guard let entry = entries.first(where: { $0.id == id }), entry.status == .scheduled,
                   !inFlight.contains(id), !editing.contains(id) else { continue }
             // Turned off during an earlier turn's wait: nothing more goes out (audit L13).
-            guard KaPostsFeature.isEnabled else { return }
+            guard sendsScheduled else { return }
             // Cancelled by the person, with the indexer not told yet: never sent from here
             // (audit 2026-11-29). Read each turn, since a cancel can land during a wait.
             if let cancelsKey = pendingCancelsKey,
@@ -739,7 +746,7 @@ final class KaPostsScheduledStore: ObservableObject {
 
     /// The indexer's view of this wallet's scheduled posts, then whatever is left for the phone.
     func refreshFromServer() async {
-        guard KaPostsFeature.isEnabled else {
+        guard sendsScheduled else {
             await purgeForPostsOff()
             return
         }
@@ -755,7 +762,7 @@ final class KaPostsScheduledStore: ObservableObject {
     /// knows turns local, so `submitDue` settles it: on chain, or rejected and its coins freed.
     private func pullServerOutcomes() async {
         // Only posts the server holds have anything to learn from it.
-        guard KaPostsFeature.isEnabled, entries.contains(where: { $0.onServer }) else { return }
+        guard sendsScheduled, entries.contains(where: { $0.onServer }) else { return }
         let wallet = loadedWallet
         guard let remote = try? await KaPostsAPIClient.shared.fetchScheduledPosts() else { return }
         // The answer is the account that asked's: after a switch, `entries` are another's, and

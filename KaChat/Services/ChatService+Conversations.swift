@@ -291,10 +291,12 @@ extension ChatService {
         return NetworkEpochMonitor.shared.isExpensivePath ? 24 : 8
     }
 
-    /// Changes whenever a message is added to or removed from the chat with `address`.
+    /// Changes when a newer message comes in or a send moves along in the chat with `address`; never for older pages loaded
+    /// above (audit 2026-12-21 B4: a count kept the 2 s pace a minute for each page).
     private func openChatActivityMark(_ address: String) -> String {
         guard let conversation = conversations.first(where: { $0.contact.address == address }) else { return "" }
-        return "\(conversation.messages.count)|\(conversation.messages.last?.id.description ?? "")"
+        let sending = conversation.messages.suffix(50).reduce(0) { $0 + ($1.isOutgoing && $1.deliveryStatus == .pending ? 1 : 0) }
+        return "\(conversation.messages.last?.id.description ?? "")|\(sending)"
     }
 
     /// Cancel the open-chat poll while the app is backgrounded. The loop already skips its fetch
@@ -1003,6 +1005,12 @@ extension ChatService {
                 await apiClient.recordIndexerSyncSuccess()
                 MessageStore.shared.clearSyncTrouble()
             }
+        }
+        // awaits since the last check: a switch there must not mark this account's sync a success, or its newest time would be
+        // saved as the next account's `lastPollTime` (audit 2026-12-21 M9)
+        guard isActiveWallet(wallet.publicAddress) else {
+            AppLog.log("%@", "[ChatService] Wallet changed mid-sync - skipping finalization for \(wallet.publicAddress.suffix(10))")
+            return
         }
         if isFullFetch {
             noteFullSyncFinished(succeeded: allPhasesSucceeded)
@@ -2912,8 +2920,23 @@ extension ChatService {
         "kachat_unknown_outcome_coins_\(wallet.lowercased())"
     }
 
-    /// A submit whose answer was lost: its coins are remembered for a day, on disk with the account (MO5).
-    func markUnknownOutcome(_ outpoints: [UTXO.Outpoint]) {
+    /// A submit whose answer was lost: its coins are remembered for a day, on disk with the account (MO5). `owner`: the
+    /// account that sent it, captured before its awaits; another account now, only that account's saved marks get them
+    /// (audit 2026-12-21 L-Sends).
+    func markUnknownOutcome(_ outpoints: [UTXO.Outpoint], owner: String? = nil) {
+        if let owner, owner.lowercased() != WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            let defaultsKey = Self.unknownOutcomeKey(wallet: owner)
+            var saved = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Double] ?? [:]
+            let now = Date().timeIntervalSince1970
+            for outpoint in outpoints { saved[outpointKey(outpoint)] = now }
+            saved = saved.filter { now - $0.value < Self.unknownOutcomeMarkLifetime }
+            if saved.count > Self.unknownOutcomeMarkCap {
+                saved = Dictionary(saved.sorted { $0.value > $1.value }.prefix(Self.unknownOutcomeMarkCap).map { ($0.key, $0.value) },
+                                   uniquingKeysWith: { a, _ in a })
+            }
+            UserDefaults.standard.set(saved, forKey: defaultsKey)
+            return
+        }
         let expiration = Date().addingTimeInterval(Self.unknownOutcomeMarkLifetime)
         for outpoint in outpoints { unknownOutcomeOutpoints[outpointKey(outpoint)] = expiration }
         // the hot wallet's selectors read them off the main actor (KasiaTransactionBuilder, M1)

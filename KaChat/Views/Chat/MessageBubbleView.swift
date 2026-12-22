@@ -3634,8 +3634,8 @@ private struct AudioShareSheet: UIViewControllerRepresentable {
 }
 
 #if canImport(YbridOpus) || OPUS_BRIDGE || OPUS_CATALYST
-/// The most a voice note decodes to: the longest one any composer records, `nextcloudVoiceSeconds`
-/// (an on-chain note is far shorter). A crafted file's packet count would otherwise set the size
+/// The most a voice note decodes to: the longest a received one plays, `nextcloudVoiceSeconds` (a Nextcloud
+/// voice note another K sent; an on-chain note is far shorter). A crafted file's packet count would otherwise set the size
 /// of the buffer reserved below.
 private func maxDecodedVoiceSamples(sampleRate: Double, channels: Int) -> Int {
     Int(sampleRate * ComposerMediaLimits.nextcloudVoiceSeconds) * channels

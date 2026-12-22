@@ -754,8 +754,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             let threadId = notification.request.content.threadIdentifier
             let settings = AppSettings.load()
             // A Received KAS push the app sees is remembered, so the catch-up never posts a second
-            // "Received" for its tx once it has left Notification Center (the extension doesn't
-            // run for it: no mutable-content) (audit 2026-11-24 notifications).
+            // "Received" for its tx once it has left Notification Center (audit 2026-11-24
+            // notifications). The indexer now sends it with mutable-content, so the extension
+            // records it too; this covers one that came without.
             let isAddressActivityPush = (userInfo["type"] as? String) == "address_activity"
             if isAddressActivityPush, let txId = userInfo["tx_id"] as? String {
                 InAppBanner.notePushArrived(txId)
@@ -2500,11 +2501,11 @@ enum InAppBanner {
         return Date().timeIntervalSince1970 - at < 30 * 60
     }
 
-    /// Records a push the app itself saw (`willPresent`, or a tap) in the same ledger, for the
-    /// pushes the extension never sees: `address_activity` comes without mutable-content, so
-    /// nothing recorded it, and once it left Notification Center the catch-up posted a second
-    /// "Received" for the same tx (audit 2026-11-24 notifications). Same window and cap as the
-    /// extension's `recordPushArrival`.
+    /// Records a push the app itself saw (`willPresent`, or a tap) in the same ledger, for a push
+    /// the extension never saw: `address_activity` once came without mutable-content (the indexer
+    /// sends it now), so nothing recorded it, and once it left Notification Center the catch-up
+    /// posted a second "Received" for the same tx (audit 2026-11-24 notifications). Same window
+    /// and cap as the extension's `recordPushArrival`.
     nonisolated static func notePushArrived(_ key: String) {
         let lowered = key.lowercased()
         guard !lowered.isEmpty,

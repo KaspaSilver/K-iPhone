@@ -4470,3 +4470,7 @@
 "K is busy with another vault action. Try again in a moment." = "K ist mit einer anderen Tresoraktion beschäftigt. Versuche es gleich noch einmal.";
 "Give this shortcut %lld of your contacts?" = "Diesem Kurzbefehl %lld deiner Kontakte geben?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Diese Zahlung enthält eine Notiz, daher kann sich ihr Betrag nicht ändern, und es bleibt nichts übrig, um die Gebühr zu erhöhen.";
+"Up" = "Nach oben";
+"Down" = "Nach unten";
+"Left" = "Nach links";
+"Right" = "Nach rechts";

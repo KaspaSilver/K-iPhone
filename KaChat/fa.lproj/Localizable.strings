@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K مشغول کار دیگری روی گاوصندوق است. کمی بعد دوباره امتحان کنید.";
 "Give this shortcut %lld of your contacts?" = "%lld مخاطب شما به این میان‌بر داده شود؟";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "این پرداخت یادداشت دارد، پس مبلغش تغییر نمی‌کند و چیزی باقی نمانده که کارمزد از آن بالا برود.";
+"Up" = "بالا";
+"Down" = "پایین";
+"Left" = "چپ";
+"Right" = "راست";

@@ -1374,6 +1374,10 @@ private struct ColdSendFlowView: View {
     @State private var reservedChange: String?
     /// "Use a High Fee?" is up for the Review's Build (audit 2026-12-10-2 M1).
     @State private var askHighFee = false
+    /// The fee "Use a High Fee?" was said yes to for this Build tap: a built one no larger isn't asked about again, a larger one is.
+    @State private var highFeeAgreedSompi: UInt64 = 0
+    /// Built with a fee past 1 KAS nobody was asked about: it waits here for "Use a High Fee?" (audit 2026-12-21 M1).
+    @State private var highFeeBuilt: (ColdStorageSendEngine.UnsignedColdTx, [Data])?
     /// The broadcast's outcome is unknown: it may have gone, so its change address is kept (L7).
     @State private var outcomeUnknown = false
 
@@ -1428,12 +1432,20 @@ private struct ColdSendFlowView: View {
         if let manualUtxos, !manualUtxos.isEmpty {
             let recipientLen = KaspaAddress.scriptPublicKey(from: effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines))?.count ?? 34
             let changeLen = KaspaAddress.scriptPublicKey(from: fromAddress)?.count ?? 34
-            return ColdStorageSendEngine.calculateMass(
+            let compute = ColdStorageSendEngine.calculateMass(
                 numInputs: manualUtxos.count,
                 outputScriptLens: [recipientLen, changeLen],
                 payloadSize: 0,
                 sigScriptLenPerInput: ColdStorageSendEngine.signatureScriptLength(spending: fromAddress)
             )
+            // The larger of compute and storage mass, as the build prices it (`repricedForStorage`): a small send from a big
+            // coin is charged on storage mass (audit 2026-12-21 M1). The change is estimated at the base rate's fee.
+            guard let amount = amountSompi, let total = manualUtxos.checkedTotalAmount else { return compute }
+            let fee = ColdStorageSendEngine.calculateFee(mass: compute, rateSompiPerGram: baseFeeRateSompiPerGram)
+            let change = total > amount.addingSaturated(fee) ? total - amount - fee : 0
+            let storage = KasiaTransactionBuilder.storageMass(inputAmounts: manualUtxos.map(\.amount),
+                                                              outputAmounts: change > 0 ? [amount, change] : [amount])
+            return max(compute, storage)
         }
         if let previewSelection {
             let rate = max(chosenFeeRateSompiPerGram, KaspaFeePolicy.minimumRelayFeePerGramSompi)
@@ -1506,8 +1518,17 @@ private struct ColdSendFlowView: View {
             .interactiveDismissDisabled(isMidSigning)
             .highFeeQuestion(isPresented: askHighFee,
                              note: AppLocalization.string("This is much more than the network needs."),
-                             onUse: { askHighFee = false; buildTransaction() },
-                             onCancel: { askHighFee = false })
+                             onUse: {
+                                 askHighFee = false
+                                 highFeeAgreedSompi = highFeeBuilt?.0.feeSompi ?? effectiveFeeSompi
+                                 if let built = highFeeBuilt {
+                                     highFeeBuilt = nil
+                                     step = .showingQR(built.0, built.1)
+                                 } else {
+                                     buildTransaction()
+                                 }
+                             },
+                             onCancel: { askHighFee = false; highFeeBuilt = nil })
             .task {
                 liveFeeRateSompiPerGram = await ColdStorageSendEngine.fetchQuotedFeeRateSompiPerGram()
                 if isCompoundMode {
@@ -2156,6 +2177,8 @@ private struct ColdSendFlowView: View {
     /// A fee past 1 KAS asks "Use a High Fee?" before the KasSigner is handed anything to sign
     /// (audit 2026-12-10-2 M1).
     private func buildAfterFeeCheck() {
+        highFeeAgreedSompi = 0
+        highFeeBuilt = nil
         if effectiveFeeSompi > MessageFeeLimit.maxSompi {
             askHighFee = true
             return
@@ -2210,6 +2233,14 @@ private struct ColdSendFlowView: View {
                 let kspt = try engine.toKspt(unsignedTx)
                 let frames = try QrFrameChunker.chunk(kspt)
                 await MainActor.run {
+                    // The Review's fee is an estimate: the built one past 1 KAS, not asked about, asks before the
+                    // KasSigner sees it (audit 2026-12-21 M1)
+                    if unsignedTx.feeSompi > MessageFeeLimit.maxSompi, unsignedTx.feeSompi > highFeeAgreedSompi {
+                        highFeeBuilt = (unsignedTx, frames)
+                        step = .form
+                        askHighFee = true
+                        return
+                    }
                     step = .showingQR(unsignedTx, frames)
                 }
             } catch {

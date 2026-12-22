@@ -31,9 +31,19 @@ final class QuantumSafeKeyDirectory {
         case unknown
     }
 
-    private let pinsKey = "kachat_pq_key_pins_v1"
+    /// Before 2026-12-21 every pin was in this one setting, shared by every account, never capped or removed (audit
+    /// 2026-12-21 M10: about 13 KB a person, toward UserDefaults' 4 MB). Now a file a person, in a folder per account
+    /// (`pinFolder`): read when first asked for, at most `maxPins` kept (the least recently used go), removed with the account.
+    /// A pin that goes is found again on chain, the same first record.
+    private let oldPinsKey = "kachat_pq_key_pins_v1"
+    nonisolated private static let maxPins = 1_000
+    /// The account `pins` and `pinMisses` are for (lowercase).
+    private var pinsAccount: String?
     private var pins: [String: QuantumSafeKeyRecord] = [:]
-    private var pinsLoaded = false
+    /// Addresses with no pin file, so `pinned` doesn't read the disk for them again.
+    private var pinMisses: Set<String> = []
+    /// Pins whose file was marked used in this run (the least recently used go first).
+    private var pinsTouched: Set<String> = []
     /// Addresses read with no record, and when: asked again after an hour (a day until the live test of 2026-12-19: an admin
     /// whose K stayed open didn't upgrade a group, nor a text start a setup, for a day after the other side updated).
     private var noneAt: [String: Date] = [:]
@@ -43,8 +53,7 @@ final class QuantumSafeKeyDirectory {
     /// `address`'s key, from the pin when there is one (`refresh` reads the chain again for a key change).
     func lookup(_ address: String, refresh: Bool = false) async -> Lookup {
         let address = address.lowercased()
-        loadPins()
-        if !refresh, let pinned = pins[address] { return .key(pinned) }
+        if !refresh, let pinned = pinnedRecord(address) { return .key(pinned) }
         if !refresh, let at = noneAt[address], Date().timeIntervalSince(at) < Self.recheckNone { return .none }
         if let running = inFlight[address] { return await running.value }
         let task = Task { await self.read(address) }
@@ -56,20 +65,22 @@ final class QuantumSafeKeyDirectory {
 
     /// The pinned key, with nothing read.
     func pinned(_ address: String) -> QuantumSafeKeyRecord? {
-        loadPins()
-        return pins[address.lowercased()]
+        pinnedRecord(address.lowercased())
     }
 
     /// Someone's message came in: a "no key" answer is asked again then (they may have just updated).
     func forgetNone(_ address: String) { noneAt[address.lowercased()] = nil }
 
     private func read(_ address: String) async -> Lookup {
+        let owner = currentPinsAccount
         let items: [SelfStashResponse]
         do {
             items = try await KasiaAPIClient.shared.getSelfStashReportingEnd(owner: address, scope: QuantumSafeKeyRecord.scope).items
         } catch {
-            return pins[address].map { .key($0) } ?? .unknown
+            return pinnedRecord(address).map { .key($0) } ?? .unknown
         }
+        // pinned in the account that asked, never the one signed in since
+        guard owner == currentPinsAccount else { return .unknown }
         // earliest on chain first: the first valid record is the one pinned
         let mine = items.filter { $0.owner.lowercased() == address }.sorted { a, b in
             let ta = a.blockTime ?? .max, tb = b.blockTime ?? .max
@@ -79,14 +90,15 @@ final class QuantumSafeKeyDirectory {
             guard let hex = item.stashedData else { return nil }
             return QuantumSafeKeyRecord(stashedHex: hex)
         }
-        let chosen = Self.choose(found, pinned: pins[address], address: address)
+        let chosen = Self.choose(found, pinned: pinnedRecord(address), address: address)
         guard let chosen else {
             noneAt[address] = Date()
             return .none
         }
-        if pins[address] != chosen {
+        if pinnedRecord(address) != chosen {
             pins[address] = chosen
-            savePins()
+            pinMisses.remove(address)
+            savePin(chosen, for: address)
         }
         return .key(chosen)
     }
@@ -103,19 +115,123 @@ final class QuantumSafeKeyDirectory {
         return current
     }
 
-    private func loadPins() {
-        guard !pinsLoaded else { return }
-        pinsLoaded = true
-        guard let saved = UserDefaults.standard.dictionary(forKey: pinsKey) as? [String: String] else { return }
-        for (address, hex) in saved {
-            if let record = QuantumSafeKeyRecord(stashedHex: hex) { pins[address] = record }
+    // MARK: - Pins on disk (audit 2026-12-21 M10)
+
+    private var currentPinsAccount: String? { WalletManager.shared.currentWallet?.publicAddress.lowercased() }
+
+    nonisolated private static func hashName(_ text: String) -> String {
+        CryptoUtils.sha256(Data(text.lowercased().utf8)).prefix(8).hexString
+    }
+
+    /// Application Support/QuantumSafe/KeyPins/<account's hash>.
+    nonisolated private static func pinFolder(account: String) -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("QuantumSafe/KeyPins/\(hashName(account))", isDirectory: true)
+    }
+
+    /// The cache follows the signed-in account; the first account to read pins takes the old shared setting's, which goes.
+    private func pinsFollowAccount() -> String? {
+        let account = currentPinsAccount
+        guard account != pinsAccount else { return account }
+        pinsAccount = account
+        pins = [:]
+        pinMisses = []
+        pinsTouched = []
+        guard let account, let folder = Self.pinFolder(account: account) else { return account }
+        // a value that isn't this shape is left as it is (CLAUDE.md, saved lists)
+        if let old = UserDefaults.standard.dictionary(forKey: oldPinsKey) as? [String: String] {
+            let records = old.compactMapValues { QuantumSafeKeyRecord(stashedHex: $0)?.encoded }
+            for (address, data) in records {
+                if let record = QuantumSafeKeyRecord(encoded: data) { pins[address.lowercased()] = record }
+            }
+            UserDefaults.standard.removeObject(forKey: oldPinsKey)
+            // every saved account's, as the setting was shared: none of them loses its pins (audit 2026-12-21 review of M10)
+            let folders = Set([folder] + WalletManager.shared.savedAccounts.compactMap { Self.pinFolder(account: $0.publicAddress) })
+            Task.detached(priority: .utility) {
+                for folder in folders {
+                    for (address, data) in records { Self.writePin(data, address: address, folder: folder) }
+                    Self.prunePins(in: folder)
+                }
+            }
+        }
+        return account
+    }
+
+    /// From memory, else the account's file for `address` (lowercase).
+    private func pinnedRecord(_ address: String) -> QuantumSafeKeyRecord? {
+        let account = pinsFollowAccount()
+        if let pinned = pins[address] {
+            touchPin(address)
+            return pinned
+        }
+        guard let account, !pinMisses.contains(address), let folder = Self.pinFolder(account: account) else { return nil }
+        let url = folder.appendingPathComponent(Self.hashName(address) + ".pin")
+        guard let data = try? Data(contentsOf: url) else {
+            pinMisses.insert(address)
+            return nil
+        }
+        guard let record = QuantumSafeKeyRecord(encoded: data) else {
+            // never written over: kept aside, and the key is read from the chain again
+            SavedList.setAside(fileAt: url)
+            pinMisses.insert(address)
+            return nil
+        }
+        pins[address] = record
+        touchPin(address)
+        return record
+    }
+
+    /// Marks a pin used, once a run, so the least recently used go first.
+    private func touchPin(_ address: String) {
+        guard let account = pinsAccount, pinsTouched.insert(address).inserted, let folder = Self.pinFolder(account: account) else { return }
+        let url = folder.appendingPathComponent(Self.hashName(address) + ".pin")
+        Task.detached(priority: .utility) {
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
         }
     }
 
-    private func savePins() {
-        // a saved value that isn't this shape is never written over (CLAUDE.md, saved lists)
-        if let existing = UserDefaults.standard.object(forKey: pinsKey), !(existing is [String: String]) { return }
-        UserDefaults.standard.set(pins.mapValues { $0.encoded.hexString }, forKey: pinsKey)
+    private func savePin(_ record: QuantumSafeKeyRecord, for address: String) {
+        // never for an account deleted meanwhile: its folder would come back (audit 2026-12-21 review of M10)
+        guard let account = pinsAccount, account == currentPinsAccount, let folder = Self.pinFolder(account: account) else { return }
+        pinsTouched.insert(address)
+        let data = record.encoded
+        Task.detached(priority: .utility) {
+            Self.writePin(data, address: address, folder: folder)
+            Self.prunePins(in: folder)
+        }
+    }
+
+    nonisolated private static func writePin(_ data: Data, address: String, folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: folder.appendingPathComponent(hashName(address) + ".pin"), options: .atomic)
+    }
+
+    /// Past `maxPins`, the least recently used go.
+    nonisolated private static func prunePins(in folder: URL) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)
+            .filter({ $0.pathExtension == "pin" }), files.count > maxPins else { return }
+        let dated = files.map { ($0, (try? $0.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
+        for (url, _) in dated.sorted(by: { $0.1 < $1.1 }).prefix(files.count - maxPins) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// The last account deleted: the old shared setting, if no account read it in.
+    nonisolated static func removeSharedPins() {
+        UserDefaults.standard.removeObject(forKey: "kachat_pq_key_pins_v1")
+    }
+
+    /// Delete Account: the account's pins, everyone it looked up.
+    func removeAll(forAccount address: String) {
+        let account = address.lowercased()
+        if pinsAccount == account {
+            pins = [:]
+            pinMisses = []
+            pinsTouched = []
+            pinsAccount = nil
+        }
+        if let folder = Self.pinFolder(account: account) { try? FileManager.default.removeItem(at: folder) }
     }
 }
 

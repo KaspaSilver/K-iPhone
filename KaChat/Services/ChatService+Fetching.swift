@@ -123,12 +123,18 @@ extension ChatService {
 
     /// Fetch payments directly from Kaspa REST API by scanning all transactions
     /// Payments are regular Kaspa transactions - payload is optional for encrypted message
-    func fetchPaymentsFromKaspaAPI(for address: String, blockTime: UInt64, incoming: Bool) async throws -> [PaymentResponse] {
+    /// `requireComplete`: a read that stopped short (a REST timeout, a partial answer) throws instead of returning what it got
+    /// (the quantum-safe catch-up's memos, audit 2026-12-21 M8).
+    func fetchPaymentsFromKaspaAPI(for address: String, blockTime: UInt64, incoming: Bool, requireComplete: Bool = false) async throws -> [PaymentResponse] {
         let direction = incoming ? "INCOMING" : "OUTGOING"
         AppLog.log("[ChatService] fetchPaymentsFromKaspaAPI START - direction=%@, address=%@", direction, String(address.suffix(10)))
 
         // Fetch all transactions with pagination
-        var transactions = await fetchFullTransactionsPaginated(for: address, stopAtBlockTime: blockTime)
+        let history = await fetchFullTransactionsResult(for: address, stopAtBlockTime: blockTime)
+        if requireComplete, !history.complete {
+            throw KasiaError.networkError("The payment history couldn't be read in full")
+        }
+        var transactions = history.transactions
         // Payments held because their signatures couldn't be checked yet are read again by id
         // (the page above may already be past them).
         // Every held txid is due, whether it is on this page or read by id - one still on the
@@ -1994,7 +2000,9 @@ extension ChatService {
                 nowMs: nowMs
             )
             let startBlockTime = quantumSafeCatchUpStart(ownStart, floor: quantumSafeFloor, objectKey: syncObjectKey, account: myAddress)
-            let readsAgain = startBlockTime < ownStart
+            // a chat whose key came in this run is read again from before it too (`refetchAfterQuantumSafeKey`, audit 2026-12-21 L-QS)
+            let keyLearnedAt = quantumSafeKeyLearnedAt[contactAddress.lowercased()]
+            let readsAgain = startBlockTime < ownStart || keyLearnedAt != nil
             let effectiveSince = applyMessageRetention(to: startBlockTime)
             let fetchKey = contextualFetchKey(address: contactAddress, alias: alias, limit: 50, since: effectiveSince)
             guard beginContextualFetch(fetchKey) else {
@@ -2056,7 +2064,8 @@ extension ChatService {
                 // A wallet switch may have happened during the fetch await above; don't append
                 // this wallet's history to the now-active wallet's conversation list.
                 guard isActiveWallet(myAddress) else { return false }
-                let unreadable = readsAgain && !message.isHiddenPlaceholder
+                let unreadable = readsAgain && !message.isHiddenPlaceholder && message.content != ChatMessage.unreadablePlaceholder
+                    && (keyLearnedAt.map { message.blockTime <= $0 } ?? true)
                     ? await storedUnreadable(txId: message.txId, contactAddress: contactAddress) : nil
                 guard isActiveWallet(myAddress) else { return false }
                 addMessageToConversation(message, contactAddress: contactAddress)
@@ -3534,6 +3543,9 @@ extension ChatService {
             // 2026-12-07-4 L6)
             let txId = message.txId
             let at = message.timestamp
+            // its amount, so the request doesn't read 0 until a history read fills it in (audit 2026-12-21 L-Gifts)
+            let sompi = MessageBubbleView.paymentCardParts(for: message)
+                .flatMap { $0.token == nil ? KaspaUnit.sompi(fromUserText: $0.amountText) : nil } ?? 0
             if GiftRequestManager.shared.hasWaitingRequest(from: contactAddress),
                let owner = WalletManager.shared.currentWallet?.publicAddress {
                 Task { @MainActor in
@@ -3545,7 +3557,7 @@ extension ChatService {
                         switch answer {
                         case .tip: return
                         case .notTip:
-                            GiftRequestManager.shared.noteGift(to: contactAddress, txId: txId, at: at)
+                            GiftRequestManager.shared.noteGift(to: contactAddress, txId: txId, sompi: sompi, at: at)
                             return
                         case .unknown: continue
                         }
@@ -3798,6 +3810,8 @@ extension ChatService {
         }
         guard let replaced, let key = messageEncryptionKey() else { return }
         AppLog.log("%@", "[ChatService] Replaced an unreadable copy of \(message.txId.prefix(16))... with a readable one")
+        // the catch-up's state waits for it (audit 2026-12-21 L-QS)
+        if !quantumSafeReadAgain.isEmpty || quantumSafeCaughtUpOwed != nil { quantumSafeRefiles[replaced.txId] = replaced.content }
         messageStore.upsertMessage(replaced, contactAddress: contactAddress, encryptionKey: key, refile: true)
     }
 

@@ -476,7 +476,8 @@ final class WalletManager: ObservableObject {
         let wallet = try await importWallet(from: sp, alias: alias, owesBackup: true, kind: kind)
         // new words: no gift or invite of theirs to look for, on either network (audit 2026-12-10-5 L3)
         for variant in Self.accountAddressVariants(wallet.publicAddress) {
-            UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(variant))
+            // a time, not true: an older build's true now means "never looked" (audit 2026-12-21 L-Gifts)
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: KaspaGiftManager.lookedKey(variant))
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: InviteManager.lookedKey(variant))
         }
         return wallet
@@ -1005,7 +1006,11 @@ final class WalletManager: ObservableObject {
             removeSpendingData(forAccount: owned)
             // which chat payments were KaPost tips: shared by every account on the phone, so only with the last of them
             // (audit 2026-12-05 L22)
-            if savedAccounts.allSatisfy({ Self.isSameAccount($0.publicAddress, address) }) { KaPostTipLedger.shared.clear() }
+            if savedAccounts.allSatisfy({ Self.isSameAccount($0.publicAddress, address) }) {
+                KaPostTipLedger.shared.clear()
+                // quantum-safe key pins from before they were kept per account (audit 2026-12-21 M10)
+                QuantumSafeKeyDirectory.removeSharedPins()
+            }
             // its bot games' records and stamped wins, on both networks' addresses
             ChessBotProgress.shared.removeAll(forAddress: owned)
             // the rooms' own indexers, per account since audit 2026-12-07 L3
@@ -1021,6 +1026,10 @@ final class WalletManager: ObservableObject {
                 QuantumSafeGroupEpochs.removeAll(forAccount: variant)
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeKeyPublishedKey(variant))
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeCaughtUpKey(variant))
+                // the chats its catch-up had read, the setups it followed, and everyone's keys it looked up (audit 2026-12-21)
+                UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeReadAgainKey(variant))
+                QuantumSafeSetupWatch.removeAll(forAccount: variant)
+                QuantumSafeKeyDirectory.shared.removeAll(forAccount: variant)
                 ChatListSnapshotStore.clear(walletAddress: variant)
                 SenderPictureSync.shared.forget(wallet: variant)
                 ChatService.shared.discardDrafts(forWallet: variant)

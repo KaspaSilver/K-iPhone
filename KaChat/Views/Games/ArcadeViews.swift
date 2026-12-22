@@ -580,11 +580,12 @@ struct SnakePlayView: View {
 
     private func arrow(_ direction: ArcadeDirection) -> some View {
         let icon: String
+        let label: LocalizedStringKey
         switch direction {
-        case .up: icon = "chevron.up"
-        case .down: icon = "chevron.down"
-        case .left: icon = "chevron.left"
-        case .right: icon = "chevron.right"
+        case .up: icon = "chevron.up"; label = "Up"
+        case .down: icon = "chevron.down"; label = "Down"
+        case .left: icon = "chevron.left"; label = "Left"
+        case .right: icon = "chevron.right"; label = "Right"
         }
         return Button {
             ask(direction)
@@ -596,6 +597,8 @@ struct SnakePlayView: View {
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(0.12)))
         }
         .buttonStyle(.plain)
+        // icon-only: VoiceOver reads the direction (audit 2026-12-21 R)
+        .accessibilityLabel(Text(label))
     }
 
     private func swipe(_ t: CGSize) {

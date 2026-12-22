@@ -61,6 +61,9 @@ final class WaitingPeriodManager: ObservableObject {
         var goneAt: Date?
         /// Its warning was given, or isn't news (a vault found again): one that left before anyone saw it is told once.
         var warned: Bool?
+        /// A stranger's coin at a hold address, never a withdrawal (audit 2026-12-21 M2): listed so Put Back or Send to Safe Address can
+        /// take it, with no red dot, banner or alarm, and it holds up no delete or reset.
+        var stray: Bool?
         var id: String { txId }
 
         /// What became of it, as far as is known.
@@ -183,6 +186,8 @@ final class WaitingPeriodManager: ObservableObject {
     private var backedUp: Set<Int> = []
     private var reminded: Set<String> = []
     private var runningFor: String?
+    /// When `run` last began (`isDueOnBeat`).
+    private var lastRunAt: Date?
     /// When the vault's record was last looked for, by account, and last tried on chain.
     private var loop: Task<Void, Never>?
 
@@ -196,6 +201,8 @@ final class WaitingPeriodManager: ObservableObject {
     static func addressesKey(_ wallet: String) -> String { "kachat_vault_addresses_v4_\(wallet.lowercased())" }
     static func lookUpKey(_ wallet: String) -> String { "kachat_vault_lookup_v5_\(wallet.lowercased())" }
     static func sentAtKey(_ wallet: String) -> String { "kachat_vault_sent_v5_\(wallet.lowercased())" }
+    /// The old contracts' addresses are in `goneAddresses` (audit 2026-12-21 L-Vaults).
+    static func retiredV4Key(_ wallet: String) -> String { "kachat_vault_v4_retired_\(wallet.lowercased())" }
     /// From contracts K doesn't have any more: removed, never read.
     private static func oldKeys(_ wallet: String) -> [String] {
         ["kachat_waiting_waits_", "kachat_waiting_looked_v2_", "kachat_waiting_coins_", "kachat_waiting_current_", "kachat_waiting_lookup_",
@@ -306,6 +313,7 @@ final class WaitingPeriodManager: ObservableObject {
         goneAddresses = []
         lookedThroughAt = [:]
         fundsCheckedAt = nil
+        lastRunAt = nil
         market = nil
         backedUp = []
         notVaults = [:]
@@ -373,6 +381,19 @@ final class WaitingPeriodManager: ObservableObject {
         }
         // a vault of earlier contracts: not read any more. What ended stays as history
         if let current {
+            // and every send still refuses their deleted vaults' addresses and every address their vaults used, read before the old
+            // record goes (audit 2026-12-21 L-Vaults)
+            if !defaults.bool(forKey: Self.retiredV4Key(current)) {
+                if let old = defaults.data(forKey: "kachat_vaults_v4_" + current.lowercased()) {
+                    goneAddresses.formUnion(((try? JSONDecoder().decode(Saved.self, from: old))?.gone ?? []).map { $0.lowercased() })
+                    // nothing of the 2026-12-21 contracts has run here yet: every rule address kept is the old ones'
+                    goneAddresses.formUnion(ruleAddresses)
+                    defaults.set(true, forKey: Self.retiredV4Key(current))
+                    save()
+                } else {
+                    Task { await self.retireOldRuleAddresses(owner: current) }
+                }
+            }
             for key in Self.oldKeys(current) where defaults.object(forKey: key) != nil { defaults.removeObject(forKey: key) }
             if holds.contains(where: { $0.vault == nil && $0.outcome == nil }) {
                 for hold in holds where hold.vault == nil && hold.outcome == nil { forgetReminder(hold.txId) }
@@ -381,6 +402,24 @@ final class WaitingPeriodManager: ObservableObject {
             }
         }
         spentHere = Set(holds.filter { $0.end == nil }.flatMap { $0.spent ?? [] })
+    }
+
+    /// An earlier 2026-12-21 build already dropped the old record: the rule addresses kept that none of this phone's vaults has are the
+    /// old contracts' (audit 2026-12-21 L-Vaults). Their deleted vaults' list went with that record.
+    private func retireOldRuleAddresses(owner: String) async {
+        // what was kept before any await: a vault added from another phone meanwhile never has its addresses refused (review)
+        let kept = ruleAddresses
+        var own: Set<String> = []
+        for vault in vaults {
+            let rules = await chain(vault)
+            // a chain that can't be worked out now: tried again at the next load, never a live vault's address refused
+            guard owner == account, !rules.isEmpty else { return }
+            for rule in rules { own.formUnion([rule.address, rule.holdAddress, rule.safeAddress].compactMap { $0?.lowercased() }) }
+        }
+        guard owner == account else { return }
+        goneAddresses.formUnion(kept.subtracting(own))
+        UserDefaults.standard.set(true, forKey: Self.retiredV4Key(owner))
+        save()
     }
 
     private var all: [VaultID] { vaults }
@@ -531,15 +570,17 @@ final class WaitingPeriodManager: ObservableObject {
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
         for key in [vaultsKey(address), vaultsKey(address) + "_unreadable", holdsKey(address), holdsKey(address) + "_unreadable", coinsKey(address), onSafeKey(address), currentKey(address), lookUpKey(address),
-                    addressesKey(address), sentAtKey(address)] + oldKeys(address) {
+                    addressesKey(address), sentAtKey(address), retiredV4Key(address)] + oldKeys(address) {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
 
     /// The ones still waiting, the next to leave first.
-    var waiting: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt == nil }.sorted { $0.leavesAt < $1.leavesAt } }
+    var waiting: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt == nil && $0.stray != true }.sorted { $0.leavesAt < $1.leavesAt } }
+    /// Strangers' coins at hold addresses (`Hold.stray`): shown with the withdrawals on the vault's screen only.
+    var strays: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt == nil && $0.stray == true } }
     /// Left, and not known yet where to.
-    var left: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt != nil }.sorted { $0.leavesAt < $1.leavesAt } }
+    var left: [Hold] { holds.filter { $0.outcome == nil && $0.goneAt != nil && $0.stray != true }.sorted { $0.leavesAt < $1.leavesAt } }
     var past: [Hold] { holds.filter { $0.outcome != nil }.sorted { ($0.endedAt ?? $0.startedAt) > ($1.endedAt ?? $1.startedAt) } }
 
     /// The Vault (owner, 2026-12-14; Waiting Period was Coming Soon and nobody used it): on testnet first, while it's
@@ -597,6 +638,8 @@ final class WaitingPeriodManager: ObservableObject {
         enum Kind { case own, hold, safe }
         var found = Contents()
         let end = min(count, rules.count)
+        // a stranger's coin at a hold address is no withdrawal: it never holds up a delete or reset (audit 2026-12-21 M2)
+        let strays = notHolds.union(holds.filter { $0.stray == true }.map(\.txId))
         for start in stride(from: 0, to: end, by: 100) {
             var placeOf: [String: (kind: Kind, index: Int)] = [:]
             for rule in rules[start..<min(start + 100, end)] {
@@ -611,7 +654,10 @@ final class WaitingPeriodManager: ObservableObject {
                 found.last = max(found.last, place.kind == .own ? place.index : min(place.index + 1, rules.count - 1))
                 // a withdrawal is always its transaction's first output; a coin under 0.01 KAS is left out of every spend, so it
                 // holds nothing up either
-                let real = coins.filter { place.kind == .hold ? $0.outpoint.index == 0 && $0.amount >= Self.leastHoldSompi : $0.amount >= 1_000_000 }
+                let real = coins.filter {
+                    place.kind == .hold ? $0.outpoint.index == 0 && $0.amount >= Self.leastHoldSompi && !strays.contains($0.outpoint.transactionId.lowercased())
+                                        : $0.amount >= 1_000_000
+                }
                 guard Self.isWorthMoving(real) else { continue }
                 let sum = real.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
                 found.at[address] = sum
@@ -629,7 +675,8 @@ final class WaitingPeriodManager: ObservableObject {
     /// whose end nobody can tell (no history left) holds nothing up for more than a day.
     private func isLeaving(_ vault: VaultID) -> Bool {
         holds.contains { hold in
-            guard hold.vault == vault, hold.end == nil else { return false }
+            // a stray holds nothing up, unless a Put Back or Send to Safe Address of it is on its way (review)
+            guard hold.vault == vault, hold.end == nil, hold.stray != true || hold.pending != nil else { return false }
             if Date().timeIntervalSince(hold.pendingAt ?? hold.startedAt) < 60 { return true }
             return hold.pending == nil && hold.leavesAt.timeIntervalSinceNow > -86_400
         }
@@ -641,7 +688,7 @@ final class WaitingPeriodManager: ObservableObject {
     private func lookThrough(_ vault: VaultID, owner: String, count: Int = .max) async throws -> Contents {
         let rules = await chain(vault)
         guard owner == account, !rules.isEmpty else { throw Failure.signedOut }
-        guard let found = try? await contents(of: rules, count: count) else { throw ActionFailure.noNode }
+        guard var found = try? await contents(of: rules, count: count) else { throw ActionFailure.noNode }
         guard owner == account else { throw Failure.signedOut }
         let isFurther = found.last > currentIndex(vault)
         if isFurther { advance(vault, to: found.last) }
@@ -650,7 +697,10 @@ final class WaitingPeriodManager: ObservableObject {
             // nothing is moved along meanwhile: it would be on its way and missing from what's being worked out
             isLookingThrough = true
             defer { isLookingThrough = false }
+            let straysBefore = strays.count
             await refresh()
+            // what that found to be a stranger's no longer counts as on hold (audit 2026-12-21 M2)
+            if found.onHold > 0, strays.count != straysBefore, owner == account, let again = try? await contents(of: rules, count: count) { found = again }
         }
         guard owner == account else { throw Failure.signedOut }
         return found
@@ -720,6 +770,8 @@ final class WaitingPeriodManager: ObservableObject {
             goneAddresses.formUnion([rule.address, rule.holdAddress, rule.safeAddress].compactMap { $0?.lowercased() })
         }
         vaults.removeAll { $0 == vault }
+        // a stranger's coin it was offered to take in stays where the stranger put it (audit 2026-12-21 M2)
+        holds.removeAll { $0.vault == vault && $0.stray == true && $0.end == nil }
         balances[vault] = nil
         retiredSafe[vault] = nil
         chains[vault] = nil
@@ -1292,6 +1344,11 @@ final class WaitingPeriodManager: ObservableObject {
         await letThrough()
         guard owner == account else { return }
         for hold in gone {
+            // a stranger's coin taken by a Put Back or a cancel: nothing to tell or settle. Seen again, it's listed again (audit 2026-12-21 M2)
+            if hold.stray == true {
+                if !partial { drop(hold) }
+                continue
+            }
             // a node had it and doesn't any more: no history is needed to say it has left
             if !partial, hold.score != nil, hold.pending == nil, hold.goneAt == nil { update(hold.txId) { $0.goneAt = Date() } }
             if hold.pending != nil || Date().timeIntervalSince(hold.startedAt) > 60 {
@@ -1350,13 +1407,13 @@ final class WaitingPeriodManager: ObservableObject {
             // a withdrawal is never this small: a stranger's specks aren't one (audit 2026-12-16 VA-1)
             for coin in coins where coin.outpoint.index == 0 && coin.amount >= Self.leastHoldSompi && coin.isPlainSpendable {
                 let txId = coin.outpoint.transactionId.lowercased()
-                guard !notHolds.contains(txId) else { continue }
                 let known = holds.first { $0.txId == txId }
-                if let known, known.end != nil || (known.isKnown && known.proof != nil) { continue }
+                if let known, known.end != nil || known.stray == true || (known.isKnown && known.proof != nil) { continue }
                 // anyone can send Kaspa to an address that's been on chain: what didn't come from the vault is no withdrawal, and
                 // never a permanent "on hold" with the red dot (audit 2026-12-20). Asked once a launch; a history that can't say
                 // keeps it, as before.
-                if !originRead.contains(txId) {
+                var isStray = notHolds.contains(txId)
+                if !isStray, !originRead.contains(txId) {
                     let tx = await ChatService.shared.fetchFullTransaction(txId: txId)
                     guard owner == account else { return }
                     if let tx {
@@ -1364,11 +1421,24 @@ final class WaitingPeriodManager: ObservableObject {
                         let from = (tx.inputs ?? []).compactMap { $0.previousOutpointAddress?.lowercased() }
                         if !from.isEmpty, from.count == tx.inputs?.count, let own = rule.address?.lowercased(), !from.contains(own) {
                             notHolds.insert(txId)
-                            // one an earlier build listed goes too
-                            if let listed = holds.first(where: { $0.txId == txId && $0.end == nil && !$0.wasStartedHere }) { drop(listed) }
-                            continue
+                            isStray = true
                         }
                     }
+                }
+                // but not left where nothing can move it either: listed quietly, for Put Back or Send to Safe Address (audit 2026-12-21
+                // M2). One an earlier build listed as a withdrawal turns into one.
+                if isStray {
+                    if let listed = holds.first(where: { $0.txId == txId && $0.end == nil && !$0.wasStartedHere }) {
+                        update(listed.txId) {
+                            $0.stray = true
+                            $0.warned = true
+                        }
+                    } else if !holds.contains(where: { $0.txId == txId }) {
+                        holds.append(Hold(txId: txId, wait: rule.wait, vaultRaw: rule.vault.raw, index: rule.index, address: address, to: "",
+                                          sompi: coin.amount, startedAt: Date(), score: coin.blockDaaScore, startedHere: false, warned: true, stray: true))
+                        save()
+                    }
+                    continue
                 }
                 let isOld = unread.contains(rule.vault.raw)
                 if Date().timeIntervalSince(startReadAt[txId] ?? .distantPast) > 600 {
@@ -1550,10 +1620,17 @@ final class WaitingPeriodManager: ObservableObject {
               Date().timeIntervalSince(goneAt) > 60, let rule = await rule(of: hold) else { return }
         let owner = account
         // who it's for first: that can be the Trusted Address too, and a send to it is a send
-        // a Put Back goes to any later rule (owner, 2026-12-21): the one after the hold's, or where the vault is now
-        let now = await chain(rule.vault).first { $0.index == max(currentIndex(rule.vault), rule.index + 1) }?.address
-        let places: [(address: String?, end: Hold.End)] = [(hold.isKnown ? hold.to : nil, .sent), (rule.safeAddress, .cancelled),
-                                                           (rule.nextAddress, .back), (now == rule.nextAddress ? nil : now, .back), (trustedAddress(of: hold.vault), .escaped)]
+        // a Put Back goes to any later rule (owner, 2026-12-21): another phone's to where it has the vault, so every later one up to a few
+        // past where this phone has it (audit 2026-12-21 L-Vaults)
+        let later = await chain(rule.vault).filter { $0.index > rule.index && $0.index <= max(currentIndex(rule.vault), rule.index + 1) + 5 }
+        guard owner == account else { return }
+        // each by what its contract lets the fee be: a Put Back or a send pays up to `maxFeeSompi`, a cancel or escape `maxExitFeeSompi`
+        // the Safe and Trusted Addresses keep the old 0.05 KAS: either may be a busy wallet, and a wide window there would file
+        // someone else's coin as this one (review)
+        var places: [(address: String?, end: Hold.End, fee: UInt64)] = [(hold.isKnown ? hold.to : nil, .sent, WaitingPeriod.maxFeeSompi),
+                                                                        (rule.safeAddress, .cancelled, 5_000_000)]
+        for next in later { places.append((next.address, .back, WaitingPeriod.maxFeeSompi)) }
+        places.append((trustedAddress(of: hold.vault), .escaped, 5_000_000))
         let asked = places.compactMap { $0.address?.lowercased() } + [hold.address.lowercased()]
         guard let coins = try? await ChatService.shared.nodeAnsweredUtxos(asked), owner == account,
               holds.contains(where: { $0.txId == hold.txId && $0.outcome == nil && $0.goneAt != nil }) else { return }
@@ -1566,7 +1643,7 @@ final class WaitingPeriodManager: ObservableObject {
             guard let address = place.address?.lowercased() else { continue }
             // less than it was by a fee: never a deposit of the same amount, nor what the withdrawal itself left in the vault
             if let coin = (found[address] ?? []).first(where: {
-                $0.outpoint.transactionId.lowercased() != hold.txId && $0.blockDaaScore >= score && $0.amount < hold.sompi && $0.amount.addingSaturated(5_000_000) >= hold.sompi
+                $0.outpoint.transactionId.lowercased() != hold.txId && $0.blockDaaScore >= score && $0.amount < hold.sompi && $0.amount.addingSaturated(place.fee) >= hold.sompi
             }) {
                 AppLog.log("[Vault] one that left was found by a node alone: %@", place.end.rawValue)
                 return finish(hold.txId, place.end, coin.outpoint.transactionId.lowercased(), at: goneAt)
@@ -1696,6 +1773,7 @@ final class WaitingPeriodManager: ObservableObject {
         // one left running for the account before never holds this one up
         guard let owner = account, runningFor != owner, !isActing else { return }
         runningFor = owner
+        lastRunAt = Date()
         defer { if runningFor == owner { runningFor = nil } }
         if !unfinished.isEmpty { await settleUnfinished() }
         guard owner == account else { return }
@@ -1761,13 +1839,18 @@ final class WaitingPeriodManager: ObservableObject {
             while !Task.isCancelled {
                 await ForegroundBeat.sleepUntilNextBeat(offset: 3)
                 guard let self, self.account == WalletManager.shared.currentWallet?.publicAddress, self.account != nil else { break }
-                guard UIApplication.shared.applicationState == .active else { continue }
-                let isSoon = self.lookUp.keys.contains { self.isDue($0) } || self.holds.contains { $0.pending != nil } || self.waiting.contains { $0.isKnown && $0.letsThroughBySelf && $0.leavesAt.timeIntervalSinceNow < 90 || Date().timeIntervalSince($0.startedAt) < 180 }
-                if !isSoon, Int(Date().timeIntervalSince1970 / 60) % 2 == 1 { continue }
+                guard UIApplication.shared.applicationState == .active, self.isDueOnBeat else { continue }
                 await self.run()
             }
             if !Task.isCancelled { self?.loop = nil }
         }
+    }
+
+    /// On a beat (the loop's, and the Timed Vaults screen's): what's about to matter every beat, else about once a minute counted from
+    /// the last run, whatever ran it (audit 2026-12-21 B8: an odd-minute rule ran every other 60 s beat, and the screen every beat).
+    var isDueOnBeat: Bool {
+        let isSoon = lookUp.keys.contains { isDue($0) } || holds.contains { $0.pending != nil } || waiting.contains { $0.isKnown && $0.letsThroughBySelf && $0.leavesAt.timeIntervalSinceNow < 90 || Date().timeIntervalSince($0.startedAt) < 180 }
+        return isSoon || Date().timeIntervalSince(lastRunAt ?? .distantPast) > 55
     }
 
     /// The next moment K could let one through, for a wake-up in the background.
@@ -3513,12 +3596,19 @@ extension WaitingPeriodManager {
     func planBack(_ hold: Hold) async throws -> VaultPlan {
         load()
         guard let owner = account, let root = CovenantKeys.root(), let vault = hold.vault, let rule = await rule(of: hold) else { throw Failure.signedOut }
+        // the last rule has none after it: Send to Safe Address is its way back (audit 2026-12-21 L-Vaults)
+        guard !rule.isLast else { throw WaitingPeriod.Failure.lastAddress }
         let rules = await chain(vault)
-        guard owner == account else { throw Failure.signedOut }
+        guard owner == account, !rules.isEmpty else { throw Failure.signedOut }
         guard let coin = try await coin(of: hold), owner == account else {
             await refresh()
             throw Failure.gone
         }
+        // how far along the vault is as a node has it, all 1,000 addresses: another phone may have moved it on, and a Put Back to an
+        // address already used lands where its key is on chain (audit 2026-12-21 L-Vaults). A read that fails falls back to where
+        // this phone has it: Kaspa landing on a used rule is walked on (review)
+        _ = try? await lookThrough(vault, owner: owner)
+        guard owner == account else { throw Failure.signedOut }
         // where the vault is now, or the one after the hold's if this phone hasn't seen it move that far
         let place = max(currentIndex(vault), rule.index + 1)
         guard rules.indices.contains(place) else { throw WaitingPeriod.Failure.lastAddress }
@@ -3551,7 +3641,8 @@ extension WaitingPeriodManager {
         plan.groups = [AppLocalization.string("Cancel the withdrawal"), AppLocalization.string("Everything in the vault")]
         try await lookThrough(vault, owner: owner)
         let rate = await urgentRate()
-        for hold in waiting where hold.vault == vault {
+        // a stranger's coin there too: nothing is left where only these words could move it (audit 2026-12-21 M2)
+        for hold in waiting + strays where hold.vault == vault {
             guard let rule = await rule(of: hold), let coin = try await coin(of: hold), owner == account else { continue }
             // too small to move: the rest still goes
             guard let transaction = try? rule.cancel(coin, recoveryKey: key, feeRate: rate) else { continue }
@@ -3598,7 +3689,7 @@ extension WaitingPeriodManager {
                       icon: "person.badge.shield.checkmark.fill")
         )
         plan.groups = [AppLocalization.string("Withdrawals on hold"), AppLocalization.string("Everything in the vault"), AppLocalization.string("Safe Address")]
-        for hold in waiting where hold.vault.map({ ids.contains($0) }) ?? false {
+        for hold in waiting + strays where hold.vault.map({ ids.contains($0) }) ?? false {
             guard let rule = await rule(of: hold), let coin = try await coin(of: hold), owner == account else { continue }
             guard let transaction = try? rule.escapeHold(coin, root: root, feeRate: rate) else { continue }
             plan.add(transaction, fee: Self.fee(of: transaction, coins: [coin]))

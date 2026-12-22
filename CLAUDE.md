@@ -700,6 +700,25 @@ looks for its Kaspa at the places the contract lets it go.
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
 
+**Rules from the whole-app audit of 2026-12-21 (fixed 2026-12-21, AUDIT_2026-12-21.md; code only, nothing run):**
+- A payment whose outcome is unknown never stays staged in a chat's composer: its card goes, so Send can't build a second one from
+  other coins. A payment SlowSends gives up on (its coins all unspent, the built-in REST API not saying accepted) loses its chat row,
+  here and in the store, and a gift request it paid waits again.
+- Cold Storage prices coin control on max(compute, storage mass), and asks "Use a High Fee?" again when the built fee is above the
+  one agreed to. Multisig fees are priced the same way.
+- A vault coin on a hold address that didn't come from the vault is a quiet stray card (`Hold.stray`): never counted on hold, never
+  a red dot, never blocking Delete or Reset, movable with Put Back or Send to Safe Address. Put Back reads where the vault is first.
+- Group late-root re-reads await the lowest epoch turned away, within 8 of the current one, and the next lowest behind it
+  (`groupsAwaitingLaterRoot`): a member's made-up epoch can't hide a real one. A quantum-safe group root is HKDF of the admin's
+  quantum-safe root with the group, epoch and roster (never the group seed), so the admin's devices agree; one a device can't derive
+  is waited for, never seed-derived. The automatic upgrade throws rather than make an ordinary rotation.
+- A catch-up request is folded into a running pass only while that pass hasn't begun reading; opening a group also skips one within
+  30 s of a pass, as its own poll reads it.
+- Quantum-safe key pins are files per account (Application Support/QuantumSafe/KeyPins), at most 1,000, removed with the account.
+  The catch-up's read-again set and refiles are saved before its done flag; its memo read must be complete.
+- A wallet-only account still sends, hands over and reads what its words scheduled on Posts (`KaPostsScheduledStore.sendsScheduled`).
+- Still Waiting looks every 5 s for its first 20 s, then on the shared beat, only while K is active.
+
 **Rules from the whole-app audit of 2026-12-20 (fixed 2026-12-20, AUDIT_2026-12-20.md; code only, nothing run):**
 - A group is marked quantum-safe only from a root whose admin is the held group's admin (a held invite's mark is kept by group and
   admin, and moves to the group only when that invite is accepted). A root raising an epoch that rows were turned away for re-reads
@@ -2488,7 +2507,7 @@ Change these pieces rather than one screen, so the screens stay matched.
     bottom, as Timed Vaults'), only with every vault empty. The order coins go out in can't change: whatever it stops at can be taken back
     (`payments`, `settleUnfinished`, `settleReturns`).
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
-  `WaitingPeriodManager.isComingSoon`: nothing new goes under a waiting period, and Covenants lists only Kaspa Gifts (Waiting Period shows again once it's out, or while it holds Kaspa). Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
+  `WaitingPeriodManager.isComingSoon`: nothing new goes under a waiting period on mainnet, where Covenants lists both vaults dimmed and tagged Testnet Only with a Testnet switch (see "On mainnet Covenants lists both vaults" above); they work on testnet. Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
   send or take it out, and it keeps running: never drop that. What follows is how it works once it's out.
 - **Covenants** (owner, 2026-12-04; called Money Rules for an hour, which the code names still say): a Kaspa Hub section (owner, 2026-12-07; a Wallet square before, and Wallet's other four squares are two across since) holding rules for your Kaspa that the network itself keeps, a row for each kind
   (`MoneyRulesView`, Views/Contacts/MoneyRulesViews.swift). The first is **Waiting Period** (`WaitingPeriodsView`): every send from it waits 10 minutes to a week and can be cancelled

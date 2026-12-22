@@ -316,7 +316,8 @@ struct WaitingPeriodsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if manager.isBackupGone { VaultBackupCard(isGone: true) { sheet = .reset } }
                         if manager.needsBackup { VaultBackupCard { sheet = .repair } }
-                        let waiting = manager.waiting
+                        // a stranger's coin at a hold address too, to put back or send to the Safe Address (audit 2026-12-21 M2)
+                        let waiting = manager.waiting + manager.strays
                         if !waiting.isEmpty {
                             header("On Hold")
                             ForEach(waiting) { holdCard($0) }
@@ -409,11 +410,12 @@ struct WaitingPeriodsView: View {
         .panelQuestion("Cancel This Send?", note: cancelling.map {
             String(format: AppLocalization.string("%1$@ never reaches %2$@. Put it back in the vault, or, if your account's words may have leaked, send it to a Safe Address with your Recovery Phrase."),
                    WaitingPeriodText.amount($0.sompi), WaitingPeriodManager.title(of: $0))
-        } ?? "", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), choices: [
+        } ?? "", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), choices: ([
+            // none on the last rule: there's no address after it (audit 2026-12-21 L-Vaults)
             .init(title: "Put Back in Vault", icon: "arrow.uturn.backward") { [hold = cancelling] in if let hold { open(.back(hold)) } },
             .init(title: "Send to Safe Address", icon: "lock.shield", isDestructive: true) { [hold = cancelling] in if let hold { open(.cancel(hold)) } },
             .init(title: "Let It Go Ahead", icon: "hourglass", startsGroup: true),
-        ])
+        ] as [FloatingActionMenu.Item]).filter { $0.title != "Put Back in Vault" || (cancelling?.index ?? 0) < WaitingPeriod.chainLength - 1 })
         .panelQuestion("Sweep Everything to Your Safe Address?",
                        note: "Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked.",
                        isPresented: Binding(get: { sweeping != nil }, set: { if !$0 { sweeping = nil } }), choices: [
@@ -426,9 +428,12 @@ struct WaitingPeriodsView: View {
         .onDisappear { manager.isListShown = false }
         // on Wallet's stack, never hidden in Kaspa Hub (audit 2026-12-10-2 L16)
         .task {
+            var isFirst = true
             while !Task.isCancelled {
-                // nothing asked while K isn't active (audit 2026-12-10-2 L10)
-                if UIApplication.shared.applicationState == .active {
+                // nothing asked while K isn't active (audit 2026-12-10-2 L10); after the first look, on the manager's own pace
+                // (audit 2026-12-21 B8)
+                if UIApplication.shared.applicationState == .active, isFirst || manager.isDueOnBeat {
+                    isFirst = false
                     await manager.run()
                     _ = await manager.safeHoldings()
                 }
@@ -688,13 +693,16 @@ struct WaitingPeriodsView: View {
                         .truncationMode(.middle)
                 }
                 .font(.subheadline)
-                ProgressView(value: min(1, max(0, context.date.timeIntervalSince(hold.startedAt) / Double(hold.wait))))
-                    .tint(.orange)
-                Text(verbatim: line(hold, now: context.date))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !hold.wasStartedHere {
+                // someone else's coin on the hold address: no countdown and no alarm, only a way to move it (audit 2026-12-21 review)
+                if hold.stray != true {
+                    ProgressView(value: min(1, max(0, context.date.timeIntervalSince(hold.startedAt) / Double(hold.wait))))
+                        .tint(.orange)
+                    Text(verbatim: line(hold, now: context.date))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !hold.wasStartedHere, hold.stray != true {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
                         Text("This wasn't started on this phone. If it wasn't you, cancel it now.")

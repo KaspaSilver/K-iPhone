@@ -600,9 +600,11 @@ final class InheritanceManager: ObservableObject {
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 // dates move in days: every quarter of an hour is plenty. A backup that stopped halfway comes back with K just left open
-                // too (audit 2026-12-17)
-                let nap: UInt64 = self?.isComingBack == true ? 120 : 900
-                try? await Task.sleep(nanoseconds: nap * 1_000_000_000)
+                // too (audit 2026-12-17). Counted in the shared beats, so the radio wakes once (audit 2026-12-21 B8)
+                let slept = Date()
+                repeat {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 6)
+                } while !Task.isCancelled && Date().timeIntervalSince(slept) < (self?.isComingBack == true ? 118 : 898)
                 guard let self, !Task.isCancelled, self.account == WalletManager.shared.currentWallet?.publicAddress else { break }
                 guard UIApplication.shared.applicationState == .active else { continue }
                 await self.run()
@@ -1290,12 +1292,20 @@ final class InheritanceManager: ObservableObject {
             var pick = free.filter({ !saved.used.contains($0) }).randomElement() ?? free.randomElement()
             // nor, after a reinstall, a deleted vault's place: its funding address has been on chain, and paying from it again ties the
             // two together (audit 2026-12-20). Asked of a node and the history; one that can't be checked keeps the pick above.
+            var foundUsed: Set<Int> = []
             for candidate in free.filter({ !saved.used.contains($0) }).shuffled().prefix(8) {
                 guard let address = InheritanceData.fund(root: root, candidate)?.address else { continue }
                 let used = await ChatService.shared.freshAddressUsedState(address)
                 guard owner == account else { throw WaitingPeriodManager.Failure.signedOut }
                 if used == false { pick = candidate; break }
                 if used == nil { break }
+                foundUsed.insert(candidate)
+            }
+            // never one just found used: only one not checked, or proven unused (audit 2026-12-21 L-Vaults)
+            if let chosen = pick, foundUsed.contains(chosen) {
+                let rest = free.filter { !foundUsed.contains($0) }
+                // every free one found used: the pick stands rather than no vault at all (review)
+                if let other = rest.filter({ !saved.used.contains($0) }).randomElement() ?? rest.randomElement() { pick = other }
             }
             guard let place = pick else { throw Failure.tooMany }
             id = InheritanceID(generation: setup, slot: place % InheritanceID.slots, months: months, madeDay: max(InheritanceID.firstDay, InheritanceClock.days.now()), nonce: Int.random(in: 0..<InheritanceID.nonces))

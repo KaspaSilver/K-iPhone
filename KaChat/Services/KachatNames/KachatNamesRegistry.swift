@@ -2655,7 +2655,7 @@ enum KachatNameReminders {
         if !ids.isEmpty { center.removePendingNotificationRequests(withIdentifiers: ids) }
     }
 
-    /// Settings > Notifications or Play sound changed: switched off, this wallet's reminders go at
+    /// Settings > Notifications, Play sound or Show in Notifications changed: switched off, this wallet's reminders go at
     /// once (no registry read needed); either way the notifier checks again, and its `schedule`
     /// puts back what the switches now allow, with the sound they now ask for (audit 2026-11-24
     /// notifications).
@@ -2692,11 +2692,16 @@ enum KachatNameReminders {
             return
         }
         let playSound = appSettings.incomingNotificationSoundEnabled
+        let preview = NotificationPrivacy.current.rawValue
         // A reminder already waiting keeps its id, so one scheduled under the other Play sound
-        // setting is replaced (same id), not left ringing the old way.
-        let pendingSound = Dictionary(
-            requests.filter { $0.identifier.hasPrefix(prefix) }.map { ($0.identifier, $0.content.sound != nil) },
+        // setting, or another Show in Notifications (audit 2026-12-21 L-Push), is replaced (same
+        // id), not left ringing the old way.
+        let pendingStyle = Dictionary(
+            requests.filter { $0.identifier.hasPrefix(prefix) }.map {
+                ($0.identifier, "\($0.content.sound != nil)|\($0.content.userInfo["preview"] as? String ?? "")")
+            },
             uniquingKeysWith: { a, _ in a })
+        let style = "\(playSound)|\(preview)"
         let now = KachatNames.nowMs()
         var wanted: [String: (date: Int64, title: String, body: String, name: String)] = [:]
         func S(_ key: String, _ args: CVarArg...) -> String {
@@ -2772,13 +2777,13 @@ enum KachatNameReminders {
             }.prefix(budget).map { ($0.key, $0.value) })
         let stale = pending.filter { planned[$0] == nil }
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
-        for (id, r) in planned where pendingSound[id] != playSound {
+        for (id, r) in planned where pendingStyle[id] != style {
             let content = UNMutableNotificationContent()
             content.title = r.title
             content.body = r.body
             content.sound = playSound ? .default : nil
             content.threadIdentifier = "kachat-names"
-            content.userInfo = ["name": r.name]
+            content.userInfo = ["name": r.name, "preview": preview]
             let seconds = max(1, TimeInterval(r.date - now) / 1000)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: id, content: NotificationPrivacy.inApp(content), trigger: trigger))

@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K가 다른 금고 작업을 하고 있어요. 잠시 후 다시 시도하세요.";
 "Give this shortcut %lld of your contacts?" = "이 단축어에 연락처 %lld개를 전달할까요?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "이 결제에는 메모가 있어 금액을 바꿀 수 없고, 수수료를 올릴 남은 금액도 없습니다.";
+"Up" = "위";
+"Down" = "아래";
+"Left" = "왼쪽";
+"Right" = "오른쪽";

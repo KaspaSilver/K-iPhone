@@ -4467,3 +4467,7 @@
 "K is busy with another vault action. Try again in a moment." = "K başka bir kasa işlemiyle meşgul. Birazdan tekrar deneyin.";
 "Give this shortcut %lld of your contacts?" = "Bu kısayola %lld kişiniz verilsin mi?";
 "This payment carries a note, so its amount can't change, and nothing is left over to raise the fee from." = "Bu ödemede bir not var; bu yüzden tutarı değişemez ve ücreti artırmak için geriye bir şey kalmadı.";
+"Up" = "Yukarı";
+"Down" = "Aşağı";
+"Left" = "Sol";
+"Right" = "Sağ";
