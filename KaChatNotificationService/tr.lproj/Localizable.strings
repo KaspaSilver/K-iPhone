@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "Bir grup sohbetine davet edildin";
 "New notification" = "Yeni bildirim";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "Gönderiler";
+"Your gift was returned" = "Hediyen iade edildi";
+"%@ is yours again." = "%@ yeniden senin.";

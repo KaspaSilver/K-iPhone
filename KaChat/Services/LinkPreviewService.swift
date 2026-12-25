@@ -726,7 +726,8 @@ enum KaPostLinkPreviewPolicy {
     // Every endpoint a preview fetches is on `allowedDomains` itself, so there is no list of
     // extra endpoints: YouTube's oEmbed (`https://www.youtube.com/oembed`,
     // `LinkPreviewService.fetchYouTubeOEmbed`) is youtube.com; Instagram and Facebook are scraped
-    // at the link itself, only with Meta's crawler User-Agent; X has no special endpoint. A new
+    // at the link itself, only with Meta's crawler User-Agent; X's (`https://publish.x.com/oembed`,
+    // `https://jf.x.com/images/post/`, `fetchXPreview`) are x.com. A new
     // special endpoint may only be the platform's own domain, listed here explicitly.
 
     /// The image servers of the allowed sites, for a preview's `og:image` (and the YouTube
@@ -935,6 +936,8 @@ struct LinkPreviewData: Equatable {
     let description: String?
     let imageURLString: String?
     let siteName: String?
+    /// Width over height of a picture that has to be seen whole (X's picture of a post), never cropped to the card.
+    var imageAspect: CGFloat? = nil
     /// Set only for Nextcloud public-share media links (see
     /// KaChat-Desktop/docs/NEXTCLOUD_MEDIA_PREVIEW.md): tells the card this link is directly
     /// viewable media and which kind, so tapping opens the in-app viewer instead of Safari.
@@ -1596,6 +1599,12 @@ actor LinkPreviewService {
             // private/deleted video) - unlikely to succeed either, but no harm trying.
         }
 
+        // X's own page says nothing but "X" to anyone not signed in, so the card was a small box reading "X"
+        // (owner, 2026-12-25).
+        if let host = url.host?.lowercased(), Self.xHosts.contains(host) {
+            return await fetchXPreview(for: url, cacheKey: cacheKey)
+        }
+
         do {
             var request = URLRequest(url: url)
             request.setValue("text/html", forHTTPHeaderField: "Accept")
@@ -1677,6 +1686,98 @@ actor LinkPreviewService {
             imageURLString: nil,
             siteName: "Instagram"
         )
+    }
+
+    private static let xHosts: Set<String> = [
+        "x.com", "www.x.com", "mobile.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"
+    ]
+
+    private struct XOEmbedResponse: Decodable {
+        let authorName: String?
+        let authorURL: String?
+        let html: String?
+
+        enum CodingKeys: String, CodingKey {
+            case authorName = "author_name"
+            case authorURL = "author_url"
+            case html
+        }
+    }
+
+    /// A post on X: who wrote it and what it says, from X's own open oEmbed endpoint, with the picture X makes of every
+    /// post for previews (its author, words and photo). Any other X link, or a post X doesn't show, is named from the
+    /// link itself. Only the post's number and author are asked for, never what else the link carries (`?s=20&t=…`).
+    private func fetchXPreview(for url: URL, cacheKey: String) async -> LinkPreviewData? {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let reserved: Set<String> = ["i", "home", "explore", "search", "hashtag", "intent", "share", "settings",
+                                     "messages", "notifications", "jobs", "tos", "privacy", "login", "signup"]
+        let handle = parts.first.flatMap { name -> String? in
+            let isHandle = !name.isEmpty && name.count <= 15 && name.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" }
+            return isHandle && !reserved.contains(name.lowercased()) ? name : nil
+        }
+        let named = LinkPreviewData(url: url, title: handle.map { "@\($0) on X" } ?? "X", description: nil,
+                                    imageURLString: nil, siteName: "x.com")
+        guard let marker = parts.firstIndex(where: { $0 == "status" || $0 == "statuses" }), marker + 1 < parts.count else { return named }
+        let id = parts[marker + 1]
+        guard !id.isEmpty, id.count <= 20, id.allSatisfy({ $0.isASCII && $0.isNumber }),
+              var components = URLComponents(string: "https://publish.x.com/oembed") else { return named }
+        components.queryItems = [
+            URLQueryItem(name: "url", value: "https://x.com/\(handle ?? "i")/status/\(id)"),
+            URLQueryItem(name: "omit_script", value: "1"),
+            URLQueryItem(name: "dnt", value: "true")
+        ]
+        guard let oEmbedURL = components.url else { return named }
+        do {
+            let onX: @Sendable (URL) -> Bool = { next in
+                guard next.scheme?.lowercased() == "https", let host = next.host?.lowercased() else { return false }
+                return ["x.com", "twitter.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+            }
+            let (data, response) = try await fetchCapped(URLRequest(url: oEmbedURL), limit: 200_000, onOverflow: .fail, redirectPolicy: onX)
+            guard let status = (response as? HTTPURLResponse)?.statusCode else { return named }
+            AppLog.log("[LinkPreview] X oEmbed HTTP %d, %d bytes", status, data.count)
+            if status == 408 || status == 429 || status >= 500 {
+                lastFetchTransient.insert(cacheKey)
+                return nil
+            }
+            guard (200..<300).contains(status),
+                  let post = try? JSONDecoder().decode(XOEmbedResponse.self, from: data) else { return named }
+            let author = post.authorURL.flatMap { URL(string: $0)?.lastPathComponent } ?? handle
+            let name = post.authorName.flatMap { $0.isEmpty ? nil : $0 }
+            let title: String
+            if let name, let author { title = "\(name) (@\(author))" } else { title = name ?? named.title ?? "X" }
+            let picture = "https://jf.x.com/images/post/\(id).png"
+            // The picture has the words on it already; without it, the card says them.
+            var hasPicture = false
+            if let pictureURL = URL(string: picture) { hasPicture = await imageData(pictureURL, referer: url) != nil }
+            return LinkPreviewData(
+                url: url,
+                title: title,
+                description: hasPicture ? nil : post.html.flatMap(Self.xPostText),
+                imageURLString: hasPicture ? picture : nil,
+                siteName: "x.com",
+                imageAspect: hasPicture ? 1200.0 / 630.0 : nil
+            )
+        } catch {
+            AppLog.log("[LinkPreview] X oEmbed failed: %@", error.localizedDescription)
+            lastFetchTransient.insert(cacheKey)
+            return nil
+        }
+    }
+
+    /// The words of a post in X's embed code: what its first paragraph holds, without the tags.
+    static func xPostText(_ html: String) -> String? {
+        guard let start = html.range(of: "<p"),
+              let open = html.range(of: ">", range: start.upperBound..<html.endIndex),
+              let end = html.range(of: "</p>", range: open.upperBound..<html.endIndex) else { return nil }
+        var text = ""
+        var inTag = false
+        for character in html[open.upperBound..<end.lowerBound].replacingOccurrences(of: "<br>", with: "\n") {
+            if character == "<" { inTag = true } else if character == ">" { inTag = false } else if !inTag { text.append(character) }
+        }
+        // a photo's own short link says nothing here
+        let words = text.htmlEntityDecoded.components(separatedBy: " ").filter { !$0.hasPrefix("pic.twitter.com/") && !$0.hasPrefix("pic.x.com/") }
+        let said = words.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        return said.isEmpty ? nil : said
     }
 
     private struct YouTubeOEmbedResponse: Decodable {
@@ -2137,7 +2238,7 @@ extension AppTab {
         case .coldStorage: return "Watch and sign for your cold wallets."
         case .kachatNames: return "Claim, buy and sell usernames."
         case .kaposts: return "Posts and replies on Kaspa."
-        case .games: return "Chess, Snake and 2048, scores on chain."
+        case .games: return "Chess, Snake, 2048 and Blocks, scores on chain."
         case .apps: return "Kaspa based websites."
         case .explorer: return "Blocks, transactions and addresses, live."
         case .kasshi: return "Watch and listen, and pay the creator in KAS."

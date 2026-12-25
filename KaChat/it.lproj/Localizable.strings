@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "Non riuscito · Tocca per riprovare";
 "Needs attention" = "Richiede attenzione";
 "Failed to send" = "Invio non riuscito";
-"A post on KaPost" = "Un post su KaPost";
-"Tap to open it in KaPost." = "Tocca per aprirlo in KaPost.";
-"Shared a KaPost" = "Ha condiviso un post di KaPost";
+"A post on K" = "Un post su K";
+"Tap to open the post." = "Tocca per aprire il post.";
+"Shared a post" = "Ha condiviso un post";
 "Couldn't look up %@ right now. Try again in a moment." = "Impossibile cercare %@ in questo momento. Riprova tra poco.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "Le mance istantanee sono limitate a 10 KAS. Scorri verso l'alto per inviare questa.";
 "It may have been removed, or the network may be unreachable." = "Potrebbe essere stato rimosso, oppure la rete non è raggiungibile.";
 "It may have gone through. Check before posting it again." = "Potrebbe essere andato a buon fine. Controlla prima di pubblicarlo di nuovo.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "Tienilo nelle bozze per finirlo più tardi.";
 "Keep looking" = "Continua a cercare";
 "Leave the room as it is." = "Lascia la stanza com'è.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "In cosa dai la mancia?";
 "Not counted on the post" = "Non conteggiata sul post";
 "The account changed, so this wasn't sent." = "L'account è cambiato, quindi questo non è stato inviato.";
-"KaChat Profile" = "Profilo KaChat";
 "Your post is ready to go out. Open K to send it." = "Il tuo post è pronto per partire. Apri K per inviarlo.";
-"Search KaPost" = "Cerca in KaPost";
+"Search Posts" = "Cerca nei post";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Condividere copia un invito con un link a questa stanza, pronto da incollare in una chat o in un post. Nascondere vale per stanza: chi è nascosto qui compare comunque in tutte le altre stanze.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "Gioca a scacchi con me su K: apri Arcade > Scacchi > 1v1 > Unisciti con un codice e inserisci %@.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "Unisciti al mio torneo di scacchi su K: apri Arcade > Scacchi > Tornei > Unisciti con un codice e inserisci %@.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "Ho battuto %@ (livello %lld) in %lld mosse su K. Pensi di farcela in meno?";
-"Share to KaPost" = "Condividi su KaPost";
+"Share as a Post" = "Condividi come post";
 "Chess Challenge" = "Sfida a scacchi";
 "Opens Chess to play this bot." = "Apre Scacchi per giocare contro questo bot.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "Nessun nome utente su questo indirizzo";
 "Usernames this address owns show here." = "I nomi utente di questo indirizzo appaiono qui.";
 "Couldn't load this address's usernames. Pull down to try again." = "Impossibile caricare i nomi utente di questo indirizzo. Trascina in basso per riprovare.";
-"Posting to KaPost…" = "Pubblicazione su KaPost…";
-"Posted to KaPost" = "Pubblicato su KaPost";
-"Shared to KaPost" = "Condiviso su KaPost";
+"Posting…" = "Pubblicazione…";
+"Posted" = "Pubblicato";
+"Shared as a Post" = "Condiviso come post";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW ha restituito un tasso inutilizzabile per questa coppia.";
 "The least you can get is about %@ %@." = "Il minimo che puoi ricevere è circa %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "Questo tag di destinazione non è valido. È un numero intero, senza lettere né spazi.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "Ha accettato la partita";
 "Declined the game" = "Ha rifiutato la partita";
 "Chess invite" = "Invito a scacchi";
-"Shared a KaChat profile" = "Ha condiviso un profilo KaChat";
+"Shared a profile" = "Ha condiviso un profilo";
 "Public chat room #%@" = "Stanza di chat pubblica #%@";
 "Chess game - %lld | %lld" = "Partita a scacchi - %lld | %lld";
 "Chess game" = "Partita a scacchi";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "Segui le tue monete e il loro valore.";
 "Watch and sign for your cold wallets." = "Controlla i tuoi cold wallet e firma per loro.";
 "Posts and replies on Kaspa." = "Post e risposte su Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "Scacchi, Snake e 2048, punteggi on chain.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "Scacchi, Snake, 2048 e Blocchi, punteggi on chain.";
 "Watch and listen, and pay the creator in KAS." = "Guarda e ascolta, e paga il creatore in KAS.";
 "Blocks, transactions and addresses, live." = "Blocchi, transazioni e indirizzi, in diretta.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "Registrazione alle notifiche già in corso";
 "No addresses available for push notifications" = "Nessun indirizzo per le notifiche";
 "Push auth failed: %@" = "Autenticazione notifiche non riuscita: %@";
-"Invalid KaPost indexer URL" = "URL dell’indexer KaPost non valido";
-"Unexpected response from the KaPost indexer" = "Risposta inattesa dall’indexer KaPost";
+"Invalid indexer URL" = "URL dell’indexer non valido";
+"Unexpected response from the indexer" = "Risposta inattesa dall’indexer";
 "No active wallet" = "Nessun wallet attivo";
 "Invalid translation service URL" = "URL del servizio di traduzione non valido";
 "Unexpected response from the translation service" = "Risposta inattesa dal servizio di traduzione";
@@ -4471,3 +4469,15 @@
 "Down" = "Giù";
 "Left" = "Sinistra";
 "Right" = "Destra";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "Il tuo regalo è stato restituito";
+"%@ is yours again." = "%@ sono di nuovo tuoi.";
+"Blocks" = "Blocchi";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "Riempi le righe per eliminarle prima che la pila arrivi in cima. I punteggi vengono registrati su Kaspa.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "Tocca la griglia per ruotare un pezzo, trascina per spostarlo, scorri in basso per farlo cadere.";
+"Rows" = "Righe";
+"Level (game)" = "Livello";
+"Next Piece" = "Prossimo pezzo";
+"Turn the Piece" = "Ruota il pezzo";
+"Drop the Piece" = "Fai cadere il pezzo";

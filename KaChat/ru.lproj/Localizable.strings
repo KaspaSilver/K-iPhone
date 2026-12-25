@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "Ошибка · Нажмите, чтобы повторить";
 "Needs attention" = "Требует внимания";
 "Failed to send" = "Не удалось отправить";
-"A post on KaPost" = "Публикация в KaPost";
-"Tap to open it in KaPost." = "Нажмите, чтобы открыть в KaPost.";
-"Shared a KaPost" = "Поделился публикацией KaPost";
+"A post on K" = "Публикация в K";
+"Tap to open the post." = "Нажмите, чтобы открыть публикацию.";
+"Shared a post" = "Поделился публикацией";
 "Couldn't look up %@ right now. Try again in a moment." = "Сейчас не удаётся найти %@. Попробуйте ещё раз чуть позже.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "Мгновенные чаевые ограничены 10 KAS. Смахните вверх, чтобы отправить эти.";
 "It may have been removed, or the network may be unreachable." = "Возможно, его удалили, или сеть недоступна.";
 "It may have gone through. Check before posting it again." = "Возможно, оно уже отправлено. Проверьте, прежде чем публиковать снова.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "Оставьте в Черновиках, чтобы закончить позже.";
 "Keep looking" = "Продолжить поиск";
 "Leave the room as it is." = "Оставить комнату как есть.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "В чём вы даёте чаевые?";
 "Not counted on the post" = "Не учитываются в посте";
 "The account changed, so this wasn't sent." = "Аккаунт сменился, поэтому это не отправлено.";
-"KaChat Profile" = "Профиль KaChat";
 "Your post is ready to go out. Open K to send it." = "Ваш пост готов к отправке. Откройте K, чтобы отправить его.";
-"Search KaPost" = "Поиск в KaPost";
+"Search Posts" = "Поиск по постам";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "При отправке копируется приглашение со ссылкой на эту комнату: его можно вставить в чат или пост. Скрытие действует для каждой комнаты отдельно: скрытый здесь пользователь по-прежнему виден во всех остальных комнатах.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "Сыграй со мной в шахматы в K: открой «Аркада» > «Шахматы» > 1v1 > «Войти по коду» и введи %@.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "Присоединяйся к моему шахматному турниру в K: открой «Аркада» > «Шахматы» > «Турниры» > «Войти по коду» и введи %@.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "Победа над %@ (уровень %lld) за %lld ходов в K. Сможете за меньшее число ходов?";
-"Share to KaPost" = "Поделиться в KaPost";
+"Share as a Post" = "Поделиться в посте";
 "Chess Challenge" = "Шахматный вызов";
 "Opens Chess to play this bot." = "Открывает шахматы, чтобы сыграть с этим ботом.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "На этом адресе нет имён пользователя";
 "Usernames this address owns show here." = "Здесь показываются имена пользователя этого адреса.";
 "Couldn't load this address's usernames. Pull down to try again." = "Не удалось загрузить имена пользователя этого адреса. Потяните вниз, чтобы повторить.";
-"Posting to KaPost…" = "Публикация в KaPost…";
-"Posted to KaPost" = "Опубликовано в KaPost";
-"Shared to KaPost" = "Опубликовано в KaPost";
+"Posting…" = "Публикация…";
+"Posted" = "Опубликовано";
+"Shared as a Post" = "Опубликовано в посте";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW вернул непригодный курс для этой пары.";
 "The least you can get is about %@ %@." = "Минимум, который можно получить: около %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "Этот тег назначения недействителен. Это целое число без букв и пробелов.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "Принял(а) партию";
 "Declined the game" = "Отклонил(а) партию";
 "Chess invite" = "Приглашение в шахматы";
-"Shared a KaChat profile" = "Поделился профилем KaChat";
+"Shared a profile" = "Поделился профилем";
 "Public chat room #%@" = "Публичная комната #%@";
 "Chess game - %lld | %lld" = "Шахматная партия - %lld | %lld";
 "Chess game" = "Шахматная партия";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "Следите за монетами и их стоимостью.";
 "Watch and sign for your cold wallets." = "Следите за холодными кошельками и подписывайте за них.";
 "Posts and replies on Kaspa." = "Посты и ответы в Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "Шахматы, Змейка и 2048, счёт в блокчейне.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "Шахматы, Змейка, 2048 и Блоки, счёт в блокчейне.";
 "Watch and listen, and pay the creator in KAS." = "Смотрите и слушайте, платя автору в KAS.";
 "Blocks, transactions and addresses, live." = "Блоки, транзакции и адреса в реальном времени.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "Регистрация уведомлений уже идёт";
 "No addresses available for push notifications" = "Нет адресов для уведомлений";
 "Push auth failed: %@" = "Ошибка проверки уведомлений: %@";
-"Invalid KaPost indexer URL" = "Неверный URL индексатора KaPost";
-"Unexpected response from the KaPost indexer" = "Неожиданный ответ индексатора KaPost";
+"Invalid indexer URL" = "Неверный URL индексатора";
+"Unexpected response from the indexer" = "Неожиданный ответ индексатора";
 "No active wallet" = "Нет активного кошелька";
 "Invalid translation service URL" = "Неверный URL службы перевода";
 "Unexpected response from the translation service" = "Неожиданный ответ службы перевода";
@@ -4471,3 +4469,15 @@
 "Down" = "Вниз";
 "Left" = "Влево";
 "Right" = "Вправо";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "Ваш подарок возвращён";
+"%@ is yours again." = "%@ снова ваши.";
+"Blocks" = "Блоки";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "Заполняйте ряды, чтобы убирать их, пока блоки не дошли до верха. Счёт записывается в Kaspa.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "Коснитесь поля, чтобы повернуть фигуру, тяните, чтобы сдвинуть, смахните вниз, чтобы сбросить.";
+"Rows" = "Ряды";
+"Level (game)" = "Уровень";
+"Next Piece" = "Следующая фигура";
+"Turn the Piece" = "Повернуть фигуру";
+"Drop the Piece" = "Сбросить фигуру";

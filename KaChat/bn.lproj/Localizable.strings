@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "ব্যর্থ · আবার চেষ্টা করতে ট্যাপ করুন";
 "Needs attention" = "মনোযোগ প্রয়োজন";
 "Failed to send" = "পাঠানো যায়নি";
-"A post on KaPost" = "KaPost-এ একটি পোস্ট";
-"Tap to open it in KaPost." = "KaPost-এ খুলতে ট্যাপ করুন।";
-"Shared a KaPost" = "একটি KaPost পোস্ট শেয়ার করেছেন";
+"A post on K" = "K-এ একটি পোস্ট";
+"Tap to open the post." = "পোস্টটি খুলতে ট্যাপ করুন।";
+"Shared a post" = "একটি পোস্ট শেয়ার করেছেন";
 "Couldn't look up %@ right now. Try again in a moment." = "এই মুহূর্তে %@ খোঁজা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "তাৎক্ষণিক টিপ 10 KAS পর্যন্ত সীমিত। এটি পাঠাতে ওপরে সোয়াইপ করুন।";
 "It may have been removed, or the network may be unreachable." = "এটি সরানো হয়ে থাকতে পারে, অথবা নেটওয়ার্কে পৌঁছানো যাচ্ছে না।";
 "It may have gone through. Check before posting it again." = "এটি হয়তো চলে গেছে। আবার পোস্ট করার আগে দেখে নিন।";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "পরে শেষ করতে এটি ড্রাফটে রাখুন।";
 "Keep looking" = "খুঁজতে থাকুন";
 "Leave the room as it is." = "রুমটি যেমন আছে তেমনই রাখুন।";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "আপনি কীসে টিপ দিচ্ছেন?";
 "Not counted on the post" = "পোস্টে গোনা হয় না";
 "The account changed, so this wasn't sent." = "অ্যাকাউন্ট বদলে গেছে, তাই এটি পাঠানো হয়নি।";
-"KaChat Profile" = "KaChat প্রোফাইল";
 "Your post is ready to go out. Open K to send it." = "আপনার পোস্ট পাঠানোর জন্য প্রস্তুত। পাঠাতে K খুলুন।";
-"Search KaPost" = "KaPost-এ খুঁজুন";
+"Search Posts" = "পোস্টে খুঁজুন";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "শেয়ার করলে এই রুমের লিংকসহ একটি আমন্ত্রণ কপি হয়, যা চ্যাট বা পোস্টে পেস্ট করা যায়। লুকানো প্রতিটি রুমের জন্য আলাদা: এখানে লুকানো কেউ অন্য সব রুমে তবুও দেখা যায়।";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "K-তে আমার সঙ্গে দাবা খেলুন: আর্কেড > দাবা > 1v1 > কোড দিয়ে যোগ দিন খুলে %@ লিখুন।";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "K-তে আমার দাবা টুর্নামেন্টে যোগ দিন: আর্কেড > দাবা > টুর্নামেন্ট > কোড দিয়ে যোগ দিন খুলে %@ লিখুন।";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "আমি K-তে %@ (লেভেল %lld)-কে %lld চালে হারিয়েছি। আপনি কি এর চেয়ে কম চালে পারবেন?";
-"Share to KaPost" = "KaPost-এ শেয়ার করুন";
+"Share as a Post" = "পোস্ট হিসেবে শেয়ার করুন";
 "Chess Challenge" = "দাবা চ্যালেঞ্জ";
 "Opens Chess to play this bot." = "এই বটের সঙ্গে খেলতে দাবা খোলে।";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "এই ঠিকানায় কোনো ইউজারনেম নেই";
 "Usernames this address owns show here." = "এই ঠিকানার ইউজারনেম এখানে দেখা যায়।";
 "Couldn't load this address's usernames. Pull down to try again." = "এই ঠিকানার ইউজারনেম লোড করা যায়নি। আবার চেষ্টা করতে নিচে টানুন।";
-"Posting to KaPost…" = "KaPost-এ পোস্ট হচ্ছে…";
-"Posted to KaPost" = "KaPost-এ পোস্ট হয়েছে";
-"Shared to KaPost" = "KaPost-এ শেয়ার হয়েছে";
+"Posting…" = "পোস্ট হচ্ছে…";
+"Posted" = "পোস্ট হয়েছে";
+"Shared as a Post" = "পোস্ট হিসেবে শেয়ার হয়েছে";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW এই জোড়ার জন্য ব্যবহার-অযোগ্য রেট দিয়েছে।";
 "The least you can get is about %@ %@." = "আপনি সর্বনিম্ন প্রায় %@ %@ পেতে পারেন।";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "এই ডেস্টিনেশন ট্যাগটি সঠিক নয়। এটি একটি পূর্ণসংখ্যা, কোনো অক্ষর বা স্পেস ছাড়া।";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "খেলা গ্রহণ করেছে";
 "Declined the game" = "খেলা প্রত্যাখ্যান করেছে";
 "Chess invite" = "দাবার আমন্ত্রণ";
-"Shared a KaChat profile" = "একটি KaChat প্রোফাইল শেয়ার করেছেন";
+"Shared a profile" = "একটি প্রোফাইল শেয়ার করেছেন";
 "Public chat room #%@" = "পাবলিক চ্যাট রুম #%@";
 "Chess game - %lld | %lld" = "দাবা খেলা - %lld | %lld";
 "Chess game" = "দাবা খেলা";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "আপনার কয়েন ও তাদের মূল্য ট্র্যাক করুন।";
 "Watch and sign for your cold wallets." = "আপনার কোল্ড ওয়ালেট দেখুন ও তাদের জন্য সই করুন।";
 "Posts and replies on Kaspa." = "Kaspa-তে পোস্ট ও উত্তর।";
-"Chess, Snake and 2048, scores on chain." = "দাবা, স্নেক ও 2048, স্কোর চেইনে।";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "দাবা, স্নেক, 2048 ও ব্লক, স্কোর চেইনে।";
 "Watch and listen, and pay the creator in KAS." = "দেখুন ও শুনুন, আর নির্মাতাকে KAS-এ পেমেন্ট করুন।";
 "Blocks, transactions and addresses, live." = "ব্লক, লেনদেন ও ঠিকানা, লাইভ।";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "পুশ নিবন্ধন ইতিমধ্যে চলছে";
 "No addresses available for push notifications" = "পুশ বিজ্ঞপ্তির জন্য কোনো ঠিকানা নেই";
 "Push auth failed: %@" = "পুশ যাচাই ব্যর্থ: %@";
-"Invalid KaPost indexer URL" = "KaPost ইনডেক্সারের URL অবৈধ";
-"Unexpected response from the KaPost indexer" = "KaPost ইনডেক্সার থেকে অপ্রত্যাশিত উত্তর";
+"Invalid indexer URL" = "ইনডেক্সারের URL অবৈধ";
+"Unexpected response from the indexer" = "ইনডেক্সার থেকে অপ্রত্যাশিত উত্তর";
 "No active wallet" = "কোনো সক্রিয় ওয়ালেট নেই";
 "Invalid translation service URL" = "অনুবাদ পরিষেবার URL অবৈধ";
 "Unexpected response from the translation service" = "অনুবাদ পরিষেবা থেকে অপ্রত্যাশিত উত্তর";
@@ -4471,3 +4469,15 @@
 "Down" = "নিচে";
 "Left" = "বাঁয়ে";
 "Right" = "ডানে";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "আপনার উপহার ফেরত এসেছে";
+"%@ is yours again." = "%@ আবার আপনার।";
+"Blocks" = "ব্লক";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "স্তূপ উপরে পৌঁছানোর আগে সারি পূরণ করে সরিয়ে দিন। স্কোর Kaspa-তে রেকর্ড হয়।";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "টুকরো ঘোরাতে বোর্ডে ট্যাপ করুন, সরাতে টানুন, নামাতে নিচে সোয়াইপ করুন।";
+"Rows" = "সারি";
+"Level (game)" = "লেভেল";
+"Next Piece" = "পরের টুকরো";
+"Turn the Piece" = "টুকরো ঘোরান";
+"Drop the Piece" = "টুকরো নামান";

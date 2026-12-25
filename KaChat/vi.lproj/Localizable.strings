@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "Thất bại · Chạm để thử lại";
 "Needs attention" = "Cần chú ý";
 "Failed to send" = "Gửi thất bại";
-"A post on KaPost" = "Một bài đăng trên KaPost";
-"Tap to open it in KaPost." = "Chạm để mở trong KaPost.";
-"Shared a KaPost" = "Đã chia sẻ một bài đăng KaPost";
+"A post on K" = "Một bài đăng trên K";
+"Tap to open the post." = "Chạm để mở bài đăng.";
+"Shared a post" = "Đã chia sẻ một bài đăng";
 "Couldn't look up %@ right now. Try again in a moment." = "Hiện không thể tra cứu %@. Hãy thử lại sau giây lát.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "Tip tức thì giới hạn ở 10 KAS. Vuốt lên để gửi khoản tip này.";
 "It may have been removed, or the network may be unreachable." = "Có thể nó đã bị xóa, hoặc không kết nối được mạng.";
 "It may have gone through. Check before posting it again." = "Có thể nó đã được gửi đi. Hãy kiểm tra trước khi đăng lại.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "Giữ trong Bản nháp để hoàn tất sau.";
 "Keep looking" = "Tiếp tục tìm";
 "Leave the room as it is." = "Giữ nguyên phòng.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "Bạn tip bằng gì?";
 "Not counted on the post" = "Không được tính trên bài đăng";
 "The account changed, so this wasn't sent." = "Tài khoản đã đổi, nên mục này chưa được gửi.";
-"KaChat Profile" = "Hồ sơ KaChat";
 "Your post is ready to go out. Open K to send it." = "Bài đăng của bạn đã sẵn sàng. Mở K để gửi.";
-"Search KaPost" = "Tìm trên KaPost";
+"Search Posts" = "Tìm bài đăng";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Chia sẻ sẽ sao chép lời mời kèm liên kết tới phòng này, sẵn sàng để dán vào cuộc trò chuyện hoặc bài đăng. Việc ẩn áp dụng theo từng phòng: người bị ẩn ở đây vẫn hiện ở mọi phòng khác.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "Chơi cờ vua với tôi trên K: mở Arcade > Cờ vua > 1v1 > Tham gia bằng mã, rồi nhập %@.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "Tham gia giải cờ vua của tôi trên K: mở Arcade > Cờ vua > Giải đấu > Tham gia bằng mã, rồi nhập %@.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "Tôi đã thắng %@ (Cấp %lld) trong %lld nước trên K. Bạn có làm được với ít nước hơn không?";
-"Share to KaPost" = "Chia sẻ lên KaPost";
+"Share as a Post" = "Chia sẻ thành bài đăng";
 "Chess Challenge" = "Thách đấu cờ vua";
 "Opens Chess to play this bot." = "Mở Cờ vua để chơi với bot này.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "Địa chỉ này chưa có tên người dùng";
 "Usernames this address owns show here." = "Tên người dùng của địa chỉ này hiện ở đây.";
 "Couldn't load this address's usernames. Pull down to try again." = "Không tải được tên người dùng của địa chỉ này. Kéo xuống để thử lại.";
-"Posting to KaPost…" = "Đang đăng lên KaPost…";
-"Posted to KaPost" = "Đã đăng lên KaPost";
-"Shared to KaPost" = "Đã chia sẻ lên KaPost";
+"Posting…" = "Đang đăng…";
+"Posted" = "Đã đăng";
+"Shared as a Post" = "Đã chia sẻ thành bài đăng";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW trả về tỷ giá không dùng được cho cặp này.";
 "The least you can get is about %@ %@." = "Số tối thiểu bạn có thể nhận là khoảng %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "Thẻ đích này không hợp lệ. Đó là một số nguyên, không có chữ cái hay khoảng trắng.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "Đã chấp nhận ván cờ";
 "Declined the game" = "Đã từ chối ván cờ";
 "Chess invite" = "Lời mời chơi cờ vua";
-"Shared a KaChat profile" = "Đã chia sẻ một hồ sơ KaChat";
+"Shared a profile" = "Đã chia sẻ một hồ sơ";
 "Public chat room #%@" = "Phòng trò chuyện công khai #%@";
 "Chess game - %lld | %lld" = "Ván cờ vua - %lld | %lld";
 "Chess game" = "Ván cờ vua";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "Theo dõi coin và giá trị của chúng.";
 "Watch and sign for your cold wallets." = "Theo dõi ví lạnh và ký cho chúng.";
 "Posts and replies on Kaspa." = "Bài đăng và trả lời trên Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "Cờ vua, Snake và 2048, điểm số trên chuỗi.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "Cờ vua, Snake, 2048 và Xếp khối, điểm số trên chuỗi.";
 "Watch and listen, and pay the creator in KAS." = "Xem và nghe, rồi trả cho người sáng tạo bằng KAS.";
 "Blocks, transactions and addresses, live." = "Khối, giao dịch và địa chỉ, trực tiếp.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "Đang đăng ký thông báo";
 "No addresses available for push notifications" = "Không có địa chỉ để nhận thông báo";
 "Push auth failed: %@" = "Xác thực thông báo thất bại: %@";
-"Invalid KaPost indexer URL" = "URL bộ lập chỉ mục KaPost không hợp lệ";
-"Unexpected response from the KaPost indexer" = "Phản hồi bất ngờ từ bộ lập chỉ mục KaPost";
+"Invalid indexer URL" = "URL bộ lập chỉ mục không hợp lệ";
+"Unexpected response from the indexer" = "Phản hồi bất ngờ từ bộ lập chỉ mục";
 "No active wallet" = "Không có ví đang dùng";
 "Invalid translation service URL" = "URL dịch vụ dịch không hợp lệ";
 "Unexpected response from the translation service" = "Phản hồi bất ngờ từ dịch vụ dịch";
@@ -4471,3 +4469,15 @@
 "Down" = "Xuống";
 "Left" = "Trái";
 "Right" = "Phải";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "Quà của bạn đã được trả lại";
+"%@ is yours again." = "%@ lại là của bạn.";
+"Blocks" = "Xếp khối";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "Lấp đầy các hàng để xóa chúng trước khi chồng khối chạm đỉnh. Điểm được ghi lên Kaspa.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "Chạm vào bàn chơi để xoay khối, kéo để di chuyển, vuốt xuống để thả.";
+"Rows" = "Hàng";
+"Level (game)" = "Cấp";
+"Next Piece" = "Khối tiếp theo";
+"Turn the Piece" = "Xoay khối";
+"Drop the Piece" = "Thả khối";

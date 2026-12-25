@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "התקבלה הזמנה לצ'אט קבוצתי";
 "New notification" = "התראה חדשה";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "פוסטים";
+"Your gift was returned" = "המתנה שלך הוחזרה";
+"%@ is yours again." = "%@ שוב שלך.";

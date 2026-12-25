@@ -67,3 +67,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "Anda diundang ke chat grup";
 "New notification" = "Notifikasi baru";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "Postingan";
+"Your gift was returned" = "Hadiahmu telah dikembalikan";
+"%@ is yours again." = "%@ kembali menjadi milik Anda.";

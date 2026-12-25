@@ -21,6 +21,15 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-25 - Blocks in Arcade (K 5.6.1).** `BlocksEngine` in `ArcadeEngines.swift`. A third arcade game: check
+  `"game":"blocks"` stamps in `#kplay-arcade` by replaying them (ARCADE.md §4b: the pieces, the order they come in, the
+  score, how `m` is written, a test vector) and serve `GET /arcade/leaderboard?game=blocks`. Until then K shows only the
+  player's own scores for it. In the indexer repo as `docs/ARCADE_BLOCKS.md` (b75db5c).
+- **2026-12-25 - Two push texts.** K's extension words both itself, but iOS shows the push as sent whenever the extension
+  can't run or says nothing. (1) Posts pushes: title "Posts", never "KaPosts" or "KaPost" (owner: no KaPost wording
+  anywhere). (2) `gift_opened`: the push goes out when the giver takes a gift back too, so its own text can't say it was
+  opened: title "K", body "There's news about one of your links.". In the indexer repo as `docs/PUSH_TEXTS_5_6_1.md`
+  (b75db5c).
 - **2026-12-14 - Push when Kaspa leaves a vault.** `WaitingPeriodManager.pushAddresses` (each vault's current address and
   the next), `PushNotificationManager` (`vault_addresses` on register and update), the extension's `vault_spent` branch. A
   `vault_spent` push (`tx_id`, `address`) when an accepted transaction spends a registered vault address, with **no

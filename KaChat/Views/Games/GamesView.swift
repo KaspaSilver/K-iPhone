@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Games tab (KaPlay's Play tab): a card per game. Chess, then the arcade (Snake and 2048,
+/// The Games tab (KaPlay's Play tab): a card per game. Chess, then the arcade (Snake, 2048 and Blocks,
 /// since 2026-11-23, ARCADE.md); a new game is one more card here.
 struct GamesView: View {
     @ObservedObject private var links = ChessBotLinkRouter.shared

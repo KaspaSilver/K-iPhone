@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "Başarısız · Tekrar denemek için dokunun";
 "Needs attention" = "İlgi gerekiyor";
 "Failed to send" = "Gönderilemedi";
-"A post on KaPost" = "KaPost'ta bir gönderi";
-"Tap to open it in KaPost." = "KaPost'ta açmak için dokunun.";
-"Shared a KaPost" = "Bir KaPost gönderisi paylaştı";
+"A post on K" = "K'de bir gönderi";
+"Tap to open the post." = "Gönderiyi açmak için dokunun.";
+"Shared a post" = "Bir gönderi paylaştı";
 "Couldn't look up %@ right now. Try again in a moment." = "%@ şu anda aranamadı. Birazdan tekrar deneyin.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "Anlık bahşişler 10 KAS ile sınırlıdır. Bunu göndermek için yukarı kaydır.";
 "It may have been removed, or the network may be unreachable." = "Kaldırılmış olabilir ya da ağa ulaşılamıyor olabilir.";
 "It may have gone through. Check before posting it again." = "Gönderilmiş olabilir. Tekrar paylaşmadan önce kontrol et.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "Sonra bitirmek için Taslaklar'da tut.";
 "Keep looking" = "Aramaya devam et";
 "Leave the room as it is." = "Odayı olduğu gibi bırak.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "Bahşişi neyle veriyorsunuz?";
 "Not counted on the post" = "Gönderide sayılmaz";
 "The account changed, so this wasn't sent." = "Hesap değişti, bu yüzden bu gönderilmedi.";
-"KaChat Profile" = "KaChat Profili";
 "Your post is ready to go out. Open K to send it." = "Gönderiniz gönderilmeye hazır. Göndermek için K'u açın.";
-"Search KaPost" = "KaPost'ta ara";
+"Search Posts" = "Gönderilerde ara";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Paylaşmak, bu odanın bağlantısını içeren bir daveti kopyalar; sohbete veya gönderiye yapıştırabilirsiniz. Gizleme odaya özeldir: burada gizlenen biri diğer tüm odalarda görünmeye devam eder.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "K'te benimle satranç oyna: Arcade > Satranç > 1v1 > Kodla katıl'ı aç ve %@ kodunu gir.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "K'teki satranç turnuvama katıl: Arcade > Satranç > Turnuvalar > Kodla katıl'ı aç ve %@ kodunu gir.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "K'te %@ rakibini (Seviye %lld) %lld hamlede yendim. Daha azında yapabilir misin?";
-"Share to KaPost" = "KaPost'ta paylaş";
+"Share as a Post" = "Gönderi olarak paylaş";
 "Chess Challenge" = "Satranç Meydan Okuması";
 "Opens Chess to play this bot." = "Bu bota karşı oynamak için Satranç'ı açar.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "Bu adreste kullanıcı adı yok";
 "Usernames this address owns show here." = "Bu adresin kullanıcı adları burada görünür.";
 "Couldn't load this address's usernames. Pull down to try again." = "Bu adresin kullanıcı adları yüklenemedi. Tekrar denemek için aşağı çekin.";
-"Posting to KaPost…" = "KaPost'ta paylaşılıyor…";
-"Posted to KaPost" = "KaPost'ta paylaşıldı";
-"Shared to KaPost" = "KaPost'ta paylaşıldı";
+"Posting…" = "Paylaşılıyor…";
+"Posted" = "Paylaşıldı";
+"Shared as a Post" = "Gönderi olarak paylaşıldı";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW bu çift için kullanılamaz bir kur döndürdü.";
 "The least you can get is about %@ %@." = "Alabileceğiniz en az miktar yaklaşık %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "Bu hedef etiketi geçerli değil. Harf veya boşluk içermeyen bir tam sayıdır.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "Oyunu kabul etti";
 "Declined the game" = "Oyunu reddetti";
 "Chess invite" = "Satranç daveti";
-"Shared a KaChat profile" = "Bir KaChat profili paylaştı";
+"Shared a profile" = "Bir profil paylaştı";
 "Public chat room #%@" = "Herkese açık sohbet odası #%@";
 "Chess game - %lld | %lld" = "Satranç oyunu - %lld | %lld";
 "Chess game" = "Satranç oyunu";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "Coinlerini ve değerlerini takip et.";
 "Watch and sign for your cold wallets." = "Soğuk cüzdanlarını izle ve onlar için imzala.";
 "Posts and replies on Kaspa." = "Kaspa'da gönderiler ve yanıtlar.";
-"Chess, Snake and 2048, scores on chain." = "Satranç, Snake ve 2048, skorlar zincirde.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "Satranç, Snake, 2048 ve Bloklar, skorlar zincirde.";
 "Watch and listen, and pay the creator in KAS." = "İzleyin, dinleyin ve içerik üreticisine KAS ile ödeyin.";
 "Blocks, transactions and addresses, live." = "Bloklar, işlemler ve adresler, canlı.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "Bildirim kaydı zaten sürüyor";
 "No addresses available for push notifications" = "Bildirimler için adres yok";
 "Push auth failed: %@" = "Bildirim doğrulaması başarısız: %@";
-"Invalid KaPost indexer URL" = "Geçersiz KaPost dizinleyici URL'si";
-"Unexpected response from the KaPost indexer" = "KaPost dizinleyicisinden beklenmeyen yanıt";
+"Invalid indexer URL" = "Geçersiz dizinleyici URL'si";
+"Unexpected response from the indexer" = "Dizinleyiciden beklenmeyen yanıt";
 "No active wallet" = "Etkin cüzdan yok";
 "Invalid translation service URL" = "Geçersiz çeviri hizmeti URL'si";
 "Unexpected response from the translation service" = "Çeviri hizmetinden beklenmeyen yanıt";
@@ -4471,3 +4469,15 @@
 "Down" = "Aşağı";
 "Left" = "Sol";
 "Right" = "Sağ";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "Hediyen iade edildi";
+"%@ is yours again." = "%@ yeniden senin.";
+"Blocks" = "Bloklar";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "Yığın tepeye ulaşmadan satırları doldurup temizle. Skorlar Kaspa'ya kaydedilir.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "Parçayı döndürmek için tahtaya dokun, taşımak için sürükle, düşürmek için aşağı kaydır.";
+"Rows" = "Satır";
+"Level (game)" = "Seviye";
+"Next Piece" = "Sıradaki parça";
+"Turn the Piece" = "Parçayı döndür";
+"Drop the Piece" = "Parçayı düşür";

@@ -85,9 +85,9 @@ final class KaPostsAPIClient: ObservableObject {
             switch self {
             case .noIndexer: return AppLocalization.string("Posts aren't available on Testnet yet")
             case .tooLong: return AppLocalization.string("This post is too long for one transaction. Shorten it and try again.")
-            case .badURL: return AppLocalization.string("Invalid KaPost indexer URL")
+            case .badURL: return AppLocalization.string("Invalid indexer URL")
             case .api(_, let message): return message
-            case .badResponse: return AppLocalization.string("Unexpected response from the KaPost indexer")
+            case .badResponse: return AppLocalization.string("Unexpected response from the indexer")
             case .missingWallet: return AppLocalization.string("No active wallet")
             case .accountChanged: return AppLocalization.string("The account changed, so this wasn't sent.")
             case .scheduledAlreadySent: return AppLocalization.string("This post has already gone out, so it can't be edited.")
@@ -2160,7 +2160,7 @@ final class KaPostsNotificationService {
         }
 
         let content = UNMutableNotificationContent()
-        content.title = "KaPost"
+        content.title = AppLocalization.string("Posts")
         content.body = headline + (text.isEmpty ? "" : ": \(String(text.prefix(200)))")
         content.threadIdentifier = "kaposts"
         // Sounds (and so vibrates) as the other in-app banners do (`InAppBanner.post`); it was

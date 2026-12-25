@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "Gagal · Ketuk untuk mencoba lagi";
 "Needs attention" = "Perlu perhatian";
 "Failed to send" = "Gagal mengirim";
-"A post on KaPost" = "Sebuah postingan di KaPost";
-"Tap to open it in KaPost." = "Ketuk untuk membukanya di KaPost.";
-"Shared a KaPost" = "Membagikan postingan KaPost";
+"A post on K" = "Sebuah postingan di K";
+"Tap to open the post." = "Ketuk untuk membuka postingan.";
+"Shared a post" = "Membagikan postingan";
 "Couldn't look up %@ right now. Try again in a moment." = "Tidak dapat mencari %@ saat ini. Coba lagi sebentar lagi.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "Tip instan dibatasi hingga 10 KAS. Geser ke atas untuk mengirim yang ini.";
 "It may have been removed, or the network may be unreachable." = "Mungkin sudah dihapus, atau jaringan tidak dapat dijangkau.";
 "It may have gone through. Check before posting it again." = "Mungkin sudah terkirim. Periksa dulu sebelum memostingnya lagi.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "Simpan di Draf untuk diselesaikan nanti.";
 "Keep looking" = "Terus cari";
 "Leave the room as it is." = "Biarkan ruang seperti semula.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "Anda memberi tip dalam apa?";
 "Not counted on the post" = "Tidak dihitung di postingan";
 "The account changed, so this wasn't sent." = "Akun berganti, jadi ini tidak terkirim.";
-"KaChat Profile" = "Profil KaChat";
 "Your post is ready to go out. Open K to send it." = "Postingan Anda siap dikirim. Buka K untuk mengirimnya.";
-"Search KaPost" = "Cari KaPost";
+"Search Posts" = "Cari postingan";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Berbagi menyalin undangan berisi tautan ke ruang ini, siap ditempel di chat atau postingan. Menyembunyikan berlaku per ruang: orang yang disembunyikan di sini tetap muncul di ruang lainnya.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "Ayo main catur denganku di K: buka Arcade > Catur > 1v1 > Gabung dengan kode, lalu masukkan %@.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "Ikuti turnamen caturku di K: buka Arcade > Catur > Turnamen > Gabung dengan kode, lalu masukkan %@.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "Saya mengalahkan %@ (Level %lld) dalam %lld langkah di K. Bisakah Anda lebih sedikit?";
-"Share to KaPost" = "Bagikan ke KaPost";
+"Share as a Post" = "Bagikan sebagai postingan";
 "Chess Challenge" = "Tantangan Catur";
 "Opens Chess to play this bot." = "Membuka Catur untuk melawan bot ini.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "Tidak ada nama pengguna di alamat ini";
 "Usernames this address owns show here." = "Nama pengguna milik alamat ini muncul di sini.";
 "Couldn't load this address's usernames. Pull down to try again." = "Tidak dapat memuat nama pengguna alamat ini. Tarik ke bawah untuk mencoba lagi.";
-"Posting to KaPost…" = "Memposting ke KaPost…";
-"Posted to KaPost" = "Diposting ke KaPost";
-"Shared to KaPost" = "Dibagikan ke KaPost";
+"Posting…" = "Memposting…";
+"Posted" = "Diposting";
+"Shared as a Post" = "Dibagikan sebagai postingan";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW mengembalikan kurs yang tidak dapat dipakai untuk pasangan ini.";
 "The least you can get is about %@ %@." = "Jumlah paling sedikit yang bisa Anda terima sekitar %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "Tag tujuan ini tidak valid. Tag ini berupa bilangan bulat, tanpa huruf atau spasi.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "Menerima permainan";
 "Declined the game" = "Menolak permainan";
 "Chess invite" = "Undangan catur";
-"Shared a KaChat profile" = "Membagikan profil KaChat";
+"Shared a profile" = "Membagikan profil";
 "Public chat room #%@" = "Ruang obrolan publik #%@";
 "Chess game - %lld | %lld" = "Permainan catur - %lld | %lld";
 "Chess game" = "Permainan catur";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "Pantau koin dan nilainya.";
 "Watch and sign for your cold wallets." = "Pantau dompet dingin dan tanda tangani untuknya.";
 "Posts and replies on Kaspa." = "Postingan dan balasan di Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "Catur, Snake, dan 2048, skor di chain.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "Catur, Snake, 2048, dan Balok, skor di chain.";
 "Watch and listen, and pay the creator in KAS." = "Tonton dan dengarkan, lalu bayar kreatornya dengan KAS.";
 "Blocks, transactions and addresses, live." = "Blok, transaksi, dan alamat, langsung.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "Pendaftaran notifikasi sedang berjalan";
 "No addresses available for push notifications" = "Tidak ada alamat untuk notifikasi";
 "Push auth failed: %@" = "Autentikasi notifikasi gagal: %@";
-"Invalid KaPost indexer URL" = "URL indexer KaPost tidak valid";
-"Unexpected response from the KaPost indexer" = "Respons tak terduga dari indexer KaPost";
+"Invalid indexer URL" = "URL indexer tidak valid";
+"Unexpected response from the indexer" = "Respons tak terduga dari indexer";
 "No active wallet" = "Tidak ada dompet aktif";
 "Invalid translation service URL" = "URL layanan terjemahan tidak valid";
 "Unexpected response from the translation service" = "Respons tak terduga dari layanan terjemahan";
@@ -4471,3 +4469,15 @@
 "Down" = "Bawah";
 "Left" = "Kiri";
 "Right" = "Kanan";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "Hadiahmu telah dikembalikan";
+"%@ is yours again." = "%@ kembali menjadi milik Anda.";
+"Blocks" = "Balok";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "Penuhi baris untuk menghapusnya sebelum tumpukan mencapai atas. Skor dicatat di Kaspa.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "Ketuk papan untuk memutar keping, seret untuk memindahkannya, geser ke bawah untuk menjatuhkannya.";
+"Rows" = "Baris";
+"Level (game)" = "Level";
+"Next Piece" = "Keping berikutnya";
+"Turn the Piece" = "Putar keping";
+"Drop the Piece" = "Jatuhkan keping";

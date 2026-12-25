@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "실패 · 탭하여 다시 시도";
 "Needs attention" = "확인 필요";
 "Failed to send" = "전송 실패";
-"A post on KaPost" = "KaPost 게시물";
-"Tap to open it in KaPost." = "탭하여 KaPost에서 엽니다.";
-"Shared a KaPost" = "KaPost 게시물을 공유함";
+"A post on K" = "K 게시물";
+"Tap to open the post." = "탭하여 게시물을 엽니다.";
+"Shared a post" = "게시물을 공유함";
 "Couldn't look up %@ right now. Try again in a moment." = "지금은 %@을(를) 조회할 수 없습니다. 잠시 후 다시 시도해 주세요.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "즉시 팁은 10 KAS까지만 가능합니다. 이 팁을 보내려면 위로 스와이프하세요.";
 "It may have been removed, or the network may be unreachable." = "삭제되었거나 네트워크에 연결할 수 없을 수 있습니다.";
 "It may have gone through. Check before posting it again." = "이미 전송되었을 수 있습니다. 다시 게시하기 전에 확인하세요.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "임시 저장에 두고 나중에 마무리합니다.";
 "Keep looking" = "계속 찾기";
 "Leave the room as it is." = "방을 그대로 둡니다.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "무엇으로 팁을 보낼까요?";
 "Not counted on the post" = "게시물에 집계되지 않음";
 "The account changed, so this wasn't sent." = "계정이 바뀌어서 보내지 않았습니다.";
-"KaChat Profile" = "KaChat 프로필";
 "Your post is ready to go out. Open K to send it." = "게시물을 보낼 준비가 되었습니다. K를 열어 보내세요.";
-"Search KaPost" = "KaPost 검색";
+"Search Posts" = "게시물 검색";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "공유하면 이 방의 링크가 담긴 초대가 복사되어 채팅이나 게시물에 붙여넣을 수 있습니다. 숨기기는 방마다 적용되어, 여기서 숨긴 사람도 다른 방에서는 계속 보입니다.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "K에서 나와 체스 한 판 둬요: 아케이드 > 체스 > 1v1 > 코드로 참여를 열고 %@을(를) 입력하세요.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "K에서 내 체스 토너먼트에 참여하세요: 아케이드 > 체스 > 토너먼트 > 코드로 참여를 열고 %@을(를) 입력하세요.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "K에서 %@(레벨 %lld)을(를) %lld수 만에 이겼어요. 더 적은 수로 이길 수 있나요?";
-"Share to KaPost" = "KaPost에 공유";
+"Share as a Post" = "게시물로 공유";
 "Chess Challenge" = "체스 챌린지";
 "Opens Chess to play this bot." = "체스를 열어 이 봇과 대국합니다.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "이 주소에는 사용자 이름이 없습니다";
 "Usernames this address owns show here." = "이 주소가 가진 사용자 이름이 여기에 표시됩니다.";
 "Couldn't load this address's usernames. Pull down to try again." = "이 주소의 사용자 이름을 불러오지 못했습니다. 아래로 당겨 다시 시도하세요.";
-"Posting to KaPost…" = "KaPost에 게시하는 중…";
-"Posted to KaPost" = "KaPost에 게시했습니다";
-"Shared to KaPost" = "KaPost에 공유함";
+"Posting…" = "게시하는 중…";
+"Posted" = "게시했습니다";
+"Shared as a Post" = "게시물로 공유함";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW가 이 쌍에 대해 사용할 수 없는 환율을 반환했습니다.";
 "The least you can get is about %@ %@." = "받을 수 있는 최소 금액은 약 %@ %@입니다.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "이 대상 태그가 올바르지 않습니다. 문자나 공백이 없는 정수입니다.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "게임을 수락함";
 "Declined the game" = "게임을 거절함";
 "Chess invite" = "체스 초대";
-"Shared a KaChat profile" = "KaChat 프로필을 공유함";
+"Shared a profile" = "프로필을 공유함";
 "Public chat room #%@" = "공개 채팅방 #%@";
 "Chess game - %lld | %lld" = "체스 게임 - %lld | %lld";
 "Chess game" = "체스 게임";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "코인과 그 가치를 추적하세요.";
 "Watch and sign for your cold wallets." = "콜드 월렛을 지켜보고 서명하세요.";
 "Posts and replies on Kaspa." = "Kaspa의 게시물과 답글.";
-"Chess, Snake and 2048, scores on chain." = "체스, 스네이크, 2048. 점수는 체인에 기록.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "체스, 스네이크, 2048, 블록. 점수는 체인에 기록.";
 "Watch and listen, and pay the creator in KAS." = "보고 듣고, 크리에이터에게 KAS로 지불하세요.";
 "Blocks, transactions and addresses, live." = "블록, 거래, 주소를 실시간으로.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "푸시 등록이 이미 진행 중";
 "No addresses available for push notifications" = "푸시 알림에 쓸 주소가 없음";
 "Push auth failed: %@" = "푸시 인증 실패: %@";
-"Invalid KaPost indexer URL" = "KaPost 인덱서 URL이 올바르지 않음";
-"Unexpected response from the KaPost indexer" = "KaPost 인덱서의 예기치 않은 응답";
+"Invalid indexer URL" = "인덱서 URL이 올바르지 않음";
+"Unexpected response from the indexer" = "인덱서의 예기치 않은 응답";
 "No active wallet" = "활성 지갑이 없음";
 "Invalid translation service URL" = "번역 서비스 URL이 올바르지 않음";
 "Unexpected response from the translation service" = "번역 서비스의 예기치 않은 응답";
@@ -4471,3 +4469,15 @@
 "Down" = "아래";
 "Left" = "왼쪽";
 "Right" = "오른쪽";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "선물이 반환되었어요";
+"%@ is yours again." = "%@이(가) 다시 내 것이 되었습니다.";
+"Blocks" = "블록";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "블록이 꼭대기에 닿기 전에 줄을 채워 지우세요. 점수는 Kaspa에 기록됩니다.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "보드를 탭하면 회전, 드래그하면 이동, 아래로 스와이프하면 떨어집니다.";
+"Rows" = "줄";
+"Level (game)" = "레벨";
+"Next Piece" = "다음 조각";
+"Turn the Piece" = "조각 회전";
+"Drop the Piece" = "조각 떨어뜨리기";

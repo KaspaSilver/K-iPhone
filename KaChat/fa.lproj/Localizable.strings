@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "ناموفق · برای تلاش دوباره ضربه بزنید";
 "Needs attention" = "نیاز به توجه";
 "Failed to send" = "ارسال ناموفق بود";
-"A post on KaPost" = "یک پست در KaPost";
-"Tap to open it in KaPost." = "برای باز کردن در KaPost ضربه بزنید.";
-"Shared a KaPost" = "یک پست KaPost را به اشتراک گذاشت";
+"A post on K" = "یک پست در K";
+"Tap to open the post." = "برای باز کردن پست ضربه بزنید.";
+"Shared a post" = "یک پست را به اشتراک گذاشت";
 "Couldn't look up %@ right now. Try again in a moment." = "در حال حاضر جست‌وجوی %@ ممکن نیست. کمی بعد دوباره تلاش کنید.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "انعام‌های فوری به 10 KAS محدودند. برای ارسال این انعام، به بالا بکشید.";
 "It may have been removed, or the network may be unreachable." = "ممکن است حذف شده باشد، یا شبکه در دسترس نباشد.";
 "It may have gone through. Check before posting it again." = "ممکن است ارسال شده باشد. پیش از انتشار دوباره بررسی کنید.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "آن را در پیش‌نویس‌ها نگه دارید تا بعداً کامل کنید.";
 "Keep looking" = "به جستجو ادامه بده";
 "Leave the room as it is." = "اتاق را همان‌طور که هست بگذارید.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "با چه چیزی انعام می‌دهید؟";
 "Not counted on the post" = "روی پست شمرده نمی‌شود";
 "The account changed, so this wasn't sent." = "حساب عوض شد، برای همین این ارسال نشد.";
-"KaChat Profile" = "نمایه KaChat";
 "Your post is ready to go out. Open K to send it." = "پست شما آماده ارسال است. برای ارسال، K را باز کنید.";
-"Search KaPost" = "جستجو در KaPost";
+"Search Posts" = "جستجو در پست‌ها";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "اشتراک‌گذاری دعوت‌نامه‌ای با پیوند این اتاق را کپی می‌کند تا در یک گفتگو یا پست جای‌گذاری کنید. پنهان کردن برای هر اتاق جداست: کسی که اینجا پنهان شده در هر اتاق دیگر همچنان دیده می‌شود.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "در K با من شطرنج بازی کن: آرکید > شطرنج > 1v1 > پیوستن با کد را باز کن و %@ را وارد کن.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "به تورنمنت شطرنج من در K بپیوند: آرکید > شطرنج > تورنمنت‌ها > پیوستن با کد را باز کن و %@ را وارد کن.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "%@ (سطح %lld) را در %lld حرکت در K شکست دادم. فکر می‌کنید با حرکت‌های کمتری می‌توانید؟";
-"Share to KaPost" = "اشتراک در KaPost";
+"Share as a Post" = "اشتراک به‌صورت پست";
 "Chess Challenge" = "چالش شطرنج";
 "Opens Chess to play this bot." = "شطرنج را برای بازی با این ربات باز می‌کند.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "این آدرس نام کاربری ندارد";
 "Usernames this address owns show here." = "نام‌های کاربری این آدرس اینجا نشان داده می‌شوند.";
 "Couldn't load this address's usernames. Pull down to try again." = "نام‌های کاربری این آدرس بارگیری نشد. برای تلاش دوباره به پایین بکشید.";
-"Posting to KaPost…" = "در حال انتشار در KaPost…";
-"Posted to KaPost" = "در KaPost منتشر شد";
-"Shared to KaPost" = "در KaPost هم‌رسانی شد";
+"Posting…" = "در حال انتشار…";
+"Posted" = "منتشر شد";
+"Shared as a Post" = "به‌صورت پست هم‌رسانی شد";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW برای این جفت نرخی غیرقابل‌استفاده برگرداند.";
 "The least you can get is about %@ %@." = "کمترین مقداری که می‌توانید دریافت کنید حدود %@ %@ است.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "این تگ مقصد معتبر نیست. یک عدد صحیح است، بدون حرف یا فاصله.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "بازی را پذیرفت";
 "Declined the game" = "بازی را رد کرد";
 "Chess invite" = "دعوت به شطرنج";
-"Shared a KaChat profile" = "یک نمایه KaChat را به اشتراک گذاشت";
+"Shared a profile" = "یک نمایه را به اشتراک گذاشت";
 "Public chat room #%@" = "اتاق گفتگوی عمومی #%@";
 "Chess game - %lld | %lld" = "بازی شطرنج - %lld | %lld";
 "Chess game" = "بازی شطرنج";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "سکه‌ها و ارزششان را دنبال کنید.";
 "Watch and sign for your cold wallets." = "کیف پول‌های سرد را زیر نظر بگیرید و برایشان امضا کنید.";
 "Posts and replies on Kaspa." = "پست‌ها و پاسخ‌ها در Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "شطرنج، اسنیک و ۲۰۴۸، امتیازها روی زنجیره.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "شطرنج، اسنیک، ۲۰۴۸ و بلوک‌ها، امتیازها روی زنجیره.";
 "Watch and listen, and pay the creator in KAS." = "تماشا کنید و گوش دهید، و به سازنده با KAS پرداخت کنید.";
 "Blocks, transactions and addresses, live." = "بلوک‌ها، تراکنش‌ها و نشانی‌ها، زنده.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "ثبت اعلان‌ها در حال انجام است";
 "No addresses available for push notifications" = "آدرسی برای اعلان‌ها نیست";
 "Push auth failed: %@" = "احراز هویت اعلان ناموفق بود: %@";
-"Invalid KaPost indexer URL" = "نشانی ایندکسر KaPost نامعتبر است";
-"Unexpected response from the KaPost indexer" = "پاسخ غیرمنتظره از ایندکسر KaPost";
+"Invalid indexer URL" = "نشانی ایندکسر نامعتبر است";
+"Unexpected response from the indexer" = "پاسخ غیرمنتظره از ایندکسر";
 "No active wallet" = "کیف پول فعالی نیست";
 "Invalid translation service URL" = "نشانی سرویس ترجمه نامعتبر است";
 "Unexpected response from the translation service" = "پاسخ غیرمنتظره از سرویس ترجمه";
@@ -4471,3 +4469,15 @@
 "Down" = "پایین";
 "Left" = "چپ";
 "Right" = "راست";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "هدیه‌ات برگردانده شد";
+"%@ is yours again." = "%@ دوباره مال شماست.";
+"Blocks" = "بلوک‌ها";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "پیش از رسیدن بلوک‌ها به بالا، ردیف‌ها را پر کنید تا پاک شوند. امتیازها روی Kaspa ثبت می‌شوند.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "برای چرخاندن قطعه روی صفحه ضربه بزنید، برای جابه‌جایی بکشید و برای انداختن به پایین بکشید.";
+"Rows" = "ردیف‌ها";
+"Level (game)" = "مرحله";
+"Next Piece" = "قطعهٔ بعدی";
+"Turn the Piece" = "چرخاندن قطعه";
+"Drop the Piece" = "انداختن قطعه";

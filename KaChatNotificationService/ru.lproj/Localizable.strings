@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "Вас пригласили в групповой чат";
 "New notification" = "Новое уведомление";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "Посты";
+"Your gift was returned" = "Ваш подарок возвращён";
+"%@ is yours again." = "%@ снова ваши.";

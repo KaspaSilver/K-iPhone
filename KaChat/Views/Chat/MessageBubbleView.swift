@@ -1468,6 +1468,29 @@ struct KaChatInternalLinkCardView: View {
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     /// A KaPost link's post, once the indexer has it (`KaPostPreviewLoader`).
     @State private var kaPostPreview: KaPostPreview?
+    /// A profile card's name, username and picture redraw as their lookups land.
+    @ObservedObject private var identityTicker = IdentityChangeTicker.shared
+
+    /// A profile link's address, unless it's a bot's.
+    private var profileAddress: String? {
+        guard bot == nil, case .profile(let address) = match.link else { return nil }
+        return address
+    }
+
+    /// The profile's username as "@alice", from the registry's cache, which looks it up when it isn't there yet.
+    private var profileUsername: String? {
+        guard let profileAddress, let label = KachatNamesRegistry.shared.cachedIdentity(for: profileAddress)?.label,
+              !label.isEmpty else { return nil }
+        return "@" + KachatNameLabel.display(label)
+    }
+
+    /// What you call them yourself, in Chats or Contacts.
+    private var profileSavedName: String? {
+        guard let profileAddress,
+              profileAddress.lowercased() != WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return nil }
+        return ContactsManager.shared.getContact(byAddress: profileAddress)?.assignedName
+            ?? AddressBookManager.shared.entry(for: profileAddress)?.customName
+    }
 
     /// A profile link to one of K's bots is drawn as the bot (owner, 2026-12-10): its icon, name and what it does.
     private var bot: KaChatBot? {
@@ -1492,7 +1515,7 @@ struct KaChatInternalLinkCardView: View {
     private var eyebrow: String {
         if bot != nil { return AppLocalization.string("Bot") }
         switch match.link {
-        case .profile: return AppLocalization.string("KaChat Profile")
+        case .profile: return AppLocalization.string("Profile")
         case .paymentRequest: return AppLocalization.string("Payment Request")
         case .kaPost: return AppLocalization.string("Post")
         case .publicChatRoom: return AppLocalization.string("Public Chat Room")
@@ -1507,7 +1530,7 @@ struct KaChatInternalLinkCardView: View {
         if let bot { return bot.name }
         switch match.link {
         case .profile(let address):
-            return ContactsManager.shared.displayName(for: address)
+            return profileSavedName ?? profileUsername ?? ContactsManager.shared.displayName(for: address)
         case .paymentRequest(let request):
             return request.amountLabel
         case .kaPost:
@@ -1515,7 +1538,7 @@ struct KaChatInternalLinkCardView: View {
             if let author = kaPostPreview?.authorAddress {
                 return ContactsManager.shared.displayName(for: author)
             }
-            return AppLocalization.string("A post on KaPost")
+            return AppLocalization.string("A post on K")
         case .publicChatRoom(let channel):
             return "#\(channel)"
         case .hubSection(let tab):
@@ -1536,7 +1559,10 @@ struct KaChatInternalLinkCardView: View {
         case .profile(let address):
             let isContact = ContactsManager.shared.contacts.contains { $0.address.lowercased() == address }
             // Translated here: the card shows it as a String (audit 2026-11-24 #33).
-            return AppLocalization.string(isContact ? "Tap to open your chat." : "Tap to start a chat on K.")
+            let action = AppLocalization.string(isContact ? "Tap to open your chat." : "Tap to start a chat on K.")
+            // your own name for them is the title: their username goes under it
+            if profileSavedName != nil, let profileUsername { return profileUsername + "\n" + action }
+            return action
         case .paymentRequest(let request):
             let action = request.isOwn ? AppLocalization.string("Your payment request. Tap to view.") : AppLocalization.string("Tap to pay.")
             var lines: [String] = []
@@ -1548,7 +1574,7 @@ struct KaChatInternalLinkCardView: View {
             lines.append(action)
             return lines.joined(separator: "\n")
         case .kaPost:
-            return kaPostPreview?.text ?? AppLocalization.string("Tap to open it in KaPost.")
+            return kaPostPreview?.text ?? AppLocalization.string("Tap to open the post.")
         case .publicChatRoom(let channel):
             // A room already in the list just opens; anything else asks to join on tap (default
             // rooms too since 2026-11-26), so say so before they tap.
@@ -1569,19 +1595,25 @@ struct KaChatInternalLinkCardView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.18))
-                if case .hubSection(let tab) = match.link {
-                    // the card's own icon, as the Hub grid draws it (the .kachat wordmark too)
-                    AppTabIcon(tab: tab, size: 18)
-                } else {
-                    Image(systemName: iconName)
-                        .font(.scaled(size: 18, weight: .semibold))
-                        .foregroundColor(.accentColor)
+            if let profileAddress {
+                // Their own picture (owner, 2026-12-25), looked up for anyone whose profile is shared, as in Posts.
+                KNSAvatarView(avatarURLString: nil, fallbackText: title, size: 44, contactAddress: profileAddress)
+                    .environment(\.avatarLooksUpAnyone, true)
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.18))
+                    if case .hubSection(let tab) = match.link {
+                        // the card's own icon, as the Hub grid draws it (the .kachat wordmark too)
+                        AppTabIcon(tab: tab, size: 18)
+                    } else {
+                        Image(systemName: iconName)
+                            .font(.scaled(size: 18, weight: .semibold))
+                            .foregroundColor(.accentColor)
+                    }
                 }
+                .frame(width: 40, height: 40)
             }
-            .frame(width: 40, height: 40)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(eyebrow)

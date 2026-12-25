@@ -9241,6 +9241,9 @@ private struct KaPostQuotedEmbed: View {
         KaPostHiddenAuthorSwitch(address: shown.posterAddress) {
             if let onOpenQuoted, let id = shown.remoteId {
                 Button {
+                    // The end of a swipe back that began on this card isn't a tap on it: it opened the quoted
+                    // post in the middle of the slide, and the swipe then closed that one instead (owner, 2026-12-25).
+                    guard !KaPostsSlideDriverView.isSwiping else { return }
                     onOpenQuoted(id)
                 } label: {
                     card(shown, name: sameAuthor ? quotedDisplayName : nil, avatar: sameAuthor ? quotedAvatarURLString : nil)
@@ -14147,6 +14150,8 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
     /// Whether `onBack` closes the cover (see `kaPostsSlideCover(closes:)`).
     var closes: () -> Bool = { true }
     weak var handle: KaPostsSlideHandle?
+    /// A swipe back is under way: from the finger moving until the screen has gone, or is back in its place.
+    private(set) static var isSwiping = false
     private weak var host: UIViewController?
     private weak var dim: UIView?
     private weak var beneath: UIView?
@@ -14325,6 +14330,7 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
             self.dim?.alpha = 0
             self.fadeHost?.view.alpha = 0
         } completion: { _ in
+            Self.isSwiping = false
             // Closing: UIKit takes the cover away at once, as `closeAllCovers` does. iOS still
             // ran the cover's own slide down, off screen, whatever the transaction said, and
             // its transition held every touch until it ended, so a tap right after Back (the
@@ -14381,6 +14387,8 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
         let translation = max(0, pan.translation(in: container).x)
         switch pan.state {
         case .began:
+            Self.isSwiping = true
+            Self.cancelTouches(in: view, except: pan)
             insertBeneath(in: container, below: view)
         case .changed:
             view.transform = CGAffineTransform(translationX: translation, y: 0)
@@ -14397,12 +14405,24 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
                     self.dim?.alpha = 0.3
                     self.fadeHost?.view.alpha = 1
                 } completion: { _ in
+                    Self.isSwiping = false
                     self.removeBeneath()
                 }
             }
         default:
-            break
+            Self.isSwiping = false
         }
+    }
+
+    /// Whatever the finger came down on lets go of it: the screen moves with the finger, so a button at its edge (a
+    /// quoted post, a picture, the heart) still had it when it lifted, and took the swipe for a tap.
+    private static func cancelTouches(in view: UIView, except pan: UIGestureRecognizer) {
+        for recognizer in view.gestureRecognizers ?? [] where recognizer !== pan && recognizer.isEnabled
+            && !(view is UIScrollView) {
+            recognizer.isEnabled = false
+            recognizer.isEnabled = true
+        }
+        view.subviews.forEach { cancelTouches(in: $0, except: pan) }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

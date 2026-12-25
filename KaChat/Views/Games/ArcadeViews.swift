@@ -1,7 +1,7 @@
 import SwiftUI
 
 // KaPlay's arcade screens (ARCADE.md): a game's home (Play, your best, the boards), the game itself
-// (Snake, 2048), and the game-over sheet that stamps the score on Kaspa and shares it to KaPost.
+// (Snake, 2048, Blocks), and the game-over sheet that stamps the score on Kaspa and shares it as a post.
 
 // MARK: - A game's home
 
@@ -19,7 +19,7 @@ struct ArcadeGameIcon: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(width: size * 1.7)
-        case .snake:
+        case .snake, .blocks:
             Image(systemName: game.systemImage)
                 .font(.system(size: size, weight: .bold))
         }
@@ -209,6 +209,8 @@ struct ArcadePlayView: View {
                     SnakePlayView(onOver: over).id(round)
                 case .g2048:
                     Game2048PlayView(onOver: over).id(round)
+                case .blocks:
+                    BlocksPlayView(onOver: over).id(round)
                 }
             }
             .navigationTitle(Text(LocalizedStringKey(game.title)))
@@ -257,7 +259,7 @@ struct ArcadePlayView: View {
                 switch result {
                 case .success:
                     job.share = .shared
-                    if finished == nil { showNotice(AppLocalization.string("Posted to KaPost"), style: .success) }
+                    if finished == nil { showNotice(AppLocalization.string("Posted"), style: .success) }
                 case .failure(let error) where error is SendOutcomeUnknownError:
                     job.share = .unconfirmed
                 case .failure(let error):
@@ -323,7 +325,7 @@ extension ArcadeStampJob {
     }
 }
 
-/// Game over: the score, where its stamp stands, Share to KaPost once it is on Kaspa, Play Again.
+/// Game over: the score, where its stamp stands, sharing it as a post once it is on Kaspa, Play Again.
 struct ArcadeGameOverView: View {
     @ObservedObject var job: ArcadeStampJob
     let onPlayAgain: () -> Void
@@ -409,14 +411,14 @@ struct ArcadeGameOverView: View {
 
     private var shareTitle: LocalizedStringKey {
         switch job.share {
-        case .posting: return "Posting to KaPost…"
-        case .shared: return "Shared to KaPost"
+        case .posting: return "Posting…"
+        case .shared: return "Shared as a Post"
         case .unconfirmed: return "Not confirmed"
         case .none, .failed: break
         }
         switch job.state {
         case .failed: return "Retry the Stamp"
-        default: return "Share to KaPost"
+        default: return "Share as a Post"
         }
     }
 
@@ -850,5 +852,283 @@ private struct Game2048Tile: View {
             scale = 1.18
             withAnimation(.spring(response: 0.2, dampingFraction: 0.55)) { scale = 1 }
         }
+    }
+}
+
+// MARK: - Blocks
+
+struct BlocksPlayView: View {
+    let onOver: (_ score: Int, _ seed: UInt64, _ moves: String) -> Void
+
+    @State private var seed: UInt64
+    @State private var engine: BlocksEngine
+    @State private var running = false
+    @State private var loop: Task<Void, Never>?
+    /// Columns this drag has already moved the piece.
+    @State private var dragged = 0
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(onOver: @escaping (_ score: Int, _ seed: UInt64, _ moves: String) -> Void) {
+        self.onOver = onOver
+        let seed = ArcadeRandom.newSeed()
+        _seed = State(initialValue: seed)
+        _engine = State(initialValue: BlocksEngine(seed: seed))
+    }
+
+    /// 800 ms a row to start with, faster with every level, never under 90.
+    private var stepMillis: Double { max(90, 800 * pow(0.86, Double(engine.level - 1))) }
+    /// A piece that has landed can still be moved for this long, however fast it's going.
+    private static let restMillis = 450.0
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                box("Score", engine.score)
+                box("Rows", engine.rows)
+                box("Level (game)", engine.level)
+                next
+            }
+            .padding(.horizontal, 12)
+            board
+                .padding(.horizontal, 12)
+            pad
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+        }
+        .padding(.top, 8)
+        // left is left in every language
+        .environment(\.layoutDirection, .leftToRight)
+        .onDisappear { pause() }
+        .onChange(of: scenePhase) { phase in
+            if phase != .active { pause() }
+        }
+    }
+
+    private func box(_ title: LocalizedStringKey, _ value: Int) -> some View {
+        VStack(spacing: 2) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundColor(.secondary)
+            Text(verbatim: value.formatted())
+                .font(.headline.weight(.bold).monospacedDigit())
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
+    }
+
+    private var next: some View {
+        let cells = BlocksEngine.shapes[engine.nextKind][0]
+        let kind = engine.nextKind
+        return Canvas { context, size in
+            let cell: CGFloat = 12
+            let columns = (cells.map(\.x).max() ?? 0) - (cells.map(\.x).min() ?? 0) + 1
+            let rows = (cells.map(\.y).max() ?? 0) - (cells.map(\.y).min() ?? 0) + 1
+            let left = (size.width - CGFloat(columns) * cell) / 2 - CGFloat(cells.map(\.x).min() ?? 0) * cell
+            let top = (size.height - CGFloat(rows) * cell) / 2 - CGFloat(cells.map(\.y).min() ?? 0) * cell
+            for square in cells {
+                Self.draw(square, kind: kind, cell: cell, in: context, left: left, top: top)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
+        .accessibilityElement()
+        .accessibilityLabel(Text("Next Piece"))
+    }
+
+    private var board: some View {
+        GeometryReader { geo in
+            let cell = min(geo.size.width / CGFloat(BlocksEngine.width), geo.size.height / CGFloat(BlocksEngine.height))
+            let engine = engine
+            Canvas { context, _ in
+                for (index, value) in engine.cells.enumerated() where value > 0 {
+                    Self.draw(.init(x: index % BlocksEngine.width, y: index / BlocksEngine.width), kind: value - 1, cell: cell, in: context)
+                }
+                guard !engine.isOver else { return }
+                // where it would land
+                for square in engine.landing.cells {
+                    let rect = CGRect(x: CGFloat(square.x) * cell, y: CGFloat(square.y) * cell, width: cell, height: cell).insetBy(dx: 2, dy: 2)
+                    context.stroke(Path(roundedRect: rect, cornerRadius: cell * 0.28), with: .color(Color.accentColor.opacity(0.45)), lineWidth: 1)
+                }
+                for square in engine.piece.cells {
+                    let rect = CGRect(x: CGFloat(square.x) * cell, y: CGFloat(square.y) * cell, width: cell, height: cell).insetBy(dx: 1, dy: 1)
+                    context.fill(Path(roundedRect: rect, cornerRadius: cell * 0.28), with: .color(Color.accentColor))
+                }
+            }
+            .frame(width: cell * CGFloat(BlocksEngine.width), height: cell * CGFloat(BlocksEngine.height))
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor.opacity(0.4), lineWidth: 1))
+            .contentShape(Rectangle())
+            .onTapGesture { act { $0.turn() } }
+            .gesture(drag(cell: cell))
+            .overlay { if !running, !engine.isOver { start } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// Before the first piece falls, and after a pause.
+    private var start: some View {
+        VStack(spacing: 16) {
+            Text("Tap the board to turn a piece, drag to move it, swipe down to drop it.")
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button { run() } label: {
+                Text("Play")
+                    .font(.headline)
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 36)
+                    .frame(height: 48)
+                    .background(Capsule().fill(Color.accentColor))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(18)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color(.systemBackground).opacity(0.94)))
+        .padding(14)
+    }
+
+    /// K's own look: the accent, a little lighter or darker by shape.
+    private static let strengths: [Double] = [0.85, 0.45, 0.7, 0.55, 0.38, 0.62, 0.78]
+
+    private static func draw(_ square: BlocksEngine.Cell, kind: Int, cell: CGFloat, in context: GraphicsContext,
+                             left: CGFloat = 0, top: CGFloat = 0) {
+        let rect = CGRect(x: left + CGFloat(square.x) * cell, y: top + CGFloat(square.y) * cell, width: cell, height: cell).insetBy(dx: 1, dy: 1)
+        context.fill(Path(roundedRect: rect, cornerRadius: cell * 0.28), with: .color(Color.accentColor.opacity(strengths[kind])))
+    }
+
+    private var pad: some View {
+        HStack(spacing: 8) {
+            BlocksPadButton(icon: "chevron.left", label: "Left", repeats: true) { act { $0.shift(-1) } }
+            BlocksPadButton(icon: "chevron.right", label: "Right", repeats: true) { act { $0.shift(1) } }
+            BlocksPadButton(icon: "arrow.clockwise", label: "Turn the Piece") { act { $0.turn() } }
+            // never fixes it: that's the drop's, and time's
+            BlocksPadButton(icon: "chevron.down", label: "Down", repeats: true) {
+                act { engine in
+                    guard !engine.isResting else { return false }
+                    engine.fall()
+                    return true
+                }
+            }
+            BlocksPadButton(icon: "arrow.down.to.line", label: "Drop the Piece") { drop() }
+        }
+        .disabled(!running)
+        .opacity(running ? 1 : 0.4)
+    }
+
+    private func drag(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .onChanged { value in
+                // a column for every cell's width across, unless it's going down
+                guard dragged != 0 || abs(value.translation.width) > abs(value.translation.height) else { return }
+                let columns = Int((value.translation.width / max(cell, 1)).rounded())
+                while dragged != columns {
+                    let step = columns > dragged ? 1 : -1
+                    dragged += step
+                    act { $0.shift(step) }
+                }
+            }
+            .onEnded { value in
+                let moved = dragged != 0
+                dragged = 0
+                if !moved, value.translation.height > 40, value.translation.height > abs(value.translation.width) * 1.5 { drop() }
+            }
+    }
+
+    private func act(_ move: (inout BlocksEngine) -> Bool) {
+        guard running, !engine.isOver else { return }
+        if move(&engine) { Haptics.selection() }
+    }
+
+    private func drop() {
+        guard running, !engine.isOver else { return }
+        let rows = engine.rows
+        engine.drop()
+        landed(rowsBefore: rows)
+        // the next piece gets its whole first step
+        if running { run() }
+    }
+
+    private func landed(rowsBefore: Int) {
+        Haptics.impact(engine.rows > rowsBefore ? .medium : .light)
+        guard engine.isOver else { return }
+        pause()
+        onOver(engine.score, seed, engine.moves)
+    }
+
+    private func pause() {
+        loop?.cancel()
+        loop = nil
+        running = false
+    }
+
+    private func run() {
+        guard !engine.isOver else { return }
+        loop?.cancel()
+        running = true
+        loop = Task { @MainActor in
+            while !Task.isCancelled, !engine.isOver {
+                try? await Task.sleep(nanoseconds: UInt64(stepMillis * 1_000_000))
+                guard !Task.isCancelled else { return }
+                if engine.isResting, stepMillis < Self.restMillis {
+                    try? await Task.sleep(nanoseconds: UInt64((Self.restMillis - stepMillis) * 1_000_000))
+                    guard !Task.isCancelled else { return }
+                }
+                let rows = engine.rows
+                if engine.fall() { landed(rowsBefore: rows) }
+            }
+        }
+    }
+}
+
+/// One of Blocks' buttons: acts as it's pressed, and again while it's held when `repeats`.
+private struct BlocksPadButton: View {
+    let icon: String
+    let label: LocalizedStringKey
+    var repeats = false
+    let action: () -> Void
+    @State private var holding: Task<Void, Never>?
+    @State private var pressed = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.title3.weight(.bold))
+            .foregroundColor(.accentColor)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(pressed ? 0.28 : 0.12)))
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !pressed, isEnabled else { return }
+                    pressed = true
+                    action()
+                    guard repeats else { return }
+                    holding = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 220_000_000)
+                        while !Task.isCancelled {
+                            action()
+                            try? await Task.sleep(nanoseconds: 60_000_000)
+                        }
+                    }
+                }
+                .onEnded { _ in release() })
+            // a touch the system took away has no end of its own
+            .onChange(of: isEnabled) { if !$0 { release() } }
+            .onDisappear { release() }
+            .accessibilityElement()
+            .accessibilityLabel(Text(label))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { action() }
+    }
+
+    private func release() {
+        pressed = false
+        holding?.cancel()
+        holding = nil
     }
 }

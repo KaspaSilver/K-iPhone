@@ -330,9 +330,7 @@ struct LinkPreviewCardView: View {
                         // The picture takes the card's width, never its own: a wide image's
                         // natural size pushed the whole post past the screen's edge once the
                         // card could grow (`fillsWidth`).
-                        Color.clear
-                            .frame(maxWidth: .infinity)
-                            .frame(height: fillsWidth ? 190 : 140)
+                        LinkPreviewImageSpace(height: fillsWidth ? 190 : 140, aspect: data.imageAspect)
                             .overlay {
                                 LinkPreviewImage(imageURL: imageURL, referer: url)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -371,6 +369,8 @@ struct LinkPreviewCardView: View {
                     }
                 }
                 .padding(10)
+                // in a post the card is as wide as the post, never a small box round a short title (owner, 2026-12-25)
+                .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
             }
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -753,6 +753,20 @@ private struct PDFKitView: UIViewRepresentable {
 
     func updateUIView(_ uiView: PDFView, context: Context) {
         if uiView.document == nil { uiView.document = PDFDocument(data: data) }
+    }
+}
+
+/// The room a card gives its picture: the card's width, and a set height unless the picture has to be seen whole.
+private struct LinkPreviewImageSpace: View {
+    let height: CGFloat
+    let aspect: CGFloat?
+
+    var body: some View {
+        if let aspect {
+            Color.clear.frame(maxWidth: .infinity).aspectRatio(aspect, contentMode: .fit)
+        } else {
+            Color.clear.frame(maxWidth: .infinity).frame(height: height)
+        }
     }
 }
 

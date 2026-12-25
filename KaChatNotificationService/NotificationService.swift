@@ -287,7 +287,7 @@ class NotificationService: UNNotificationServiceExtension {
         }
 
         // A gift or invite this account gave was opened (owner, 2026-12-05; kachat-indexer docs/GIFT_OPENED_PUSH.md):
-        // who, and how much, in the words K uses; a take-back (it paid this account) shows nothing.
+        // who, and how much, in the words K uses; a take-back says the gift was returned.
         if (userInfo["type"] as? String) == "gift_opened" {
             if !describeGiftOpened(content, userInfo: userInfo, txId: (userInfo["tx_id"] as? String) ?? request.identifier) { silence(content) }
             contentHandler(content)
@@ -437,9 +437,9 @@ class NotificationService: UNNotificationServiceExtension {
                     recordKaPostsTip(request: request, userInfo: userInfo)
                     quietUnlessFirst(content, tipTxId: (userInfo["tx_id"] as? String) ?? request.identifier)
                 }
-                // The product is "KaPost" (the server still titles it "KaPosts"), and the person
+                // "Posts" (owner, 2026-12-25: never KaPost; the server still titles it "KaPosts"), and the person
                 // is named as K names them, not by a short address.
-                content.title = "KaPost"
+                content.title = localizedPushString("Posts", comment: "Title of a Posts notification")
                 if let name = kaPostsActorName(userInfo["actor_pubkey"] as? String) {
                     content.subtitle = name
                 }
@@ -903,7 +903,7 @@ class NotificationService: UNNotificationServiceExtension {
         defaults.set(rung, forKey: key)
     }
 
-    /// A tip's payment push as a Posts notice (owner, 2026-12-14): "KaPost", "Received a tip: 0.2 KAS", in Posts' thread,
+    /// A tip's payment push as a Posts notice (owner, 2026-12-14): "Posts", "Received a tip: 0.2 KAS", in Posts' thread,
     /// opening the tipped post. Never the tipper's chat: being tipped starts no chat. The tipper is named only for K's own
     /// push server, as a payment's sender is.
     private func applyTipAsPostsNotice(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any],
@@ -912,7 +912,7 @@ class NotificationService: UNNotificationServiceExtension {
         quietUnlessFirst(content, tipTxId: txId)
         // a Posts notice, not a message from the tipper: no picture, and no reply (audit 2026-12-17 R5)
         soundChoice.sender = nil
-        content.title = "KaPost"
+        content.title = localizedPushString("Posts", comment: "Title of a Posts notification")
         content.subtitle = Self.pushServerIsBuiltIn ? (knownName(of: senderAddress) ?? "") : ""
         content.threadIdentifier = "kaposts"
         content.categoryIdentifier = ""
@@ -922,8 +922,8 @@ class NotificationService: UNNotificationServiceExtension {
         content.userInfo = info
     }
 
-    /// A `gift_opened` push in K's words: "alice opened your gift: 5 KAS", "alice joined K with your invite.". False for
-    /// a take-back, which paid one of this account's own addresses: nothing to announce.
+    /// A `gift_opened` push in K's words: "alice opened your gift: 5 KAS", "alice joined K with your invite.", "Your gift was
+    /// returned" for one taken back. False when there's nothing to announce.
     private func describeGiftOpened(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any], txId: String) -> Bool {
         let address = (userInfo["address"] as? String)?.lowercased() ?? ""
         let outputs = (userInfo["outputs"] as? [[String: Any]]) ?? []
@@ -941,32 +941,27 @@ class NotificationService: UNNotificationServiceExtension {
         // its account was kept counts as before
         if let owner = (shared?.dictionary(forKey: "shared_gift_link_owners_v1") as? [String: String])?[address],
            let me = getWalletAddress()?.lowercased(), owner != me { return false }
-        // Sent back by this phone (a gift taken back, an invite cancelled or gone back), or paid into the shared invite
-        // pot: never "opened", checked before anything else (owner, 2026-12-07: a cancelled invite read as opened)
-        if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) { return false }
-        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         let isInvite = links?[address] == "invite"
+        // Sent back by this phone (a gift taken back, an invite cancelled or gone back), or paid into the shared invite
+        // pot: never "opened", checked before anything else (owner, 2026-12-07: a cancelled invite read as opened).
+        // A gift says it was returned (owner, 2026-12-25): silenced, the push showed the service's own "Your gift was opened."
+        if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) {
+            guard !isInvite else { return false }
+            describeGiftReturned(content, userInfo: userInfo, byHand: true)
+            return true
+        }
+        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         // the largest output going home, never any: the opener picks the outputs (Desktop's audit 2026-12-07 L8)
         if let own = getWalletAddress()?.lowercased(), paid.max(by: { $0.sompi < $1.sompi })?.address == own {
             // a gift back on the giver's own address: its time ran out (owner, 2026-12-05: say so). An invite never
             // comes back here.
             guard !isInvite else { return false }
-            // taken back by hand, on this phone or before its time ran out: no news, and nobody "didn't open" it (audit
+            // taken back by hand on another phone, before its time ran out: returned, but nobody "didn't open" it (audit
             // 2026-12-06 M11). The network takes a gift back on its own only from its end on, so earlier is by hand; a
             // couple of minutes' room for this phone's clock.
-            if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) { return false }
-            if let ends = (shared?.dictionary(forKey: "shared_gift_expiries_v1") as? [String: Double])?[address],
-               Date().timeIntervalSince1970 * 1000 < ends - 120_000 { return false }
-            let unit = getWalletAddress().flatMap { Self.addressNetwork($0) } == "kaspatest" ? "TKAS" : "KAS"
-            let amount = Self.kasText(userInfo["taken"]).map { "\($0) \(unit)" } ?? unit
-            content.threadIdentifier = "gifts"
-            content.subtitle = ""
-            // K's tap goes straight to Kaspa Gifts for this one (audit 2026-12-07-3 M1)
-            var info = content.userInfo
-            info["gift_event"] = "returned"
-            content.userInfo = info
-            content.title = localizedPushString("Your gift has returned", comment: "")
-            content.body = String(format: localizedPushString("Nobody opened your gift link, so %@ is yours again.", comment: ""), amount)
+            let ends = (shared?.dictionary(forKey: "shared_gift_expiries_v1") as? [String: Double])?[address]
+            let byHand = ends.map { Date().timeIntervalSince1970 * 1000 < $0 - 120_000 } ?? false
+            describeGiftReturned(content, userInfo: userInfo, byHand: byHand)
             return true
         }
         // an invite cancelled or gone back pays the shared invite pot, never someone new (audit 2026-12-05-2 M1)
@@ -999,6 +994,25 @@ class NotificationService: UNNotificationServiceExtension {
             }
         }
         return true
+    }
+
+    /// A gift of this account's that came home: by hand ("Your gift was returned"), or because its time ran out.
+    private func describeGiftReturned(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any], byHand: Bool) {
+        let unit = getWalletAddress().flatMap { Self.addressNetwork($0) } == "kaspatest" ? "TKAS" : "KAS"
+        let amount = Self.kasText(userInfo["taken"]).map { "\($0) \(unit)" } ?? unit
+        content.threadIdentifier = "gifts"
+        content.subtitle = ""
+        // K's tap goes straight to Kaspa Gifts for this one (audit 2026-12-07-3 M1)
+        var info = content.userInfo
+        info["gift_event"] = "returned"
+        content.userInfo = info
+        if byHand {
+            content.title = localizedPushString("Your gift was returned", comment: "")
+            content.body = String(format: localizedPushString("%@ is yours again.", comment: ""), amount)
+        } else {
+            content.title = localizedPushString("Your gift has returned", comment: "")
+            content.body = String(format: localizedPushString("Nobody opened your gift link, so %@ is yours again.", comment: ""), amount)
+        }
     }
 
     /// A push's `amount` (sompi, as number or text) in KAS without trailing zeros.

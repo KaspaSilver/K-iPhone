@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "你被邀请加入一个群聊";
 "New notification" = "新通知";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "帖子";
+"Your gift was returned" = "你的礼物已归还";
+"%@ is yours again." = "%@ 重新归你。";

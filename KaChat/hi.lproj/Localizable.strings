@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "विफल · फिर से कोशिश करने के लिए टैप करें";
 "Needs attention" = "ध्यान देने की ज़रूरत";
 "Failed to send" = "भेजा नहीं जा सका";
-"A post on KaPost" = "KaPost पर एक पोस्ट";
-"Tap to open it in KaPost." = "KaPost में खोलने के लिए टैप करें।";
-"Shared a KaPost" = "एक KaPost पोस्ट शेयर की";
+"A post on K" = "K पर एक पोस्ट";
+"Tap to open the post." = "पोस्ट खोलने के लिए टैप करें।";
+"Shared a post" = "एक पोस्ट शेयर की";
 "Couldn't look up %@ right now. Try again in a moment." = "अभी %@ नहीं खोजा जा सका। थोड़ी देर में फिर से कोशिश करें।";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "तुरंत टिप 10 KAS तक सीमित हैं। इसे भेजने के लिए ऊपर स्वाइप करें।";
 "It may have been removed, or the network may be unreachable." = "हो सकता है इसे हटा दिया गया हो, या नेटवर्क तक पहुँचा न जा रहा हो।";
 "It may have gone through. Check before posting it again." = "हो सकता है यह चला गया हो। इसे दोबारा पोस्ट करने से पहले जाँच लें।";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "बाद में पूरा करने के लिए इसे ड्राफ़्ट में रखें।";
 "Keep looking" = "खोजते रहें";
 "Leave the room as it is." = "रूम को जैसा है वैसा ही रहने दें।";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "आप किसमें टिप दे रहे हैं?";
 "Not counted on the post" = "पोस्ट पर गिनी नहीं जाती";
 "The account changed, so this wasn't sent." = "खाता बदल गया, इसलिए यह नहीं भेजा गया।";
-"KaChat Profile" = "KaChat प्रोफ़ाइल";
 "Your post is ready to go out. Open K to send it." = "आपकी पोस्ट भेजने के लिए तैयार है। भेजने के लिए K खोलें।";
-"Search KaPost" = "KaPost में खोजें";
+"Search Posts" = "पोस्ट में खोजें";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "शेयर करने पर इस रूम के लिंक वाला आमंत्रण कॉपी होता है, जिसे चैट या पोस्ट में पेस्ट किया जा सकता है। छिपाना हर रूम के हिसाब से होता है: यहाँ छिपाया गया व्यक्ति बाकी हर रूम में फिर भी दिखता है।";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "K में मुझसे शतरंज खेलें: आर्केड > शतरंज > 1v1 > कोड से शामिल हों खोलें, और %@ दर्ज करें।";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "K में मेरे शतरंज टूर्नामेंट में शामिल हों: आर्केड > शतरंज > टूर्नामेंट > कोड से शामिल हों खोलें, और %@ दर्ज करें।";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "मैंने K पर %@ (लेवल %lld) को %lld चालों में हराया। क्या आप इससे कम में कर सकते हैं?";
-"Share to KaPost" = "KaPost पर साझा करें";
+"Share as a Post" = "पोस्ट के रूप में साझा करें";
 "Chess Challenge" = "शतरंज चुनौती";
 "Opens Chess to play this bot." = "इस बॉट से खेलने के लिए शतरंज खोलता है।";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "इस पते पर कोई यूज़रनेम नहीं";
 "Usernames this address owns show here." = "इस पते के यूज़रनेम यहाँ दिखते हैं।";
 "Couldn't load this address's usernames. Pull down to try again." = "इस पते के यूज़रनेम लोड नहीं हो सके। फिर से कोशिश करने के लिए नीचे खींचें।";
-"Posting to KaPost…" = "KaPost पर पोस्ट हो रहा है…";
-"Posted to KaPost" = "KaPost पर पोस्ट हुआ";
-"Shared to KaPost" = "KaPost पर शेयर किया";
+"Posting…" = "पोस्ट हो रहा है…";
+"Posted" = "पोस्ट हुआ";
+"Shared as a Post" = "पोस्ट के रूप में शेयर किया";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW ने इस जोड़ी के लिए अनुपयोगी दर लौटाई।";
 "The least you can get is about %@ %@." = "आप कम से कम लगभग %@ %@ पा सकते हैं।";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "यह डेस्टिनेशन टैग मान्य नहीं है। यह एक पूर्ण संख्या है, बिना अक्षर या स्पेस के।";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "खेल स्वीकार किया";
 "Declined the game" = "खेल अस्वीकार किया";
 "Chess invite" = "शतरंज का आमंत्रण";
-"Shared a KaChat profile" = "एक KaChat प्रोफ़ाइल शेयर की";
+"Shared a profile" = "एक प्रोफ़ाइल शेयर की";
 "Public chat room #%@" = "सार्वजनिक चैट रूम #%@";
 "Chess game - %lld | %lld" = "शतरंज का खेल - %lld | %lld";
 "Chess game" = "शतरंज का खेल";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "अपने कॉइन और उनकी कीमत पर नज़र रखें।";
 "Watch and sign for your cold wallets." = "अपने कोल्ड वॉलेट देखें और उनके लिए साइन करें।";
 "Posts and replies on Kaspa." = "Kaspa पर पोस्ट और जवाब।";
-"Chess, Snake and 2048, scores on chain." = "शतरंज, स्नेक और 2048, स्कोर चेन पर।";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "शतरंज, स्नेक, 2048 और ब्लॉक्स, स्कोर चेन पर।";
 "Watch and listen, and pay the creator in KAS." = "देखें और सुनें, और क्रिएटर को KAS में भुगतान करें।";
 "Blocks, transactions and addresses, live." = "ब्लॉक, लेनदेन और पते, लाइव।";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "पुश पंजीकरण पहले से चल रहा है";
 "No addresses available for push notifications" = "पुश सूचनाओं के लिए कोई पता नहीं";
 "Push auth failed: %@" = "पुश प्रमाणीकरण विफल: %@";
-"Invalid KaPost indexer URL" = "KaPost इंडेक्सर URL अमान्य";
-"Unexpected response from the KaPost indexer" = "KaPost इंडेक्सर से अनपेक्षित जवाब";
+"Invalid indexer URL" = "इंडेक्सर URL अमान्य";
+"Unexpected response from the indexer" = "इंडेक्सर से अनपेक्षित जवाब";
 "No active wallet" = "कोई सक्रिय वॉलेट नहीं";
 "Invalid translation service URL" = "अनुवाद सेवा का URL अमान्य";
 "Unexpected response from the translation service" = "अनुवाद सेवा से अनपेक्षित जवाब";
@@ -4471,3 +4469,15 @@
 "Down" = "नीचे";
 "Left" = "बाएँ";
 "Right" = "दाएँ";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "आपका उपहार लौटा दिया गया";
+"%@ is yours again." = "%@ फिर आपका है।";
+"Blocks" = "ब्लॉक्स";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "ढेर ऊपर तक पहुँचने से पहले पंक्तियाँ भरकर उन्हें हटाएँ। स्कोर Kaspa पर दर्ज होते हैं।";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "टुकड़ा घुमाने के लिए बोर्ड पर टैप करें, हिलाने के लिए खींचें, गिराने के लिए नीचे स्वाइप करें।";
+"Rows" = "पंक्तियाँ";
+"Level (game)" = "लेवल";
+"Next Piece" = "अगला टुकड़ा";
+"Turn the Piece" = "टुकड़ा घुमाएँ";
+"Drop the Piece" = "टुकड़ा गिराएँ";

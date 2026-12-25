@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "به یک چت گروهی دعوت شدید";
 "New notification" = "اعلان جدید";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "پست‌ها";
+"Your gift was returned" = "هدیه‌ات برگردانده شد";
+"%@ is yours again." = "%@ دوباره مال شماست.";

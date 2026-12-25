@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "You were invited to a group chat";
 "New notification" = "New notification";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "Posts";
+"Your gift was returned" = "Your gift was returned";
+"%@ is yours again." = "%@ is yours again.";

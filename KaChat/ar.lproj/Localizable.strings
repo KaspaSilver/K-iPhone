@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "فشل · اضغط لإعادة المحاولة";
 "Needs attention" = "يحتاج إلى انتباه";
 "Failed to send" = "تعذر الإرسال";
-"A post on KaPost" = "منشور على KaPost";
-"Tap to open it in KaPost." = "اضغط لفتحه في KaPost.";
-"Shared a KaPost" = "شارك منشورًا من KaPost";
+"A post on K" = "منشور على K";
+"Tap to open the post." = "اضغط لفتح المنشور.";
+"Shared a post" = "شارك منشورًا";
 "Couldn't look up %@ right now. Try again in a moment." = "تعذر البحث عن %@ الآن. حاول مرة أخرى بعد قليل.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "الإكراميات الفورية محدودة بـ 10 KAS. اسحب لأعلى لإرسال هذه الإكرامية.";
 "It may have been removed, or the network may be unreachable." = "ربما أُزيل، أو ربما تعذّر الوصول إلى الشبكة.";
 "It may have gone through. Check before posting it again." = "ربما تم الإرسال بالفعل. تحقق قبل نشره مرة أخرى.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "احتفظ به في المسودات لتكمله لاحقًا.";
 "Keep looking" = "واصل البحث";
 "Leave the room as it is." = "اترك الغرفة كما هي.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "بماذا تقدّم الإكرامية؟";
 "Not counted on the post" = "لا تُحتسب على المنشور";
 "The account changed, so this wasn't sent." = "تغيّر الحساب، لذلك لم يُرسَل هذا.";
-"KaChat Profile" = "ملف KaChat الشخصي";
 "Your post is ready to go out. Open K to send it." = "منشورك جاهز للإرسال. افتح K لإرساله.";
-"Search KaPost" = "البحث في KaPost";
+"Search Posts" = "البحث في المنشورات";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "تنسخ المشاركة دعوة مع رابط لهذه الغرفة، جاهزة للصقها في محادثة أو منشور. الإخفاء يخص كل غرفة على حدة: من أخفيته هنا يظهر في كل غرفة أخرى.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "العب معي الشطرنج في K: افتح آركيد > الشطرنج > 1v1 > الانضمام برمز، وأدخل %@.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "انضم إلى بطولة الشطرنج الخاصة بي في K: افتح آركيد > الشطرنج > البطولات > الانضمام برمز، وأدخل %@.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "هزمتُ %@ (المستوى %lld) في %lld نقلة على K. هل تظن أنك تستطيع ذلك بنقلات أقل؟";
-"Share to KaPost" = "مشاركة على KaPost";
+"Share as a Post" = "مشاركة كمنشور";
 "Chess Challenge" = "تحدي الشطرنج";
 "Opens Chess to play this bot." = "يفتح الشطرنج للعب ضد هذا البوت.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "لا توجد أسماء مستخدمين على هذا العنوان";
 "Usernames this address owns show here." = "تظهر هنا أسماء المستخدمين التي يملكها هذا العنوان.";
 "Couldn't load this address's usernames. Pull down to try again." = "تعذّر تحميل أسماء المستخدمين لهذا العنوان. اسحب للأسفل للمحاولة مجددًا.";
-"Posting to KaPost…" = "جارٍ النشر على KaPost…";
-"Posted to KaPost" = "تم النشر على KaPost";
-"Shared to KaPost" = "تمت المشاركة على KaPost";
+"Posting…" = "جارٍ النشر…";
+"Posted" = "تم النشر";
+"Shared as a Post" = "تمت المشاركة كمنشور";
 "ChangeNOW returned an unusable rate for this pair." = "أعادت ChangeNOW سعرًا غير صالح للاستخدام لهذا الزوج.";
 "The least you can get is about %@ %@." = "أقل ما يمكنك الحصول عليه هو نحو %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "وسم الوجهة هذا غير صالح. إنه عدد صحيح بلا حروف أو مسافات.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "قبل اللعبة";
 "Declined the game" = "رفض اللعبة";
 "Chess invite" = "دعوة شطرنج";
-"Shared a KaChat profile" = "شارك ملفًا شخصيًا على KaChat";
+"Shared a profile" = "شارك ملفًا شخصيًا";
 "Public chat room #%@" = "غرفة دردشة عامة #%@";
 "Chess game - %lld | %lld" = "مباراة شطرنج - %lld | %lld";
 "Chess game" = "مباراة شطرنج";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "تتبّع عملاتك وقيمتها.";
 "Watch and sign for your cold wallets." = "راقب محافظك الباردة ووقّع لها.";
 "Posts and replies on Kaspa." = "منشورات وردود على Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "شطرنج وسنيك و2048، النتائج على السلسلة.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "شطرنج وسنيك و2048 ومكعبات، النتائج على السلسلة.";
 "Watch and listen, and pay the creator in KAS." = "شاهد واستمع، وادفع لصانع المحتوى بعملة KAS.";
 "Blocks, transactions and addresses, live." = "الكتل والمعاملات والعناوين، مباشرةً.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "تسجيل الإشعارات قيد التنفيذ بالفعل";
 "No addresses available for push notifications" = "لا توجد عناوين للإشعارات";
 "Push auth failed: %@" = "فشل التحقق من الإشعارات: %@";
-"Invalid KaPost indexer URL" = "رابط مفهرس KaPost غير صالح";
-"Unexpected response from the KaPost indexer" = "رد غير متوقع من مفهرس KaPost";
+"Invalid indexer URL" = "رابط المفهرس غير صالح";
+"Unexpected response from the indexer" = "رد غير متوقع من المفهرس";
 "No active wallet" = "لا توجد محفظة نشطة";
 "Invalid translation service URL" = "رابط خدمة الترجمة غير صالح";
 "Unexpected response from the translation service" = "رد غير متوقع من خدمة الترجمة";
@@ -4471,3 +4469,15 @@
 "Down" = "أسفل";
 "Left" = "يسار";
 "Right" = "يمين";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "تمت إعادة هديتك";
+"%@ is yours again." = "عادت %@ لك.";
+"Blocks" = "مكعبات";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "املأ الصفوف لإزالتها قبل أن تصل الكومة إلى الأعلى. تُسجَّل النتائج على Kaspa.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "اضغط على اللوحة لتدوير القطعة، واسحب لتحريكها، واسحب لأسفل لإسقاطها.";
+"Rows" = "الصفوف";
+"Level (game)" = "المستوى";
+"Next Piece" = "القطعة التالية";
+"Turn the Piece" = "تدوير القطعة";
+"Drop the Piece" = "إسقاط القطعة";

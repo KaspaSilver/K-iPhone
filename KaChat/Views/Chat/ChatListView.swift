@@ -2799,14 +2799,14 @@ struct ConversationRowContent: View, Equatable {
                 if let bot = KaChatBot.bot(for: address) {
                     result = String(format: AppLocalization.string("Bot: %@"), bot.name)
                 } else {
-                    result = AppLocalization.string("Shared a KaChat profile")
+                    result = AppLocalization.string("Shared a profile")
                 }
             case .paymentRequest(let request):
                 result = request.isAnyAmount
                     ? AppLocalization.string("Payment Request")
                     : KaspaUnit.label(String(format: AppLocalization.string("Payment request: %@ KAS"), request.amountText))
             case .kaPost:
-                result = AppLocalization.string("Shared a KaPost")
+                result = AppLocalization.string("Shared a post")
             case .publicChatRoom(let channel):
                 result = String(format: AppLocalization.string("Public chat room #%@"), channel)
             case .gift:

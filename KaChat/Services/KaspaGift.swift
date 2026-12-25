@@ -765,13 +765,16 @@ final class KaspaGiftManager: ObservableObject {
                                                       "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
                                          icon: "gift.fill", at: Date(timeIntervalSince1970: at / 1000), accepted: true, quiet: true)
             }
-            if entry == .takeBack, given.contains(where: { $0.address == address }) {
+            if wentHome, given.contains(where: { $0.address == address }) {
                 // a spend not yet in a block reads 0: now (audit 2026-12-07-2 L1)
                 let at = spend.blockTime.map(Double.init).flatMap { $0 > 1_262_304_000_000 ? $0 : nil } ?? Date().timeIntervalSince1970 * 1000
                 // its time ran out and it came home (owner, 2026-12-05): in the bell, and as a notification while it's news,
-                // unless its push (`gift_opened`, worded by the extension) already said so
-                let title = AppLocalization.string("Your gift has returned")
-                let body = String(format: AppLocalization.string("Nobody opened your gift link, so %@ is yours again."),
+                // unless its push (`gift_opened`, worded by the extension) already said so. One taken back by hand says it was
+                // returned, never opened (owner, 2026-12-25)
+                let ranOut = entry == .takeBack
+                let title = AppLocalization.string(ranOut ? "Your gift has returned" : "Your gift was returned")
+                let body = String(format: AppLocalization.string(ranOut ? "Nobody opened your gift link, so %@ is yours again."
+                                                                        : "%@ is yours again."),
                                   locale: AppLocalization.locale, "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
                 if Date().timeIntervalSince1970 * 1000 - at < 86_400_000 {
                     GlobalNotificationCenter.shared.record(id: "gift-back-\(address)", source: .wallet, title: title, body: body,
@@ -856,8 +859,8 @@ final class KaspaGiftManager: ObservableObject {
         let txId = KasiaTransactionBuilder.computeTransactionId(transaction)
         // known before the network says so: never "Received Kaspa" of its own
         AddressActivityNotifier.shared.markOwnTransaction(txId)
-        // one's own gift taken back by hand: its push (`gift_opened`) isn't news, and isn't "Nobody opened your gift
-        // link" either (audit 2026-12-06 M11)
+        // one's own gift taken back by hand: its push (`gift_opened`) says it was returned, never "opened" (owner,
+        // 2026-12-25), and never "Nobody opened your gift link" either (audit 2026-12-06 M11)
         if entry == .open, gift.senderAddress == owner { GiftLinkWatch.noteTakenBack(txId) }
         // someone else's gift: its note to the giver is owed until `refresh` sees the spend (audit 2026-12-07-3 M8)
         let owesNote = entry == .open && gift.senderAddress != owner.lowercased()
@@ -1322,7 +1325,7 @@ enum GiftLinkWatch {
         // 2026-12-07); they're only transaction ids, the newest 100
     }
 
-    /// Whether this phone took a gift back with that spend (`noteTakenBack`): never news, never "opened".
+    /// Whether this phone took a gift back with that spend (`noteTakenBack`): returned, never "opened".
     static func wasTakenBackHere(_ txId: String) -> Bool {
         guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return false }
         return (defaults.stringArray(forKey: takenBackKey) ?? []).contains(txId.lowercased())

@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "आपको एक ग्रुप चैट में आमंत्रित किया गया";
 "New notification" = "नई सूचना";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "पोस्ट";
+"Your gift was returned" = "आपका उपहार लौटा दिया गया";
+"%@ is yours again." = "%@ फिर आपका है।";

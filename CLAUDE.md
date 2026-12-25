@@ -17,8 +17,8 @@ each phase lands.
 (`INFOPLIST_KEY_CFBundleDisplayName`, app and share extension), the permission prompts and every
 sentence that means the app say "K", in all 19 languages. "KaChat" stays where it names something
 real: the chats tab (`AppTab.chats`) and its list (the wallet tab stays "Wallet": it was "KaPay"
-briefly on 2026-11-21 and the owner changed it back; Settings keeps its "Chats" category), .kachat names and profiles ("KaChat Profile",
-"KaChat Link", "Shared a KaChat profile"), the Siri
+briefly on 2026-11-21 and the owner changed it back; Settings keeps its "Chats" category), .kachat names and profiles ("Edit KaChat Profile",
+"KaChat Link"), the Siri
 shortcuts, the KaChat-NFC applet, and the chat archive. The
 Trestly provider announces itself as "K" with the `KLogo` globe (its rdns stays `com.kachat.wallet`). The project file and main scheme are `K` (`K.xcodeproj`, owner, 2026-11-23; Xcode Cloud's workflow points at them); the targets (and so the `KaChat` module name, which saved data can carry), bundle id and URL schemes are unchanged. The sign-in
 screen (`OnboardingView`) shows the K globe (`KLogo`, cut from the app icon) with a teal glow over
@@ -49,6 +49,20 @@ Nextcloud share someone sends (K Android, K Desktop) still previews and plays (`
 forgotten with every `kachat_nextcloud…` setting (`NextcloudRetirement`, at launch; a server that can't be reached is tried on
 later launches, forgotten after the fifth). The encrypted chat archive export / import stays (`BackupEnvelope.swift`). Mentions
 of Nextcloud below describe what was, except received links.
+
+**5.6.1 (owner, 2026-12-25), read these over anything older below:**
+- **No KaPost wording anywhere people see**: the section is Posts, the button Share as a Post, the search field Search Posts, push and
+  banner titles "Posts", errors just "the indexer". Code names stay.
+- **A profile link's card** (`KaChatInternalLinkCardView`) shows their picture (looked up for anyone, as in Posts), your name for them or
+  @username, and "Profile", never "KaChat Profile".
+- **A gift taken back** says "Your gift was returned" (`KaspaGiftManager.refresh`, the extension's `describeGiftReturned`), never opened.
+- **Blocks** is Arcade's third game (`BlocksEngine`, `BlocksPlayView`, ARCADE.md §4b): never call it by the trademark, and keep its own
+  look (K's accent, a board of 10 by 18). Its rules can't change once scores are on chain.
+- **X links** (`LinkPreviewService.fetchXPreview`): X's page says only "X" to anyone not signed in, so a post is read from X's open oEmbed
+  (publish.x.com) with X's own picture of it (jf.x.com), shown whole (`imageAspect`); any other X link is named from the link. A card in a
+  post is as wide as the post.
+- **A swipe back is never a tap** (`KaPostsSlideDriverView.isSwiping`, `cancelTouches`): the screen moves with the finger, so the quoted
+  post under it took the swipe for a tap and opened, and the swipe closed that one instead.
 
 **2026-12-10 (owner), read these over anything older below:**
 - **Kaspa Hub is its own page again** (`KaspaHubHomePage`, KaspaHubView.swift): a card per section switched on, in the order
@@ -109,8 +123,7 @@ with their number (owner, 2026-12-16), opening them on a screen of their own (`S
 **Section names (owner, 2026-11-26):** the chats tab is **Chats** (dock, title), KaPost is **Posts**
 (Hub tile, title) and KaPlay is **Arcade** (Hub tile, title, the chess invite
 text "open Arcade > Chess"), in all 19 languages (`AppTab.label`). This replaces the "KaChat",
-"KaPost" and "KaPlay" labels described below where they name the tab or screen; other strings
-("Share to KaPost", "Search KaPost", push titles) and code names are unchanged.
+"KaPost" and "KaPlay" labels described below wherever people see them (every string since 5.6.1); code names are unchanged.
 
 **Dock and Kaspa Hub (phase 1, 2026-11-20):** the dock is fixed (owner's call, 2026-11-23: no
 Customize Dock): Kaspa Hub, Wallet, Chats, Posts, Profile (owner, 2026-12-03: Posts came out of Kaspa Hub, Settings
@@ -398,14 +411,14 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   groups, rooms) goes through `VoicePlaybackCoordinator`, which sets the category right before
   and deactivates with `.notifyOthersOnDeactivation` after, so music resumes. Voice bubbles cache
   their duration and waveform (`VoiceNoteInfoCache`) and decode off the main thread.
-- KaPost pushes (owner, 2026-11-22): the extension titles them "KaPost" (the server sends
+- KaPost pushes (owner, 2026-11-22): the extension titles them "Posts" (the server sends
   "KaPosts") and names the actor from `actor_pubkey` as K does: a contact's name, else their
   .kachat name from `shared_identity_names` (the registry's cached names, newest 500, written
   with the contacts sync; nothing looked up), else the server's subtitle.
 - **A tip is never a chat with the other person** (owner, 2026-12-14, replacing what follows): received or sent, it's
   filed in Your Address (your own chat), quiet, its card saying "From @name" / "To @name" (the row's last line, "From: <address>"
   / "To: <address>", read by `paymentCardParts` as `counterparty`); the received one is announced by Profile's bell and a
-  Posts notice ("KaPost", "Received a tip", opening the post). `addMessageToConversation` redirects any payment
+  Posts notice ("Posts", "Received a tip", opening the post). `addMessageToConversation` redirects any payment
   `KaPostTipLedger` knows (`tipRowForOwnChat`; `noteTipReceived` files tips from payloads); a sent tip moves there once it
   has gone (`moveSentTipToOwnChat`), dropping the chat with the poster if it was empty and auto-added. The extension words a
   tip's payment push as a Posts notice (`applyTipAsPostsNotice`) and leaves the KaPost push a KaPost notice; the Posts poll
@@ -1328,7 +1341,7 @@ support).
 1v1 and 8-player tournaments in the hidden `chess-arena` room, and five bots whose results are
 stamped on chain in `chess-bots`), starting in Kaspa Hub. The leaderboards are on Arcade >
 Chess's own screen (`ChessHomeView`'s 14-stop cycle button; owner's call, 2026-11-22: no longer a
-Hub tile; the separate leaderboard screens were deleted 2026-11-24). KaPlay also has an arcade (owner, 2026-11-23, ARCADE.md): Snake and 2048,
+Hub tile; the separate leaderboard screens were deleted 2026-11-24). KaPlay also has an arcade (owner, 2026-11-23, ARCADE.md): Snake, 2048 and Blocks,
 native and seeded, so every game replays to its score (`ArcadeEngines.swift`); a finished game is
 stamped in the hidden `#kplay-arcade` room (`ArcadeStampJob`), the boards come from the indexer's
 `/arcade/leaderboard` (INDEXER_HANDOFF.md, open) with your own stamped best merged in
@@ -1369,7 +1382,7 @@ and KaPost pushes number the icon from the same shared count as chat pushes (202
 room left "1" on the icon until the next open). Settings > Help & About has KaPay's .kachat Names Guide
 (`KachatSetupGuideView`) and kUSDT Guide beside the Welcome Guide. The product was called KaPost
 (singular; owner, 2026-11-21); since 2026-11-26 its screen, Hub tile and Settings row say Posts
-(see Section names), while "Share to KaPost" and "Search KaPost" keep the name, and code names (`.kaposts`, `KaPostsView`, `[KaPosts]` log
+(see Section names), and no string says KaPost since 5.6.1; code names (`.kaposts`, `KaPostsView`, `[KaPosts]` log
 tags, the `kaposts` push thread) stay as they are.
 **Back from before the split (phase 5, 2026-11-21):** Kaspa Websites (`.apps`, `ProfileAppsView` in
 `Views/Ecosystem/KaspaWebsitesView.swift`, each site in `InAppBrowserScreen`), a tile in Kaspa Hub,
@@ -2743,7 +2756,7 @@ quantum-resistant one (`freshQuantumReceiveSlot` / `handOutQuantumReceive`, its 
 | `TRANSLATION_SERVICE.md` | Handoff/build guide for the KaChat post translation endpoint (server-side translation of KaPosts, cached by txid; replaced the on-device Apple Translation / ML Kit path). The feature is back in the app since 2026-11-21 (phases 3 and 4); this is its server contract |
 | `PUSH_EXTENSIONS.md` | Server handoff: remote push for public chats + KaPosts (registration fields, APNs payload specs, routing contracts). The app registers the public chat and KaPosts fields with their real values again since 2026-11-21; §5 (call ringing) is retired since calls left on 2026-11-11 |
 | `GROUP_MESSAGES_INDEXER.md` | Server handoff: the batched group-message read (`POST /group-messages/by-blinded-group-ids`) and the `since` reads (`/group-messages/since`, `/group-control/since`) the app polls for live group traffic while open; both fall back to the older paths (per-member GETs, the block stream) on an indexer without them |
-| `ARCADE.md` | KaPlay's arcade (Snake, 2048): the `#kplay-arcade` stamp, SplitMix64 and both games' exact rules with test vectors (the indexer replays every stamp), the `/arcade/leaderboard` endpoint and `kachatarcade://` challenges |
+| `ARCADE.md` | The arcade (Snake, 2048, Blocks): the `#kplay-arcade` stamp, SplitMix64 and both games' exact rules with test vectors (the indexer replays every stamp), the `/arcade/leaderboard` endpoint and `kachatarcade://` challenges |
 | `ONLINE_CHESS.md` | Online Chess (5.1): public 1v1 and 8-player knockout tournaments in Arcade > Chess, every move a transaction in the `chess-arena` room, no referee (deterministic rules in `ChessTournamentEngine`), chain-time clocks with allowances; leaderboard handoff for the indexer. The feature is back in the app since 2026-11-21 (phases 3 and 4); this is its server contract |
 | `KACHAT_APP_LINKS.md` | Share links: every shared link is `https://share.kdigitalfreedom.app/...` since 2026-12-04 (owner; `kachat.app` before, still opened). The live site is the `links/` folder of the `KaChat-Home-Website` repo, not `web_site/server/`. Previews everywhere, Universal/App Links into the app, download buttons without it |
 | `STATS_INDEXER.md` | Server handoff: `GET /stats`, the per-category transaction counts (messages, payments, groups, public chats, KaPosts, chess...) behind KaChat Stats. The iPhone screen left 2026-10-24, came back 2026-11-21 and left again 2026-11-25 for the Explorer's K Activity card, which will read this endpoint; home.kachat.app reads it too |

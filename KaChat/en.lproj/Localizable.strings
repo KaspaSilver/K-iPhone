@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "Failed · Tap to retry";
 "Needs attention" = "Needs attention";
 "Failed to send" = "Failed to send";
-"A post on KaPost" = "A post on KaPost";
-"Tap to open it in KaPost." = "Tap to open it in KaPost.";
-"Shared a KaPost" = "Shared a KaPost";
+"A post on K" = "A post on K";
+"Tap to open the post." = "Tap to open the post.";
+"Shared a post" = "Shared a post";
 "Couldn't look up %@ right now. Try again in a moment." = "Couldn't look up %@ right now. Try again in a moment.";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "Instant tips are limited to 10 KAS. Swipe up to send this one.";
 "It may have been removed, or the network may be unreachable." = "It may have been removed, or the network may be unreachable.";
 "It may have gone through. Check before posting it again." = "It may have gone through. Check before posting it again.";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "Keep it in Drafts to finish later.";
 "Keep looking" = "Keep looking";
 "Leave the room as it is." = "Leave the room as it is.";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "What are you tipping in?";
 "Not counted on the post" = "Not counted on the post";
 "The account changed, so this wasn't sent." = "The account changed, so this wasn't sent.";
-"KaChat Profile" = "KaChat Profile";
 "Your post is ready to go out. Open K to send it." = "Your post is ready to go out. Open K to send it.";
-"Search KaPost" = "Search KaPost";
+"Search Posts" = "Search Posts";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room.";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@.";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@.";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?";
-"Share to KaPost" = "Share to KaPost";
+"Share as a Post" = "Share as a Post";
 "Chess Challenge" = "Chess Challenge";
 "Opens Chess to play this bot." = "Opens Chess to play this bot.";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "No usernames on this address";
 "Usernames this address owns show here." = "Usernames this address owns show here.";
 "Couldn't load this address's usernames. Pull down to try again." = "Couldn't load this address's usernames. Pull down to try again.";
-"Posting to KaPost…" = "Posting to KaPost…";
-"Posted to KaPost" = "Posted to KaPost";
-"Shared to KaPost" = "Shared to KaPost";
+"Posting…" = "Posting…";
+"Posted" = "Posted";
+"Shared as a Post" = "Shared as a Post";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW returned an unusable rate for this pair.";
 "The least you can get is about %@ %@." = "The least you can get is about %@ %@.";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "This destination tag isn't valid. It's a whole number, with no letters or spaces.";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "Accepted the game";
 "Declined the game" = "Declined the game";
 "Chess invite" = "Chess invite";
-"Shared a KaChat profile" = "Shared a KaChat profile";
+"Shared a profile" = "Shared a profile";
 "Public chat room #%@" = "Public chat room #%@";
 "Chess game - %lld | %lld" = "Chess game - %lld | %lld";
 "Chess game" = "Chess game";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "Track your coins and their value.";
 "Watch and sign for your cold wallets." = "Watch and sign for your cold wallets.";
 "Posts and replies on Kaspa." = "Posts and replies on Kaspa.";
-"Chess, Snake and 2048, scores on chain." = "Chess, Snake and 2048, scores on chain.";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "Chess, Snake, 2048 and Blocks, scores on chain.";
 "Watch and listen, and pay the creator in KAS." = "Watch and listen, and pay the creator in KAS.";
 "Blocks, transactions and addresses, live." = "Blocks, transactions and addresses, live.";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "Push registration already in progress";
 "No addresses available for push notifications" = "No addresses available for push notifications";
 "Push auth failed: %@" = "Push auth failed: %@";
-"Invalid KaPost indexer URL" = "Invalid KaPost indexer URL";
-"Unexpected response from the KaPost indexer" = "Unexpected response from the KaPost indexer";
+"Invalid indexer URL" = "Invalid indexer URL";
+"Unexpected response from the indexer" = "Unexpected response from the indexer";
 "No active wallet" = "No active wallet";
 "Invalid translation service URL" = "Invalid translation service URL";
 "Unexpected response from the translation service" = "Unexpected response from the translation service";
@@ -4471,3 +4469,15 @@
 "Down" = "Down";
 "Left" = "Left";
 "Right" = "Right";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "Your gift was returned";
+"%@ is yours again." = "%@ is yours again.";
+"Blocks" = "Blocks";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa.";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "Tap the board to turn a piece, drag to move it, swipe down to drop it.";
+"Rows" = "Rows";
+"Level (game)" = "Level";
+"Next Piece" = "Next Piece";
+"Turn the Piece" = "Turn the Piece";
+"Drop the Piece" = "Drop the Piece";

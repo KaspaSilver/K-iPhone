@@ -164,12 +164,12 @@ private struct ChessBotMatchView: View {
         .fullScreenCover(item: $shareText) { share in
             KaPostQuickComposer(text: share.text, onPosting: {
                 self.share = .posting
-                showNotice(AppLocalization.string("Posting to KaPost…"), style: .success)
+                showNotice(AppLocalization.string("Posting…"), style: .success)
             }, onResult: { result in
                 switch result {
                 case .success:
                     self.share = .shared
-                    showNotice(AppLocalization.string("Posted to KaPost"), style: .success)
+                    showNotice(AppLocalization.string("Posted"), style: .success)
                 case .failure(let error) where error is SendOutcomeUnknownError:
                     self.share = .unconfirmed
                     showNotice(SendOutcomeUnknownError.message, style: .error)
@@ -479,10 +479,10 @@ private struct ChessBotMatchView: View {
             switch game.stamp {
             case .stamped:
                 switch share {
-                case .posting: return "Posting to KaPost…"
-                case .shared: return "Shared to KaPost"
+                case .posting: return "Posting…"
+                case .shared: return "Shared as a Post"
                 case .unconfirmed: return "Not confirmed"
-                case .none, .failed: return "Share to KaPost"
+                case .none, .failed: return "Share as a Post"
                 }
             case .failed: return "Retry the stamp"
             case .unconfirmed: return "Not confirmed"

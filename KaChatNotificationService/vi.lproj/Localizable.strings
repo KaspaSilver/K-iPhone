@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "Bạn được mời vào một nhóm chat";
 "New notification" = "Thông báo mới";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "Bài đăng";
+"Your gift was returned" = "Quà của bạn đã được trả lại";
+"%@ is yours again." = "%@ lại là của bạn.";

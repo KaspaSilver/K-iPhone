@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "失败 · 轻点重试";
 "Needs attention" = "需要注意";
 "Failed to send" = "发送失败";
-"A post on KaPost" = "KaPost 上的帖子";
-"Tap to open it in KaPost." = "轻点以在 KaPost 中打开。";
-"Shared a KaPost" = "分享了一条 KaPost 帖子";
+"A post on K" = "K 上的帖子";
+"Tap to open the post." = "轻点以打开帖子。";
+"Shared a post" = "分享了一条帖子";
 "Couldn't look up %@ right now. Try again in a moment." = "目前无法查询 %@。请稍后再试。";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "即时打赏上限为 10 KAS。上滑即可发送这一笔。";
 "It may have been removed, or the network may be unreachable." = "可能已被移除，或网络无法连接。";
 "It may have gone through. Check before posting it again." = "可能已经发出。再次发布前请先确认。";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "保存在草稿中，稍后再完成。";
 "Keep looking" = "继续查找";
 "Leave the room as it is." = "保持房间不变。";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "你用什么打赏?";
 "Not counted on the post" = "不计入帖子";
 "The account changed, so this wasn't sent." = "账户已切换，因此未发送。";
-"KaChat Profile" = "KaChat 主页";
 "Your post is ready to go out. Open K to send it." = "你的帖子已准备好发送。打开 K 即可发送。";
-"Search KaPost" = "搜索 KaPost";
+"Search Posts" = "搜索帖子";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "分享会复制一份包含此房间链接的邀请，可粘贴到聊天或帖子中。隐藏仅对单个房间有效：在这里被隐藏的人仍会显示在其他所有房间中。";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "来 K 和我下棋吧：打开 街机 > 国际象棋 > 1v1 > 用代码加入，然后输入 %@。";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "来 K 参加我的国际象棋锦标赛吧：打开 街机 > 国际象棋 > 锦标赛 > 用代码加入，然后输入 %@。";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "我在 K 上战胜了 %@（等级 %lld），只用了 %lld 步。你能用更少的步数做到吗？";
-"Share to KaPost" = "分享到 KaPost";
+"Share as a Post" = "分享为帖子";
 "Chess Challenge" = "国际象棋挑战";
 "Opens Chess to play this bot." = "打开国际象棋，与这个机器人对弈。";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "此地址没有用户名";
 "Usernames this address owns show here." = "此地址拥有的用户名会显示在这里。";
 "Couldn't load this address's usernames. Pull down to try again." = "无法加载此地址的用户名。下拉以重试。";
-"Posting to KaPost…" = "正在发布到 KaPost…";
-"Posted to KaPost" = "已发布到 KaPost";
-"Shared to KaPost" = "已分享到 KaPost";
+"Posting…" = "正在发布…";
+"Posted" = "已发布";
+"Shared as a Post" = "已分享为帖子";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW 为此币对返回了无法使用的汇率。";
 "The least you can get is about %@ %@." = "最少可获得约 %@ %@。";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "此目标标签无效。它是一个整数，不含字母或空格。";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "接受了对局";
 "Declined the game" = "拒绝了对局";
 "Chess invite" = "国际象棋邀请";
-"Shared a KaChat profile" = "分享了一个 KaChat 个人资料";
+"Shared a profile" = "分享了一个个人资料";
 "Public chat room #%@" = "公开聊天室 #%@";
 "Chess game - %lld | %lld" = "国际象棋对局 - %lld | %lld";
 "Chess game" = "国际象棋对局";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "追踪你的币及其价值。";
 "Watch and sign for your cold wallets." = "查看冷钱包并为其签名。";
 "Posts and replies on Kaspa." = "Kaspa 上的帖子和回复。";
-"Chess, Snake and 2048, scores on chain." = "国际象棋、贪吃蛇和 2048，分数上链。";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "国际象棋、贪吃蛇、2048 和方块，分数上链。";
 "Watch and listen, and pay the creator in KAS." = "观看和收听，用 KAS 直接支付给创作者。";
 "Blocks, transactions and addresses, live." = "区块、交易和地址，实时更新。";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "推送注册已在进行中";
 "No addresses available for push notifications" = "没有可用于推送通知的地址";
 "Push auth failed: %@" = "推送认证失败：%@";
-"Invalid KaPost indexer URL" = "KaPost 索引器网址无效";
-"Unexpected response from the KaPost indexer" = "KaPost 索引器返回了意外的响应";
+"Invalid indexer URL" = "索引器网址无效";
+"Unexpected response from the indexer" = "索引器返回了意外的响应";
 "No active wallet" = "没有活动的钱包";
 "Invalid translation service URL" = "翻译服务网址无效";
 "Unexpected response from the translation service" = "翻译服务返回了意外的响应";
@@ -4471,3 +4469,15 @@
 "Down" = "下";
 "Left" = "左";
 "Right" = "右";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "你的礼物已归还";
+"%@ is yours again." = "%@ 重新归你。";
+"Blocks" = "方块";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "在方块堆到顶部之前填满整行来消除。分数会记录到 Kaspa。";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "轻点游戏区域旋转方块，拖动以移动，向下轻扫以落下。";
+"Rows" = "行数";
+"Level (game)" = "等级";
+"Next Piece" = "下一个方块";
+"Turn the Piece" = "旋转方块";
+"Drop the Piece" = "落下方块";

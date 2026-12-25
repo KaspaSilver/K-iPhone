@@ -1,8 +1,8 @@
-# KaPlay Arcade: Snake and 2048 on Kaspa
+# Arcade: Snake, 2048 and Blocks on Kaspa
 
-Native games in KaPlay (since 2026-11-23, owner's call), next to Chess. Each finished game is
+Native games in K's Arcade (Snake and 2048 since 2026-11-23, Blocks since 2026-12-25, K 5.6.1), next to Chess. Each finished game is
 stamped on Kaspa, the indexer checks every stamp by replaying it, and the boards rank the best
-checked score per address. A score shared to KaPost carries a challenge link.
+checked score per address. A score shared as a post carries a challenge link.
 
 App code: `KaChat/Services/ArcadeEngines.swift` (the games, pure and deterministic),
 `KaChat/Services/ArcadeServices.swift` (stamp, own scores, boards, challenge links),
@@ -22,11 +22,11 @@ score above 0:
 |---|---|
 | `type` | `"arcade"` |
 | `v` | `1` |
-| `game` | `"snake"` or `"2048"` |
+| `game` | `"snake"`, `"2048"` or `"blocks"` |
 | `g` | game id, a lowercase UUID chosen by the phone; one stamp per id |
 | `seed` | the game's seed, 16 lowercase hex digits (a `UInt64`) |
 | `score` | the score the game reached |
-| `m` | the moves: Snake's turns (§3), 2048's swipes (§4) |
+| `m` | the moves: Snake's turns (§3), 2048's swipes (§4), where each piece of Blocks went (§4b) |
 
 Keys are sorted, no extra whitespace. The sender of the transaction is the player.
 
@@ -77,16 +77,55 @@ Test vector: seed 42 gives `13679457532755275413`, then `2949826092126892291`.
 - Test vector: seed `0000000000000001` starts `[2,2,0,...0]`; `m` = `"LURDLURDLURD"` gives
   score 48 and tiles `[0,0,0,0, 0,0,0,4, 0,0,2,16, 2,2,4,2]`.
 
+## 4b. Blocks
+
+Falling pieces of four squares; a full row goes. Called Blocks, never by the well-known trademark.
+
+- Board 10 wide, 18 high, x right, y down, `cells[y*10+x]`, all empty to start.
+- Seven shapes, each in its own square box (squares as x,y), turn 0:
+
+| # | box | squares | starts at x |
+|---|---|---|---|
+| 0 | 4 | 0,1 1,1 2,1 3,1 | 3 |
+| 1 | 2 | 0,0 1,0 0,1 1,1 | 4 |
+| 2 | 3 | 1,0 0,1 1,1 2,1 | 3 |
+| 3 | 3 | 1,0 2,0 0,1 1,1 | 3 |
+| 4 | 3 | 0,0 1,0 1,1 2,1 | 3 |
+| 5 | 3 | 0,0 0,1 1,1 2,1 | 3 |
+| 6 | 3 | 2,0 0,1 1,1 2,1 | 3 |
+
+- A quarter turn clockwise in a box of n: (x,y) becomes (n-1-y, x). Turns are numbered 0 to 3.
+- A piece's place is its box's top left corner; the box may hang over the side, its squares may not. It fits when every
+  square is on the board and on an empty cell. A piece starts at turn 0, y 0.
+- The order: a bag of `[0,1,2,3,4,5,6]` shuffled with `for i = 6 down to 1: swap(bag[i], bag[below(i+1)])`, dealt from
+  the front; when it's empty, a new one. The piece falling and the one after it are both dealt at the start, and one more
+  each time a piece is fixed. Chance is used for nothing else.
+- Fixed: its squares fill, then every full row goes at once and what's above comes down. 1, 2, 3 or 4 rows at once score
+  10, 30, 60 or 100, times the level before they went: `level = 1 + rows / 10` (whole number; rows cleared so far).
+- Over when the next piece doesn't fit where it starts, or `m` has reached 12,000 characters.
+- `m`: each piece in order, with nothing between them, as one of:
+  - **One character**, a straight drop: its place in `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcd` is
+    `turn * 10 + the column of its leftmost square`. The piece is put there at y 0, must fit, and goes straight down as
+    far as it can.
+  - **Its moves in brackets**, when a straight drop wouldn't end there: from its start, `L` and `R` one column, `D` one
+    row down, `C` a quarter turn clockwise. A turn that doesn't fit is tried moved by (-1,0), (1,0), (0,-1), (-2,0),
+    (2,0), the first that fits. Every move must be possible, and the piece must have nothing under it to fall into at
+    the end.
+- Replay: play every piece; none may come after the game is over, the game must be over at the end, and the score must
+  equal `score`.
+- Test vector: seed `0000000000000157`, `m` = `"114I2AEHUX7BWWEYbXJ3HG3HBHbbAD1BHVFZ(CRDDDDDC)F24"` gives score 70, 4 rows,
+  40 pieces, over.
+
 ## 5. The boards (indexer)
 
-`GET /arcade/leaderboard?game=snake|2048&period=month|all&limit=100`
+`GET /arcade/leaderboard?game=snake|2048|blocks&period=month|all&limit=100`
 
 ```json
 {"game":"snake","period":"month","since":1793000000000,"games":412,
  "players":[{"address":"kaspa:...","score":57,"at":1793123456789,"tx":"<txid>"}]}
 ```
 
-- Counts only stamps that replay to their `score` (§3, §4), one per `g`, from the transaction's
+- Counts only stamps that replay to their `score` (§3, §4, §4b), one per `g`, from the transaction's
   sender. `month` is the calendar month (UTC) the chess boards use; `all` is everything.
 - One row per address: its best score in the period, the earlier stamp on a tie. Highest first.
 - `games`: checked stamps in the period.
@@ -96,9 +135,9 @@ Test vector: seed 42 gives `13679457532755275413`, then `2949826092126892291`.
 
 `kachatarcade://<game>?score=<n>&by=<address>&game=<game id>`
 
-The game-over sheet's Share to KaPost writes "I scored 1,240 in Snake on K. Think you can beat
+The game-over sheet's Share as a Post writes "I scored 1,240 in Snake on K. Think you can beat
 it?" and this link; a post shows it as a card (`KaPostArcadeChallengeCard`) whose Play opens the
-game in KaPlay with "<who> scored 1,240 in Snake. Can you beat it?". Only the game has to be
+game in Arcade with "<who> scored 1,240 in Snake. Can you beat it?". Only the game has to be
 valid; a bad score or address is dropped. The scheme is registered by the app.
 
 ## Known limits

@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "グループチャットに招待されました";
 "New notification" = "新しい通知";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "投稿";
+"Your gift was returned" = "ギフトが返却されました";
+"%@ is yours again." = "%@はあなたのもとに戻りました。";

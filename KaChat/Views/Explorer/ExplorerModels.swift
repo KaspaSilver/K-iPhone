@@ -177,7 +177,7 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .kachatMessage: return "An end-to-end encrypted K message. Only the two people in the chat can read it."
         case .handshake: return "Opens an encrypted K chat between two addresses."
         case .paymentNotice: return "Tells a chat about a payment made from another address."
-        case .kapost: return "A public post on KaPost, signed by its author."
+        case .kapost: return "A public post on K, signed by its author."
         case .publicChat: return "A message in a public chat room, readable by anyone."
         case .kachatName: return "A .kachat username registered, renewed or traded on the registry."
         case .kusdtTransfer: return "kUSDT, a dollar token on Kaspa, moved between addresses."

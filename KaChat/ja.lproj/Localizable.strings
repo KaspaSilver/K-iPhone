@@ -1136,9 +1136,9 @@
 "Failed · Tap to retry" = "失敗 · タップして再試行";
 "Needs attention" = "要確認";
 "Failed to send" = "送信に失敗しました";
-"A post on KaPost" = "KaPost の投稿";
-"Tap to open it in KaPost." = "タップして KaPost で開きます。";
-"Shared a KaPost" = "KaPost の投稿を共有しました";
+"A post on K" = "K の投稿";
+"Tap to open the post." = "タップして投稿を開きます。";
+"Shared a post" = "投稿を共有しました";
 "Couldn't look up %@ right now. Try again in a moment." = "現在 %@ を検索できません。しばらくしてからもう一度お試しください。";
 
 /* Action sheets, toasts and progress text */
@@ -2094,7 +2094,6 @@
 "Instant tips are limited to 10 KAS. Swipe up to send this one." = "インスタントチップは 10 KAS までです。このチップを送るには上にスワイプしてください。";
 "It may have been removed, or the network may be unreachable." = "削除されたか、ネットワークに接続できない可能性があります。";
 "It may have gone through. Check before posting it again." = "送信済みの可能性があります。もう一度投稿する前に確認してください。";
-"KaPost" = "KaPost";
 "Keep it in Drafts to finish later." = "下書きに保存して、後で完成させます。";
 "Keep looking" = "さらに探す";
 "Leave the room as it is." = "ルームはそのままにします。";
@@ -2212,9 +2211,8 @@
 "What are you tipping in?" = "何でチップを送りますか?";
 "Not counted on the post" = "投稿には数えられません";
 "The account changed, so this wasn't sent." = "アカウントが切り替わったため、送信されませんでした。";
-"KaChat Profile" = "KaChatプロフィール";
 "Your post is ready to go out. Open K to send it." = "投稿の準備ができました。Kを開いて送信してください。";
-"Search KaPost" = "KaPost を検索";
+"Search Posts" = "投稿を検索";
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "共有すると、このルームへのリンク付きの招待がコピーされ、チャットや投稿に貼り付けられます。非表示はルームごとの設定で、ここで非表示にした人も他のルームでは表示されます。";
 
 /* KaPosts leftovers (2026-11-21) */
@@ -2500,7 +2498,7 @@
 "Play me at chess in K: open Arcade > Chess > 1v1 > Join with a code, and enter %@." = "Kでチェスをしよう：アーケード > チェス > 1v1 > コードで参加 を開いて、%@ を入力してね。";
 "Join my chess tournament in K: open Arcade > Chess > Tournaments > Join with a code, and enter %@." = "Kの私のチェストーナメントに参加しよう：アーケード > チェス > トーナメント > コードで参加 を開いて、%@ を入力してね。";
 "I beat %@ (Level %lld) in %lld moves on K. Think you can do it in fewer?" = "Kで%@（レベル%lld）に%lld手で勝ちました。もっと少ない手数で勝てる？";
-"Share to KaPost" = "KaPostでシェア";
+"Share as a Post" = "投稿としてシェア";
 "Chess Challenge" = "チェス チャレンジ";
 "Opens Chess to play this bot." = "チェスを開いてこのボットと対戦します。";
 
@@ -2670,9 +2668,9 @@
 "No usernames on this address" = "このアドレスにユーザー名はありません";
 "Usernames this address owns show here." = "このアドレスが持つユーザー名はここに表示されます。";
 "Couldn't load this address's usernames. Pull down to try again." = "このアドレスのユーザー名を読み込めませんでした。下に引いてもう一度お試しください。";
-"Posting to KaPost…" = "KaPostに投稿しています…";
-"Posted to KaPost" = "KaPostに投稿しました";
-"Shared to KaPost" = "KaPostで共有済み";
+"Posting…" = "投稿しています…";
+"Posted" = "投稿しました";
+"Shared as a Post" = "投稿としてシェア済み";
 "ChangeNOW returned an unusable rate for this pair." = "ChangeNOW がこのペアに使用できないレートを返しました。";
 "The least you can get is about %@ %@." = "受け取れる最小額は約 %@ %@ です。";
 "This destination tag isn't valid. It's a whole number, with no letters or spaces." = "この宛先タグは無効です。文字やスペースを含まない整数です。";
@@ -2811,7 +2809,7 @@
 "Accepted the game" = "対局を承諾しました";
 "Declined the game" = "対局を辞退しました";
 "Chess invite" = "チェスの招待";
-"Shared a KaChat profile" = "KaChat プロフィールを共有しました";
+"Shared a profile" = "プロフィールを共有しました";
 "Public chat room #%@" = "公開チャットルーム #%@";
 "Chess game - %lld | %lld" = "チェスの対局 - %lld | %lld";
 "Chess game" = "チェスの対局";
@@ -2922,7 +2920,7 @@
 "Track your coins and their value." = "コインとその価値を追跡。";
 "Watch and sign for your cold wallets." = "コールドウォレットを監視し、署名します。";
 "Posts and replies on Kaspa." = "Kaspa の投稿と返信。";
-"Chess, Snake and 2048, scores on chain." = "チェス、スネーク、2048。スコアはチェーンに記録。";
+"Chess, Snake, 2048 and Blocks, scores on chain." = "チェス、スネーク、2048、ブロック。スコアはチェーンに記録。";
 "Watch and listen, and pay the creator in KAS." = "見て、聴いて、クリエイターに KAS で支払おう。";
 "Blocks, transactions and addresses, live." = "ブロック、取引、アドレスをライブで。";
 
@@ -3249,8 +3247,8 @@
 "Push registration already in progress" = "プッシュ登録はすでに進行中です";
 "No addresses available for push notifications" = "通知に使えるアドレスがありません";
 "Push auth failed: %@" = "プッシュ認証に失敗しました: %@";
-"Invalid KaPost indexer URL" = "KaPostインデクサーのURLが無効です";
-"Unexpected response from the KaPost indexer" = "KaPostインデクサーから予期しない応答";
+"Invalid indexer URL" = "インデクサーのURLが無効です";
+"Unexpected response from the indexer" = "インデクサーから予期しない応答";
 "No active wallet" = "有効なウォレットがありません";
 "Invalid translation service URL" = "翻訳サービスのURLが無効です";
 "Unexpected response from the translation service" = "翻訳サービスから予期しない応答";
@@ -4471,3 +4469,15 @@
 "Down" = "下";
 "Left" = "左";
 "Right" = "右";
+
+/* 5.6.1 (2026-12-25): a gift taken back, and Blocks in Arcade */
+"Your gift was returned" = "ギフトが返却されました";
+"%@ is yours again." = "%@はあなたのもとに戻りました。";
+"Blocks" = "ブロック";
+"Fill rows to clear them, before the stack reaches the top. Scores go on Kaspa." = "積み上がって上に届く前に、列をそろえて消しましょう。スコアはKaspaに記録されます。";
+"Tap the board to turn a piece, drag to move it, swipe down to drop it." = "盤面をタップで回転、ドラッグで移動、下にスワイプで落とします。";
+"Rows" = "ライン";
+"Level (game)" = "レベル";
+"Next Piece" = "次のピース";
+"Turn the Piece" = "ピースを回転";
+"Drop the Piece" = "ピースを落とす";

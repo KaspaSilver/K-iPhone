@@ -73,3 +73,8 @@
 /* Quantum-safe groups */
 "You were invited to a group chat" = "그룹 채팅에 초대되었습니다";
 "New notification" = "새 알림";
+
+/* 5.6.1 (2026-12-25) */
+"Posts" = "게시물";
+"Your gift was returned" = "선물이 반환되었어요";
+"%@ is yours again." = "%@이(가) 다시 내 것이 되었습니다.";
