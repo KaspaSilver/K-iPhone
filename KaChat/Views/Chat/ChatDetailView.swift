@@ -370,6 +370,8 @@ struct ChatDetailView: View {
     /// row (no `ScrollViewProxy` in scope there) and consumed by an `.onChange` inside the
     /// `ScrollViewReader` closure, which does have the proxy.
     @State private var pendingJumpToTxId: String?
+    /// Opened at a message the search found: straight there, no ride past the ones between.
+    @State private var jumpLandsAtOnce = false
     /// Which message (if any) currently has its double-tap quick-reaction bar open - shared
     /// across all rows (not per-bubble state) so a single tap-anywhere-to-dismiss gesture on the
     /// message list can close it regardless of which row it belongs to.
@@ -977,6 +979,8 @@ struct ChatDetailView: View {
                             botPrompt
                         }
                     }
+                    // the message being replied to, over the blurred chat (owner, 2026-12-25)
+                    .replyMode(showsRequest ? nil : activeReply, id: \.txId, date: \.timestamp, inset: 16, raise: shouldShowComposerHelperRow ? 26 : 0, onClose: closeReply) { messageRow($0) }
                     // The header rides above the list as a pinned inset, not as a toolbar item:
                     // a 64pt avatar over a name capsule is far taller than a principal item is
                     // given, which is what was drawing it clipped in the first place.
@@ -1088,8 +1092,9 @@ struct ChatDetailView: View {
                     .scrollDismissesKeyboard(.immediately)
                     .onChange(of: pendingJumpToTxId) { txId in
                         guard let txId else { return }
-                        jumpToReplyOriginal(txId: txId, using: proxy)
+                        jumpToReplyOriginal(txId: txId, using: proxy, animated: !jumpLandsAtOnce)
                         pendingJumpToTxId = nil
+                        jumpLandsAtOnce = false
                     }
                     .onAppear {
                         positionInitialViewport(using: proxy)
@@ -1243,12 +1248,15 @@ struct ChatDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         // While the message box has focus, the system Back's first tap only dropped the focus and
         // a second one went back (audit 2026-11-27 T3). Its stand-in does both in one tap.
-        .navigationBarBackButtonHidden(backStandsIn)
+        .navigationBarBackButtonHidden(backStandsIn || activeReply != nil)
         // Hiding the system Back also turned off the edge swipe back, so a chat couldn't be left
         // by swiping while typing (owner, 2026-11-28): it's turned back on for that time.
-        .background(SwipeBackEnabler(enabled: backStandsIn))
+        .background(SwipeBackEnabler(enabled: backStandsIn || (isPushed && activeReply != nil)))
         .toolbar {
-            if backStandsIn {
+            if activeReply != nil {
+                ToolbarItem(placement: .navigationBarTrailing) { ReplyCloseButton(action: closeReply) }
+            }
+            if backStandsIn, activeReply == nil {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         // the keyboard goes now, not on the next runloop: popping with it up
@@ -1265,7 +1273,7 @@ struct ChatDetailView: View {
             }
             // This chat's notifications, one tap away (owner, 2026-11-24): the same Silence the
             // Chats list's swipe sets (the contact's notification override at Off).
-            if !isSelectingMessages {
+            if !isSelectingMessages, activeReply == nil {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     let silent = isChatSilenced
                     Button {
@@ -1277,7 +1285,7 @@ struct ChatDetailView: View {
                     .accessibilityHint(Text(silent ? "Unsilence" : "Silence"))
                 }
             }
-            if let activeChessGame, !isSelectingMessages {
+            if let activeChessGame, !isSelectingMessages, activeReply == nil {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         activeChessGameId = activeChessGame.gameId
@@ -1452,6 +1460,12 @@ struct ChatDetailView: View {
             paymentCustomExtraFeeSompi = nil
             schedulePaymentFee(for: amountText)
         }
+        .modifier(TakesMessageJump(isHere: { place in
+            switch place {
+            case .chat(let address), .bot(let address): return address == contact.address
+            case .group, .room: return false
+            }
+        }, go: goToFoundMessage))
         .onAppear {
             if openPaymentOnAppear {
                 openPaymentOnAppear = false
@@ -1558,9 +1572,8 @@ struct ChatDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification), perform: handleRecordingInterruption)
         .onChange(of: chatService.replyingTo) { newValue in
             scheduleFeeEstimate(for: messageText, force: true)
-            if newValue == nil {
-                replyBannerHeight = 0
-            }
+            // the keyboard comes up with it
+            if newValue != nil, activeReply != nil { isMessageFocused = true }
         }
         .task(id: derived().photosUnlockDate) {
             guard let date = derived().photosUnlockDate else { return }
@@ -1836,7 +1849,7 @@ struct ChatDetailView: View {
     @ViewBuilder
     private func scrollToBottomButton(using proxy: ScrollViewProxy) -> some View {
         // not over the Send KAS or fee panel, where it took the keypad's taps (audit 2026-12-08 L12)
-        if !isBottomAnchorVisible && initialViewportPositioned && !showPaymentSheet && !stagedPaymentShown && !stagedTokenShown
+        if !isBottomAnchorVisible && activeReply == nil && initialViewportPositioned && !showPaymentSheet && !stagedPaymentShown && !stagedTokenShown
             && tokenPanel == nil && !giftPanelShown {
             Button {
                 Haptics.impact(.light)
@@ -1874,14 +1887,14 @@ struct ChatDetailView: View {
                 ? String(format: AppLocalization.string("%lld unread"), Int64(min(newMessagesWhileScrolledUp, 99)))
                 : "")
             .padding(.trailing, 12)
-            // Base 76pt clears the composer alone; when a reply is active, the
-            // reply banner sits above the composer too, so its live-measured
+            // Base 76pt clears the composer alone; when an edit is active, its
+            // banner sits above the composer too, so its live-measured
             // height (+ the input bar's own 8pt VStack spacing) is added on top -
             // otherwise this button sits directly on the reply banner's Cancel (X).
-            .padding(.bottom, 76 + (chatService.reply(in: contact.address) != nil || chatService.editing(in: contact.address) != nil ? replyBannerHeight + 8 : 0))
+            .padding(.bottom, 76 + (chatService.editing(in: contact.address) != nil ? replyBannerHeight + 8 : 0))
             .transition(.opacity.combined(with: .scale(scale: 0.8)))
             .animation(.easeInOut(duration: 0.2), value: isBottomAnchorVisible)
-            .animation(.easeInOut(duration: 0.2), value: chatService.reply(in: contact.address) != nil || chatService.editing(in: contact.address) != nil)
+            .animation(.easeInOut(duration: 0.2), value: chatService.editing(in: contact.address) != nil)
         }
     }
 
@@ -2368,8 +2381,6 @@ struct ChatDetailView: View {
         VStack(spacing: 8) {
             if let editing = chatService.editing(in: contact.address) {
                 editBanner(for: editing)
-            } else if let reply = chatService.reply(in: contact.address) {
-                replyBanner(for: reply)
             }
             if let composerPaymentRequest {
                 ComposerPaymentRequestPreview(request: composerPaymentRequest, onRemove: removeComposerPaymentRequest)
@@ -3098,6 +3109,7 @@ struct ChatDetailView: View {
                                 if abs(height - composerHeight) > 0.5 { composerHeight = height }
                             },
                             onSubmit: { handleSend() },
+                            placeholder: AppLocalization.string(activeReply == nil ? "Message" : "Reply"),
                             insertionRequest: emojiInsertionRequest,
                             onInsertionHandled: { requestID in
                                 if emojiInsertionRequest?.id == requestID {
@@ -5055,12 +5067,12 @@ struct ChatDetailView: View {
     /// Tap-a-reply-quote-to-jump-to-original. `displayedMessages` is a suffix window of `messages`
     /// (see `loadedMessageCount`) - if the target isn't currently windowed in, grow the window to
     /// include it before scrolling, rather than requiring the user to manually paginate up first.
-    private func jumpToReplyOriginal(txId originalTxId: String, using proxy: ScrollViewProxy) {
+    private func jumpToReplyOriginal(txId originalTxId: String, using proxy: ScrollViewProxy, animated: Bool = true) {
         // A reply to a later part of a long voice note (another client shows the parts apart)
         // lands on the note's one bubble.
         let txId = derived().voiceGroups.anchorTxIdByTxId[originalTxId] ?? originalTxId
         if let target = displayedMessages.first(where: { $0.txId == txId }) {
-            scrollAndHighlight(target.id, using: proxy)
+            scrollAndHighlight(target.id, using: proxy, animated: animated)
             return
         }
         guard let targetIndex = messages.firstIndex(where: { $0.txId == txId }) else {
@@ -5092,6 +5104,26 @@ struct ChatDetailView: View {
         DispatchQueue.main.async {
             scrollAndHighlight(target.id, using: proxy, animated: false)
         }
+    }
+
+    /// Opened from a message the search found: its page of history is read from the store first when the chat hasn't loaded
+    /// that far back.
+    @MainActor
+    private func goToFoundMessage(_ txId: String) async {
+        let address = contact.address
+        guard await TakesMessageJump.wait(3, until: { initialViewportPositioned }) else { return }
+        let isLoaded = { chatService.conversations.first { $0.contact.address == address }?.messages.contains { $0.txId == txId } == true }
+        var emptyPages = 0
+        while !isLoaded(), emptyPages < 3, contact.address == address, !Task.isCancelled {
+            emptyPages = await chatService.loadOlderMessagesPageAsync(for: address, pageSize: 200) > 0 ? 0 : emptyPages + 1
+        }
+        // this screen's own list follows the service's a moment later
+        _ = await TakesMessageJump.wait(isLoaded() ? 3 : 0) {
+            messages.contains { $0.txId == txId } || derived().voiceGroups.anchorTxIdByTxId[txId] != nil
+        }
+        guard contact.address == address, !Task.isCancelled else { return }
+        jumpLandsAtOnce = true
+        pendingJumpToTxId = txId
     }
 
     private func scrollAndHighlight(_ id: UUID, using proxy: ScrollViewProxy, animated: Bool = true) {
@@ -5333,6 +5365,27 @@ struct ChatDetailView: View {
             bubble
             selectionOverlay(for: message.txId)
         }
+        // slid to the right, as in iMessage (owner, 2026-12-25)
+        .replySlide(id: message.txId, isAway: activeReply?.txId == message.txId,
+                    onReply: giftCard == nil && canSlideToReply ? { chatService.startReplyTo(message, in: contact.address) } : nil,
+                    onEnd: { markUserScrollInteractionEndedSoon() })
+    }
+
+    /// The message a reply is being written to, as the screen shows it (`replyMode`).
+    private var activeReply: ChatMessage? {
+        guard chatService.editing(in: contact.address) == nil else { return nil }
+        return chatService.reply(in: contact.address)
+    }
+
+    /// Not where there's no composer (a Message Request), nor over an edit.
+    private var canSlideToReply: Bool {
+        !isSelectingMessages && !isDeclined && chatService.editing(in: contact.address) == nil
+            && conversation.map { !chatService.isMessageRequest($0) } ?? true
+    }
+
+    private func closeReply() {
+        chatService.cancelReply()
+        isMessageFocused = false
     }
 
     /// The pieces of a long voice note's bubble: the parts present, in index order.
@@ -5524,45 +5577,6 @@ struct ChatDetailView: View {
             Button {
                 chatService.cancelEditing()
                 messageText = ""
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundColor(.secondary)
-            }
-            .accessibilityLabel(Text("Cancel"))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(UIColor.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { replyBannerHeight = proxy.size.height }
-                    .onChange(of: proxy.size.height) { replyBannerHeight = $0 }
-            }
-        )
-    }
-
-    private func replyBanner(for reply: ChatMessage) -> some View {
-        let replyQuote = MessageReplyCodec.parse(reply.content)
-        let previewText = replyQuote?.text ?? reply.content
-        return HStack(spacing: 8) {
-            Image(systemName: "arrowshape.turn.up.left.fill")
-                .font(.caption)
-                .foregroundColor(.accentColor)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Replying to \(replyDisplayName(for: reply.senderAddress))")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.accentColor)
-                Text(MessageReplyCodec.previewText(for: previewText))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Button {
-                chatService.cancelReply()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)

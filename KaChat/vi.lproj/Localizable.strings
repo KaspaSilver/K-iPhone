@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "Nhấn vào đơn vị để đặt tip theo tiền tệ của bạn.";
 "Tap to join this public chat room." = "Nhấn để tham gia phòng trò chuyện công khai này.";
 "Tap to open this public chat room." = "Nhấn để mở phòng trò chuyện công khai này.";
-"Tap to open your chat." = "Nhấn để mở cuộc trò chuyện của bạn.";
+"Tap to view profile" = "Nhấn để xem hồ sơ";
 "This post could not be loaded" = "Không tải được bài đăng này";
 "This room follows the app's indexer again." = "Phòng này lại dùng bộ lập chỉ mục của ứng dụng.";
 "Throw this away." = "Bỏ cái này đi.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "Đã sao chép tin nhắn vào bộ nhớ tạm.";
 "Link copied to clipboard." = "Đã sao chép liên kết vào bộ nhớ tạm.";
 "File name copied." = "Đã sao chép tên tệp.";
-"Tap to start a chat on K." = "Nhấn để bắt đầu trò chuyện trên K.";
 "Group deleted." = "Đã xóa nhóm.";
 "%lld groups deleted." = "Đã xóa %lld nhóm.";
 "Chat deleted." = "Đã xóa cuộc trò chuyện.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "Hiện mã QR của Địa chỉ Trò chuyện để nhận tiền, hoặc sao chép địa chỉ.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "Nhấn giữ và kéo để sắp xếp lại.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "Sao lưu ngay";
 "Check Now" = "Kiểm tra ngay";
 "Do Later" = "Để sau";
+"Get Kaspa" = "Nhận Kaspa";
+"No Results" = "Không có kết quả";
+"What is this?" = "Đây là gì?";
+"What Is the Chatting Address?" = "Địa chỉ trò chuyện là gì?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "Đây là địa chỉ bạn dùng để trò chuyện. Tin nhắn và bài đăng của bạn đi từ đây, nên mọi người biết đó là bạn.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Mỗi tin nhắn là một giao dịch Kaspa với phí mạng nhỏ: khoảng %@ cho một tin văn bản, nhiều hơn cho ảnh và tin nhắn thoại.";
+"%@ is plenty to start. It covers hundreds of messages." = "%@ là quá đủ để bắt đầu. Số đó đủ cho hàng trăm tin nhắn.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Chỉ giữ ở đây phần bạn cần để trò chuyện, phần còn lại để ở các địa chỉ khác của bạn trong Ví.";

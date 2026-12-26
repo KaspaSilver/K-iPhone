@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "点按单位，即可改用你的货币设置打赏金额。";
 "Tap to join this public chat room." = "点按以加入此公共聊天房间。";
 "Tap to open this public chat room." = "点按以打开此公共聊天房间。";
-"Tap to open your chat." = "点按以打开你的聊天。";
+"Tap to view profile" = "点按查看个人资料";
 "This post could not be loaded" = "无法加载此帖子";
 "This room follows the app's indexer again." = "此房间已恢复使用应用的索引器。";
 "Throw this away." = "丢弃这个。";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "消息已复制到剪贴板。";
 "Link copied to clipboard." = "链接已复制到剪贴板。";
 "File name copied." = "文件名已复制。";
-"Tap to start a chat on K." = "点按以在 K 上开始聊天。";
 "Group deleted." = "群组已删除。";
 "%lld groups deleted." = "已删除 %lld 个群组。";
 "Chat deleted." = "聊天已删除。";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "显示聊天地址的二维码以便收款，或复制地址。";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "按住并拖动以重新排序。";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "立即备份";
 "Check Now" = "立即检查";
 "Do Later" = "稍后";
+"Get Kaspa" = "获取 Kaspa";
+"No Results" = "无结果";
+"What is this?" = "这是什么？";
+"What Is the Chatting Address?" = "什么是聊天地址？";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "这是你用来聊天的地址。你的消息和帖子都从这里发出，所以别人知道是你。";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "每条消息都是一笔 Kaspa 交易，只需少量网络费用：文字约 %@，照片和语音会多一些。";
+"%@ is plenty to start. It covers hundreds of messages." = "开始使用有 %@ 就足够了，可以发送数百条消息。";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "这里只放聊天需要的部分，其余的放在钱包里你的其他地址上。";

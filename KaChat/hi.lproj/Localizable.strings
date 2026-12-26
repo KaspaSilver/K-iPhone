@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "टिप को अपनी मुद्रा में सेट करने के लिए इकाई पर टैप करें।";
 "Tap to join this public chat room." = "इस पब्लिक चैट रूम से जुड़ने के लिए टैप करें।";
 "Tap to open this public chat room." = "इस पब्लिक चैट रूम को खोलने के लिए टैप करें।";
-"Tap to open your chat." = "अपनी चैट खोलने के लिए टैप करें।";
+"Tap to view profile" = "प्रोफ़ाइल देखने के लिए टैप करें";
 "This post could not be loaded" = "यह पोस्ट लोड नहीं हो सकी";
 "This room follows the app's indexer again." = "यह रूम फिर से ऐप के इंडेक्सर का उपयोग करता है।";
 "Throw this away." = "इसे फेंक दें।";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "संदेश क्लिपबोर्ड पर कॉपी किया गया।";
 "Link copied to clipboard." = "लिंक क्लिपबोर्ड पर कॉपी किया गया।";
 "File name copied." = "फ़ाइल का नाम कॉपी किया गया।";
-"Tap to start a chat on K." = "K पर चैट शुरू करने के लिए टैप करें।";
 "Group deleted." = "समूह हटा दिया गया।";
 "%lld groups deleted." = "%lld समूह हटा दिए गए।";
 "Chat deleted." = "चैट हटा दी गई।";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "भुगतान पाने के लिए अपने चैटिंग पते का QR कोड दिखाएँ, या पता कॉपी करें।";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "क्रम बदलने के लिए दबाकर रखें और खींचें।";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "अभी बैकअप लें";
 "Check Now" = "अभी जाँचें";
 "Do Later" = "बाद में";
+"Get Kaspa" = "Kaspa पाएं";
+"No Results" = "कोई नतीजा नहीं";
+"What is this?" = "यह क्या है?";
+"What Is the Chatting Address?" = "चैट पता क्या है?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "यह वह पता है जिससे आप चैट करते हैं। आपके संदेश और पोस्ट इसी से जाते हैं, इसलिए लोग जानते हैं कि यह आप हैं।";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "हर संदेश एक Kaspa लेनदेन है, जिस पर छोटा नेटवर्क शुल्क लगता है: एक टेक्स्ट के लिए लगभग %@, फ़ोटो और वॉइस नोट के लिए ज़्यादा।";
+"%@ is plenty to start. It covers hundreds of messages." = "शुरू करने के लिए %@ काफ़ी है। इससे सैकड़ों संदेश भेजे जा सकते हैं।";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "यहाँ सिर्फ़ उतना रखें जितना चैट के लिए चाहिए, बाकी वॉलेट में अपने दूसरे पतों पर रखें।";

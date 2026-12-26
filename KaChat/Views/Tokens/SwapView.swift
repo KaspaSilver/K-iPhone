@@ -1657,7 +1657,7 @@ struct BuyKaspaSheet: View {
         return renderer.uiImage.map { Image(uiImage: $0) }
     }()
 
-    /// Its own title ("Buy Kaspa") and side margins; off inside a `StepChoiceSheet` (the Wallet's
+    /// Its own title ("Get Kaspa", owner 2026-12-25; "Buy Kaspa" before) and side margins; off inside a `StepChoiceSheet` (the Wallet's
     /// Buy), which has both.
     var showsTitle = true
     /// Buy Kaspa with Crypto: the funding cards only. The Wallet's Buy is cards alone (owner,
@@ -1667,9 +1667,6 @@ struct BuyKaspaSheet: View {
     let onDebitCard: (() -> Void)?
     /// The Wallet tab's Buy kUSDT with Debit Card (owner, 2026-12-01); nil elsewhere.
     var onKusdtCard: (() -> Void)? = nil
-    /// Tap To Fund Your Chatting Address (owner, 2026-11-28): the Chatting Address's QR, to be
-    /// paid by someone or to copy it.
-    var onReceive: (() -> Void)? = nil
     @ObservedObject private var tracker = CardBuyTracker.shared
 
     /// The order's stage, under the row of its own kind only (audit 2026-12-01-2 L7): a kUSDT-only
@@ -1687,13 +1684,13 @@ struct BuyKaspaSheet: View {
     }
 
     private var offersNothing: Bool {
-        onCrypto == nil && onDebitCard == nil && onKusdtCard == nil && onReceive == nil
+        onCrypto == nil && onDebitCard == nil && onKusdtCard == nil
     }
 
     var body: some View {
         VStack(spacing: 12) {
             if showsTitle {
-                Text("Buy Kaspa")
+                Text("Get Kaspa")
                     .font(.headline)
                     .padding(.top, 20)
                     .padding(.bottom, 4)
@@ -1722,13 +1719,6 @@ struct BuyKaspaSheet: View {
                     systemImage: "dollarsign.circle",
                     customIcon: Self.kusdtLogo
                 ) { onKusdtCard() }
-            }
-            if let onReceive {
-                ActionSheetRow(
-                    title: "Receive Kaspa",
-                    subtitle: WalletOnly.word("Show your Chatting Address's QR code to be paid, or copy the address."),
-                    systemImage: "qrcode"
-                ) { onReceive() }
             }
             if offersNothing {
                 Text(AppSettings.activeNetwork == .mainnet
@@ -3008,17 +2998,14 @@ private struct SwapDestinationStep: View {
 struct BuyKaspaFlow: ViewModifier {
     @Binding var isPresented: Bool
     var toChatting = false
-    /// The sheet also offers Receive Kaspa (the fund button).
-    var offersReceive = false
     @State private var showSheet = false
-    @State private var showChattingQR = false
     @State private var afterSheet: (() -> Void)?
     @State private var swapCover: SwapView.Start?
     @State private var buyKaspaCover: BuyKaspaOpen?
 
     /// Anything of the flow on screen, or about to be (a sheet choice waiting to open its screen).
     private var isOpen: Bool {
-        showSheet || afterSheet != nil || swapCover != nil || buyKaspaCover != nil || showChattingQR
+        showSheet || afterSheet != nil || swapCover != nil || buyKaspaCover != nil
     }
 
     private func syncPresence() {
@@ -3032,7 +3019,7 @@ struct BuyKaspaFlow: ViewModifier {
                 isPresented = false
                 // off mainnet there's no crypto buy (ChangeNOW): the sheet says buying is mainnet
                 // only, never straight to the coin list (audit 2026-12-10-5 M2)
-                if DebitCardBuy.isOffered || offersReceive || AppSettings.activeNetwork != .mainnet || !Self.offersCrypto {
+                if DebitCardBuy.isOffered || AppSettings.activeNetwork != .mainnet || !Self.offersCrypto {
                     showSheet = true
                 } else {
                     swapCover = .buy
@@ -3058,8 +3045,7 @@ struct BuyKaspaFlow: ViewModifier {
                             DebitCardBuy.open(openSwap: { swapCover = $0 },
                                               openPage: { buyKaspaCover = BuyKaspaOpen(resume: $0) })
                         }
-                    } : nil,
-                    onReceive: offersReceive ? { choose { showChattingQR = true } } : nil
+                    } : nil
                 )
                 .fittedSheetDetents(270)
                 .presentationDragIndicator(.visible)
@@ -3070,19 +3056,6 @@ struct BuyKaspaFlow: ViewModifier {
             }
             .fullScreenCover(item: $buyKaspaCover) { open in
                 BuyKaspaView(resume: open.resume, preferChatting: toChatting)
-            }
-            .onChange(of: showChattingQR) { _ in syncPresence() }
-            .sheet(isPresented: $showChattingQR) {
-                NavigationStack {
-                    if let wallet = WalletManager.shared.currentWallet {
-                        ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("Done") { showChattingQR = false }
-                                }
-                            }
-                    }
-                }
             }
     }
 
@@ -3112,7 +3085,7 @@ final class BuyKaspaFlowPresence: ObservableObject {
 }
 
 extension View {
-    func buyKaspaFlow(isPresented: Binding<Bool>, toChatting: Bool = false, offersReceive: Bool = false) -> some View {
-        modifier(BuyKaspaFlow(isPresented: isPresented, toChatting: toChatting, offersReceive: offersReceive))
+    func buyKaspaFlow(isPresented: Binding<Bool>, toChatting: Bool = false) -> some View {
+        modifier(BuyKaspaFlow(isPresented: isPresented, toChatting: toChatting))
     }
 }

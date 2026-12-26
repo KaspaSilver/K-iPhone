@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "Ketuk satuan untuk mengatur tip dalam mata uang Anda.";
 "Tap to join this public chat room." = "Ketuk untuk bergabung ke ruang obrolan publik ini.";
 "Tap to open this public chat room." = "Ketuk untuk membuka ruang obrolan publik ini.";
-"Tap to open your chat." = "Ketuk untuk membuka obrolan Anda.";
+"Tap to view profile" = "Ketuk untuk melihat profil";
 "This post could not be loaded" = "Postingan ini tidak bisa dimuat";
 "This room follows the app's indexer again." = "Ruang ini kembali mengikuti pengindeks aplikasi.";
 "Throw this away." = "Buang ini.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "Pesan disalin ke papan klip.";
 "Link copied to clipboard." = "Tautan disalin ke papan klip.";
 "File name copied." = "Nama file disalin.";
-"Tap to start a chat on K." = "Ketuk untuk memulai obrolan di K.";
 "Group deleted." = "Grup dihapus.";
 "%lld groups deleted." = "%lld grup dihapus.";
 "Chat deleted." = "Obrolan dihapus.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "Tunjukkan kode QR Alamat Chat Anda untuk dibayar, atau salin alamatnya.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "Tahan dan seret untuk mengurutkan.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "Cadangkan Sekarang";
 "Check Now" = "Periksa Sekarang";
 "Do Later" = "Nanti";
+"Get Kaspa" = "Dapatkan Kaspa";
+"No Results" = "Tidak ada hasil";
+"What is this?" = "Apa ini?";
+"What Is the Chatting Address?" = "Apa itu Alamat Obrolan?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "Ini alamat yang Anda pakai untuk mengobrol. Pesan dan postingan Anda berasal dari sini, jadi orang tahu itu Anda.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Setiap pesan adalah transaksi Kaspa dengan biaya jaringan kecil: sekitar %@ untuk teks, lebih untuk foto dan pesan suara.";
+"%@ is plenty to start. It covers hundreds of messages." = "%@ sudah lebih dari cukup untuk mulai. Itu cukup untuk ratusan pesan.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Simpan di sini hanya yang Anda perlukan untuk mengobrol, sisanya di alamat Anda yang lain di Dompet.";

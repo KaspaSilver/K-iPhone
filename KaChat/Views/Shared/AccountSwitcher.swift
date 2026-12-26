@@ -395,8 +395,20 @@ struct AccountMenu: View {
 struct ProfileShareChip: View {
     let action: () -> Void
 
-    @ViewBuilder
-    private var glass: some View {
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            GlassChipLabel(title: "Share Profile", systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The glass capsule Profile's buttons share (owner, 2026-12-25: all of them as Share Profile): the system's on iOS 26.
+struct GlassCapsule: View {
+    var body: some View {
         if #available(iOS 26.0, *) {
             Color.clear.glassEffect(.regular.interactive(), in: Capsule())
         } else {
@@ -405,26 +417,38 @@ struct ProfileShareChip: View {
                 .overlay(Capsule().stroke(KPalette.hairline, lineWidth: 0.6))
         }
     }
+}
+
+/// A profile header's button: its icon in the accent and its name on `GlassCapsule`. Profile's own, other people's and User Info's.
+struct GlassChipLabel: View {
+    let title: LocalizedStringKey
+    var systemImage = ""
+    /// A picture in place of the symbol (Tip's Kaspa logo).
+    var image: String? = nil
+    /// Red on Log Out, its name too.
+    var isDestructive = false
 
     var body: some View {
-        Button {
-            Haptics.impact(.light)
-            action()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "square.and.arrow.up")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.accentColor)
-                Text("Share Profile")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
+        HStack(spacing: 6) {
+            if let image {
+                Image(image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 16, height: 16)
+            } else {
+                Image(systemName: systemImage)
+                    .foregroundColor(isDestructive ? .red : .accentColor)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(glass)
-            .contentShape(Capsule())
+            Text(title)
+                .foregroundColor(isDestructive ? .red : .primary)
+                // a long translation shrinks rather than wraps
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
-        .buttonStyle(.plain)
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(GlassCapsule())
+        .contentShape(Capsule())
     }
 }

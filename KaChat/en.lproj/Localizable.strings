@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "Tap the unit to set the tip in your currency instead.";
 "Tap to join this public chat room." = "Tap to join this public chat room.";
 "Tap to open this public chat room." = "Tap to open this public chat room.";
-"Tap to open your chat." = "Tap to open your chat.";
+"Tap to view profile" = "Tap to view profile";
 "This post could not be loaded" = "This post could not be loaded";
 "This room follows the app's indexer again." = "This room follows the app's indexer again.";
 "Throw this away." = "Throw this away.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "Message copied to clipboard.";
 "Link copied to clipboard." = "Link copied to clipboard.";
 "File name copied." = "File name copied.";
-"Tap to start a chat on K." = "Tap to start a chat on K.";
 "Group deleted." = "Group deleted.";
 "%lld groups deleted." = "%lld groups deleted.";
 "Chat deleted." = "Chat deleted.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "Show your Chatting Address's QR code to be paid, or copy the address.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "Hold and drag to reorder.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "Back Up Now";
 "Check Now" = "Check Now";
 "Do Later" = "Do Later";
+"Get Kaspa" = "Get Kaspa";
+"No Results" = "No Results";
+"What is this?" = "What is this?";
+"What Is the Chatting Address?" = "What Is the Chatting Address?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "It's the address you chat from. Your messages and posts come from it, so people know it's you.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes.";
+"%@ is plenty to start. It covers hundreds of messages." = "%@ is plenty to start. It covers hundreds of messages.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Keep only what you need for chatting here, and the rest on your other addresses in Wallet.";

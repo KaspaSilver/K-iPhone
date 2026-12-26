@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "単位をタップすると、チップをお使いの通貨で設定できます。";
 "Tap to join this public chat room." = "タップしてこのパブリックチャットルームに参加します。";
 "Tap to open this public chat room." = "タップしてこのパブリックチャットルームを開きます。";
-"Tap to open your chat." = "タップしてチャットを開きます。";
+"Tap to view profile" = "タップしてプロフィールを表示";
 "This post could not be loaded" = "この投稿を読み込めませんでした";
 "This room follows the app's indexer again." = "このルームはアプリのインデクサーを使うようになりました。";
 "Throw this away." = "これを破棄します。";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "メッセージをクリップボードにコピーしました。";
 "Link copied to clipboard." = "リンクをクリップボードにコピーしました。";
 "File name copied." = "ファイル名をコピーしました。";
-"Tap to start a chat on K." = "タップして K でチャットを始めます。";
 "Group deleted." = "グループを削除しました。";
 "%lld groups deleted." = "%lld件のグループを削除しました。";
 "Chat deleted." = "チャットを削除しました。";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "チャットアドレスのQRコードを表示して支払いを受け取るか、アドレスをコピーします。";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "長押ししてドラッグすると並べ替えられます。";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "今すぐバックアップ";
 "Check Now" = "今すぐ確認";
 "Do Later" = "あとで";
+"Get Kaspa" = "Kaspaを入手";
+"No Results" = "検索結果なし";
+"What is this?" = "これは何ですか？";
+"What Is the Chatting Address?" = "チャットアドレスとは？";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "チャットに使うアドレスです。メッセージや投稿はここから送られるので、相手にはあなただと分かります。";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "メッセージは1通ごとにKaspaのトランザクションで、少額のネットワーク手数料がかかります。テキストは約%@、写真やボイスメモはもう少しかかります。";
+"%@ is plenty to start. It covers hundreds of messages." = "始めるには%@で十分です。数百通のメッセージを送れます。";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "ここにはチャットに必要な分だけを置き、残りはウォレットの他のアドレスに置いてください。";

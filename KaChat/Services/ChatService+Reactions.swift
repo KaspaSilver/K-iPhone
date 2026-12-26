@@ -417,4 +417,24 @@ extension ChatService {
             )
         }
     }
+
+    // MARK: - Search
+
+    /// The words of every message in the chats the list shows, and the bots' (`MessageSearch`). Requests, and blocked and
+    /// deleted chats, aren't looked through.
+    func searchableMessages() async -> [SearchableMessage] {
+        guard let key = messageEncryptionKey() else { return [] }
+        var contacts = Set<String>()
+        var bots = Set<String>()
+        for conversation in conversations {
+            let address = conversation.contact.address
+            if KaChatBot.isBot(address) {
+                bots.insert(address)
+                contacts.insert(address)
+            } else if isConversationVisibleInChatList(conversation) {
+                contacts.insert(address)
+            }
+        }
+        return await messageStore.searchableMessages(contacts: contacts, bots: bots, decryptionKey: key)
+    }
 }

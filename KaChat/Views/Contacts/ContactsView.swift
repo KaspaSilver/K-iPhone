@@ -925,12 +925,25 @@ struct AddressPublicKeyView: View {
 
 /// The Chatting Address's receive page, on the shared receive screen (`AddressReceiveView`,
 /// owner's design 2026-11-19, as in KaPay): its QR on white, the note that it shows your .kachat
-/// name, what may be sent there, and what it's for. A tap anywhere copies it.
+/// name, what may be sent there, and what it's for. A tap anywhere copies it. What is this? says in a few words what the
+/// address is and how much Kaspa it needs (owner, 2026-12-25).
 struct ChattingAddressQRView: View {
     let address: String
     let balanceSompi: UInt64?
     var showsBalance = true
     var subtitle: String = "Use for chatting and acquiring usernames."
+    @State private var asksWhat = false
+
+    /// A text costs about 0.0018 KAS (INVITES.md), so 1 KAS is some 500 of them.
+    private var explanation: String {
+        [
+            AppLocalization.string("It's the address you chat from. Your messages and posts come from it, so people know it's you."),
+            String(format: AppLocalization.string("Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes."),
+                   KaspaUnit.groupedAmount(200_000)),
+            String(format: AppLocalization.string("%@ is plenty to start. It covers hundreds of messages."), KaspaUnit.groupedAmount(100_000_000)),
+            AppLocalization.string("Keep only what you need for chatting here, and the rest on your other addresses in Wallet."),
+        ].joined(separator: "\n\n")
+    }
 
     var body: some View {
         AddressReceiveView(
@@ -943,9 +956,32 @@ struct ChattingAddressQRView: View {
                 // Looked up, not shown verbatim - it read English in every language.
                 ReceiveNote(kind: .info, text: AppLocalization.string(subtitle)),
             ],
-            icon: { KaspaLogoIcon() }
+            icon: { KaspaLogoIcon() },
+            choices: { whatIsThis }
         )
         .navigationBarTitleDisplayMode(.inline)
+        .panelQuestion("What Is the Chatting Address?", note: explanation, isPresented: $asksWhat,
+                       choices: [.init(title: "OK", icon: "checkmark")])
+    }
+
+    /// Not on a wallet-only account: nobody chats from its Main Address.
+    @ViewBuilder
+    private var whatIsThis: some View {
+        if !WalletOnly.isOn {
+            Button {
+                Haptics.impact(.light)
+                asksWhat = true
+            } label: {
+                Label("What is this?", systemImage: "questionmark.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
     }
 }
 

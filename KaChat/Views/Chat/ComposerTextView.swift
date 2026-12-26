@@ -183,7 +183,11 @@ struct ComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ uiView: ComposerUITextView, context: Context) {
         context.coordinator.parent = self
-        if uiView.accessibilityLabel != placeholder { uiView.accessibilityLabel = placeholder }
+        if uiView.accessibilityLabel != placeholder {
+            uiView.accessibilityLabel = placeholder
+            // it reads Reply while one is being written
+            (uiView.viewWithTag(Self.placeholderTag) as? UILabel)?.text = placeholder
+        }
         uiView.onPasteImageData = { [weak coordinator = context.coordinator] data in
             coordinator?.handlePasteImageData(data) ?? false
         }

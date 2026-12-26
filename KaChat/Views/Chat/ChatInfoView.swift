@@ -586,7 +586,7 @@ struct ChatInfoView: View {
                         Haptics.impact(.light)
                         openKaPostsProfile()
                     } label: {
-                        headerButtonLabel("See All Posts", systemImage: "newspaper")
+                        GlassChipLabel(title: "See All Posts", systemImage: "newspaper")
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("Opens their posts and replies."))
@@ -603,7 +603,7 @@ struct ChatInfoView: View {
                     }
                 }
                 if let kachatBio, !kachatBio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    ExpandableBioText(bio: kachatBio)
+                    ProfileBioText(bio: kachatBio)
                         .padding(.top, 2)
                     if let linktree = kachatProfile?.linktree, let url = URL(string: linktree) {
                         Link(destination: url) {
@@ -628,8 +628,8 @@ struct ChatInfoView: View {
                             Button {
                                 showAddressBookEditor = true
                             } label: {
-                                headerButtonLabel(
-                                    saved ? "Edit Contact" : "Add as Contact",
+                                GlassChipLabel(
+                                    title: saved ? "Edit Contact" : "Add as Contact",
                                     systemImage: saved ? "person.text.rectangle.fill" : "person.text.rectangle"
                                 )
                             }
@@ -640,7 +640,7 @@ struct ChatInfoView: View {
                                 item: url,
                                 preview: SharePreview(contactsManager.displayName(for: contact), image: Image("KaspaLogo"))
                             ) {
-                                headerButtonLabel("Share", systemImage: "square.and.arrow.up")
+                                GlassChipLabel(title: "Share", systemImage: "square.and.arrow.up")
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text("Share this profile"))
@@ -723,21 +723,6 @@ struct ChatInfoView: View {
         .buttonStyle(.plain)
         // someone who never posted has no KaPost key, so no list to show
         .disabled(!isSelf && kaPostsPubkey == nil)
-    }
-
-    /// Profile's teal capsule (`KaPostsView.profileHeaderButtonLabel`).
-    private func headerButtonLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: systemImage)
-            Text(title)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundColor(.accentColor)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(Capsule().fill(Color.accentColor.opacity(0.15)))
     }
 
     /// Their KaPost profile (posts and replies); yours is the Profile tab.

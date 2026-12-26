@@ -140,6 +140,8 @@ struct GroupChatDetailView: View {
     /// in scope there) and consumed by an `.onChange` inside the `ScrollViewReader` closure, which
     /// does have the proxy.
     @State private var pendingJumpToTxId: String?
+    /// Opened at a message the search found: straight there, no ride past the ones between.
+    @State private var jumpLandsAtOnce = false
     /// Which message (if any) currently has its double-tap quick-reaction bar open - mirrors 1:1
     /// chat's identical `ChatDetailView.activeQuickReactionMessageId`.
     @State private var activeQuickReactionMessageId: UUID?
@@ -608,8 +610,9 @@ struct GroupChatDetailView: View {
                 .opacity(initialViewportPositioned ? 1 : 0)
                 .onChange(of: pendingJumpToTxId) { txId in
                     guard let txId else { return }
-                    jumpToReplyOriginal(txId: txId, using: proxy)
+                    jumpToReplyOriginal(txId: txId, using: proxy, animated: !jumpLandsAtOnce)
                     pendingJumpToTxId = nil
+                    jumpLandsAtOnce = false
                 }
                 // `.immediately` rather than `.interactively`. An interactive dismissal drives the
                     // keyboard frame from the drag, so SwiftUI's keyboard safe-area inset is mid-
@@ -675,7 +678,8 @@ struct GroupChatDetailView: View {
                     }
                 }
                 .onChange(of: isComposerFocused) { focused in
-                    if focused {
+                    // a reply to something further up leaves the list where it is
+                    if focused, activeReply == nil || isBottomAnchorVisible {
                         pinToBottomThroughKeyboardTransition()
                         // Final correction once the keyboard has fully settled: the UIKit offset
                         // math in the pin uses contentSize, which can still contain ESTIMATED row
@@ -703,6 +707,12 @@ struct GroupChatDetailView: View {
                 }
                 .onChange(of: initialLayoutReady) { _ in
                     positionInitialViewport(using: proxy)
+                }
+                // the message being replied to, over the blurred chat (owner, 2026-12-25)
+                .replyMode(activeReply, id: \.txId, date: \.timestamp, inset: 12, raise: shouldShowFeeBubble ? 26 : 0, onClose: closeReply) { groupMessageRow($0) }
+                .onChange(of: activeReply?.txId) { reply in
+                    // the keyboard comes up with it
+                    if reply != nil { isComposerFocused = true }
                 }
                 // The header rides above the list as a pinned inset, not as a toolbar item: a
                 // 46pt photo over a name capsule is far taller than a principal item is given,
@@ -752,7 +762,7 @@ struct GroupChatDetailView: View {
                     .animation(.spring(response: 0.35, dampingFraction: 0.9), value: showFeePanel)
                 }
 
-                if !isBottomAnchorVisible && !showFeePanel {
+                if !isBottomAnchorVisible && !showFeePanel && activeReply == nil {
                     Button {
                         Haptics.impact(.light)
                         scrollToBottom(using: proxy, animated: true)
@@ -775,10 +785,10 @@ struct GroupChatDetailView: View {
                     // Clear the compose bar (now hosted in the ScrollView's bottom safeAreaInset, so
                     // this button's ZStack extends down behind it): ~76pt for the composer, plus an
                     // allowance when the reply banner + mention row are stacked above it too.
-                    .padding(.bottom, 76 + (groupChatService.reply(in: group.id) != nil ? 60 : 0))
+                    .padding(.bottom, 76 + (groupChatService.editing(in: group.id) != nil ? 60 : 0))
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     .animation(.easeInOut(duration: 0.2), value: isBottomAnchorVisible)
-                    .animation(.easeInOut(duration: 0.2), value: groupChatService.reply(in: group.id) != nil)
+                    .animation(.easeInOut(duration: 0.2), value: groupChatService.editing(in: group.id) != nil)
                 }
                 }
             }
@@ -787,10 +797,15 @@ struct GroupChatDetailView: View {
         // would be the same text twice.
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(activeReply != nil)
+        .background(SwipeBackEnabler(enabled: activeReply != nil))
         .toolbar {
+            if activeReply != nil {
+                ToolbarItem(placement: .navigationBarTrailing) { ReplyCloseButton(action: closeReply) }
+            }
             // No info button: tapping the header opens Group Info, exactly as it does in a 1:1 chat.
             // The bell (owner, 2026-11-24): Silence or Unsilence this group, the Chats list's swipe.
-            if !isSelectingMessages {
+            if !isSelectingMessages, activeReply == nil {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     let silent = groupChatService.silentNotifications(for: group.id)
                     Button {
@@ -925,6 +940,7 @@ struct GroupChatDetailView: View {
         // path guards on `displayedMessages` and is re-invoked by its own onChange, and
         // `scrollToBottom` carries a retry for exactly this kind of timing.
         .task(id: timelineCacheKey) { rebuildTimelineIfNeeded() }
+        .modifier(TakesMessageJump(isHere: { $0 == .group(group.id) }, go: goToFoundMessage))
         .task {
             // What was typed here last time, exactly as 1:1 chats do.
             draftOwnerAddress = walletManager.currentWallet?.publicAddress.lowercased()
@@ -1082,38 +1098,6 @@ struct GroupChatDetailView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    private func replyBanner(for reply: GroupMessage) -> some View {
-        let replyQuote = MessageReplyCodec.parse(reply.content)
-        let previewText = replyQuote?.text ?? reply.content
-        return HStack(spacing: 8) {
-            Image(systemName: "arrowshape.turn.up.left.fill")
-                .font(.caption)
-                .foregroundColor(.accentColor)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Replying to \(replyDisplayName(for: reply.senderAddress ?? ""))")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.accentColor)
-                Text(GroupMentionCodec.decodeForDisplay(MessageReplyCodec.previewText(for: previewText), members: group.members, resolveDisplayName: displayName(for:)))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Button {
-                groupChatService.cancelReply()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundColor(.secondary)
-            }
-            .accessibilityLabel(Text("Cancel"))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(UIColor.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-
     /// Everything that sits above the keyboard - error, reply banner, mention suggestions, and the
     /// compose bar - hosted together in the ScrollView's bottom `safeAreaInset` (see the body) so
     /// keyboard avoidance is driven by SwiftUI's own inset mechanism instead of animating the whole
@@ -1128,10 +1112,6 @@ struct GroupChatDetailView: View {
             }
             if let editing = groupChatService.editing(in: group.id) {
                 editBanner(for: editing)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-            } else if let reply = groupChatService.reply(in: group.id) {
-                replyBanner(for: reply)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
@@ -1750,7 +1730,7 @@ struct GroupChatDetailView: View {
                         if abs(height - composerHeight) > 0.5 { composerHeight = height }
                     },
                     onSubmit: { send() },
-                    placeholder: "Message",
+                    placeholder: AppLocalization.string(activeReply == nil ? "Message" : "Reply"),
                     insertionRequest: mentionInsertionRequest,
                     onInsertionHandled: { requestID in
                         if mentionInsertionRequest?.id == requestID {
@@ -2345,10 +2325,6 @@ struct GroupChatDetailView: View {
         contactsManager.displayName(for: address)
     }
 
-    private func replyDisplayName(for address: String) -> String {
-        address == myAddress ? AppLocalization.string("You") : displayName(for: address)
-    }
-
     /// The message a reply quotes, as this group holds it (with its edit), or nil when it isn't
     /// loaded. The quote's sender and text come from here, never from the reply's envelope, which
     /// says whatever its author typed (audit 2026-12-10-3 M2).
@@ -2494,10 +2470,28 @@ struct GroupChatDetailView: View {
         }
     }
 
+    /// Opened from a message the search found, once the group's messages are read.
+    @MainActor
+    private func goToFoundMessage(_ txId: String) async {
+        guard await TakesMessageJump.wait(5, until: { initialViewportPositioned && messages.contains { $0.txId == txId } }) else {
+            if !Task.isCancelled { showToast("Original message not available.", style: .error) }
+            return
+        }
+        // the whole history lands over what was in memory, and a change to the list takes the reader to the newest message
+        for _ in 0..<8 {
+            let count = messages.count
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            if messages.count == count || Task.isCancelled { break }
+        }
+        guard !Task.isCancelled else { return }
+        jumpLandsAtOnce = true
+        pendingJumpToTxId = txId
+    }
+
     /// Group chat has no pagination (the full history is already in `messages`, unlike 1:1's
     /// windowed `displayedMessages`), so a jump either finds the target right away or it's
     /// genuinely gone (pruned/undelivered).
-    private func jumpToReplyOriginal(txId originalTxId: String, using proxy: ScrollViewProxy) {
+    private func jumpToReplyOriginal(txId originalTxId: String, using proxy: ScrollViewProxy, animated: Bool = true) {
         // A reply to a later part of a long voice note lands on the note's one bubble.
         let txId = cachedVoiceGroups.anchorTxIdByTxId[originalTxId] ?? originalTxId
         let all = messages
@@ -2510,9 +2504,12 @@ struct GroupChatDetailView: View {
         // shown) before scrolling to it - scrollTo only reaches rendered rows.
         let neededWindow = all.count - targetIndex
         if displayedMessages.count < neededWindow {
-            loadedGroupMessageCount = min(neededWindow, all.count)
-        }
-        withAnimation {
+            // a little history above it too, and a turn later, once the rows exist: not animated, as a private chat's
+            loadedGroupMessageCount = min(neededWindow + 30, all.count)
+            DispatchQueue.main.async { proxy.scrollTo(target.id, anchor: .center) }
+        } else if animated {
+            withAnimation { proxy.scrollTo(target.id, anchor: .center) }
+        } else {
             proxy.scrollTo(target.id, anchor: .center)
         }
         highlightedMessageID = target.id
@@ -2712,6 +2709,19 @@ struct GroupChatDetailView: View {
             bubble
             groupSelectionOverlay(for: message.txId)
         }
+        // slid to the right, as in iMessage (owner, 2026-12-25)
+        .replySlide(id: message.txId, isAway: activeReply?.txId == message.txId,
+                    onReply: isSelectingMessages || groupChatService.editing(in: group.id) != nil ? nil : { groupChatService.startReplyTo(message) })
+    }
+
+    /// The message a reply is being written to, as the screen shows it (`replyMode`).
+    private var activeReply: GroupMessage? {
+        groupChatService.editing(in: group.id) == nil ? groupChatService.reply(in: group.id) : nil
+    }
+
+    private func closeReply() {
+        groupChatService.cancelReply()
+        isComposerFocused = false
     }
 
     /// The pieces of a long voice note's bubble: the parts present, in index order.

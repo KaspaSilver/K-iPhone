@@ -171,6 +171,8 @@ struct PublicChatChannelView: View {
     /// identical pair. `PublicChatMessage.id` is already the wire txId, unlike 1:1/group's `UUID`
     /// row ids, so this stays a `String` throughout.
     @State private var pendingJumpToTxId: String?
+    /// Opened at a message the search found: straight there, no ride past the ones between.
+    @State private var jumpLandsAtOnce = false
     /// Set by a tap on the header band, consumed inside the `ScrollViewReader` (which is where
     /// the proxy lives). Mirrors how `pendingJumpToTxId` reaches the same place.
     @State private var pendingJumpToStart = false
@@ -226,6 +228,7 @@ struct PublicChatChannelView: View {
     // for the same reason, as KaChat's ChatListView's.
     var body: some View {
         chrome
+        .modifier(TakesMessageJump(isHere: { $0 == .room(PublicChatChannelName.normalize(channelName)) }, go: goToFoundMessage))
         .onAppear {
             publicChatService.acquire(channelName)
             draftOwnerAddress = walletManager.currentWallet?.publicAddress.lowercased()
@@ -397,7 +400,12 @@ struct PublicChatChannelView: View {
     private var navigation: some View {
         conversation
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(activeReply != nil)
+        .background(SwipeBackEnabler(enabled: activeReply != nil))
         .toolbar {
+            if activeReply != nil {
+                ToolbarItem(placement: .navigationBarTrailing) { ReplyCloseButton(action: closeReply) }
+            } else {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
                 // A room you made yourself: what "public" does and does not mean here. Rooms the
                 // indexer tracks keep their history there, so they need no such warning.
@@ -417,6 +425,7 @@ struct PublicChatChannelView: View {
                     Image(systemName: roomNotifyEnabled ? "bell.fill" : "bell.slash")
                 }
                 .accessibilityLabel(roomNotifyEnabled ? "Notifications on" : "Notifications off")
+            }
             }
         }
         .sheet(isPresented: $showOwnRoomExplainer) {
@@ -465,6 +474,10 @@ struct PublicChatChannelView: View {
     /// The message list with the compose bar held above the keyboard.
     private var conversation: some View {
         messageList
+            // the message being replied to, over the blurred room (owner, 2026-12-25)
+            .replyMode(activeReply, id: \.id, date: { Date(timeIntervalSince1970: Double($0.blockTime) / 1000) }, inset: 16, raise: shouldShowFeeBubble ? 26 : 0, onClose: closeReply) {
+                messageRow($0, voiceNote: publicChatService.voiceNotes(forChannel: channelName).notesByAnchorId[$0.id])
+            }
             // The room's name rides above the list as a pinned inset rather than as a navigation
             // bar title, which is what 1:1 and group threads already do - so all three headers
             // are now the same piece of furniture. It also gives the band either side of the name
@@ -661,8 +674,9 @@ struct PublicChatChannelView: View {
                         .onChange(of: pendingJumpToTxId) { id in
                             guard let id else { return }
                             bottomSettleToken = nil
-                            jumpToReplyOriginal(id: id, in: messages, using: proxy)
+                            jumpToReplyOriginal(id: id, in: messages, using: proxy, animated: !jumpLandsAtOnce)
                             pendingJumpToTxId = nil
+                            jumpLandsAtOnce = false
                         }
                         .onChange(of: pendingJumpToStart) { jump in
                             guard jump else { return }
@@ -689,7 +703,8 @@ struct PublicChatChannelView: View {
                         // letting the keyboard rise over wherever you happened to be reading.
                         // You opened the composer to reply to the room as it stands now.
                         .onChange(of: isMessageFocused) { focused in
-                            guard focused else { return }
+                            // a reply to something further up leaves the room where it is
+                            guard focused, activeReply == nil || isBottomAnchorVisible else { return }
                             // A turn later: the keyboard is still animating up, and the list has
                             // not been resized yet, so scrolling now lands short of the bottom.
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -720,7 +735,7 @@ struct PublicChatChannelView: View {
                             }
                         )
 
-                        if !isBottomAnchorVisible {
+                        if !isBottomAnchorVisible, activeReply == nil {
                             Button {
                                 Haptics.impact(.light)
                                 scrollToBottom(using: proxy, animated: true)
@@ -751,14 +766,17 @@ struct PublicChatChannelView: View {
     }
 
     /// Tap-a-reply-quote-to-jump-to-original, when it's among the messages loaded.
-    private func jumpToReplyOriginal(id rawId: String, in messages: [PublicChatMessage], using proxy: ScrollViewProxy) {
+    private func jumpToReplyOriginal(id rawId: String, in messages: [PublicChatMessage], using proxy: ScrollViewProxy,
+                                     animated: Bool = true) {
         // A reply to a hidden part of a long voice note goes to the note's one bubble.
         let id = publicChatService.voiceNotes(forChannel: channelName).anchorIdByPartId[rawId] ?? rawId
         guard messages.contains(where: { $0.id == id }) else {
             showToast("Original message not available.")
             return
         }
-        withAnimation {
+        if animated {
+            withAnimation { proxy.scrollTo(id, anchor: .center) }
+        } else {
             proxy.scrollTo(id, anchor: .center)
         }
         highlightedMessageID = id
@@ -769,6 +787,24 @@ struct PublicChatChannelView: View {
                 }
             }
         }
+    }
+
+    /// Opened from a message the search found: older pages come in until it's among them.
+    @MainActor
+    private func goToFoundMessage(_ id: String) async {
+        let isLoaded = { publicChatService.messages(forChannel: channelName).contains { $0.id == id } }
+        // the room's own window is read as it opens
+        if !(await TakesMessageJump.wait(1, until: isLoaded)) {
+            for _ in 0..<40 {
+                guard !Task.isCancelled, !isLoaded(), publicChatService.hasOlderMessages(forChannel: channelName),
+                      await publicChatService.loadOlderMessages(forChannel: channelName) else { break }
+            }
+        }
+        // the push over, and the rows there
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard !Task.isCancelled else { return }
+        jumpLandsAtOnce = true
+        pendingJumpToTxId = id
     }
 
     /// A mention tapped in Profile's bell for this room (`PublicChatJumpRoute`): to that message,
@@ -1017,6 +1053,9 @@ struct PublicChatChannelView: View {
         // look changed to SwiftUI, so every keystroke, fee estimate, poll and avatar load in the
         // room re-ran the body of every visible row.
         .equatable()
+        // slid to the right, as in iMessage (owner, 2026-12-25)
+        .replySlide(id: message.id, isAway: activeReply?.id == message.id,
+                    onReply: publicChatService.editTarget(inChannel: channelName) != nil ? nil : { publicChatService.startReplyTo(message) })
         // a delete on its way (M8)
         .opacity(deletingMessageIds.contains(message.id) ? 0.45 : 1)
         .id(message.id)
@@ -1160,8 +1199,6 @@ struct PublicChatChannelView: View {
             }
             if let editing = publicChatService.editTarget(inChannel: channelName) {
                 editBanner(for: editing)
-            } else if let reply = publicChatService.replyTarget(inChannel: channelName) {
-                replyBanner(for: reply)
             }
             ZStack(alignment: .topLeading) {
                 if isVoiceNoteActive {
@@ -1181,7 +1218,8 @@ struct PublicChatChannelView: View {
                                 if abs(height - composerHeight) > 0.5 { composerHeight = height }
                             },
                             onSubmit: { send() },
-                            placeholder: String(format: AppLocalization.string("Message #%@"), channelName),
+                            placeholder: activeReply == nil ? String(format: AppLocalization.string("Message #%@"), channelName)
+                                : AppLocalization.string("Reply"),
                             insertionRequest: emojiInsertionRequest,
                             onInsertionHandled: { requestID in
                                 if emojiInsertionRequest?.id == requestID {
@@ -1214,8 +1252,10 @@ struct PublicChatChannelView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .onChange(of: publicChatService.replyingTo) { _ in
+        .onChange(of: publicChatService.replyingTo) { reply in
             scheduleFeeEstimate(for: messageText, force: true)
+            // the keyboard comes up with it
+            if reply != nil, activeReply != nil { isMessageFocused = true }
         }
         .onChange(of: recorder.elapsedSeconds) { elapsed in
             if recorder.state == .recording { updateRecordingFeeEstimate(elapsedSeconds: elapsed) }
@@ -1666,37 +1706,14 @@ struct PublicChatChannelView: View {
         .padding(.top, 8)
     }
 
-    private func replyBanner(for reply: PublicChatMessage) -> some View {
-        let content = displayContent(for: reply)
-        return HStack(spacing: 8) {
-            Image(systemName: "arrowshape.turn.up.left.fill")
-                .font(.caption)
-                .foregroundColor(.accentColor)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Replying to \(displayName(for: reply.senderAddress))")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.accentColor)
-                Text(verbatim: KaPostsMarkdown.strippingBidiControls(MessageReplyCodec.previewText(for: content.text)))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Button {
-                publicChatService.cancelReply()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundColor(.secondary)
-            }
-            .accessibilityLabel(Text("Cancel"))
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color(UIColor.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .padding(.horizontal)
-        .padding(.top, 8)
+    /// The message a reply is being written to, as the screen shows it (`replyMode`).
+    private var activeReply: PublicChatMessage? {
+        publicChatService.editTarget(inChannel: channelName) == nil ? publicChatService.replyTarget(inChannel: channelName) : nil
+    }
+
+    private func closeReply() {
+        publicChatService.cancelReply()
+        isMessageFocused = false
     }
 
     private func send() {

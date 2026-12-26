@@ -35,6 +35,8 @@ struct WalletView: View {
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
     /// separate start: a flag's cover read the start before it was set, so Swap History opened Swap.
     @State private var swapCover: SwapView.Start?
+    /// This account has a trade in Buy/Sell History: its button shows only then (owner, 2026-12-25).
+    @State private var hasTrades = !SwapService.shared.history.isEmpty
     /// Covenants, pushed from its square (owner, 2026-12-10) or a route to it (`Covenants.open`, `InsideTabRoute`).
     @State private var showCovenants = false
     /// Timed Vaults, pushed straight from the on-hold banner (owner, 2026-12-14).
@@ -90,17 +92,23 @@ struct WalletView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
+                    // with no button at the left, one line of the fund button is too wide to stay in the middle beside the
+                    // eye: it wraps to two there, as on Chats
                     balanceToolbarView
+                        .frame(maxWidth: hasTrades ? nil : 230)
                 }
-                // Buy/Sell History, at the top left (owner, 2026-12-10; a square before, which is Covenants now)
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        Haptics.impact(.light)
-                        swapCover = .history
-                    } label: {
-                        Image(systemName: "clock.arrow.circlepath")
+                // Buy/Sell History, at the top left (owner, 2026-12-10; a square before, which is Covenants now), only
+                // with a trade in it (owner, 2026-12-25)
+                if hasTrades {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button {
+                            Haptics.impact(.light)
+                            swapCover = .history
+                        } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                        .accessibilityLabel(Text("Buy/Sell History"))
                     }
-                    .accessibilityLabel(Text("Buy/Sell History"))
                 }
                 // hides every amount on this screen but Kaspa's price (owner, 2026-12-09)
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -113,6 +121,8 @@ struct WalletView: View {
                     .accessibilityLabel(privacy.valuesHidden ? "Show amounts" : "Hide amounts")
                 }
             }
+            // the list alone, not the whole service, which publishes on every keystroke of an order
+            .onReceive(SwapService.shared.$history) { hasTrades = !$0.isEmpty }
             .toast(message: toastMessage, style: toastStyle)
             .sheet(item: $action) { action in
                 switch action {

@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "Нажмите на единицу, чтобы задать чаевые в вашей валюте.";
 "Tap to join this public chat room." = "Нажмите, чтобы войти в эту публичную комнату.";
 "Tap to open this public chat room." = "Нажмите, чтобы открыть эту публичную комнату.";
-"Tap to open your chat." = "Нажмите, чтобы открыть ваш чат.";
+"Tap to view profile" = "Нажмите, чтобы открыть профиль";
 "This post could not be loaded" = "Не удалось загрузить этот пост";
 "This room follows the app's indexer again." = "Эта комната снова использует индексатор приложения.";
 "Throw this away." = "Выбросьте это.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "Сообщение скопировано в буфер обмена.";
 "Link copied to clipboard." = "Ссылка скопирована в буфер обмена.";
 "File name copied." = "Имя файла скопировано.";
-"Tap to start a chat on K." = "Нажмите, чтобы начать чат в K.";
 "Group deleted." = "Группа удалена.";
 "%lld groups deleted." = "Удалено групп: %lld.";
 "Chat deleted." = "Чат удалён.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "Покажите QR-код адреса для чатов, чтобы вам заплатили, или скопируйте адрес.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "Удерживайте и перетаскивайте, чтобы изменить порядок.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "Сделать сейчас";
 "Check Now" = "Проверить сейчас";
 "Do Later" = "Позже";
+"Get Kaspa" = "Как получить Kaspa";
+"No Results" = "Нет результатов";
+"What is this?" = "Что это?";
+"What Is the Chatting Address?" = "Что такое адрес для чата?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "Это адрес, с которого вы общаетесь. Ваши сообщения и посты отправляются с него, поэтому люди знают, что это вы.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Каждое сообщение — это транзакция Kaspa с небольшой комиссией сети: около %@ за текст, больше за фото и голосовые.";
+"%@ is plenty to start. It covers hundreds of messages." = "Для начала вполне хватит %@. Этого достаточно на сотни сообщений.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Держите здесь только то, что нужно для общения, а остальное — на других своих адресах в кошельке.";

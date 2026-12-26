@@ -140,7 +140,6 @@ enum WalletOnly {
         "The account other wallets open with your words. It holds your Chatting Address.": "The account other wallets open with your words. It holds your Main Address.",
         "Your 12 or 24 words are ordinary words that work as the master key to your account. Your wallet, your chatting address and your messages all come from them.":
             "Your 12 or 24 words are ordinary words that work as the master key to your account. All of your addresses come from them.",
-        "Show your Chatting Address's QR code to be paid, or copy the address.": "Show your Main Address's QR code to be paid, or copy the address.",
         "Your Chatting Address, or a fresh quantum-resistant address.": "A new address each time, for Kaspa only.",
         "Add your chatting address with + to count the network fees it has paid.": "Add your Main Address with + to count the network fees it has paid.",
         "When a spending address receives Kaspa from someone else.": "When one of your addresses receives Kaspa from someone else.",

@@ -41,6 +41,7 @@ struct TokenManageView: View {
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var isGenerating = false
+    @State private var isHidingEmpty = false
     /// Discover kUSDT Addresses, run by pulling down: how far it is, under the total.
     @State private var isDiscovering = false
     @State private var discoveryChecking = 0
@@ -153,28 +154,14 @@ struct TokenManageView: View {
             usedSpendingIndices = Self.usedIndices(walletManager.cachedSpendingAddressList())
             usedSpendingIndices.formUnion(Self.usedIndices(await walletManager.getSpendingAddressList()))
         }
-        // Room to scroll the last row out from under the floating button.
+        // Room to scroll the last row out from under Address Actions, and its shadow.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: 72)
+            Color.clear.frame(height: 88)
         }
-        .overlay(alignment: .bottomTrailing) {
-            newAddressButton
-        }
+        .overlay { addressActions }
         .overlay { PanelMenuOverlay(menu: cardMenu) }
         .navigationTitle(Text(verbatim: String(format: AppLocalization.string("Manage %@"), token.symbol)))
         .navigationBarTitleDisplayMode(.inline)
-        // Address Visibility at the top right, as on Manage Addresses
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    Haptics.impact(.light)
-                    showVisibility = true
-                } label: {
-                    Image(systemName: "checklist")
-                }
-                .accessibilityLabel(Text("kUSDT Address Visibility"))
-            }
-        }
         // a route elsewhere closes these (audit 2026-12-08-4 M7)
         .closesOnRoute { showVisibility = false; sendTarget = nil; qrTarget = nil; combineTarget = nil; sendToChattingTarget = nil; showAbout = false; showTrestly = false }
         .sheet(isPresented: $showVisibility) {
@@ -387,35 +374,59 @@ struct TokenManageView: View {
         }
     }
 
-    /// The floating +: a fresh regular address on the list, as Manage Addresses' + (kUSDT never
-    /// lives on quantum addresses).
-    private var newAddressButton: some View {
-        Button {
-            Haptics.impact(.light)
-            generateFresh()
-        } label: {
-            Group {
-                if isGenerating {
-                    ProgressView()
-                } else {
-                    Image(systemName: "plus")
-                        .font(.scaled(size: 24, weight: .semibold))
-                        .foregroundColor(.accentColor)
-                }
+    /// Address Actions, Manage Addresses' pill (owner, 2026-12-25; a + in the corner and a top right icon before): a fresh
+    /// regular address, since kUSDT never lives on a quantum-protected one, then the list's own two.
+    private var addressActions: some View {
+        FloatingActionMenu(
+            label: "Address Actions",
+            width: 312,
+            pillTitle: "Address Actions",
+            items: [
+                .init(title: "Regular Address", hint: "Works with everything: Kaspa and kUSDT.",
+                      icon: "plus", showsHint: true) {
+                    generateFresh()
+                },
+                .init(title: "Hide Empty Used Addresses", hint: "Takes every used address with nothing on it off this list.",
+                      icon: "eye.slash", startsGroup: true, showsHint: true) {
+                    hideEmptyUsed()
+                },
+                .init(title: "Address Visibility", hint: "Choose which addresses show on this list.",
+                      icon: "checklist", showsHint: true) {
+                    showVisibility = true
+                },
+            ],
+            warning: "kUSDT can't be sent to or received on a quantum-protected address.",
+            isBusy: isGenerating || isHidingEmpty,
+            // not while a pull-down Discover is still writing the list
+            isDisabled: isDiscovering
+        )
+    }
+
+    /// Hide Empty Used Addresses: every used address here with none of the token, off this list alone. One that holds some
+    /// by a look made now stays; Manage Addresses keeps its own list, and Address Visibility brings any back.
+    private func hideEmptyUsed() {
+        guard !isHidingEmpty, let owner = walletManager.currentWallet?.publicAddress else { return }
+        isHidingEmpty = true
+        Task { @MainActor in
+            defer { isHidingEmpty = false }
+            let held = await tokens.freshHoldingIndices(of: token)
+            guard walletManager.currentWallet?.publicAddress == owner else { return }
+            guard let held else {
+                showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."))
+                return
             }
-            .frame(width: 56, height: 56)
-            .background(
-                Circle()
-                    .fill(.regularMaterial)
-                    .overlay(Circle().stroke(KPalette.hairline, lineWidth: 0.8))
-                    .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-            )
+            let empty = Set(tokens.listedHoldings(of: token).filter { $0.units == 0 && isUsed($0) }.compactMap(\.spendingIndex))
+                .subtracting(held)
+            guard !empty.isEmpty else {
+                showToast(AppLocalization.string("No empty used addresses to hide."))
+                return
+            }
+            withAnimation(.easeInOut(duration: 0.25)) {
+                tokens.setShownEmptyIndices(tokens.shownEmptyIndices(of: token).subtracting(empty), of: token)
+            }
+            Haptics.success()
+            showToast(String(format: AppLocalization.string("Addresses hidden: %lld."), locale: AppLocalization.locale, Int64(empty.count)))
         }
-        .buttonStyle(.plain)
-        .disabled(isGenerating)
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .accessibilityLabel(Text("Generate New Address"))
     }
 
     /// While a pull-down scan runs: how far it is, under the total.

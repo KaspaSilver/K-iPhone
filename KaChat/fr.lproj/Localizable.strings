@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "Touchez l'unité pour définir le pourboire dans votre devise.";
 "Tap to join this public chat room." = "Touchez pour rejoindre ce salon de discussion public.";
 "Tap to open this public chat room." = "Touchez pour ouvrir ce salon de discussion public.";
-"Tap to open your chat." = "Touchez pour ouvrir votre discussion.";
+"Tap to view profile" = "Touchez pour voir le profil";
 "This post could not be loaded" = "Cette publication n'a pas pu être chargée";
 "This room follows the app's indexer again." = "Ce salon utilise de nouveau l'indexeur de l'app.";
 "Throw this away." = "Jetez ceci.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "Message copié dans le presse-papiers.";
 "Link copied to clipboard." = "Lien copié dans le presse-papiers.";
 "File name copied." = "Nom du fichier copié.";
-"Tap to start a chat on K." = "Touchez pour démarrer une discussion sur K.";
 "Group deleted." = "Groupe supprimé.";
 "%lld groups deleted." = "%lld groupes supprimés.";
 "Chat deleted." = "Discussion supprimée.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "Affichez le code QR de votre adresse de discussion pour être payé, ou copiez l’adresse.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "Maintenez et faites glisser pour réorganiser.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "Sauvegarder maintenant";
 "Check Now" = "Vérifier maintenant";
 "Do Later" = "Plus tard";
+"Get Kaspa" = "Obtenir des Kaspa";
+"No Results" = "Aucun résultat";
+"What is this?" = "Qu'est-ce que c'est ?";
+"What Is the Chatting Address?" = "Qu'est-ce que l'adresse de discussion ?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "C'est l'adresse depuis laquelle vous discutez. Vos messages et publications en partent, donc les gens savent que c'est vous.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Chaque message est une transaction Kaspa avec de faibles frais de réseau : environ %@ pour un texte, plus pour les photos et les messages vocaux.";
+"%@ is plenty to start. It covers hundreds of messages." = "%@ suffit largement pour commencer. Cela couvre des centaines de messages.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Gardez ici seulement ce qu'il faut pour discuter, et le reste sur vos autres adresses dans Portefeuille.";

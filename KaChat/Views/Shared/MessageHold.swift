@@ -312,6 +312,9 @@ struct MessageHoldProbe: UIViewRepresentable {
     func updateUIView(_ view: ProbeView, context: Context) { reference.view = view }
 
     final class ProbeView: UIView {
+        /// Every bubble on screen, for the slide that replies (`ReplySlidePan`).
+        static let live = NSHashTable<ProbeView>.weakObjects()
+
         override init(frame: CGRect) {
             super.init(frame: frame)
             isUserInteractionEnabled = false
@@ -323,11 +326,13 @@ struct MessageHoldProbe: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if window != nil {
+                Self.live.add(self)
                 _ = MessageHold.shared
                 let scroller = scroller
                 MessageHoldFinger.follow(in: scroller ?? window)
                 if let scroller { SendFlight.shared.list = scroller }
             } else {
+                Self.live.remove(self)
                 MessageHold.shared.sourceLeft(self)
             }
         }
@@ -406,6 +411,7 @@ private struct MessageActionsModifier: ViewModifier {
     let actions: () -> [MessageAction]
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+    @Environment(\.isReplyCopy) private var isReplyCopy
     @State private var isPressed = false
     @State private var isLifted = false
     @State private var probe = MessageHoldProbe.Reference()
@@ -413,6 +419,11 @@ private struct MessageActionsModifier: ViewModifier {
     private static let sunk: CGFloat = 0.95
 
     func body(content: Content) -> some View {
+        // reply mode's copy of the message only shows
+        if isReplyCopy { content } else { live(content) }
+    }
+
+    private func live(_ content: Content) -> some View {
         content
             // your own flies in from the text field when it's sent
             .modifier(SentFlightModifier())

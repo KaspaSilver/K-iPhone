@@ -5698,22 +5698,6 @@ struct KaPostsView: View {
     /// X-style profile: KNS banner across the top, avatar overlapping it, name, following/followers
     /// counts, then the feed of your own posts. Followers is a placeholder 0 until follows are
     /// wired on-chain; Following is the live local follow count.
-    /// The teal capsule the buttons under your own profile's name share.
-    private func profileHeaderButtonLabel(_ title: LocalizedStringKey, systemImage: String, tint: Color = .accentColor) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: systemImage)
-            Text(title)
-                // three buttons share the row: a long translation shrinks rather than wraps
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundColor(tint)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(Capsule().fill(tint.opacity(0.15)))
-    }
-
     private var myProfileSheet: some View {
         let myAddress = WalletManager.shared.currentWallet?.publicAddress ?? ""
         // Indexer-fetched history first, then local session posts that haven't been indexed
@@ -5794,7 +5778,7 @@ struct KaPostsView: View {
                         NavigationLink {
                             GiftRequestsView()
                         } label: {
-                            profileHeaderButtonLabel("Referral Link", systemImage: "link")
+                            GlassChipLabel(title: "Referral Link", systemImage: "link")
                         }
                         .buttonStyle(.plain)
                         .padding(.top, 10)
@@ -5839,7 +5823,7 @@ struct KaPostsView: View {
                         // was the one place your bio did not appear.
                         if let bio = KachatLive.profileBio(myAddress),
                            !bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            ExpandableBioText(bio: bio)
+                            ProfileBioText(bio: bio)
                                 .padding(.top, 2)
                         }
                         // Everything above this - avatar, banner, name, bio - comes from your
@@ -5852,13 +5836,13 @@ struct KaPostsView: View {
                             Button {
                                 showProfileEditor = true
                             } label: {
-                                profileHeaderButtonLabel("Edit Profile", systemImage: "person.text.rectangle")
+                                GlassChipLabel(title: "Edit Profile", systemImage: "person.text.rectangle")
                             }
                             .buttonStyle(.plain)
                             Button {
                                 showLogOutConfirm = true
                             } label: {
-                                profileHeaderButtonLabel("Log Out", systemImage: "rectangle.portrait.and.arrow.right", tint: .red)
+                                GlassChipLabel(title: "Log Out", systemImage: "rectangle.portrait.and.arrow.right", isDestructive: true)
                             }
                             .buttonStyle(.plain)
                         }
@@ -6126,13 +6110,9 @@ struct KaPostsView: View {
                                 Haptics.impact(.light)
                                 openInKaChat(address)
                             } label: {
-                                Label("Chat", systemImage: "bubble.left.and.bubble.right")
-                                    .font(.subheadline.weight(.bold))
-                                    .padding(.horizontal, 6)
+                                GlassChipLabel(title: "Chat", systemImage: "bubble.left.and.bubble.right")
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.regular)
-                            .tint(.accentColor)
+                            .buttonStyle(.plain)
                             .fixedSize()
                             // Tip beside Chat (owner, 2026-12-01): the tip sheet, as Tip In sets
                             if address != WalletManager.shared.currentWallet?.publicAddress {
@@ -6141,20 +6121,9 @@ struct KaPostsView: View {
                                     profileTipTarget = TipTarget(address: address, tip: nil,
                                                                  asset: settingsViewModel.settings.kaPostsTipAssetInUse)
                                 } label: {
-                                    Label {
-                                        Text("Tip")
-                                    } icon: {
-                                        Image("KaspaLogo")
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 16, height: 16)
-                                    }
-                                    .font(.subheadline.weight(.bold))
-                                    .padding(.horizontal, 6)
+                                    GlassChipLabel(title: "Tip", image: "KaspaLogo")
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.regular)
-                                .tint(.accentColor)
+                                .buttonStyle(.plain)
                                 .fixedSize()
                             }
                             Spacer(minLength: 0)
@@ -6162,7 +6131,7 @@ struct KaPostsView: View {
                         .padding(.top, 4)
                         if let bio = KachatLive.profileBio(address),
                            !bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            ExpandableBioText(bio: bio)
+                            ProfileBioText(bio: bio)
                                 .padding(.top, 2)
                         }
                     }
@@ -6173,6 +6142,7 @@ struct KaPostsView: View {
                     Divider()
 
                     profileFeedTabBar(selection: $posterProfileFeedTab)
+                        .padding(.top, 10)
                 }
                 },
                 cell: { post in posterProfileCell(post) }
@@ -6609,7 +6579,7 @@ struct KaPostsView: View {
     private func profileFeedTabBar(selection: Binding<ProfileFeedTab>) -> some View {
         HStack {
             CycleCapsuleButton(options: ProfileFeedTab.allCases, selection: selection,
-                               title: { $0.rawValue }, hint: "Switches to the next page")
+                               title: { $0.rawValue }, hint: "Switches to the next page", isGlass: true)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
@@ -13776,78 +13746,48 @@ struct KaPostCharacterMeter: View {
 }
 
 
-/// A profile bio that always shows up to three lines, with a More button when there is more.
-///
-/// Truncation is MEASURED, not guessed from character count: the same string wraps to a
-/// different number of lines depending on width and text size, so a length threshold would both
-/// hide More on a long-but-narrow bio and show it on a short one that already fits. Two hidden
-/// copies of the text - one unconstrained, one clamped to three lines - report their heights, and
-/// More appears only when the unconstrained one is taller.
-struct ExpandableBioText: View {
+/// A profile's bio, always whole, as on X: no More, no Show less, no sheet (owner, 2026-12-25). Its links open when tapped,
+/// whoever's profile it is.
+struct ProfileBioText: View {
     let bio: String
-    @State private var fullHeight: CGFloat = 0
-    @State private var clampedHeight: CGFloat = 0
-    @State private var showFullBio = false
-
-    private var isTruncated: Bool {
-        // A point of slack: the two measurements can differ by a hair at the same line count.
-        fullHeight > clampedHeight + 1
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(bio)
-                .font(.subheadline)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .background(heightReader(BioClampedHeightKey.self))
-                .background(
-                    Text(bio)
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .background(heightReader(BioFullHeightKey.self))
-                        .hidden()
-                )
-
-            if isTruncated {
-                Button("More") { showFullBio = true }
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.plain)
-                    .foregroundColor(.accentColor)
-            }
-        }
-        .onPreferenceChange(BioFullHeightKey.self) { fullHeight = $0 }
-        .onPreferenceChange(BioClampedHeightKey.self) { clampedHeight = $0 }
-        .sheet(isPresented: $showFullBio) {
-            NavigationStack {
-                ScrollView {
-                    Text(bio)
-                        .font(.body)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
-                }
-                .navigationTitle("Bio")
-                .navigationBarTitleDisplayMode(.inline)
-            }
-            .presentationDetents([.medium, .large])
-        }
+        Text(Self.linked(bio))
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+            // the bio is anyone's: its links go through K's router, which keeps K's own in K and opens only the
+            // web and email outside it
+            .environment(\.openURL, OpenURLAction { url in
+                KaChatLinkRouter.openAnywhere(url)
+                return .handled
+            })
     }
 
-    private func heightReader<K: PreferenceKey>(_ key: K.Type) -> some View where K.Value == CGFloat {
-        GeometryReader { proxy in
-            Color.clear.preference(key: key, value: proxy.size.height)
-        }
+    private final class LinkedBox {
+        let value: AttributedString
+        init(_ value: AttributedString) { self.value = value }
     }
-}
+    private static let linkedCache: NSCache<NSString, LinkedBox> = {
+        let cache = NSCache<NSString, LinkedBox>()
+        cache.countLimit = 100
+        return cache
+    }()
 
-private struct BioFullHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct BioClampedHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    /// The bio with its links tappable, only those K would open: no other app's scheme looks like a link.
+    private static func linked(_ bio: String) -> AttributedString {
+        if let cached = linkedCache.object(forKey: bio as NSString) { return cached.value }
+        var text = AttributedString(bio)
+        let whole = NSRange(location: 0, length: (bio as NSString).length)
+        for match in linkDetector?.matches(in: bio, options: [], range: whole) ?? [] {
+            guard let url = match.url, let found = Range(match.range, in: bio), let range = Range(found, in: text),
+                  KaChatInternalLink.parse(url) != nil || KaChatLinkRouter.isSafeExternalLink(url) else { continue }
+            text[range].link = url
+            text[range].underlineStyle = .single
+        }
+        linkedCache.setObject(LinkedBox(text), forKey: bio as NSString)
+        return text
+    }
+    private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 }
 
 // MARK: - Persistent status chrome

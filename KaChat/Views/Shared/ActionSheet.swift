@@ -820,9 +820,9 @@ struct PinnedListHeader: View {
     var showsSearch = true
     /// In place of the title (Chats' filter, `TitlePicker`).
     var titleView: AnyView? = nil
-    /// Set where the search field is opened by a button (Chats' search icon): it takes the keyboard
-    /// as it appears, and Cancel, always there, closes it.
-    var onCancelSearch: (() -> Void)? = nil
+    /// Chats' field is always there with no Cancel beside it (owner, 2026-12-25): the keyboard's Search key or a
+    /// scroll puts the keyboard away, the field's own x clears it.
+    var showsCancel = true
 
     @FocusState private var searchFocused: Bool
 
@@ -847,16 +847,13 @@ struct PinnedListHeader: View {
             if showsSearch, let search {
                 HStack(spacing: 10) {
                     searchField(search)
-                    if searchFocused || onCancelSearch != nil {
+                    if showsCancel, searchFocused {
                         Button("Cancel") {
                             search.wrappedValue = ""
                             searchFocused = false
-                            onCancelSearch?()
                         }
                     }
                 }
-                .onAppear { if onCancelSearch != nil { searchFocused = true } }
-                .transition(.opacity)
             }
         }
         .padding(.horizontal, 16)
@@ -2322,6 +2319,8 @@ struct CycleCapsuleButton<Value: Hashable>: View {
     /// The localization key shown for a choice.
     let title: (Value) -> String
     let hint: LocalizedStringKey
+    /// On a profile: the glass its other buttons have (owner, 2026-12-25), not the accent's outline.
+    var isGlass = false
 
     var body: some View {
         Button {
@@ -2335,6 +2334,7 @@ struct CycleCapsuleButton<Value: Hashable>: View {
                     .font(.subheadline.weight(.bold))
                 Text(LocalizedStringKey(title(selection)))
                     .font(.subheadline.weight(.bold))
+                    .foregroundColor(isGlass ? .primary : .accentColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .id(selection)
@@ -2357,9 +2357,15 @@ struct CycleCapsuleButton<Value: Hashable>: View {
             }
             .foregroundColor(.accentColor)
             .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
-            .overlay(Capsule().stroke(Color.accentColor, lineWidth: 1.5))
+            .padding(.vertical, isGlass ? 7 : 9)
+            .background {
+                if isGlass {
+                    GlassCapsule()
+                } else {
+                    Capsule().fill(Color.accentColor.opacity(0.12))
+                        .overlay(Capsule().stroke(Color.accentColor, lineWidth: 1.5))
+                }
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

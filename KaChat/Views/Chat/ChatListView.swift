@@ -75,8 +75,6 @@ struct ChatListView: View {
         var showsBots: Bool { self == .all || self == .bots }
     }
     @State private var listFilter: ListFilter = .all
-    /// The search field is open (the icon beside the title).
-    @State private var showsSearch = false
     /// Contacts (the icon at the top left): pushed, a sheet in the iPad's split view.
     @State private var showContacts = false
     /// Contacts is on its way out for a chat to open: the chat waits for the slide.
@@ -96,6 +94,8 @@ struct ChatListView: View {
     @State private var roomToLeave: String?
 
     @State private var searchText = ""
+    /// The messages the search finds, under the chats it finds (owner, 2026-12-25).
+    @StateObject private var messageSearch = MessageSearch()
     @State private var selectedContact: Contact?
     /// The list is on screen. A chat asked for from another tab (Posts' Chat) is opened once it
     /// is: pushed while the tab was still switching, it showed a blank screen (owner, 2026-12-01).
@@ -214,9 +214,8 @@ struct ChatListView: View {
         let withToolbar = VStack(spacing: 0) {
             PinnedListHeader(title: "Chats", search: $searchText,
                              prompt: listFilter.searchPrompt,
-                             showsSearch: showsSearch,
                              titleView: AnyView(filterTitle),
-                             onCancelSearch: { closeSearch() })
+                             showsCancel: false)
             chatListContent
                 .scrollDismissesKeyboard(.immediately)
                 // room to scroll the last row out from under Chat Actions
@@ -225,8 +224,8 @@ struct ChatListView: View {
                 }
         }
             .overlay {
-                // Nothing to add to the bots.
-                if editMode != .active, listFilter != .bots {
+                // Nothing to add to the bots, and never over what a search found.
+                if editMode != .active, listFilter != .bots, searchText.isEmpty {
                     newButton
                 }
             }
@@ -383,6 +382,7 @@ struct ChatListView: View {
             loadCirclePins()
             loadGroupPins()
             loadRoomPins()
+            closeSearch()
             // An account switch keeps this view alive, so a chat open in the old account would
             // otherwise reopen in the new one. Every account starts on its own list.
             selectedContact = nil
@@ -393,6 +393,8 @@ struct ChatListView: View {
             showContacts = false
         }
         .onAppear {
+            // back from a chat, with the search still up: what was sent or deleted there shows
+            if !searchText.isEmpty { searchMessages(searchText, filter: listFilter) }
             loadCirclePins()
             if !cachedPinsExpired { loadCachedPins() }
             takeInsideRoute()
@@ -451,6 +453,7 @@ struct ChatListView: View {
         }
         // Any change of filter (a room handoff included) ends Select.
         .onChange(of: listFilter) { filter in
+            searchMessages(searchText, filter: filter)
             if editMode == .active { editMode = .inactive }
             if !selectedEntryIDs.isEmpty { selectedEntryIDs = [] }
             if filter.showsRooms { publicChats.checkListedRoomsAgainstIndexer() }
@@ -523,6 +526,7 @@ struct ChatListView: View {
             Task { _ = try? await walletManager.refreshBalance() }
         }
         .onChange(of: searchText) { newValue in
+            searchMessages(newValue, filter: listFilter)
             if newValue.isEmpty {
                 loadedConversationCount = conversationPageSize
                 scheduleFilteredConversationsRefresh(debounce: false)
@@ -1025,7 +1029,7 @@ struct ChatListView: View {
         .padding(32)
     }
 
-    /// The title, which picks what the list shows, and Search beside it (owner, 2026-12-02).
+    /// The title, which picks what the list shows (owner, 2026-12-02), and Invite.
     private var filterTitle: some View {
         HStack(spacing: 8) {
             TitlePicker(title: "Chats", options: ListFilter.allCases, selection: $listFilter,
@@ -1033,32 +1037,10 @@ struct ChatListView: View {
                 // what's shown keeps its whole name; Invite takes what's left
                 .layoutPriority(1)
             if editMode != .active {
-                searchButton
                 Spacer(minLength: 0)
                 InviteChatsButton()
             }
         }
-    }
-
-    private var searchButton: some View {
-        Button {
-            Haptics.impact(.light)
-            if showsSearch {
-                closeSearch()
-            } else {
-                withAnimation(.easeInOut(duration: 0.2)) { showsSearch = true }
-            }
-        } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 34, height: 32)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Search"))
     }
 
     /// Runs `open` once Contacts is off the stack: a chat pushed while it was still sliding away
@@ -1094,7 +1076,7 @@ struct ChatListView: View {
 
     private func closeSearch() {
         searchText = ""
-        withAnimation(.easeInOut(duration: 0.2)) { showsSearch = false }
+        messageSearch.close()
     }
 
     private var emptyStateView: some View {
@@ -1715,6 +1697,7 @@ struct ChatListView: View {
                 .listRowBackground(Color.clear)
             }
             if !displayed.isEmpty {
+                if isSearchingAll { searchHeader(listFilter == .all ? "Chats" : listFilter.title) }
                 ForEach(Array(displayed.enumerated()), id: \.element.id) { index, entry in
                     Group {
                         switch entry {
@@ -1733,7 +1716,7 @@ struct ChatListView: View {
                     }
                 }
 
-                if onChats {
+                if onChats, searchText.isEmpty {
                     Text("\(totalCount) chat\(pluralS(totalCount))")
                         .font(.footnote)
                         .foregroundColor(.secondary)
@@ -1742,9 +1725,28 @@ struct ChatListView: View {
                         .listRowSeparator(.hidden)
                 }
             }
+            // The messages themselves; a tap opens the chat at that one.
+            if isSearchingAll {
+                if messageSearch.isReading {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                } else if !messageSearch.hits.isEmpty {
+                    searchHeader("Messages")
+                    ForEach(messageSearch.hits) { messageHitRow($0) }
+                }
+            }
         }
         .listStyle(.plain)
         .overlay(alignment: .center) {
+            if isSearchingAll, displayed.isEmpty, messageSearch.hits.isEmpty, !messageSearch.isReading {
+                Text("No Results")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .allowsHitTesting(false)
+            }
             // Only when there's nothing at all to show.
             if displayed.isEmpty && searchText.isEmpty && circles.isEmpty {
                 switch listFilter {
@@ -1783,6 +1785,91 @@ struct ChatListView: View {
             selectedEntryIDs.remove(id)
         } else {
             selectedEntryIDs.insert(id)
+        }
+    }
+
+    // MARK: - Messages the search finds
+
+    /// Something is typed, and rows aren't being picked.
+    private var isSearchingAll: Bool {
+        editMode != .active && !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func searchMessages(_ query: String, filter: ListFilter) {
+        messageSearch.search(query) { place in
+            switch place {
+            case .chat: return filter.showsChats
+            case .group: return filter.showsGroups
+            case .room: return filter.showsRooms
+            case .bot: return filter.showsBots
+            }
+        }
+    }
+
+    private func searchHeader(_ title: String) -> some View {
+        Text(LocalizedStringKey(title))
+            .font(.title3.weight(.bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 6)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func messageHitRow(_ hit: MessageHit) -> some View {
+        if let row = messageHitRowContent(hit) {
+            Button {
+                Haptics.impact(.light)
+                openMessage(hit)
+            } label: {
+                row.equatable()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(ChatRowPressStyle())
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    /// Nil once its chat has gone (left or deleted since the search).
+    private func messageHitRowContent(_ hit: MessageHit) -> MessageHitRow? {
+        let you = AppLocalization.string("You")
+        let member = hit.isOutgoing ? you : hit.senderAddress.map { contactsManager.displayName(for: $0) }
+        switch hit.place {
+        case .chat(let address):
+            let isOwn = address.lowercased() == walletManager.currentWallet?.publicAddress.lowercased()
+            return MessageHitRow(hit: hit, picture: .person(address),
+                                 title: isOwn ? AppLocalization.string("Your Address") : contactsManager.displayName(for: address),
+                                 sender: hit.isOutgoing && !isOwn ? you : nil, dayStamp: rowDayStamp)
+        case .bot(let address):
+            guard let bot = KaChatBot.bot(for: address) else { return nil }
+            return MessageHitRow(hit: hit, picture: .bot(bot.systemImage), title: bot.name,
+                                 sender: hit.isOutgoing ? you : nil, dayStamp: rowDayStamp)
+        case .group(let id):
+            guard let group = groupChatService.groups.first(where: { $0.id == id }) else { return nil }
+            return MessageHitRow(hit: hit, picture: .group(group), title: group.name, sender: member, dayStamp: rowDayStamp)
+        case .room(let name):
+            guard let room = roomSummaries.rooms.first(where: { PublicChatChannelName.normalize($0.channelName) == name }) else { return nil }
+            return MessageHitRow(hit: hit, picture: .room, title: "#\(room.displayName)", sender: member, dayStamp: rowDayStamp)
+        }
+    }
+
+    /// Opens the chat, group or room at that message. The search stays as it was for the way back.
+    private func openMessage(_ hit: MessageHit) {
+        dismissSystemKeyboard()
+        MessageJumpRoute.set(hit)
+        switch hit.place {
+        case .chat(let address), .bot(let address):
+            guard let contact = contactsManager.getContact(byAddress: address)
+                    ?? chatService.conversations.first(where: { $0.contact.address == address })?.contact else { return }
+            selectedContactStartInPaymentMode = false
+            selectedContact = contact
+        case .group(let id):
+            guard let group = groupChatService.groups.first(where: { $0.id == id }) else { return }
+            selectedGroup = group
+        case .room(let name):
+            guard let room = roomSummaries.rooms.first(where: { PublicChatChannelName.normalize($0.channelName) == name }) else { return }
+            openRoom(room.channelName)
         }
     }
 
@@ -1872,7 +1959,6 @@ struct ChatListView: View {
     /// The unpinned groups. While searching, every group matching the group name, a member's
     /// alias or address, or message content, pinned or not.
     private func displayedGroups(_ pins: Pins) -> [GroupChat] {
-        let groupMessages = groupChatService.groupMessages
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
             let pinnedIds = Set(pins.groups.map(\.id))
@@ -1891,13 +1977,8 @@ struct ChatListView: View {
             }) {
                 return true
             }
-            return (groupMessages[group.id] ?? []).contains { message in
-                // Skip media envelopes: a photo/voice message's content is a multi-KB base64
-                // blob, and substring-scanning those froze the search field on media-heavy
-                // histories (nobody is searching for base64 fragments).
-                message.content.utf8.count <= 4096 &&
-                    message.content.range(of: query, options: .caseInsensitive) != nil
-            }
+            // what was said in it is under Messages
+            return false
         }
     }
 
@@ -2329,14 +2410,8 @@ struct ChatListView: View {
             if conv.contact.address.range(of: query, options: .caseInsensitive) != nil {
                 return true
             }
-            return conv.messages.contains { message in
-                // Same media-envelope guard as the group search above. Cross-device placeholders
-                // are hidden from every surface, so a query matching their fixed text must not
-                // surface the conversation either.
-                !message.isHiddenPlaceholder &&
-                    message.content.utf8.count <= 4096 &&
-                    message.content.range(of: query, options: .caseInsensitive) != nil
-            }
+            // what was said in it is under Messages
+            return false
         }
     }
 
@@ -3042,7 +3117,7 @@ struct BotEntry: Identifiable {
 }
 
 /// A bot's avatar: its symbol on the tinted circle.
-private struct BotAvatar: View {
+struct BotAvatar: View {
     let systemImage: String
     var size: CGFloat = 50
 

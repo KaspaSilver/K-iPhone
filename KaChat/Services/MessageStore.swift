@@ -450,6 +450,51 @@ final class MessageStore {
         }
     }
 
+    /// The words of every message kept with these contacts, for search (`MessageSearch`): decrypted on a background
+    /// context, an edited message with its newest words. Photos and voice notes are passed over by their size.
+    func searchableMessages(contacts: Set<String>, bots: Set<String>, decryptionKey: SymmetricKey) async -> [SearchableMessage] {
+        guard ensureStoreLoaded(), !contacts.isEmpty, let walletAddress = currentWalletAddress else { return [] }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<[SearchableMessage], Never>) in
+            container.performBackgroundTask { context in
+                let own = NSPredicate(format: "walletAddress == %@ OR walletAddress == nil", walletAddress)
+                var edits: [String: String] = [:]
+                let editRequest = NSFetchRequest<CDMessageEdit>(entityName: CDMessageEdit.entityName)
+                editRequest.predicate = own
+                for record in (try? context.fetch(editRequest)) ?? [] {
+                    guard let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
+                    edits[record.targetTxId] = text
+                }
+
+                let request = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
+                request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                    own, NSPredicate(format: "messageType == nil OR messageType != %@", ChatMessage.MessageType.handshake.rawValue)
+                ])
+                request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
+                request.fetchBatchSize = 250
+                let records = (try? context.fetch(request)) ?? []
+                var result: [SearchableMessage] = []
+                for index in records.indices {
+                    autoreleasepool {
+                        let record = records[index]
+                        let address = record.contactAddress
+                        guard contacts.contains(address), !record.txId.isEmpty,
+                              let data = record.contentEncrypted, data.count <= SearchableMessage.maxStoredBytes,
+                              var content = self.decryptContent(data, key: decryptionKey) else { return }
+                        if let edit = edits[record.txId] { content = MessageEditCodec.apply(edit, to: content) }
+                        if record.messageType == ChatMessage.MessageType.payment.rawValue { content = ChatMessage.paymentDisplayText(content) }
+                        guard let text = SearchableMessage.words(in: content) else { return }
+                        result.append(SearchableMessage(
+                            place: bots.contains(address) ? .bot(address) : .chat(address), txId: record.txId,
+                            senderAddress: record.senderAddress, isOutgoing: record.isOutgoing,
+                            date: record.timestamp ?? Date(timeIntervalSince1970: Double(record.blockTime) / 1000), text: text
+                        ))
+                    }
+                }
+                continuation.resume(returning: result)
+            }
+        }
+    }
+
     private func pagedMessagesPredicate(
         contactAddress: String,
         walletAddress: String?,

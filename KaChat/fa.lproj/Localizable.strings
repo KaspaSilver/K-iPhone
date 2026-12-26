@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "روی واحد بزنید تا انعام را به‌جای آن با پول خودتان تنظیم کنید.";
 "Tap to join this public chat room." = "برای پیوستن به این اتاق گفتگوی عمومی ضربه بزنید.";
 "Tap to open this public chat room." = "برای باز کردن این اتاق گفتگوی عمومی ضربه بزنید.";
-"Tap to open your chat." = "برای باز کردن گفتگویتان ضربه بزنید.";
+"Tap to view profile" = "برای دیدن نمایه ضربه بزنید";
 "This post could not be loaded" = "این پست بارگذاری نشد";
 "This room follows the app's indexer again." = "این اتاق دوباره از ایندکسر برنامه پیروی می‌کند.";
 "Throw this away." = "این را دور بیندازید.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "پیام در کلیپ‌بورد کپی شد.";
 "Link copied to clipboard." = "پیوند در کلیپ‌بورد کپی شد.";
 "File name copied." = "نام فایل کپی شد.";
-"Tap to start a chat on K." = "برای شروع گفتگو در K ضربه بزنید.";
 "Group deleted." = "گروه حذف شد.";
 "%lld groups deleted." = "%lld گروه حذف شد.";
 "Chat deleted." = "گفتگو حذف شد.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "کد QR آدرس گفتگو را برای دریافت پرداخت نشان دهید، یا آدرس را کپی کنید.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "برای تغییر ترتیب، نگه دارید و بکشید.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "الان پشتیبان بگیر";
 "Check Now" = "الان بررسی کن";
 "Do Later" = "بعداً";
+"Get Kaspa" = "گرفتن Kaspa";
+"No Results" = "نتیجه‌ای پیدا نشد";
+"What is this?" = "این چیست؟";
+"What Is the Chatting Address?" = "آدرس گفتگو چیست؟";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "این آدرسی است که از آن گفتگو می‌کنید. پیام‌ها و پست‌های شما از آن می‌آیند، پس دیگران می‌دانند شمایید.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "هر پیام یک تراکنش Kaspa با کارمزد شبکهٔ کم است: حدود %@ برای یک متن، و بیشتر برای عکس و پیام صوتی.";
+"%@ is plenty to start. It covers hundreds of messages." = "%@ برای شروع کاملاً کافی است و صدها پیام را پوشش می‌دهد.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "اینجا فقط به اندازهٔ نیاز گفتگو نگه دارید و بقیه را در آدرس‌های دیگرتان در کیف پول بگذارید.";

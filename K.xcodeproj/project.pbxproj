@@ -140,6 +140,7 @@
 		E8F1AC710001000000000001 /* ActionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F1AC700001000000000001 /* ActionSheet.swift */; };
 		5A0E5E0D000000000000B002 /* RaiseFeeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0E5E0D000000000000F002 /* RaiseFeeView.swift */; };
 		5A0E5E0D000000000000B0A3 /* ReceivedBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0E5E0D000000000000F0A3 /* ReceivedBanner.swift */; };
+		5A0E5E0D000000000000B0A4 /* MessageSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0E5E0D000000000000F0A4 /* MessageSearch.swift */; };
 		SKCM00010001000100000001 /* SendKaspaComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = SKCM00010001000000000001 /* SendKaspaComponents.swift */; };
 		KSWL0002B00000000000001 /* SiteWalletSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = KSWL0002A00000000000001 /* SiteWalletSheets.swift */; };
 		KPRQ00010001000100000001 /* PaymentRequestViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPRQ00010001000000000001 /* PaymentRequestViews.swift */; };
@@ -321,6 +322,7 @@
 		SWPB5AAC1862CE031DE3E822 /* UsernameMentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */; };
 		SWPB4DF284FE477716B873F6 /* AccountSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */; };
 		SWPB7A11E5A6E401D0000C0D1 /* MessageHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */; };
+		5A0E5E0D000000000000B0A5 /* ReplySlide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0E5E0D000000000000F0A5 /* ReplySlide.swift */; };
 		SWPB7A11E5A6E401D0000F117 /* SendFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A11E5A6E401D0000F117 /* SendFlight.swift */; };
 		SWPB3C79B136241B11F32A08 /* WRPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF3C79B136241B11F32A08 /* WRPCTransport.swift */; };
 		SWPBBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift */; };
@@ -516,6 +518,7 @@
 		E8F1AC700001000000000001 /* ActionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionSheet.swift; sourceTree = "<group>"; };
 		5A0E5E0D000000000000F002 /* RaiseFeeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaiseFeeView.swift; sourceTree = "<group>"; };
 		5A0E5E0D000000000000F0A3 /* ReceivedBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceivedBanner.swift; sourceTree = "<group>"; };
+		5A0E5E0D000000000000F0A4 /* MessageSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageSearch.swift; sourceTree = "<group>"; };
 		SKCM00010001000000000001 /* SendKaspaComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendKaspaComponents.swift; sourceTree = "<group>"; };
 		KSWL0002A00000000000001 /* SiteWalletSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteWalletSheets.swift; sourceTree = "<group>"; };
 		KPRQ00010001000000000001 /* PaymentRequestViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentRequestViews.swift; sourceTree = "<group>"; };
@@ -730,6 +733,7 @@
 		SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsernameMentions.swift; sourceTree = "<group>"; };
 		SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSwitcher.swift; sourceTree = "<group>"; };
 		SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageHold.swift; sourceTree = "<group>"; };
+		5A0E5E0D000000000000F0A5 /* ReplySlide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplySlide.swift; sourceTree = "<group>"; };
 		SWPF7A11E5A6E401D0000F117 /* SendFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendFlight.swift; sourceTree = "<group>"; };
 		SWPF3C79B136241B11F32A08 /* WRPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WRPCTransport.swift; sourceTree = "<group>"; };
 		SWPFBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicNodeFallback.swift; sourceTree = "<group>"; };
@@ -1162,6 +1166,7 @@
 				PUBCF6B4F3D2EC92D1B83F82 /* PublicChatChannelView.swift */,
 				PUBCFD3D18801E81ACDE67E1 /* PublicChatAudioRecording.swift */,
 				E81000162D4C00010000000C /* ChatListView.swift */,
+				5A0E5E0D000000000000F0A4 /* MessageSearch.swift */,
 				GRPCHATLV000100010000001 /* GroupChatListView.swift */,
 				E81000182D4C00010000000D /* ChatDetailView.swift */,
 				1C4C922EA822400194F497F9 /* ChatInfoView.swift */,
@@ -1220,6 +1225,7 @@
 			children = (
 				SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */,
 				SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */,
+				5A0E5E0D000000000000F0A5 /* ReplySlide.swift */,
 				SWPF7A11E5A6E401D0000F117 /* SendFlight.swift */,
 				SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */,
 				P4BFD85A32621D5AA01E9C55 /* FittedSheet.swift */,
@@ -1697,6 +1703,7 @@
 				SWPB3C79B136241B11F32A08 /* WRPCTransport.swift in Sources */,
 				SWPB4DF284FE477716B873F6 /* AccountSwitcher.swift in Sources */,
 				SWPB7A11E5A6E401D0000C0D1 /* MessageHold.swift in Sources */,
+				5A0E5E0D000000000000B0A5 /* ReplySlide.swift in Sources */,
 				SWPB7A11E5A6E401D0000F117 /* SendFlight.swift in Sources */,
 				SWPB5AAC1862CE031DE3E822 /* UsernameMentions.swift in Sources */,
 				SWPB3EE11F0DD5AA53DABDED /* GroupActionSheets.swift in Sources */,
@@ -1887,6 +1894,7 @@
 				E8F1AC710001000000000001 /* ActionSheet.swift in Sources */,
 				5A0E5E0D000000000000B002 /* RaiseFeeView.swift in Sources */,
 				5A0E5E0D000000000000B0A3 /* ReceivedBanner.swift in Sources */,
+				5A0E5E0D000000000000B0A4 /* MessageSearch.swift in Sources */,
 				SKCM00010001000100000001 /* SendKaspaComponents.swift in Sources */,
 				KSWL0002B00000000000001 /* SiteWalletSheets.swift in Sources */,
 				KPRQ00010001000100000001 /* PaymentRequestViews.swift in Sources */,

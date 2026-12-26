@@ -3441,6 +3441,36 @@ final class GroupChatService: ObservableObject {
         }
     }
 
+    /// The words of every message in your groups, decrypted off the main thread (`MessageSearch`): members you've hidden
+    /// left out, an edited message with its newest words, @mentions as names.
+    func searchableMessages() async -> [SearchableMessage] {
+        let owner = currentWalletAddress
+        var result: [SearchableMessage] = []
+        for group in groups {
+            guard let bag = try? keychain.loadGroupBag(groupId: group.id), let gid = Data(hexString: group.id) else { continue }
+            let hidden = hiddenMemberAddresses(for: group.id)
+            let names = Dictionary(group.members.map { ($0.address, ContactsManager.shared.displayName(for: $0.address)) },
+                                   uniquingKeysWith: { first, _ in first })
+            let rows = await store.messageRows(forGroup: group.id)
+            let edits = await store.fetchGroupEditsAsync(groupId: group.id)
+            guard currentWalletAddress == owner else { return [] }
+            result += await Task.detached(priority: .userInitiated) {
+                let small = rows.filter { $0.contentEncrypted.count <= SearchableMessage.maxStoredBytes }
+                return Self.decryptGroupRows(small, groupId: group.id, gid: gid, bag: bag).compactMap { message -> SearchableMessage? in
+                    guard message.senderAddress != "system", !hidden.contains(message.senderAddress ?? "") else { return nil }
+                    let content = edits[message.txId].map { MessageEditCodec.apply($0.text, to: message.content) } ?? message.content
+                    guard let words = SearchableMessage.words(in: content) else { return nil }
+                    return SearchableMessage(
+                        place: .group(group.id), txId: message.txId, senderAddress: message.senderAddress,
+                        isOutgoing: message.isOutgoing, date: message.timestamp,
+                        text: GroupMentionCodec.decodeForDisplay(words, members: group.members) { names[$0] ?? "" }
+                    )
+                }
+            }.value
+        }
+        return result
+    }
+
     /// Admins can derive any past epoch's root on demand (they hold groupSeed); non-admins only
     /// retain the current epoch's root - by design, this is the protocol's forward-secrecy
     /// boundary, not a bug.

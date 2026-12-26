@@ -2235,6 +2235,33 @@ final class PublicChatService: ObservableObject {
         messagesByChannel[PublicChatChannelName.normalize(name)] ?? []
     }
 
+    /// The words of every message this phone holds from the rooms in your list (`MessageSearch`): blocked and hidden senders
+    /// left out, an edited message with its newest words. What only the indexer has isn't looked through.
+    func searchableMessages() async -> [SearchableMessage] {
+        let generation = walletGeneration
+        let me = WalletManager.shared.currentWallet?.publicAddress
+        var result: [SearchableMessage] = []
+        for channel in channels where !Self.isReservedRoom(channel.channelName) {
+            let name = PublicChatChannelName.normalize(channel.channelName)
+            let rows = await store.messages(forChannel: name, newestLimit: Self.maxSearchedPerRoom)
+            let edits = await store.fetchEditsAsync(forChannel: name)
+            guard isCurrentWallet(generation) else { return [] }
+            result += await Task.detached(priority: .userInitiated) {
+                rows.compactMap { row -> SearchableMessage? in
+                    let content = edits[row.id].map { MessageEditCodec.apply($0.text, to: row.content) } ?? row.content
+                    guard let words = SearchableMessage.words(in: content) else { return nil }
+                    return SearchableMessage(
+                        place: .room(name), txId: row.id, senderAddress: row.senderAddress, isOutgoing: row.senderAddress == me,
+                        date: Date(timeIntervalSince1970: Double(row.blockTime) / 1000),
+                        text: KaPostsMarkdown.strippingBidiControls(words)
+                    )
+                }
+            }.value
+        }
+        return result
+    }
+    private static let maxSearchedPerRoom = 20_000
+
     /// One of the room's loaded messages, by id: nil when it isn't loaded (older than the
     /// room's window, from a hidden or blocked sender, or never seen here).
     func message(id: String, inChannel name: String) -> PublicChatMessage? {
@@ -3223,7 +3250,6 @@ final class PublicChatService: ObservableObject {
         fileprivate let pendingId: String
         fileprivate let walletAddress: String
         fileprivate let privateKey: Data
-        fileprivate let usedReply: PublicChatMessage?
     }
 
     /// The first half of a send, done within the tap: the room draws the emptied text field and the new message in one go
@@ -3263,6 +3289,10 @@ final class PublicChatService: ObservableObject {
         } else {
             payload = trimmed
         }
+
+        // The message carries its quote from here on, a failed one's Retry too: the reply is over with this tap, or reply mode
+        // would stay over the room for as long as the send takes.
+        if usedReply != nil { replyingTo = nil }
 
         let pendingId = "pending_\(UUID().uuidString)"
         #if DEBUG
@@ -3305,14 +3335,14 @@ final class PublicChatService: ObservableObject {
         }
         loadMessages(for: channel)
         return ShownPublicChat(
-            channel: channel, payload: payload, pendingId: pendingId, walletAddress: wallet.publicAddress, privateKey: privateKey, usedReply: usedReply
+            channel: channel, payload: payload, pendingId: pendingId, walletAddress: wallet.publicAddress, privateKey: privateKey
         )
     }
 
     /// And the rest of it: the transaction id, nil when the send was put off.
     @discardableResult
     func sendShownPublicChat(_ shown: ShownPublicChat, feeOverride: UInt64? = nil, feeScale: Double = 1, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
-        let channel = shown.channel, payload = shown.payload, pendingId = shown.pendingId, privateKey = shown.privateKey, usedReply = shown.usedReply
+        let channel = shown.channel, payload = shown.payload, pendingId = shown.pendingId, privateKey = shown.privateKey
         // a speed: its own fee times it, priced in its turn from the transaction it builds (audit 2026-12-08-4 L21)
         // never signed by another account than the one it was shown for, however long it waits (audit 2026-12-05 L12)
         let expectedSender = expectedSender ?? shown.walletAddress
@@ -3332,9 +3362,6 @@ final class PublicChatService: ObservableObject {
                     feeScale: feeScale
                 )
             }
-            // Sent: this reply has been used, and the next message isn't one. Only this reply:
-            // another may have been started while the send was out.
-            if let usedReply, replyingTo?.id == usedReply.id { replyingTo = nil }
             return txId
         } catch {
             try await handleSendFailure(
@@ -3346,8 +3373,6 @@ final class PublicChatService: ObservableObject {
                 pendingId: pendingId,
                 deferRetry: deferNoInputRetry
             )
-            // Held for a deferred retry: the reply has been used too.
-            if let usedReply, replyingTo?.id == usedReply.id { replyingTo = nil }
             return nil
         }
     }

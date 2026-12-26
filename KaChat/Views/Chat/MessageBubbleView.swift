@@ -1556,10 +1556,10 @@ struct KaChatInternalLinkCardView: View {
         // what it does, whole (a "Tap to…" line after it was cut off at three lines; the chevron says it opens)
         if let bot { return bot.summary }
         switch match.link {
-        case .profile(let address):
-            let isContact = ContactsManager.shared.contacts.contains { $0.address.lowercased() == address }
-            // Translated here: the card shows it as a String (audit 2026-11-24 #33).
-            let action = AppLocalization.string(isContact ? "Tap to open your chat." : "Tap to start a chat on K.")
+        case .profile:
+            // It opens User Info, a contact's too (owner, 2026-12-25). Translated here: the card shows it as a String
+            // (audit 2026-11-24 #33).
+            let action = AppLocalization.string("Tap to view profile")
             // your own name for them is the title: their username goes under it
             if profileSavedName != nil, let profileUsername { return profileUsername + "\n" + action }
             return action
@@ -3518,6 +3518,7 @@ private struct MultipartAudioBubble: View {
                             )
                     }
                 }
+                .keepsReplySlideOff()
 
                 Text(helper.durationText)
                     .font(.caption)

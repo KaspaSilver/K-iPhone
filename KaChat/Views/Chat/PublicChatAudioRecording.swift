@@ -280,6 +280,7 @@ struct PublicChatVoiceNoteBubble: View {
                             )
                     }
                 }
+                .keepsReplySlideOff()
 
                 Text(player.durationText)
                     .font(.caption)

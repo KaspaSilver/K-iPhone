@@ -2153,7 +2153,7 @@
 "Tap the unit to set the tip in your currency instead." = "단위를 탭하면 팁을 내 통화로 설정할 수 있습니다.";
 "Tap to join this public chat room." = "탭하여 이 공개 채팅 방에 참여합니다.";
 "Tap to open this public chat room." = "탭하여 이 공개 채팅 방을 엽니다.";
-"Tap to open your chat." = "탭하여 채팅을 엽니다.";
+"Tap to view profile" = "탭하여 프로필 보기";
 "This post could not be loaded" = "이 게시물을 불러올 수 없습니다";
 "This room follows the app's indexer again." = "이 방은 다시 앱의 인덱서를 따릅니다.";
 "Throw this away." = "이것을 버립니다.";
@@ -2762,7 +2762,6 @@
 "Message copied to clipboard." = "메시지가 클립보드에 복사되었습니다.";
 "Link copied to clipboard." = "링크가 클립보드에 복사되었습니다.";
 "File name copied." = "파일 이름이 복사되었습니다.";
-"Tap to start a chat on K." = "탭하여 K에서 채팅을 시작합니다.";
 "Group deleted." = "그룹이 삭제되었습니다.";
 "%lld groups deleted." = "그룹 %lld개가 삭제되었습니다.";
 "Chat deleted." = "채팅이 삭제되었습니다.";
@@ -3202,8 +3201,6 @@
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
 
-/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
-"Show your Chatting Address's QR code to be paid, or copy the address." = "채팅 주소의 QR 코드를 보여 결제를 받거나 주소를 복사하세요.";
 
 /* Kaspa Hub settings: reorder (2026-11-28) */
 "Hold and drag to reorder." = "길게 눌러 끌면 순서를 바꿀 수 있습니다.";
@@ -4452,3 +4449,11 @@
 "Back Up Now" = "지금 백업";
 "Check Now" = "지금 확인";
 "Do Later" = "나중에";
+"Get Kaspa" = "Kaspa 얻기";
+"No Results" = "결과 없음";
+"What is this?" = "이게 뭔가요?";
+"What Is the Chatting Address?" = "채팅 주소란?";
+"It's the address you chat from. Your messages and posts come from it, so people know it's you." = "채팅할 때 쓰는 주소예요. 메시지와 게시물이 이 주소에서 나가기 때문에 사람들이 당신인 걸 알 수 있어요.";
+"Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "메시지 하나하나가 Kaspa 트랜잭션이라 소액의 네트워크 수수료가 들어요. 텍스트는 약 %@, 사진과 음성 메모는 더 들어요.";
+"%@ is plenty to start. It covers hundreds of messages." = "시작하기에는 %@면 충분해요. 메시지를 수백 개 보낼 수 있어요.";
+"Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "여기에는 채팅에 필요한 만큼만 두고, 나머지는 지갑의 다른 주소에 보관하세요.";

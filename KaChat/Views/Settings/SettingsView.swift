@@ -803,8 +803,8 @@ private struct AboutSection: View {
 
     @State private var showOpenSourceLicenses = false
 
-    private static let websiteURL = URL(string: "https://home.kachat.app")!
-    private static let privacyPolicyURL = URL(string: "https://home.kachat.app/privacy/")!
+    private static let websiteURL = URL(string: "https://www.kdigitalfreedom.app")!
+    private static let privacyPolicyURL = URL(string: "https://www.kdigitalfreedom.app/privacy/")!
     private static let supportEmailURL = URL(string: "mailto:kaspasilver@gmail.com")!
 
     var body: some View {
@@ -828,7 +828,7 @@ private struct AboutSection: View {
                         Text("Website")
                             .foregroundColor(.primary)
                         Spacer()
-                        Text(verbatim: "home.kachat.app")
+                        Text(verbatim: "www.kdigitalfreedom.app")
                             .foregroundColor(.secondary)
                     }
                 }
@@ -3076,12 +3076,9 @@ struct BalanceToolbarLabel: View {
     }
 }
 
-/// In place of the top bar's balance while the Chatting Address holds nothing (owner,
-/// 2026-11-28): a tap opens Buy Kaspa (with Crypto or Debit Card), landing on the Chatting
-/// Address. Only for a balance known to be 0, never while it's still loading.
-/// The top bar's chatting balance, or the fund button at 0 KAS. The button stays while a Buy flow
-/// is open (audit 2026-11-28 H1): it hosts that flow, and the Kaspa arriving mid-purchase would
-/// otherwise swap it out and close the deposit screen or Purchase Complete with it.
+/// The top bar's chatting balance, or the fund button at 0 KAS: only for a balance known to be 0, never while it's still
+/// loading. The button stays while its QR code or a Buy flow is open (audit 2026-11-28 H1): it hosts the QR code, and the
+/// Kaspa arriving would otherwise swap it out and close that.
 struct FundOrBalance<Balance: View>: View {
     let balanceSompi: UInt64?
     /// Wallet's eye, for a wallet-only account's total.
@@ -3117,13 +3114,15 @@ struct FundOrBalance<Balance: View>: View {
     }
 }
 
+/// In place of the top bar's balance while the Chatting Address holds nothing (owner, 2026-11-28): a tap opens the Chatting
+/// Address's QR code straight away (owner, 2026-12-25; a half sheet of choices before).
 struct FundChattingAddressButton: View {
-    @State private var showBuy = false
+    @State private var showQR = false
 
     var body: some View {
         Button {
             Haptics.impact(.light)
-            showBuy = true
+            showQR = true
         } label: {
             HStack(spacing: 6) {
                 Image("KaspaLogo")
@@ -3147,7 +3146,30 @@ struct FundChattingAddressButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .buyKaspaFlow(isPresented: $showBuy, toChatting: true, offersReceive: true)
+        // it stays while its screen is up, Kaspa landing or not (`FundOrBalance`)
+        .onChange(of: showQR) { BuyKaspaFlowPresence.shared.isOpen = $0 }
+        .onDisappear { if showQR { BuyKaspaFlowPresence.shared.isOpen = false } }
+        .closesOnRoute { showQR = false }
+        .sheet(isPresented: $showQR) { FundingQRSheet() }
+    }
+}
+
+/// The Chatting Address's QR code, to be paid or copied, its balance following what lands.
+private struct FundingQRSheet: View {
+    @ObservedObject private var walletManager = WalletManager.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let wallet = walletManager.currentWallet {
+                    ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
     }
 }
 
