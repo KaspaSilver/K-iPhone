@@ -180,49 +180,6 @@ extension WalletManager {
         return UserDefaults.standard.bool(forKey: key)
     }
 
-    /// The Welcome Guide's Chatting Address pick (`setChattingAddress`) moves the account to another
-    /// address of the same words. The spending chain is the words' own (m/44'/111111'/1'), but its
-    /// state is kept under the chatting address, so it is carried over: bounds, names, hidden,
-    /// handed-out and waiting slots, the Receive pointer, spent quantum marks and the derived
-    /// addresses. Copied, never moved or deleted: a key the new address already has is kept, the
-    /// chain ends take the larger, index sets are merged (audit 2026-12-10-2 M3).
-    func carrySpendingState(from previous: String, to current: String, previousWallet: Wallet?) async {
-        guard previous != current, let id = Bundle.main.bundleIdentifier else { return }
-        let defaults = UserDefaults.standard
-        let oldEnd = "_\(previous)"
-        // the list snapshot names the old chatting address; KNS reveals are signed by its key
-        let skipped = ["kachat_spending_entries_cache_", "kachat_spending_kns_reveals_"]
-        let domain = defaults.persistentDomain(forName: id) ?? [:]
-        for (key, value) in domain where key.hasPrefix("kachat_spending_") && key.hasSuffix(oldEnd)
-            && !skipped.contains(where: { key.hasPrefix($0) }) {
-            let newKey = String(key.dropLast(oldEnd.count)) + "_\(current)"
-            guard let existing = defaults.object(forKey: newKey) else {
-                defaults.set(value, forKey: newKey)
-                continue
-            }
-            if key.hasSuffix("maxIndex\(oldEnd)"), let old = value as? Int, let new = existing as? Int, old > new {
-                defaults.set(old, forKey: newKey)
-            } else if let old = value as? [Int], let new = existing as? [Int] {
-                defaults.set(Array(Set(old).union(new)), forKey: newKey)
-            } else if let old = value as? [String], let new = existing as? [String] {
-                defaults.set(Array(Set(old).union(new)), forKey: newKey)
-            }
-        }
-        if let from = spendingAddressCacheKey(owner: previous), let to = spendingAddressCacheKey(owner: current) {
-            DerivedAddressStore.copy(from, to: to)
-        }
-        RecentSpendingList.value = nil
-        // the new Wallet record has no chain bounds of its own yet
-        if currentWallet?.publicAddress == current {
-            let maxIndex = [previousWallet?.maxSpendingAddressIndex, currentWallet?.maxSpendingAddressIndex, persistedMaxSpendingAddressIndex]
-                .compactMap { $0 }.filter { !Self.isQuantumIndex($0) }.max()
-            let index = currentWallet?.spendingAddressIndex == nil ? (persistedSpendingAddressIndex ?? previousWallet?.spendingAddressIndex) : nil
-            if maxIndex != nil || index != nil {
-                await updateSpendingBounds(index: index, maxIndex: maxIndex)
-            }
-        }
-    }
-
     private func updateSpendingBounds(index: Int? = nil, maxIndex: Int? = nil) async {
         guard var wallet = currentWallet else { return }
         if let index {
@@ -816,12 +773,12 @@ extension WalletManager {
     /// fresh. Payment requests pass it: a request to an address already used elsewhere is what this check is for (audit
     /// 2026-12-10-4 L5). Change and Generate keep the old answer, so a send doesn't fail on a slow REST API.
     private func verifiedFreshQuantumIndex(owner: String, chainKey: (key: Data, chainCode: Data)?, atLeast: Int = 0,
-                                           unknownIsTaken: Bool = false) async -> Int? {
+                                           unknownIsTaken: Bool = false, nodeIsEnough: Bool = false) async -> Int? {
         var index = max(nextFreshQuantumIndex(owner: owner), atLeast)
         guard let chainKey else { return unknownIsTaken ? nil : index }
         for _ in 0..<20 {
             guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return unknownIsTaken ? nil : index }
-            let used = await ChatService.shared.freshAddressUsedState(address)
+            let used = await ChatService.shared.freshAddressUsedState(address, nodeIsEnough: nodeIsEnough)
             if used == nil, unknownIsTaken {
                 AppLog.log("%@", "[WalletManager] Couldn't check a fresh slot for a payment request; not handing it out")
                 return nil
@@ -1347,7 +1304,8 @@ extension WalletManager {
     /// waiting receive addresses, owner 2026-12-01).
     ///
     /// Returns an empty array (reserving nothing, bumping nothing) if derivation fails.
-    func reserveFreshSpendingAddresses(count: Int) async -> [(index: Int, address: String)] {
+    /// `nodeIsEnough`: for a send to oneself, a node saying the slot is empty will do when no server can give its history.
+    func reserveFreshSpendingAddresses(count: Int, nodeIsEnough: Bool = false) async -> [(index: Int, address: String)] {
         guard count > 0, let owner = currentWallet?.publicAddress, let chainKey = quantumChainKey() else { return [] }
         // Fresh addresses handed to someone else are exactly what the quantum chain is for
         // (KIP-22): never revealed, never funded, key hidden until they spend. Probe, addresses
@@ -1360,7 +1318,7 @@ extension WalletManager {
         for _ in 0..<20 {
             // a slot that couldn't be checked is never reserved (audit 2026-12-10-4 L5)
             guard let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast,
-                                                              unknownIsTaken: true) else { return [] }
+                                                              unknownIsTaken: true, nodeIsEnough: nodeIsEnough) else { return [] }
             guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return [] }
             // once handed out (the retired Receive pointer), never reserved: the request would go out on another
             // address than the one previewed (audit 2026-12-08-3 L14)
@@ -1398,7 +1356,8 @@ extension WalletManager {
         if let saved = UserDefaults.standard.string(forKey: key), ChatService.shared.cachedSpendingAddressUsedState(saved) != true {
             return saved
         }
-        guard let fresh = await reserveFreshSpendingAddresses(count: 1).first?.address, currentWallet?.publicAddress == owner else { return nil }
+        guard let fresh = await reserveFreshSpendingAddresses(count: 1, nodeIsEnough: true).first?.address,
+              currentWallet?.publicAddress == owner else { return nil }
         UserDefaults.standard.set(fresh, forKey: key)
         return fresh
     }
@@ -2355,19 +2314,6 @@ enum DerivedAddressStore {
         guard sets[key]?[String(index)] != address else { return }
         sets[key]?[String(index)] = address
         dirty.insert(key)
-        scheduleFlush()
-    }
-
-    /// Adds one set's addresses to another's, keeping what the target has: the same words' chain
-    /// under a new chatting address (`carrySpendingState`, audit 2026-12-10-2 M3).
-    static func copy(_ from: String, to: String) {
-        let source = addresses(from)
-        guard !source.isEmpty else { return }
-        var target = addresses(to)
-        target.merge(source) { current, _ in current }
-        guard target != sets[to] else { return }
-        sets[to] = target
-        dirty.insert(to)
         scheduleFlush()
     }
 

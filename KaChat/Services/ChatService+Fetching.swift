@@ -3522,6 +3522,7 @@ extension ChatService {
         queueLastMessageUpdate(contactId: contact.id, date: message.timestamp)
 
         if isNewMessage {
+            if message.isOutgoing, message.deliveryStatus == .sent { dropFailedTwins(contactAddress: contactAddress) }
             AppLog.log("%@", "[ChatService] Added message \(message.txId.prefix(16))... to \(contactAddress.suffix(10)), type: \(message.messageType), isNew: \(isNewConversation)")
             // A reply to a message this device never received is the one signal that a message
             // was missed; act on it rather than leave a quote that opens onto nothing.
@@ -3985,7 +3986,9 @@ extension ChatService {
                     threadIdentifier: contact.address,
                     categoryIdentifier: AppDelegate.messageCategoryId,
                     sender: contact.address,
-                    sound: sound
+                    sound: sound,
+                    received: String(format: isTip ? KaspaUnit.label(AppLocalization.string("Received a tip: %@ KAS")) : AppLocalization.string("Received %@"),
+                                     isTip ? amount.amountText : "\(amount.amountText) \(KaspaUnit.symbol)")
                 )
             }
             return

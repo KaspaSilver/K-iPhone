@@ -1,53 +1,80 @@
 import SwiftUI
 import UIKit
 
-/// The strip at the top of Profile while an account isn't backed up (owner's call, 2026-11-23:
-/// Profile only; the dock's Profile icon carries a yellow dot meanwhile, `ProfileDockIcon`). It
-/// stays until the backup steps are finished, and turns red once the chatting address holds funds.
-struct AccountBackupBanner: View {
-    @ObservedObject private var walletManager = WalletManager.shared
-    @ObservedObject private var backupStatus = AccountBackupStatus.shared
+/// Asks for the backup, in a panel with two choices (owner, 2026-12-25; a strip on Profile, a yellow dot on the dock and
+/// Wallet's Backup Hygiene card before): an account made here whose words were never backed up, and the check six months after a
+/// finished backup. Do Later puts it off only until K is opened again, from closed or from the background; nothing turns it off
+/// but doing it. It waits for the Welcome Guide, a sheet or another panel to be out of the way, and the starter tips wait for it.
+struct BackupReminderPresenter: ViewModifier {
+    let isHeld: Bool
+
+    /// Being asked, or about to be: the starter tips wait (`StarterTipsPresenter`).
+    @MainActor static var isAsking = false
+
+    @State private var askBackup = false
+    @State private var askCheck = false
     @State private var showBackup = false
+    @State private var showCheck = false
+    @State private var answered = false
+    @State private var task: Task<Void, Never>?
+    @State private var cameBackFromBackground = false
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var walletManager: WalletManager
 
     private var hasFunds: Bool { (walletManager.currentWallet?.balanceSompi ?? 0) > 0 }
-    private var tint: Color { hasFunds ? .red : .orange }
 
-    var body: some View {
-        if backupStatus.isPending(walletManager.currentWallet?.publicAddress) {
-            Button {
-                AccountBackupView.unlock { showBackup = true }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.shield.fill")
-                        .font(.scaled(size: 18, weight: .medium))
-                        .foregroundColor(tint)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Backup Your Account To Prevent Loss Of Funds")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundColor(.primary)
-                            .multilineTextAlignment(.leading)
-                        Text(hasFunds
-                             ? "You now have funds that aren't backed up."
-                             : "If you lose this phone, your 12 or 24 words are the only way back.")
-                            .font(.caption2)
-                            .foregroundColor(hasFunds ? .red : .secondary)
-                            .multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.forward")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.secondary)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .background(tint.opacity(0.12))
-                .contentShape(Rectangle())
+    func body(content: Content) -> some View {
+        content
+            .panelQuestion("Back Up Account", note: "If you lose this phone, your 12 or 24 words are the only way back.",
+                           warning: hasFunds ? "You now have funds that aren't backed up." : "",
+                           isPresented: $askBackup, choices: [
+                .init(title: "Back Up Now", icon: "checkmark.shield") {
+                    answered = true
+                    AccountBackupView.unlock { showBackup = true }
+                },
+                .init(title: "Do Later", icon: "clock") { answered = true },
+            ])
+            .panelQuestion("Backup Hygiene", note: "Let's ensure your account is backed up in case you lose access to your phone.",
+                           isPresented: $askCheck, choices: [
+                .init(title: "Check Now", icon: "checkmark.shield") { answered = true; showCheck = true },
+                .init(title: "Do Later", icon: "clock") { answered = true },
+            ])
+            .sheet(isPresented: $showBackup) { AccountBackupView().environmentObject(walletManager) }
+            .sheet(isPresented: $showCheck) { BackupHygieneView().environmentObject(walletManager) }
+            .closesOnRoute { showBackup = false; showCheck = false }
+            .onAppear { ask() }
+            .onChange(of: isHeld) { held in if !held { ask() } }
+            .onChange(of: scenePhase) { phase in
+                if phase == .background { cameBackFromBackground = true }
+                guard phase == .active, cameBackFromBackground else { return }
+                cameBackFromBackground = false
+                ask()
             }
-            .buttonStyle(.plain)
-            .sheet(isPresented: $showBackup) {
-                AccountBackupView()
-                    .environmentObject(walletManager)
+            .onDisappear { task?.cancel(); Self.isAsking = false }
+    }
+
+    private static func isOwed(_ wallet: String?) -> Bool {
+        AccountBackupStatus.shared.isPending(wallet) || AccountBackupStatus.shared.isHygieneDue(wallet)
+    }
+
+    /// Asks once for this opening of K, as soon as nothing is in the way.
+    private func ask() {
+        guard Self.isOwed(WalletManager.shared.currentWallet?.publicAddress), !askBackup, !askCheck else { return }
+        task?.cancel()
+        answered = false
+        Self.isAsking = true
+        task = Task { @MainActor in
+            defer { if !Task.isCancelled { Self.isAsking = false } }
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            while !Task.isCancelled, !answered {
+                let wallet = WalletManager.shared.currentWallet?.publicAddress
+                guard Self.isOwed(wallet) else { return }
+                if !askBackup, !askCheck, !WelcomeGuideView.isOnboardingRunPending, !WalletManager.shared.justCreatedNewWallet,
+                   UIApplication.shared.applicationState == .active, StarterTips.screenIsFree() {
+                    // refused when another panel came first: the binding goes back, and the next look asks again
+                    if AccountBackupStatus.shared.isPending(wallet) { askBackup = true } else { askCheck = true }
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
     }
@@ -520,41 +547,10 @@ struct AccountBackupView: View {
     }
 }
 
-/// Profile's card above Manage Addresses every six months after a finished backup.
-struct BackupHygieneCard: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.scaled(size: 22, weight: .medium))
-                    .foregroundColor(.accentColor)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(Color.accentColor.opacity(0.15)))
-                Text("Backup Hygiene")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.primary)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .background(Color.accentColor.opacity(0.1))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.accentColor.opacity(0.5), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .contentShape(RoundedRectangle(cornerRadius: 18))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 /// Checks the written backup still works: five words of the seed phrase, asked in random order on
 /// the app's own keyboard, then the passphrase if the account has one, since the words alone
 /// wouldn't bring it back. Can't Complete This goes through the backup steps again. Either one
-/// starts the six months over; closing leaves the card up.
+/// starts the six months over; closing has it asked again the next time K opens.
 struct BackupHygieneView: View {
     private static let wordsToCheck = 5
 

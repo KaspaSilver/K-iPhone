@@ -67,7 +67,6 @@
 "Currency" = "Валюта";
 "DPI" = "DPI";
 "Decline" = "Отклонить";
-"Default" = "По умолчанию";
 "Delete" = "Удалить";
 "Delete Account" = "Удалить аккаунт";
 "Delete Group" = "Удалить группу";
@@ -92,7 +91,6 @@
 "Group Info" = "Информация о группе";
 "Hidden Users" = "Скрытые пользователи";
 "Hide User" = "Скрыть пользователя";
-"How K Uses Kaspa" = "Как K использует Kaspa";
 "IP Address Book" = "Адресная книга IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Если сеть загружена, тариф Быстрый или Приоритетный платит более высокую комиссию, чтобы это подтвердилось быстрее. Нажмите на сумму комиссии, чтобы задать свою.";
 "Import" = "Импорт";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "Полный вводный тур: кошелёк, чаты, платежи и другое.";
+"Choose your language and currency." = "Выберите язык и валюту.";
 "Previous" = "Назад";
 "Email" = "Эл. почта";
 "Help" = "Помощь";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "Доменов: %lld";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "Оплата на совершенно новый ваш адрес, только для этого запроса. Заметку увидит плательщик, но с платежом она не отправится.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "Удалить %@ из контактов?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "Сохраняйте адреса Kaspa, которыми пользуетесь, под понятными именами. Они остаются в K, только для этого кошелька, и никогда не попадают в приложение «Контакты» на телефоне.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "Сохранено в K только для этого кошелька. Никогда не добавляется в приложение «Контакты» на телефоне.";
-"Think of it like your phone number on K." = "Считайте его своим номером телефона в K.";
-"How People Reach You" = "Как с вами связаться";
-"Share this address and people can message you. Only you can read what they send." = "Поделитесь этим адресом, и вам смогут писать. Прочитать присланное можете только вы.";
 "Say anything to the bot to get started." = "Напишите боту что угодно, чтобы начать.";
 "Requested for payment" = "Запрошена оплата";
 "Delete Chat?" = "Удалить чат?";
@@ -844,7 +838,7 @@
 "%lld people" = "Человек: %lld";
 "Transaction" = "Транзакция";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "У этого аккаунта нет резервной копии. Если удалить его сейчас, аккаунт и его средства будут потеряны навсегда.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Чтобы сначала сделать резервную копию, войдите в него и нажмите на баннер резервной копии вверху профиля.";
+"To back it up first, sign in to it and tap Back Up Now." = "Чтобы сначала сделать резервную копию, войдите в него и нажмите «Сделать сейчас».";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Убедитесь, что ваши 12 или 24 слова сохранены, а также парольная фраза, если она есть. Это единственный способ вернуть этот аккаунт и его средства.";
 "Couldn't load the coins at this address" = "Не удалось загрузить монеты на этом адресе";
 "Failed to send. Tap to retry." = "Не отправлено. Нажмите, чтобы повторить.";
@@ -896,7 +890,6 @@
 "Cancel game" = "Отменить игру";
 "Hide password" = "Скрыть пароль";
 "Show password" = "Показать пароль";
-"Change Chatting Address" = "Сменить адрес для чата";
 "Notify on receive" = "Уведомлять о получении";
 "When a spending address receives Kaspa from someone else." = "Когда адрес для трат получает Kaspa от другого человека.";
 "Checking address #%lld" = "Проверка адреса #%lld";
@@ -971,7 +964,6 @@
 "Send Message" = "Отправить сообщение";
 "Send Payment" = "Отправить платёж";
 "Send Audio" = "Отправить аудио";
-"Backup Your Account To Prevent Loss Of Funds" = "Сделайте резервную копию аккаунта, чтобы не потерять средства";
 "You now have funds that aren't backed up." = "У вас теперь есть средства без резервной копии.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "Если вы потеряете этот телефон, ваши 12 или 24 слова — единственный способ вернуться.";
 "Delete That Screenshot" = "Удалите этот скриншот";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "Добавить в группу";
 "Remove from group" = "Удалить из группы";
 "Already added to this group" = "Уже добавлен в эту группу";
-"Could not derive addresses from these words. Please try again." = "Не удалось получить адреса из этих слов. Попробуйте ещё раз.";
-"Choose Your Chatting Address" = "Выберите адрес для чата";
-"Scanning addresses %lld to %lld..." = "Сканируем адреса с %lld по %lld...";
-"Checking this wallet's address..." = "Проверяем адрес этого кошелька...";
-"Scanned the first %lld addresses." = "Просканированы первые адреса: %lld.";
-"This wallet type has a single address, so there is nothing further to scan." = "У этого типа кошелька один адрес, так что сканировать больше нечего.";
-"Scan Further" = "Сканировать дальше";
 "Current" = "Текущий";
-"Switch Chatting Address?" = "Сменить адрес для чата?";
 "Copied to clipboard" = "Скопировано в буфер обмена";
-"Tap the address to copy it" = "Нажмите на адрес, чтобы скопировать";
-"Current Chatting Address" = "Текущий адрес для чата";
-"Set as Chatting Address" = "Сделать адресом для чата";
-"Switch" = "Сменить";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "У этих слов уже есть переписки на текущем адресе для чата. После смены вы начнёте с чистого листа с новым адресом. Ваши прежние переписки остаются на старом адресе и не удаляются.";
 "Done editing" = "Редактирование завершено";
 "Enter account name" = "Введите имя аккаунта";
 "Confirm deleting this account" = "Подтвердите удаление этого аккаунта";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "Продлевайте до истечения срока. Дата показана у каждого имени.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "После истечения есть льготный период, чтобы продлить имя, прежде чем его сможет занять кто-то другой.";
 "You can transfer it, list it for sale, or accept an offer for it." = "Вы можете передать его, выставить на продажу или принять предложение.";
-".kachat Names Guide" = "Гид по именам .kachat";
-"Claim a .kachat name, make it your name, and keep it." = "Займите имя .kachat, сделайте его своим и сохраните.";
+"Usernames Guide" = "Руководство по именам пользователей";
+"Claim a username, make it yours, and keep it." = "Займите имя пользователя, сделайте его своим и сохраните.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Ваше имя живёт в сети Kaspa и принадлежит вашему адресу для чатов. Пока оно ваше, никто не может его забрать или изменить.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "Под этим именем вас видят во всём K и в ссылке на профиль. Без него люди видят ваш адрес.";
 "People can find you by typing your name." = "Вас можно найти, набрав ваше имя.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "Это не действительный kpub";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Если эти слова уже хранят вашу личность на другом адресе - имя .kachat или пополненный баланс для чатов, - выберите его здесь. Показаны только адреса с балансом или именами.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "Обмен";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "Заказ отправлен";
 "Where should your Kaspa land?" = "Куда должны прийти ваши Kaspa?";
 "Get a Username" = "Получите имя пользователя";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Займите имя пользователя, например @alice, чтобы вас находили и писали вам без длинного адреса. Получить его можно в Kaspa Hub > Имена пользователей.";
-"Share Your Chatting Address" = "Поделитесь адресом для чата";
-"Send it to someone so they can find and message you on K." = "Отправьте его кому-нибудь, чтобы вас могли найти и написать вам в K.";
 "Add Public Chat" = "Добавить публичный чат";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Комнаты, которые хранит индексатор: их история сохраняется, и они могут присылать уведомления, даже когда K закрыт.";
 "Other Languages" = "Другие языки";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "Найти публичные чаты";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K позволяет отправлять и получать сообщения прямо в сети Kaspa.";
-"Messages Cost a Tiny Fee" = "Сообщения стоят крошечную комиссию";
-"Kaspa is required to pay fees when sending your messages." = "Kaspa требуется для оплаты комиссий при отправке сообщений.";
-"Fees Secure the Network" = "Комиссии защищают сеть";
-"The fee you pay goes to miners, who secure the network." = "Комиссия, которую вы платите, идёт майнерам, защищающим сеть.";
-"A Little Goes a Long Way" = "Немного хватает надолго";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa хватает примерно на 2 500 сообщений.";
 "Bot" = "Бот";
 "Bot: %@" = "Бот: %@";
 "Claim, buy and sell usernames." = "Занимайте, покупайте и продавайте имена пользователей.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "Следующая фигура";
 "Turn the Piece" = "Повернуть фигуру";
 "Drop the Piece" = "Сбросить фигуру";
+"Back Up Now" = "Сделать сейчас";
+"Check Now" = "Проверить сейчас";
+"Do Later" = "Позже";

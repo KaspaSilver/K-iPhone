@@ -7,7 +7,6 @@ import UIKit
 /// Request Payment, Swap and Buy rise out of the Transact pill at the bottom center.
 struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
-    @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @ObservedObject private var priceModel = KasPriceModel.shared
     /// The eye at the top right: what the account holds, hidden on this screen.
     @ObservedObject private var privacy = WalletPrivacy.shared
@@ -20,7 +19,6 @@ struct WalletView: View {
     @State private var refreshTask: Task<Void, Never>?
     @State private var appearRefreshedAt: Date?
     @State private var action: WalletAction?
-    @State private var showBackupHygiene = false
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
@@ -127,9 +125,6 @@ struct WalletView: View {
                     CreatePaymentRequestView()
                 }
             }
-            .sheet(isPresented: $showBackupHygiene) {
-                BackupHygieneView()
-            }
             .fullScreenCover(isPresented: $showFaucet, onDismiss: {
                 guard let address = walletManager.currentWallet?.publicAddress else { return }
                 let before = faucetBalanceBefore
@@ -181,7 +176,6 @@ struct WalletView: View {
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
                 guard TabSheets.canClose else { return }
                 action = nil
-                showBackupHygiene = false
                 showSwapChoice = false
                 showSwapStart = false
                 swapCover = nil
@@ -280,9 +274,6 @@ struct WalletView: View {
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity)
                 .transition(.opacity)
-            }
-            if backupStatus.isHygieneDue(wallet.publicAddress) {
-                BackupHygieneCard { showBackupHygiene = true }
             }
             // No Notifications card: they are behind Profile's bell since 2026-11-21, with KaPost's.
         }

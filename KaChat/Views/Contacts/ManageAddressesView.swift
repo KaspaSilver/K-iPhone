@@ -3218,7 +3218,6 @@ extension View {
                                      icon: "chart.pie.fill", showsHint: true) { onAddToPortfolio(candidate) })
             }
         }
-        // a tap outside is the last choice
         choices.append(.init(title: "Cancel", icon: "xmark", startsGroup: true))
         return panelQuestion(
             "Transaction",

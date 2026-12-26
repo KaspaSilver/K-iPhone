@@ -67,7 +67,6 @@
 "Currency" = "Mata Uang";
 "DPI" = "DPI";
 "Decline" = "Tolak";
-"Default" = "Default";
 "Delete" = "Hapus";
 "Delete Account" = "Hapus Akun";
 "Delete Group" = "Hapus Grup";
@@ -92,7 +91,6 @@
 "Group Info" = "Info Grup";
 "Hidden Users" = "Pengguna Tersembunyi";
 "Hide User" = "Sembunyikan Pengguna";
-"How K Uses Kaspa" = "Cara K Menggunakan Kaspa";
 "IP Address Book" = "Buku Alamat IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Jika jaringan sedang sibuk, Cepat atau Prioritas membayar biaya lebih tinggi agar konfirmasi lebih cepat. Ketuk jumlah biaya untuk mengatur biaya kustom.";
 "Import" = "Impor";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "Tur awal lengkap: dompet, obrolan, pembayaran, dan lainnya.";
+"Choose your language and currency." = "Pilih bahasa dan mata uang Anda.";
 "Previous" = "Sebelumnya";
 "Email" = "Email";
 "Help" = "Bantuan";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld domain";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "Dibayar ke alamat Anda yang benar-benar baru, hanya untuk permintaan ini. Catatan terlihat oleh pembayar, tetapi tidak ikut terkirim bersama pembayaran.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "Hapus %@ dari kontakmu?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "Simpan alamat Kaspa yang kamu pakai dengan nama yang mudah dikenali. Alamat tetap di K, hanya untuk dompet ini, dan tidak pernah masuk ke app Kontak di ponselmu.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "Disimpan di K hanya untuk dompet ini. Tidak pernah ditambahkan ke app Kontak di ponselmu.";
-"Think of it like your phone number on K." = "Anggap saja ini nomor telepon Anda di K.";
-"How People Reach You" = "Cara orang menghubungi Anda";
-"Share this address and people can message you. Only you can read what they send." = "Bagikan alamat ini agar orang bisa mengirim pesan kepada Anda. Hanya Anda yang bisa membaca isinya.";
 "Say anything to the bot to get started." = "Katakan apa saja ke bot untuk memulai.";
 "Requested for payment" = "Meminta pembayaran";
 "Delete Chat?" = "Hapus Obrolan?";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld orang";
 "Transaction" = "Transaksi";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Akun ini belum dicadangkan. Jika Anda menghapusnya sekarang, akun dan dananya tidak akan pernah bisa dipulihkan.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Untuk mencadangkannya dulu, masuk ke akun itu dan ketuk pemberitahuan cadangan di bagian atas Profil.";
+"To back it up first, sign in to it and tap Back Up Now." = "Untuk mencadangkannya dulu, masuk ke akun itu dan ketuk Cadangkan Sekarang.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Pastikan 12 atau 24 kata Anda sudah dicadangkan, begitu juga frasa sandi Anda jika punya. Itu satu-satunya cara memulihkan akun ini dan dananya.";
 "Couldn't load the coins at this address" = "Tidak dapat memuat koin di alamat ini";
 "Failed to send. Tap to retry." = "Gagal dikirim. Ketuk untuk mencoba lagi.";
@@ -896,7 +890,6 @@
 "Cancel game" = "Batalkan permainan";
 "Hide password" = "Sembunyikan kata sandi";
 "Show password" = "Tampilkan kata sandi";
-"Change Chatting Address" = "Ganti Alamat Obrolan";
 "Notify on receive" = "Beri tahu saat menerima";
 "When a spending address receives Kaspa from someone else." = "Saat alamat pengeluaran menerima Kaspa dari orang lain.";
 "Checking address #%lld" = "Memeriksa alamat #%lld";
@@ -971,7 +964,6 @@
 "Send Message" = "Kirim Pesan";
 "Send Payment" = "Kirim Pembayaran";
 "Send Audio" = "Kirim Audio";
-"Backup Your Account To Prevent Loss Of Funds" = "Cadangkan Akun Anda untuk Mencegah Kehilangan Dana";
 "You now have funds that aren't backed up." = "Sekarang Anda punya dana yang belum dicadangkan.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "Jika Anda kehilangan ponsel ini, 12 atau 24 kata Anda adalah satu-satunya jalan kembali.";
 "Delete That Screenshot" = "Hapus Tangkapan Layar Itu";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "Tambah ke Grup";
 "Remove from group" = "Keluarkan dari grup";
 "Already added to this group" = "Sudah ditambahkan ke grup ini";
-"Could not derive addresses from these words. Please try again." = "Tidak dapat menurunkan alamat dari kata-kata ini. Silakan coba lagi.";
-"Choose Your Chatting Address" = "Pilih Alamat Obrolan Anda";
-"Scanning addresses %lld to %lld..." = "Memindai alamat %lld hingga %lld...";
-"Checking this wallet's address..." = "Memeriksa alamat dompet ini...";
-"Scanned the first %lld addresses." = "%lld alamat pertama telah dipindai.";
-"This wallet type has a single address, so there is nothing further to scan." = "Jenis dompet ini hanya punya satu alamat, jadi tidak ada lagi yang perlu dipindai.";
-"Scan Further" = "Pindai Lebih Jauh";
 "Current" = "Saat ini";
-"Switch Chatting Address?" = "Ganti Alamat Obrolan?";
 "Copied to clipboard" = "Disalin ke papan klip";
-"Tap the address to copy it" = "Ketuk alamat untuk menyalinnya";
-"Current Chatting Address" = "Alamat Obrolan Saat Ini";
-"Set as Chatting Address" = "Atur sebagai Alamat Obrolan";
-"Switch" = "Beralih";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "Kata-kata ini sudah memiliki percakapan di alamat obrolan saat ini. Berpindah akan memulai dari awal dengan alamat baru. Percakapan Anda yang ada tetap di alamat lama dan tidak dihapus.";
 "Done editing" = "Selesai mengedit";
 "Enter account name" = "Masukkan nama akun";
 "Confirm deleting this account" = "Konfirmasi penghapusan akun ini";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "Perpanjang sebelum kedaluwarsa. Tanggalnya tampil di setiap nama.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "Setelah kedaluwarsa ada masa tenggang untuk memperpanjang sebelum orang lain bisa mengklaimnya.";
 "You can transfer it, list it for sale, or accept an offer for it." = "Anda bisa mentransfer, menjualnya, atau menerima tawaran.";
-".kachat Names Guide" = "Panduan Nama .kachat";
-"Claim a .kachat name, make it your name, and keep it." = "Klaim nama .kachat, jadikan nama Anda, dan pertahankan.";
+"Usernames Guide" = "Panduan Nama Pengguna";
+"Claim a username, make it yours, and keep it." = "Klaim nama pengguna, jadikan milik Anda, dan pertahankan.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Nama Anda ada di jaringan Kaspa, dipegang oleh alamat obrolan Anda. Selama milik Anda, tak ada yang bisa mengambil atau mengubahnya.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "Inilah nama yang dilihat orang di seluruh K dan di tautan profil Anda. Tanpanya, orang melihat alamat Anda.";
 "People can find you by typing your name." = "Orang bisa menemukan Anda dengan mengetik nama Anda.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "Bukan kpub yang valid";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Jika kata-kata ini sudah menyimpan identitasmu di alamat lain - nama .kachat atau saldo obrolan yang terisi - pilih di sini. Hanya alamat dengan saldo atau nama yang ditampilkan.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "Tukar";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "Pesanan Terkirim";
 "Where should your Kaspa land?" = "Ke mana Kaspa Anda harus masuk?";
 "Get a Username" = "Dapatkan Nama Pengguna";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Klaim nama pengguna, seperti @alice, agar orang bisa menemukan dan mengirim pesan kepada Anda tanpa alamat yang panjang. Dapatkan di Kaspa Hub > Nama Pengguna.";
-"Share Your Chatting Address" = "Bagikan Alamat Obrolan Anda";
-"Send it to someone so they can find and message you on K." = "Kirimkan ke seseorang agar mereka bisa menemukan dan mengirim pesan kepada Anda di K.";
 "Add Public Chat" = "Tambah Obrolan Publik";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Ruang yang disimpan indexer: riwayatnya tersimpan dan bisa memberi notifikasi meski K tertutup.";
 "Other Languages" = "Bahasa Lain";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "Cari Obrolan Publik";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K memungkinkan Anda mengirim dan menerima pesan di jaringan Kaspa itu sendiri.";
-"Messages Cost a Tiny Fee" = "Pesan Dikenai Biaya Kecil";
-"Kaspa is required to pay fees when sending your messages." = "Kaspa diperlukan untuk membayar biaya saat mengirim pesan.";
-"Fees Secure the Network" = "Biaya Mengamankan Jaringan";
-"The fee you pay goes to miners, who secure the network." = "Biaya yang Anda bayar diberikan kepada penambang, yang mengamankan jaringan.";
-"A Little Goes a Long Way" = "Sedikit Sudah Cukup Banyak";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa cukup untuk mengirim sekitar 2.500 pesan.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Klaim, beli, dan jual nama pengguna.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "Keping berikutnya";
 "Turn the Piece" = "Putar keping";
 "Drop the Piece" = "Jatuhkan keping";
+"Back Up Now" = "Cadangkan Sekarang";
+"Check Now" = "Periksa Sekarang";
+"Do Later" = "Nanti";

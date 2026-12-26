@@ -61,6 +61,36 @@ of Nextcloud below describe what was, except received links.
 - **X links** (`LinkPreviewService.fetchXPreview`): X's page says only "X" to anyone not signed in, so a post is read from X's open oEmbed
   (publish.x.com) with X's own picture of it (jf.x.com), shown whole (`imageAspect`); any other X link is named from the link. A card in a
   post is as wide as the post.
+- **A Failed message that went out after all goes** (`ChatService.withoutFailedTwins`): the same text Sent to the same person, from the
+  Failed one's time to an hour after its last try, whether K was wrongly told it failed or it was typed again. Never a payment, and one
+  sent before it settles nothing. A sent message's old `pending_` row leaves the store with it.
+- **An unseen panel never holds the place** (`PanelSlot.isSeen`): an error raised under another tab or a pushed screen made every other
+  question refuse silently (a chat's trash did nothing).
+- **The fee section is one line on a quiet network** (`SendFeeControls`, `NetworkCongestion`): the fee and Advanced, which opens the speeds
+  and Edit; busy (the usernames' rule, `FeeEstimate.isBusy`), all of it from the start. A panel opened to pick a fee, and Raise the Fee, pass
+  `alwaysFull`. Multisig's Review has the speeds alone (`SendFeeSpeeds`).
+- **Links preview whoever sent them** in Posts and public chats: a username isn't needed any more; the allowed list of sites still is.
+- **A fresh address is checked more than once** (`freshAddressUsedState`): K's server, the Explorer's, K's again; for a send to yourself a node
+  saying it's empty is then enough (`nodeIsEnough`), so one slow answer is never "Couldn't reach the network".
+- **The share site's gift, invite and gift request buttons** go to the store by themselves without K (`openKOrStore`, links/open/open.js): on
+  iPhone through the site's other address, so K keeps both `applinks:` domains, and `/gift/open#` never gets anything added to it.
+- **Kaspa received with K open is K's own banner, never iOS's** (`ReceivedBanner`, on any address, a chat's payment and a tip too): `willPresent`
+  decides as before, then `takesOver` draws it in a small window over sheets and covers; the amount always shows. K's own notices carry their
+  full words in `k_received`, and `InAppBanner.userInfoKey`: without it `willPresent` took one with a `tx_id` for its own repeat and showed nothing. Background and closed: iOS's banner as before.
+- **A pop-up closes only from one of its options**, never a tap outside (owner, 2026-12-25: `panelQuestion`, `panelNotice`, and a question growing
+  from its button, `PanelMenu.Question.mustAnswer`), so each has one that backs out (Cancel, OK, Keep…), last. `PanelGuard` takes
+  every touch outside it, Back, the dock and a swipe back too. Menus (the +, a ⋮, a held bubble)
+  have no Cancel and still close on a tap outside.
+- **The backup is asked for in a pop-up only** (`BackupReminderPresenter`): Back Up Now or Do Later (the six-month check: Check Now), each time K
+  is opened, from closed or the background, until it's done. No strip on Profile, no yellow dot, no card on Wallet: they're gone, whatever
+  is said of them below. It waits for the guide, sheets and panels; starter tips wait for it. Settings > Account still has Complete Your Backup.
+- **The Welcome Guide is Language, Currency, and the gift** for an account made from a gift or invite link, then straight into K. Its other
+  steps are deleted, and so is choosing another Chatting Address in it (`ChattingAddressPickerView`, `setChattingAddress`): import still finds
+  the address the words were used at, and an account an older build moved keeps its own.
+- **An `onChange` closure reads the view as it was before the change**: pass the new value on, never read `isHeld` there. A gift left
+  unopened in the guide, and a payment request, never came back after it for that.
+- **An open 1:1 chat compares what arrives with the list it last saw** (`DerivedMessagesCache.lastSeen`), never with ChatService's: a delete made
+  in a tap arrives once memory already has it, and the message stayed on screen.
 - **A swipe back is never a tap** (`KaPostsSlideDriverView.isSwiping`, `cancelTouches`): the screen moves with the finger, so the quoted
   post under it took the swipe for a tap and opened, and the swipe closed that one instead.
 
@@ -81,9 +111,7 @@ of Nextcloud below describe what was, except received links.
   `StarterTips.heldThisLaunch`). Debug: `KACHAT_SHOW_TIPS=1`.
 - **Usernames for sale** (owner, 2026-12-16) are cheapest first, in the row and on See All, which can turn it round (`PriceOrder`); every page of
   the indexer's is read. Prices and amounts there are grouped (`KaspaUnit.groupedAmount`).
-- **Welcome Guide** restyled (glow, progress dots, `GuideHero`, `guideCard`); no step scrolls but Language and Currency (`fitted`
-  shrinks the icon first); the fee step is three cards (the last with the Kaspa logo); its How Your Address Works follow-up is gone.
-  No Welcome to K step: the guide opens on Choose Your Language.
+- **Welcome Guide** restyled (glow, progress dots, `GuideHero`). It opens on Choose Your Language; its steps are in the 5.6.1 rules above.
 - **Bots share**: a held bot row and the bot's info screen have Share, which copies its profile link alone
   (`KaChatBot.shareURL`); a profile link to a bot draws as the bot's card in chats and posts and opens its chat
   (`KaChatInternalLinkCardView.bot`, `openProfile`).
@@ -110,8 +138,8 @@ asks Create with a Passphrase or Create a Wallet-Only Account; Import asks which
 importing them again changes it. Saved accounts show a Wallet Only tag. The sign-in screen lists no accounts: its first button is Saved Accounts
 with their number (owner, 2026-12-16), opening them on a screen of their own (`SavedAccountsView`). On a wallet-only account:
 - The dock is Usernames, Contacts, Wallet, Notifications and Settings (`AppTab.walletOnlyDock`; `AppTab.notifications` is Profile's bell as a tab); no Profile, Kaspa Hub, chats, posts, rooms, games or websites. A route
-  or link to one says so (`AppTab.onWalletOnly`, `MainTabView.show`, `KaChatLinkRouter.open`). Settings has what Profile had: the backup
-  banner and dot, Log Out, the accounts panel when held.
+  or link to one says so (`AppTab.onWalletOnly`, `MainTabView.show`, `KaChatLinkRouter.open`). Settings has what Profile had:
+  Log Out, the accounts panel when held.
 - **No Chatting Address**: its first address is the **Main Address**, an address like the others. Texts are swapped in one place
   (`WalletOnly.word`, inside `AppLocalization.string`; `accountWord("…")` for `Text`): a new text that says Chatting Address gets its pair there.
 - The top bar is everything it holds (`TotalKaspa`, fed by the Wallet tab), never the fund button.
@@ -237,7 +265,7 @@ holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): Kaspa's 
 opening the full chart, where the USD beside the price opens a panel of what to compare against: bitcoin, VOO, gold, silver (owner, 2026-12-04; a gear and a sheet before); it left Portfolio, whose Value card is now the whole width, both `TrendCard`),
 one Assets row (`WalletAssetsRow`: the Kaspa and kUSDT logos and what everything is worth; a Kaspa-only row from 2026-12-07 until
 kUSDT came back on 2026-12-08), opening Assets (`WalletAssetsView`: a row each with its total; Kaspa opens
-Manage Addresses, kUSDT Manage kUSDT; the rows were on Wallet itself before), Backup Hygiene when due, and (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
+Manage Addresses, kUSDT Manage kUSDT; the rows were on Wallet itself before), and (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
 (`YourDomainsCard`, labeled Your Usernames since 2026-11-23: the account's .kachat names, opening
 `KachatLiveDomainsTab`, whose empty state says No usernames yet and Claim a Username) and Buy/Sell
 History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, as squares, two across (owner, 2026-12-07; three across with Covenants from 2026-12-03), `WalletSquare`: K's green wash and edge, the icon in a glowing circle, the value big over the name, the icon faint in the corner, sinking when pressed (`WalletSquarePressStyle`) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
@@ -889,7 +917,6 @@ looks for its Kaspa at the places the contract lets it go.
   never claimed.
 - Cold Storage and multisig price from the node's fee estimate; REST is only a fallback, clamped to 10x the minimum relay fee; both
   Reviews ask `highFeeQuestion` past 1 KAS. A KNS reveal's record stays until the reveal is accepted (`revealTxId`).
-- `setChattingAddress` carries every spending-chain key and the derived-address set to the new address, then runs Discover.
 - Saved lists that can hold many entries decode one entry at a time and keep unreadable ones as raw data (`MultisigManager`); never
   save over a blob that failed to decode.
 - Contract spends never escalate orphans; those that move Kaspa out mark unknown outcomes. A self-send (kUSDT Combine Coins) passes
@@ -1379,7 +1406,7 @@ icon's badge is the Chats tab's count plus bell-on rooms plus KaPosts' unseen ac
 also run by `DockBadgeSync`). Both set it through `AppTabBadge.applyIconCount`, which skips only a
 number this run already put there and forgets it whenever the app comes to the foreground; room
 and KaPost pushes number the icon from the same shared count as chat pushes (2026-11-26: a read
-room left "1" on the icon until the next open). Settings > Help & About has KaPay's .kachat Names Guide
+room left "1" on the icon until the next open). Settings > Help & About has the Usernames Guide
 (`KachatSetupGuideView`) and kUSDT Guide beside the Welcome Guide. The product was called KaPost
 (singular; owner, 2026-11-21); since 2026-11-26 its screen, Hub tile and Settings row say Posts
 (see Section names), and no string says KaPost since 5.6.1; code names (`.kaposts`, `KaPostsView`, `[KaPosts]` log
@@ -1565,7 +1592,7 @@ Settings are stored in `AppSettings` struct with network-specific defaults and l
 Since 2026-11-23 (owner's call) K reads no other Kaspa name service: KNS (.kas), dotk (.k) and
 Kaspa Names (.kaspa) are gone, `KNSService` with them. Typed names resolve as `.kachat` only
 (`NameServicesClient.resolveEverywhere`, one answer; no "Other domains"); Your Domains, Manage
-Addresses, Cold Storage, the chatting-address picker and an address's Domains tab show `.kachat`
+Addresses, Cold Storage and an address's Domains tab show `.kachat`
 names only; Connection Settings > Domains has only the KaChat Names Indexer URL. A contact named
 after a `.kas` domain is still un-named on load (`ContactsManager.clearKasDomainAliases`), KNS
 commit/reveal transactions are still kept out of chats as payments
@@ -2050,14 +2077,13 @@ Import still takes 12 or 24 words.
 Creating never shows the seed phrase: an account made here is owed a backup
 (`AccountBackupStatus`), and until the backup steps (`AccountBackupView`: why, get ready, the words
 six at a time, a check of four random words, the passphrase and its check if there is one, where
-to keep them) are finished, Profile shows `AccountBackupBanner` at its top (red once the chatting
-address holds funds; Profile only since 2026-11-23) and the dock's Profile icon a yellow dot
-(`ProfileDockIcon`) and the Delete Account warning leads with Back Up Account; deleting is never blocked. The steps never offer a copy; Settings > Account > View 12 or 24 Words does
+to keep them) are finished, a pop-up asks each time K opens (`BackupReminderPresenter`, 2026-12-25; a strip on
+Profile and a yellow dot before) and the Delete Account warning leads with Back Up Account; deleting is never blocked. The steps never offer a copy; Settings > Account > View 12 or 24 Words does
 (a reveal lasts 20 seconds). Imported and older accounts are never owed one. Importing, by typing
-the words or from a card, or finishing the steps starts a six-month timer; when it runs out Wallet shows `BackupHygieneCard`, and
+the words or from a card, or finishing the steps starts a six-month timer; when it runs out the same pop-up asks (Check Now or Do Later), and
 `BackupHygieneView` asks for five random words in random order on `SeedPhraseKeyboardView`, then
 the passphrase if there is one. Passing, or Can't Complete This and the backup steps again, starts
-the timer over; closing leaves the card up.
+the timer over; closing has it asked again at the next opening.
 
 **SeedQR for KasSigner** (owner, 2026-12-15): View 12 or 24 Words, once revealed, has Show SeedQR for KasSigner
 (`SeedQRView`): the words as a Standard SeedQR (four-digit word numbers, numeric mode, error correction L: a version 2 code
@@ -2304,7 +2330,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   with your invite." (`GiftLinkWatch.announceOpened`); the push comes before the REST history has the spend, so K reads again over 5 minutes (`GiftLinkWatch.followOpened`, also when a funded link's Kaspa is seen gone with no spend in the history yet), moved to Chats by a reply or Accept. Rows are this phone's only; a deleted or
   blocked chat never comes back for one. They're drawn as a payment card with a 🎁 (🎉 for an invite) and the amount large (`giftNoteCard`); a spend's 0 block time is now, never 1969 (`redateEpochRows` fixes older rows).
   A new account made from a gift or invite link gets it as a Welcome Guide step (owner, 2026-12-05), after Choose Your Currency and
-  before How K Uses Kaspa (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
+  the guide's last step (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
   after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). `KaspaGiftLinkPresenter` leaves the link alone while
   `justCreatedNewWallet` or the guide's pending mark is set: it ran first and took it, and the guide skipped its step (2026-12-06). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
   **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).

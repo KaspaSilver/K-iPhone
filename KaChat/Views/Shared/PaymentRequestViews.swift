@@ -887,8 +887,8 @@ struct PaymentRequestSheetPresenter: ViewModifier {
     @State private var shown: PaymentRequest?
 
     /// After a post, profile or search over the tabs has closed: it would sit on top of it (audit 2026-12-04 M11).
-    private func take() {
-        guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
+    private func take(held: Bool) {
+        guard !held, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
               let request = router.pending else { return }
         router.pending = nil
         // a route out of Posts: a composer it closes drops what waited for it (audit 2026-12-08-2 L27)
@@ -905,9 +905,10 @@ struct PaymentRequestSheetPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onAppear { take() }
-            .onChange(of: router.pending) { _ in take() }
-            .onChange(of: isHeld) { _ in take() }
+            .onAppear { take(held: isHeld) }
+            .onChange(of: router.pending) { _ in take(held: isHeld) }
+            // the new value, passed in: `self` here is the view as it was (as `KaspaGiftLinkPresenter`, 2026-12-25)
+            .onChange(of: isHeld) { held in take(held: held) }
             .sheet(item: $shown) { request in sheet(for: request) }
             // another route: a request not yet being paid doesn't stay over what it opens (audit 2026-12-08-4 M7)
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in

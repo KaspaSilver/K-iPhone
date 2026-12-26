@@ -232,7 +232,7 @@ struct ChessTournamentGameView: View {
         }
         .padding(.top, 8)
         // Resign, and the back button while the game is on, ask in the app's panel (half sheets
-        // before); a tap outside stays.
+        // before).
         .panelQuestion("Resign this game?", note: resignNote(tournament, game, leaving: false),
                        isPresented: $showResignConfirm, choices: resignChoices(tournament, game, leaving: false))
         .panelQuestion("Leave the game?", note: resignNote(tournament, game, leaving: true),

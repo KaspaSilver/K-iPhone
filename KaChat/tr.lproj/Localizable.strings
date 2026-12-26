@@ -67,7 +67,6 @@
 "Currency" = "Para Birimi";
 "DPI" = "DPI";
 "Decline" = "Reddet";
-"Default" = "Varsayilan";
 "Delete" = "Sil";
 "Delete Account" = "Hesabı Sil";
 "Delete Group" = "Grubu Sil";
@@ -92,7 +91,6 @@
 "Group Info" = "Grup Bilgisi";
 "Hidden Users" = "Gizli Kullanicilar";
 "Hide User" = "Kullaniciyi Gizle";
-"How K Uses Kaspa" = "K, Kaspa'yi Nasil Kullanir";
 "IP Address Book" = "IP Adres Defteri";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Ag yogunsa, Hizli veya Oncelikli daha yuksek bir ucret oder ve daha hizli onaylanmasina yardimci olur. Ozel bir ucret belirlemek icin ucret tutarina dokunun.";
 "Import" = "İçe Aktar";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "Tam başlangıç turu: cüzdan, sohbetler, ödemeler ve daha fazlası.";
+"Choose your language and currency." = "Dilini ve para birimini seç.";
 "Previous" = "Geri";
 "Email" = "E-posta";
 "Help" = "Yardım";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld alan adı";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "Yalnızca bu istek için kullanılan yepyeni bir adresinize ödenir. Notu ödeyen görür, ancak ödemeyle birlikte gitmez.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "%@ kişilerinden silinsin mi?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "Kullandığın Kaspa adreslerini tanıyacağın bir adla kaydet. K'te, yalnızca bu cüzdan için kalırlar ve telefonunun Kişiler uygulamasına asla girmezler.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "Yalnızca bu cüzdan için K'te kaydedilir. Telefonunun Kişiler uygulamasına asla eklenmez.";
-"Think of it like your phone number on K." = "Bunu K'teki telefon numaran gibi düşün.";
-"How People Reach You" = "Sana nasıl ulaşılır";
-"Share this address and people can message you. Only you can read what they send." = "Bu adresi paylaş, sana mesaj gönderebilsinler. Gönderilenleri yalnızca sen okuyabilirsin.";
 "Say anything to the bot to get started." = "Başlamak için bota herhangi bir şey yaz.";
 "Requested for payment" = "Ödeme istendi";
 "Delete Chat?" = "Sohbet Silinsin mi?";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld kişi";
 "Transaction" = "İşlem";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Bu hesap yedeklenmemiş. Şimdi silersen, hesap ve fonları asla kurtarılamaz.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Önce yedeklemek için o hesaba giriş yap ve Profil'in üstündeki yedekleme uyarısına dokun.";
+"To back it up first, sign in to it and tap Back Up Now." = "Önce yedeklemek için o hesaba giriş yap ve Şimdi Yedekle'ye dokun.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "12 veya 24 kelimenin yedeklendiğinden, varsa parola ifadenin de yedeklendiğinden emin ol. Bunlar bu hesabı ve fonlarını kurtarmanın tek yoludur.";
 "Couldn't load the coins at this address" = "Bu adresteki coin'ler yüklenemedi";
 "Failed to send. Tap to retry." = "Gönderilemedi. Tekrar denemek için dokun.";
@@ -896,7 +890,6 @@
 "Cancel game" = "Oyunu iptal et";
 "Hide password" = "Şifreyi gizle";
 "Show password" = "Şifreyi göster";
-"Change Chatting Address" = "Sohbet Adresini Değiştir";
 "Notify on receive" = "Alınca bildir";
 "When a spending address receives Kaspa from someone else." = "Bir harcama adresi başkasından Kaspa aldığında.";
 "Checking address #%lld" = "Adres #%lld kontrol ediliyor";
@@ -971,7 +964,6 @@
 "Send Message" = "Mesaj Gönder";
 "Send Payment" = "Ödeme Gönder";
 "Send Audio" = "Ses Gönder";
-"Backup Your Account To Prevent Loss Of Funds" = "Fon Kaybını Önlemek İçin Hesabını Yedekle";
 "You now have funds that aren't backed up." = "Artık yedeklenmemiş fonların var.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "Bu telefonu kaybedersen, 12 veya 24 kelimen geri dönmenin tek yoludur.";
 "Delete That Screenshot" = "O Ekran Görüntüsünü Sil";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "Gruba Ekle";
 "Remove from group" = "Gruptan çıkar";
 "Already added to this group" = "Bu gruba zaten eklendi";
-"Could not derive addresses from these words. Please try again." = "Bu kelimelerden adresler türetilemedi. Lütfen tekrar dene.";
-"Choose Your Chatting Address" = "Sohbet Adresini Seç";
-"Scanning addresses %lld to %lld..." = "%lld ile %lld arası adresler taranıyor...";
-"Checking this wallet's address..." = "Bu cüzdanın adresi kontrol ediliyor...";
-"Scanned the first %lld addresses." = "İlk %lld adres tarandı.";
-"This wallet type has a single address, so there is nothing further to scan." = "Bu cüzdan türünün tek bir adresi var; taranacak başka bir şey yok.";
-"Scan Further" = "Daha Fazla Tara";
 "Current" = "Mevcut";
-"Switch Chatting Address?" = "Sohbet Adresi Değiştirilsin mi?";
 "Copied to clipboard" = "Panoya kopyalandı";
-"Tap the address to copy it" = "Kopyalamak için adrese dokun";
-"Current Chatting Address" = "Mevcut Sohbet Adresi";
-"Set as Chatting Address" = "Sohbet Adresi Olarak Ayarla";
-"Switch" = "Değiştir";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "Bu kelimelerin mevcut sohbet adresinde zaten konuşmaları var. Geçiş yapmak yeni adresle sıfırdan başlar. Mevcut konuşmaların eski adreste kalır ve silinmez.";
 "Done editing" = "Düzenleme bitti";
 "Enter account name" = "Hesap adını gir";
 "Confirm deleting this account" = "Bu hesabın silinmesini onayla";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "Süresi dolmadan yenileyin. Her adın üzerinde tarihi görünür.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "Süre dolduktan sonra, başkası alabilmeden önce yenilemek için bir ek süre vardır.";
 "You can transfer it, list it for sale, or accept an offer for it." = "Onu aktarabilir, satışa çıkarabilir veya bir teklifi kabul edebilirsiniz.";
-".kachat Names Guide" = ".kachat Adları Rehberi";
-"Claim a .kachat name, make it your name, and keep it." = "Bir .kachat adı alın, adınız yapın ve koruyun.";
+"Usernames Guide" = "Kullanıcı Adları Rehberi";
+"Claim a username, make it yours, and keep it." = "Bir kullanıcı adı alın, sizin olsun ve koruyun.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Adınız Kaspa ağında yaşar ve sohbet adresiniz tarafından tutulur. Sizin olduğu sürece kimse onu alamaz veya değiştiremez.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "İnsanların seni K genelinde ve profil bağlantında gördüğü ad budur. Olmazsa adresini görürler.";
 "People can find you by typing your name." = "İnsanlar adını yazarak seni bulabilir.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "Geçerli bir kpub değil";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Bu kelimeler kimliğini zaten başka bir adreste tutuyorsa - bir .kachat adı ya da bakiyesi olan bir sohbet adresi - onu burada seç. Yalnızca bakiyesi veya adı olan adresler gösterilir.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "Takas";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "Sipariş Gönderildi";
 "Where should your Kaspa land?" = "Kaspa'nız nereye gelsin?";
 "Get a Username" = "Kullanıcı Adı Alın";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@alice gibi bir kullanıcı adı alın; böylece insanlar uzun adresiniz olmadan sizi bulup mesaj atabilir. Kaspa Hub > Kullanıcı Adları'ndan alın.";
-"Share Your Chatting Address" = "Sohbet Adresinizi Paylaşın";
-"Send it to someone so they can find and message you on K." = "Birine gönderin; K'de sizi bulup mesaj atabilsin.";
 "Add Public Chat" = "Herkese Açık Sohbet Ekle";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Dizinleyicinin tuttuğu odalar: geçmişleri saklanır ve K kapalıyken bile bildirim gönderebilirler.";
 "Other Languages" = "Diğer Diller";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "Herkese Açık Sohbet Bul";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K, mesajlarını doğrudan Kaspa ağı üzerinden göndermeni ve almanı sağlar.";
-"Messages Cost a Tiny Fee" = "Mesajların Ücreti Çok Küçüktür";
-"Kaspa is required to pay fees when sending your messages." = "Mesajlarını gönderirken ücret ödemek için Kaspa gereklidir.";
-"Fees Secure the Network" = "Ücretler Ağı Güvende Tutar";
-"The fee you pay goes to miners, who secure the network." = "Ödediğin ücret, ağı güvende tutan madencilere gider.";
-"A Little Goes a Long Way" = "Az Miktar Uzun Süre Yeter";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa ile yaklaşık 2.500 mesaj gönderebilirsin.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Kullanıcı adlarını al, satın al ve sat.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "Sıradaki parça";
 "Turn the Piece" = "Parçayı döndür";
 "Drop the Piece" = "Parçayı düşür";
+"Back Up Now" = "Şimdi Yedekle";
+"Check Now" = "Şimdi Kontrol Et";
+"Do Later" = "Sonra";

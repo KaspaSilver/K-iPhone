@@ -67,7 +67,6 @@
 "Currency" = "Loai tien te";
 "DPI" = "DPI";
 "Decline" = "Từ chối";
-"Default" = "Mac dinh";
 "Delete" = "Xóa";
 "Delete Account" = "Xóa tài khoản";
 "Delete Group" = "Xóa nhóm";
@@ -92,7 +91,6 @@
 "Group Info" = "Thông tin nhóm";
 "Hidden Users" = "Người dùng đã ẩn";
 "Hide User" = "Ẩn người dùng";
-"How K Uses Kaspa" = "Cach K su dung Kaspa";
 "IP Address Book" = "Sổ địa chỉ IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Nếu mạng bận, tùy chọn Nhanh hoặc Ưu tiên sẽ trả phí cao hơn để giúp xác nhận nhanh hơn. Chạm vào số tiền phí để đặt phí tùy chỉnh.";
 "Import" = "Nhập";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "Hướng dẫn đầy đủ khi bắt đầu: ví, trò chuyện, thanh toán và hơn thế.";
+"Choose your language and currency." = "Chọn ngôn ngữ và loại tiền của bạn.";
 "Previous" = "Trước";
 "Email" = "Email";
 "Help" = "Trợ giúp";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld tên miền";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "Trả vào một địa chỉ hoàn toàn mới của bạn, chỉ dùng cho yêu cầu này. Người trả thấy ghi chú, nhưng ghi chú không đi kèm khoản thanh toán.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "Xóa %@ khỏi danh bạ?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "Lưu các địa chỉ Kaspa bạn dùng với tên dễ nhận ra. Chúng ở lại trong K, chỉ cho ví này, và không bao giờ vào ứng dụng Danh bạ của điện thoại.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "Lưu trong K chỉ cho ví này. Không bao giờ thêm vào ứng dụng Danh bạ của điện thoại.";
-"Think of it like your phone number on K." = "Hãy xem nó như số điện thoại của bạn trên K.";
-"How People Reach You" = "Cách mọi người liên hệ với bạn";
-"Share this address and people can message you. Only you can read what they send." = "Chia sẻ địa chỉ này để mọi người có thể nhắn tin cho bạn. Chỉ bạn mới đọc được nội dung họ gửi.";
 "Say anything to the bot to get started." = "Hãy nói bất cứ điều gì với bot để bắt đầu.";
 "Requested for payment" = "Đã yêu cầu thanh toán";
 "Delete Chat?" = "Xóa cuộc trò chuyện?";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld người";
 "Transaction" = "Giao dịch";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Tài khoản này chưa được sao lưu. Nếu bạn xóa bây giờ, tài khoản và tiền trong đó sẽ không bao giờ khôi phục được.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Để sao lưu trước, hãy đăng nhập vào tài khoản đó và chạm vào thông báo sao lưu ở đầu Hồ sơ.";
+"To back it up first, sign in to it and tap Back Up Now." = "Để sao lưu trước, hãy đăng nhập vào tài khoản đó và chạm vào Sao lưu ngay.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Hãy chắc chắn 12 hoặc 24 từ của bạn đã được sao lưu, và cả cụm mật khẩu nếu bạn có. Đó là cách duy nhất để khôi phục tài khoản này và tiền trong đó.";
 "Couldn't load the coins at this address" = "Không thể tải các coin tại địa chỉ này";
 "Failed to send. Tap to retry." = "Gửi không thành công. Chạm để thử lại.";
@@ -896,7 +890,6 @@
 "Cancel game" = "Hủy ván cờ";
 "Hide password" = "Ẩn mật khẩu";
 "Show password" = "Hiện mật khẩu";
-"Change Chatting Address" = "Đổi địa chỉ trò chuyện";
 "Notify on receive" = "Thông báo khi nhận";
 "When a spending address receives Kaspa from someone else." = "Khi một địa chỉ chi tiêu nhận Kaspa từ người khác.";
 "Checking address #%lld" = "Đang kiểm tra địa chỉ #%lld";
@@ -971,7 +964,6 @@
 "Send Message" = "Gửi tin nhắn";
 "Send Payment" = "Gửi thanh toán";
 "Send Audio" = "Gửi âm thanh";
-"Backup Your Account To Prevent Loss Of Funds" = "Sao lưu tài khoản để tránh mất tiền";
 "You now have funds that aren't backed up." = "Bạn hiện có tiền chưa được sao lưu.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "Nếu bạn mất điện thoại này, 12 hoặc 24 từ của bạn là cách duy nhất để quay lại.";
 "Delete That Screenshot" = "Xóa ảnh chụp màn hình đó";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "Thêm vào nhóm";
 "Remove from group" = "Xóa khỏi nhóm";
 "Already added to this group" = "Đã thêm vào nhóm này";
-"Could not derive addresses from these words. Please try again." = "Không thể tạo địa chỉ từ các từ này. Vui lòng thử lại.";
-"Choose Your Chatting Address" = "Chọn địa chỉ trò chuyện của bạn";
-"Scanning addresses %lld to %lld..." = "Đang quét địa chỉ %lld đến %lld...";
-"Checking this wallet's address..." = "Đang kiểm tra địa chỉ của ví này...";
-"Scanned the first %lld addresses." = "Đã quét %lld địa chỉ đầu tiên.";
-"This wallet type has a single address, so there is nothing further to scan." = "Loại ví này chỉ có một địa chỉ, nên không còn gì để quét thêm.";
-"Scan Further" = "Quét thêm";
 "Current" = "Hiện tại";
-"Switch Chatting Address?" = "Đổi địa chỉ trò chuyện?";
 "Copied to clipboard" = "Đã sao chép vào bộ nhớ tạm";
-"Tap the address to copy it" = "Chạm vào địa chỉ để sao chép";
-"Current Chatting Address" = "Địa chỉ trò chuyện hiện tại";
-"Set as Chatting Address" = "Đặt làm địa chỉ trò chuyện";
-"Switch" = "Chuyển";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "Những từ này đã có cuộc trò chuyện trên địa chỉ trò chuyện hiện tại. Chuyển sang địa chỉ mới sẽ bắt đầu lại từ đầu. Các cuộc trò chuyện hiện có vẫn ở địa chỉ cũ và không bị xóa.";
 "Done editing" = "Đã chỉnh sửa xong";
 "Enter account name" = "Nhập tên tài khoản";
 "Confirm deleting this account" = "Xác nhận xóa tài khoản này";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "Gia hạn trước khi hết hạn. Mỗi tên đều hiện ngày.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "Sau khi hết hạn có một thời gian ân hạn để gia hạn trước khi người khác có thể nhận.";
 "You can transfer it, list it for sale, or accept an offer for it." = "Bạn có thể chuyển nhượng, rao bán hoặc chấp nhận một lời đề nghị.";
-".kachat Names Guide" = "Hướng dẫn tên .kachat";
-"Claim a .kachat name, make it your name, and keep it." = "Nhận một tên .kachat, biến nó thành tên của bạn và giữ lấy.";
+"Usernames Guide" = "Hướng dẫn tên người dùng";
+"Claim a username, make it yours, and keep it." = "Nhận một tên người dùng, biến nó thành của bạn và giữ lấy.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Tên của bạn nằm trên mạng Kaspa, do địa chỉ trò chuyện của bạn nắm giữ. Khi còn là của bạn, không ai có thể lấy hay đổi nó.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "Đây là tên mọi người thấy bạn trong K và trên liên kết hồ sơ. Không có tên, mọi người sẽ thấy địa chỉ của bạn.";
 "People can find you by typing your name." = "Mọi người có thể tìm bạn bằng cách gõ tên bạn.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "Không phải kpub hợp lệ";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Nếu các từ này đã giữ danh tính của bạn ở một địa chỉ khác - một tên .kachat hoặc số dư trò chuyện có tiền - hãy chọn nó ở đây. Chỉ hiển thị các địa chỉ có số dư hoặc tên.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "Hoán đổi";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "Đã gửi lệnh";
 "Where should your Kaspa land?" = "Kaspa của bạn sẽ đến đâu?";
 "Get a Username" = "Lấy tên người dùng";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Đăng ký tên người dùng, như @alice, để mọi người tìm và nhắn cho bạn mà không cần địa chỉ dài. Lấy tại Kaspa Hub > Tên người dùng.";
-"Share Your Chatting Address" = "Chia sẻ địa chỉ trò chuyện";
-"Send it to someone so they can find and message you on K." = "Gửi cho ai đó để họ có thể tìm và nhắn tin cho bạn trên K.";
 "Add Public Chat" = "Thêm trò chuyện công khai";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Các phòng do indexer lưu: lịch sử được giữ lại và có thể thông báo cho bạn kể cả khi K đóng.";
 "Other Languages" = "Ngôn ngữ khác";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "Tìm trò chuyện công khai";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K cho phép bạn gửi và nhận tin nhắn ngay trên mạng lưới Kaspa.";
-"Messages Cost a Tiny Fee" = "Tin nhắn chỉ tốn một khoản phí nhỏ";
-"Kaspa is required to pay fees when sending your messages." = "Cần có Kaspa để trả phí khi gửi tin nhắn của bạn.";
-"Fees Secure the Network" = "Phí giúp bảo vệ mạng lưới";
-"The fee you pay goes to miners, who secure the network." = "Phí bạn trả sẽ đến tay các thợ đào, những người bảo vệ mạng lưới.";
-"A Little Goes a Long Way" = "Một chút cũng đi xa";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa cho phép bạn gửi khoảng 2.500 tin nhắn.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Nhận, mua và bán tên người dùng.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "Khối tiếp theo";
 "Turn the Piece" = "Xoay khối";
 "Drop the Piece" = "Thả khối";
+"Back Up Now" = "Sao lưu ngay";
+"Check Now" = "Kiểm tra ngay";
+"Do Later" = "Để sau";

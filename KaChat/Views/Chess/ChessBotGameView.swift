@@ -139,7 +139,7 @@ private struct ChessBotMatchView: View {
                 }
             }
         }
-        // the app's panel, never a system alert (audit 2026-12-10-6 UI4); a tap outside stays
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
         .panelQuestion("Your win isn't on Kaspa yet",
                        note: "The stamp failed. If you leave now it can't be sent again, and this win won't count on the leaderboard.",
                        isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
@@ -153,7 +153,7 @@ private struct ChessBotMatchView: View {
         .navigationBarBackButtonHidden(isLockedIn || winStampFailed)
         .toolbar(isLockedIn ? .hidden : .visible, for: .tabBar)
         // Resign, and the back button while the game is on, ask in the app's panel (half sheets
-        // before); a tap outside stays.
+        // before).
         .panelQuestion("Resign this game?", note: resignNote(leaving: false),
                        isPresented: $showResignConfirm, choices: resignChoices(leaving: false))
         .panelQuestion("Leave the game?", note: resignNote(leaving: true),

@@ -747,7 +747,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         let userInfo = notification.request.content.userInfo
+        let answer = completionHandler
         Task { @MainActor in
+            // Kaspa received shows as K's own banner, its sound as before (owner, 2026-12-25)
+            let completionHandler: (UNNotificationPresentationOptions) -> Void = { options in
+                let isOurs = options.contains(.banner) && ReceivedBanner.shared.takesOver(notification)
+                answer(isOurs ? options.subtracting(.banner) : options)
+            }
             let sender = userInfo["sender"] as? String
             let ourAddress = WalletManager.shared.currentWallet?.publicAddress
             let activeAddress = ChatService.shared.activeConversationAddress
@@ -1604,8 +1610,7 @@ enum TopSheet {
 }
 
 /// The app's panel question (`panelQuestion`) asked from outside SwiftUI (a link handled in the app delegate): a clear
-/// layer over the top screen shows it and goes once it's answered or refused (audit 2026-12-10-4 L6). Cancel goes last:
-/// a tap outside picks it.
+/// layer over the top screen shows it and goes once it's answered or refused (audit 2026-12-10-4 L6). Cancel goes last.
 enum PanelQuestionLayer {
     @MainActor
     static func present(title: String, note: String, choices: [FloatingActionMenu.Item], over top: UIViewController,
@@ -2542,7 +2547,9 @@ enum InAppBanner {
         threadIdentifier: String,
         categoryIdentifier: String? = nil,
         sender: String? = nil,
-        sound: Bool
+        sound: Bool,
+        /// Kaspa received, in full words: K's own banner shows it (`ReceivedBanner`).
+        received: String? = nil
     ) {
         guard UIApplication.shared.applicationState == .active, !txId.isEmpty else { return }
         guard !pushArrived(txId), claim(txId) else { return }
@@ -2558,6 +2565,7 @@ enum InAppBanner {
         let account = WalletManager.shared.currentWallet?.publicAddress.lowercased()
         var info: [AnyHashable: Any] = [userInfoKey: true, "tx_id": txId]
         if let account { info["k_account"] = account }
+        if let received { info[ReceivedBanner.textKey] = received }
         content.userInfo = info
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in

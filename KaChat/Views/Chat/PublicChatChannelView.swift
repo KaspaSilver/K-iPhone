@@ -17,8 +17,7 @@ struct PublicChatChannelView: View {
     /// The funding banner's QR is up: the banner stays (L21).
     @ObservedObject private var fundingQR = ChatFundingQRPresence.shared
     @EnvironmentObject var settingsViewModel: SettingsViewModel
-    // A sender's `.kachat` name landing turns on their link previews
-    // (`PublicChatMessageRow.senderHasKachatName`) through `contactsManager`: the registry sends
+    // A sender's `.kachat` name landing redraws their rows through `contactsManager`: the registry sends
     // ContactsManager's objectWillChange when identities change (once per burst, a second
     // after it starts). Observing the registry itself redrew the room on every one of its flags.
     /// The same recorder as groups' (stop, listen, send), with public chats' limits.
@@ -364,7 +363,7 @@ struct PublicChatChannelView: View {
     }
 
     /// The panel behind the bell (owner, 2026-12-05; a half sheet before): what notifications do in
-    /// this room, and the switch, Cancel last (a tap outside).
+    /// this room, and the switch, Cancel last.
     private var notifyPanelTitle: String { "#\(PublicChatChannelName.normalize(channelName))" }
 
     private var notifyPanelNote: String {
@@ -950,7 +949,6 @@ struct PublicChatChannelView: View {
             isOwnMessage: message.senderAddress == myAddress,
             avatarURLString: nil,
             displayName: displayName(for: message.senderAddress),
-            senderHasKachatName: KachatLive.identityName(message.senderAddress) != nil,
             replyQuote: messageReplyQuote,
             replyQuoteDisplay: replyDisplay,
             onViewProfile: { viewProfile(message.senderAddress) },
@@ -1434,7 +1432,8 @@ struct PublicChatChannelView: View {
                                 feeEditorText = KaspaUnit.plain(fee)
                                 withAnimation { feePanelEditing = true }
                             },
-                            isCustomFee: feeIsCustom
+                            isCustomFee: feeIsCustom,
+                            alwaysFull: true
                         )
                         .padding(.horizontal, 16)
                         .padding(.top, 6)
@@ -1844,7 +1843,7 @@ struct PublicChatChannelView: View {
     }
 
     /// What a tapped avatar offers (owner, 2026-12-05: the app's panel; a half sheet before), each
-    /// with a line saying what it does, Cancel last (a tap outside). The name and address are its title.
+    /// with a line saying what it does, Cancel last. The name and address are its title.
     private func senderChoices(for target: SenderSheetTarget?) -> [FloatingActionMenu.Item] {
         guard let target else { return [] }
         let address = target.address
@@ -1974,8 +1973,6 @@ private struct PublicChatMessageRow: View, Equatable {
     let isOwnMessage: Bool
     let avatarURLString: String?
     let displayName: String
-    /// The sender has a `.kachat` name: only then do their links preview (`previews`).
-    let senderHasKachatName: Bool
     let replyQuote: MessageReplyContent?
     /// What the quote shows: the quoted message's sender and text, not the reply's claim.
     let replyQuoteDisplay: PublicChatReplyQuoteDisplay?
@@ -2048,7 +2045,6 @@ private struct PublicChatMessageRow: View, Equatable {
             && lhs.isOwnMessage == rhs.isOwnMessage
             && lhs.avatarURLString == rhs.avatarURLString
             && lhs.displayName == rhs.displayName
-            && lhs.senderHasKachatName == rhs.senderHasKachatName
             && lhs.replyQuote == rhs.replyQuote
             && lhs.replyQuoteDisplay == rhs.replyQuoteDisplay
             && lhs.reactions == rhs.reactions
@@ -2378,11 +2374,11 @@ private struct PublicChatMessageRow: View, Equatable {
     }
 
     /// Rooms follow KaPost's preview rules (owner's call, 2026-11-18): a link previews, by itself
-    /// with no tap, only when its sender has a `.kachat` name and it is KaChat's own site or a
-    /// popular site on the allowed list with no adult words in it (`KaPostLinkPreviewPolicy`).
+    /// with no tap, only when it is KaChat's own site or a popular site on the allowed list with no
+    /// adult words in it (`KaPostLinkPreviewPolicy`), whoever sent it (owner, 2026-12-25).
     /// Any other link stays plain text in the bubble, so an unknown server is never contacted.
     private func previews(_ url: URL) -> Bool {
-        senderHasKachatName && (KaChatSiteLink.isSiteLink(url) || KaPostLinkPreviewPolicy.allows(url))
+        KaChatSiteLink.isSiteLink(url) || KaPostLinkPreviewPolicy.allows(url)
     }
 
     /// The first web link the sender wrote out as one - starting `http://`, `https://` or `www.` -

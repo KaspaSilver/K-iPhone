@@ -2008,7 +2008,8 @@ struct KachatTxSheet<Inputs: View>: View {
                     onStartEditing: {},
                     onCommit: {},
                     showsCoinControl: false,
-                    onEditFee: openFeeEditor
+                    onEditFee: openFeeEditor,
+                    isCustomFee: customFee != nil
                 )
 
                 if let plan, let payer {
@@ -2454,7 +2455,8 @@ struct KachatClaimSheet: View {
                     onStartEditing: {},
                     onCommit: {},
                     showsCoinControl: false,
-                    onEditFee: openFeeEditor
+                    onEditFee: openFeeEditor,
+                    isCustomFee: customFeerate != nil
                 )
 
                 Text("Claiming sends two transactions: the commit now, the registration about a minute later. Both pay this fee rate.")

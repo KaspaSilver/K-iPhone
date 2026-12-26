@@ -67,7 +67,6 @@
 "Currency" = "מטבע";
 "DPI" = "DPI";
 "Decline" = "דחה";
-"Default" = "ברירת מחדל";
 "Delete" = "מחק";
 "Delete Account" = "מחק חשבון";
 "Delete Group" = "מחק קבוצה";
@@ -92,7 +91,6 @@
 "Group Info" = "מידע על הקבוצה";
 "Hidden Users" = "משתמשים מוסתרים";
 "Hide User" = "הסתר משתמש";
-"How K Uses Kaspa" = "כיצד K משתמש ב-Kaspa";
 "IP Address Book" = "פנקס כתובות IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "אם הרשת עמוסה, מהיר או עדיפות משלמים עמלה גבוהה יותר כדי לעזור לאישור מהיר יותר. הקש על סכום העמלה כדי להגדיר עמלה מותאמת אישית.";
 "Import" = "ייבוא";
@@ -270,7 +268,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "הסיור המלא להתחלה: ארנק, צ'אטים, תשלומים ועוד.";
+"Choose your language and currency." = "בחרו את השפה והמטבע שלכם.";
 "Previous" = "הקודם";
 "Email" = "אימייל";
 "Help" = "עזרה";
@@ -595,7 +593,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld דומיינים";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "משולם לכתובת חדשה לגמרי שלך, לבקשה הזו בלבד. המשלם רואה את ההערה, אבל היא לא נשלחת עם התשלום.";
@@ -748,9 +745,6 @@
 "Delete %@ from your contacts?" = "למחוק את %@ מאנשי הקשר שלך?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "שמור את כתובות ה-Kaspa שאתה משתמש בהן עם שם שתזהה. הן נשארות ב-K, לארנק הזה בלבד, ולעולם לא נכנסות לאפליקציית אנשי הקשר בטלפון.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "נשמר ב-K לארנק הזה בלבד. לעולם לא נוסף לאפליקציית אנשי הקשר בטלפון.";
-"Think of it like your phone number on K." = "חשבו על זה כמו על מספר הטלפון שלכם ב-K.";
-"How People Reach You" = "איך מגיעים אליכם";
-"Share this address and people can message you. Only you can read what they send." = "שתפו את הכתובת הזו וכך יוכלו לשלוח לכם הודעות. רק אתם יכולים לקרוא את מה שנשלח.";
 "Say anything to the bot to get started." = "כתבו משהו לבוט כדי להתחיל.";
 "Requested for payment" = "בקשת תשלום";
 "Delete Chat?" = "למחוק את הצ'אט?";
@@ -842,7 +836,7 @@
 "%lld people" = "%lld אנשים";
 "Transaction" = "עסקה";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "החשבון הזה לא מגובה. אם תמחקו אותו עכשיו, אי אפשר יהיה לשחזר אותו ואת הכספים שבו לעולם.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "כדי לגבות אותו קודם, התחבר אליו והקש על באנר הגיבוי בראש הפרופיל.";
+"To back it up first, sign in to it and tap Back Up Now." = "כדי לגבות אותו קודם, התחבר אליו והקש על \"גבה עכשיו\".";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "ודאו ש-12 או 24 המילים שלכם מגובות, וגם ביטוי הסיסמה אם יש לכם. הם הדרך היחידה לשחזר את החשבון הזה ואת הכספים שבו.";
 "Couldn't load the coins at this address" = "לא ניתן היה לטעון את המטבעות בכתובת הזו";
 "Failed to send. Tap to retry." = "השליחה נכשלה. הקישו כדי לנסות שוב.";
@@ -894,7 +888,6 @@
 "Cancel game" = "ביטול המשחק";
 "Hide password" = "הסתרת הסיסמה";
 "Show password" = "הצגת הסיסמה";
-"Change Chatting Address" = "שינוי כתובת הצ'אט";
 "Notify on receive" = "התראה בעת קבלה";
 "When a spending address receives Kaspa from someone else." = "כשכתובת הוצאה מקבלת Kaspa ממישהו אחר.";
 "Checking address #%lld" = "בודק כתובת #%lld";
@@ -969,7 +962,6 @@
 "Send Message" = "שליחת הודעה";
 "Send Payment" = "שליחת תשלום";
 "Send Audio" = "שליחת שמע";
-"Backup Your Account To Prevent Loss Of Funds" = "גבו את החשבון כדי למנוע אובדן כספים";
 "You now have funds that aren't backed up." = "יש לכם עכשיו כספים שאינם מגובים.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "אם תאבדו את הטלפון הזה, 12 או 24 המילים שלכם הן הדרך היחידה לחזור.";
 "Delete That Screenshot" = "מחקו את צילום המסך";
@@ -1080,21 +1072,8 @@
 "Add to Group" = "הוספה לקבוצה";
 "Remove from group" = "הסרה מהקבוצה";
 "Already added to this group" = "כבר נוסף לקבוצה הזו";
-"Could not derive addresses from these words. Please try again." = "לא ניתן היה לגזור כתובות מהמילים האלה. נסו שוב.";
-"Choose Your Chatting Address" = "בחרו את כתובת הצ'אט שלכם";
-"Scanning addresses %lld to %lld..." = "סורק כתובות %lld עד %lld...";
-"Checking this wallet's address..." = "בודק את כתובת הארנק הזה...";
-"Scanned the first %lld addresses." = "נסרקו %lld הכתובות הראשונות.";
-"This wallet type has a single address, so there is nothing further to scan." = "לסוג הארנק הזה יש כתובת אחת, ולכן אין מה לסרוק מעבר לה.";
-"Scan Further" = "המשך סריקה";
 "Current" = "נוכחית";
-"Switch Chatting Address?" = "להחליף כתובת צ'אט?";
 "Copied to clipboard" = "הועתק ללוח";
-"Tap the address to copy it" = "הקישו על הכתובת כדי להעתיק אותה";
-"Current Chatting Address" = "כתובת הצ'אט הנוכחית";
-"Set as Chatting Address" = "הגדרה ככתובת צ'אט";
-"Switch" = "החלפה";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "למילים האלה כבר יש שיחות בכתובת הצ'אט הנוכחית. ההחלפה מתחילה מחדש עם הכתובת החדשה. השיחות הקיימות שלכם נשארות עם הכתובת הישנה ולא נמחקות.";
 "Done editing" = "סיום עריכה";
 "Enter account name" = "הזינו שם לחשבון";
 "Confirm deleting this account" = "אשרו מחיקת החשבון הזה";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "חדשו לפני שיפוג. התאריך מופיע על כל שם.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "אחרי שפג יש תקופת חסד לחידוש לפני שמישהו אחר יוכל לתבוע אותו.";
 "You can transfer it, list it for sale, or accept an offer for it." = "אפשר להעביר אותו, להציע אותו למכירה או לקבל הצעה עליו.";
-".kachat Names Guide" = "מדריך שמות .kachat";
-"Claim a .kachat name, make it your name, and keep it." = "תבעו שם .kachat, הפכו אותו לשמכם ושמרו עליו.";
+"Usernames Guide" = "מדריך שמות משתמש";
+"Claim a username, make it yours, and keep it." = "תבעו שם משתמש, הפכו אותו לשלכם ושמרו עליו.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "השם שלך נמצא ברשת Kaspa ומוחזק על ידי כתובת הצ׳אט שלך. כל עוד הוא שלך, אף אחד לא יכול לקחת או לשנות אותו.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "זה השם שבו רואים אתכם בכל K ובקישור לפרופיל שלכם. בלעדיו רואים את הכתובת שלכם.";
 "People can find you by typing your name." = "אפשר למצוא אתכם בהקלדת השם שלכם.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "זה לא kpub תקין";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "אם המילים האלה כבר מחזיקות את הזהות שלך בכתובת אחרת - שם .kachat או יתרת צ'אט עם כסף - בחר/י אותה כאן. מוצגות רק כתובות עם יתרה או שמות.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "החלפה";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "ההזמנה נשלחה";
 "Where should your Kaspa land?" = "לאן ה-Kaspa שלך צריך להגיע?";
 "Get a Username" = "השג שם משתמש";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "שריין שם משתמש, כמו @alice, כדי שאנשים ימצאו אותך ויכתבו לך בלי הכתובת הארוכה. השג אחד ב-Kaspa Hub > שמות משתמש.";
-"Share Your Chatting Address" = "שתף את כתובת הצ'אט שלך";
-"Send it to someone so they can find and message you on K." = "שלח אותה למישהו כדי שיוכל למצוא אותך ולכתוב לך ב-K.";
 "Add Public Chat" = "הוספת צ'אט ציבורי";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "חדרים שהאינדקסר שומר: ההיסטוריה שלהם נשמרת והם יכולים להתריע גם כש-K סגור.";
 "Other Languages" = "שפות אחרות";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "מצא צ'אטים ציבוריים";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K מאפשר לך לשלוח ולקבל הודעות ישירות ברשת Kaspa עצמה.";
-"Messages Cost a Tiny Fee" = "להודעות יש עמלה זעירה";
-"Kaspa is required to pay fees when sending your messages." = "נדרש Kaspa כדי לשלם עמלות בעת שליחת ההודעות שלך.";
-"Fees Secure the Network" = "העמלות מאבטחות את הרשת";
-"The fee you pay goes to miners, who secure the network." = "העמלה שאתה משלם הולכת לכורים, שמאבטחים את הרשת.";
-"A Little Goes a Long Way" = "מעט מספיק להרבה";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa מאפשרים לשלוח כ-2,500 הודעות.";
 "Bot" = "בוט";
 "Bot: %@" = "בוט: %@";
 "Claim, buy and sell usernames." = "תפסו, קנו ומכרו שמות משתמש.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "החלק הבא";
 "Turn the Piece" = "סיבוב החלק";
 "Drop the Piece" = "הפלת החלק";
+"Back Up Now" = "גבה עכשיו";
+"Check Now" = "בדוק עכשיו";
+"Do Later" = "אחר כך";

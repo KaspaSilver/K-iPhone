@@ -87,7 +87,7 @@ enum WalletSourceFamily: String, Codable, CaseIterable {
     }
 
     /// How many addresses import's auto-detect checks. The standard chain keeps the depth of one
-    /// page of the chatting address picker; the others only have to be recognised.
+    /// page of the old chatting address picker; the others only have to be recognised.
     var importSearchDepth: Range<Int> {
         switch self {
         case .kaspaStandard: return 0..<50
@@ -113,32 +113,6 @@ struct ImportAccountCandidate: Identifiable, Equatable {
 
     var choice: ImportAccountChoice { ImportAccountChoice(family: family, index: index) }
     var id: String { "\(family.rawValue)-\(index)" }
-}
-
-/// One scanned identity-chain slot from `WalletManager.scanChattingAddressCandidates` - the
-/// import wizard's "Change Chatting Address" picker lists the interesting ones (balance or
-/// domains), always including index 0.
-struct ChattingAddressCandidate: Identifiable, Equatable {
-    let index: Int
-    let address: String
-    let balanceSompi: UInt64
-    /// .kachat names (active or in grace) where the registry is live - listed first.
-    var kachatNames: [OwnedServiceName] = []
-
-    var id: Int { index }
-
-    var nameCount: Int { kachatNames.count }
-
-    /// The one name to show on the row when there is exactly one.
-    var onlyName: String? {
-        guard nameCount == 1 else { return nil }
-        return kachatNames.first?.display
-    }
-
-    var shortAddress: String {
-        guard address.count > 16 else { return address }
-        return "\(address.prefix(10))...\(address.suffix(6))"
-    }
 }
 
 @MainActor
@@ -204,12 +178,8 @@ final class WalletManager: ObservableObject {
 
     /// True only when the current session began with a seed IMPORT (`ImportWalletView`), never a
     /// brand-new create - unlike `justCreatedNewWallet`, which both flows set. The Welcome Guide
-    /// uses it to offer "Change Chatting Address" on the funding step: an imported seed may hold
-    /// its real identity (KNS domains, funded chatting balance) at a nonzero derivation index,
-    /// which is meaningless for a freshly generated seed. Set by `ImportWalletView` right before
-    /// the import commits, cleared when the guide finishes (or the import fails). Transient/
-    /// in-memory only, like `justCreatedNewWallet` - an app kill mid-wizard loses it, which just
-    /// hides the option on the resumed run.
+    /// tells an imported account from a new one by it (its Gift Requests step). Set by `ImportWalletView` right before the
+    /// import commits, cleared when the guide finishes (or the import fails). Transient/in-memory only.
     @Published var justImportedWallet = false
 
     private let keychainService = KeychainService.shared
@@ -512,8 +482,7 @@ final class WalletManager: ObservableObject {
     /// - Parameter chattingAddressIndex: derivation index on the identity chain
     ///   (m/44'/111111'/0'/0/<index>) the chatting address should live at. 0 (the default) is the
     ///   standard identity every fresh import/create starts from; a nonzero value is only ever
-    ///   passed by `setChattingAddress(index:)` when the user picks a different identity index
-    ///   during the import wizard. Persisted per derived address so key-repair and
+    ///   passed by an import that found the account at another index. Persisted per derived address so key-repair and
     ///   seed-fallback paths re-derive the same identity.
     /// - Parameter family: identity derivation-path family of the wallet this seed comes from
     ///   (found by import's auto-detect, `findImportAccounts`). `.kaspaStandard` for every
@@ -975,7 +944,7 @@ final class WalletManager: ObservableObject {
 
     /// What every account removal erases besides its keys, messages and groups, on both network
     /// encodings - one list, so no removal path leaves a different part behind. Covers each
-    /// chatting address the account used before this one (`setChattingAddress`).
+    /// chatting address the account used before this one (an older build's Welcome Guide could change it; removed 2026-12-25).
     private func removeLocalData(forAccount address: String) async {
         // its picture on the sign-in screen and in the account switcher
         if let publicKey = savedAccounts.first(where: { Self.isSameAccount($0.publicAddress, address) })?.publicKey
@@ -1651,6 +1620,7 @@ final class WalletManager: ObservableObject {
         WaitingPeriodManager.shared.reset()
         InheritanceManager.shared.reset()
         SlowSends.shared.reset()
+        ReceivedBanner.shared.clear()
         KaspaGiftManager.shared.reset()
         InviteManager.shared.reset()
         GiftRequestManager.shared.reset()
@@ -1926,7 +1896,7 @@ final class WalletManager: ObservableObject {
         // m/44'/111111'/0'/0/<chattingIndex> (111111 / 0x1B207 is Kaspa's coin type); imported
         // seeds from other wallets may use the legacy 972 branch, the single Chainge leaf, or
         // OneKey's tweaked standard key. chattingIndex is 0 for every fresh import/create;
-        // nonzero only when the user chose a different identity index (setChattingAddress).
+        // nonzero only when import found the account there, or an older build's guide picked it.
         let baseNode = identityBaseNode(seed: seed, family: family)
         guard let privateKeyData = identityPrivateKey(at: chattingIndex, baseNode: baseNode, family: family) else {
             throw KasiaError.apiError("This wallet type has no address at index \(chattingIndex).")
@@ -2289,23 +2259,6 @@ final class WalletManager: ObservableObject {
         ([address] + previousChattingAddresses(ofAccount: address)).flatMap { Self.accountAddressVariants($0) }
     }
 
-    /// `previous` is now behind `newAddress`: its list moves over with it, written under both
-    /// networks' encodings like the chatting index. Coming back to an old address takes it off.
-    private func movePreviousChattingAddresses(from previous: String, to newAddress: String) {
-        let addresses = (previousChattingAddresses(ofAccount: previous) + [previous])
-            .filter { !Self.isSameAccount($0, newAddress) }
-        for variant in Self.accountAddressVariants(previous) {
-            UserDefaults.standard.removeObject(forKey: previousChattingAddressesKey(for: variant))
-        }
-        for variant in Self.accountAddressVariants(newAddress) {
-            if addresses.isEmpty {
-                UserDefaults.standard.removeObject(forKey: previousChattingAddressesKey(for: variant))
-            } else {
-                UserDefaults.standard.set(addresses, forKey: previousChattingAddressesKey(for: variant))
-            }
-        }
-    }
-
     // MARK: - Source-wallet family persistence (same pattern as the chatting index)
 
     private func walletSourceFamilyKey(for address: String) -> String {
@@ -2339,18 +2292,6 @@ final class WalletManager: ObservableObject {
                 UserDefaults.standard.set(family.rawValue, forKey: walletSourceFamilyKey(for: variant))
             }
         }
-    }
-
-    /// Shared identity base node for the ACTIVE wallet's family, derived once for a whole scan -
-    /// mirrors `spendingChangeKey()` in WalletManager+SpendingAddresses.swift (same reasoning:
-    /// the seed decrypt + PBKDF2 + hardened derivations dominate, and only the final per-index
-    /// step differs).
-    private func chattingScanBase() -> (node: (key: Data, chainCode: Data), family: WalletSourceFamily)? {
-        guard let seedPhrase = try? getSeedPhrase() else { return nil }
-        guard var seed = bip39.mnemonicToSeed(seedPhrase.phrase, passphrase: seedPhrase.passphrase ?? "") else { return nil }
-        defer { seed.zeroOut() }
-        let family = currentWalletSourceFamily
-        return (identityBaseNode(seed: seed, family: family), family)
     }
 
     private func chattingAddress(at index: Int, baseNode: (key: Data, chainCode: Data), family: WalletSourceFamily) -> String? {
@@ -2457,94 +2398,6 @@ final class WalletManager: ObservableObject {
               (response as? HTTPURLResponse)?.statusCode == 200,
               let count = try? JSONDecoder().decode(TransactionsCount.self, from: data) else { return false }
         return count.total > 0
-    }
-
-    /// Derives the given identity-chain index range and checks every address in BATCH for KAS
-    /// balance (one pooled node read) and .kachat names. Returns ALL scanned candidates in index
-    /// order; the caller filters for interesting ones. Nil when derivation fails (no seed). Throws
-    /// when no node answered the balance read: a failed read showed every address as 0, hid the
-    /// funded ones and moved past them (audit 2026-12-10-3 M18).
-    func scanChattingAddressCandidates(indices: Range<Int>) async throws -> [ChattingAddressCandidate]? {
-        guard !indices.isEmpty, let (baseNode, family) = chattingScanBase() else { return nil }
-
-        let derived = chattingAddresses(indices: indices, baseNode: baseNode, family: family)
-        guard !derived.isEmpty else { return nil }
-        let addresses = derived.map(\.address)
-
-        // a node's answer only: an empty answer from the REST API alone says nothing (M18)
-        let utxos = try await ChatService.shared.nodeAnsweredUtxos(addresses)
-        var balanceByAddress: [String: UInt64] = [:]
-        // by the asked address, also when the pool left a coin's address empty (audit 2026-12-10-3 R4)
-        for (address, coins) in UTXOsByAddress.group(utxos, asked: addresses) {
-            balanceByAddress[address] = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        }
-
-        let kachatNamesByAddress = await NameServicesClient.shared.kachatNames(of: addresses)
-
-        return derived.map { entry in
-            ChattingAddressCandidate(
-                index: entry.index,
-                address: entry.address,
-                balanceSompi: balanceByAddress[entry.address.lowercased()] ?? 0,
-                kachatNames: kachatNamesByAddress[entry.address] ?? []
-            )
-        }
-    }
-
-    /// Switches the wallet's identity to the chatting address at `index` on the identity chain.
-    ///
-    /// This is a CLEAN identity selection, not a migration: nothing is moved or deleted. If the
-    /// imported seed's current (index-0) identity already synced conversation history, that
-    /// history lives on-chain and in its own address-keyed storage scope (MessageStore SQLite
-    /// is keyed by wallet address) - switching simply parks it there, and the UI
-    /// confirms with the user first when any conversations exist (see
-    /// ChattingAddressDetailView). In-flight sync races are handled the same way any account
-    /// switch is: `importWallet` stops polling first, and ChatService's write-time
-    /// `isActiveWallet` guard drops anything that still slips through. It funnels through
-    /// `importWallet(from:alias:chattingAddressIndex:)` with the already-stored seed, so every
-    /// identity consumer switches exactly like an account import does: keychain wallet record +
-    /// private key (re-derived for the chosen index), `currentWallet`/`publicAddress`,
-    /// `getPrivateKey()` (handshakes/ECIES encryption), ContactsManager scope, MessageStore's
-    /// per-wallet SQLite (a fresh file keyed by the new address - the old address's store was
-    /// empty since no conversations existed), the group scope, share-extension shared data, and ChatService polling + UTXO
-    /// subscriptions (restarted for the new address; push registration always reads
-    /// `currentWallet.publicAddress` live at register time).
-    func setChattingAddress(index: Int) async throws {
-        guard index >= 0 else {
-            throw KasiaError.apiError("Invalid chatting address index")
-        }
-        guard index != currentChattingAddressIndex else { return }
-        guard let seedPhrase = try keychainService.loadSeedPhrase() else {
-            throw KasiaError.walletNotFound
-        }
-
-        let alias = currentWallet?.alias ?? "My Account"
-        let previousAddress = currentWallet?.publicAddress
-        let previousWallet = currentWallet
-        // Captured BEFORE the import switches currentWallet: the index moves WITHIN the wallet's
-        // source family (a Kaspanet Web seed keeps scanning/deriving on the 972 branch).
-        let family = currentWalletSourceFamily
-
-        _ = try await importWallet(from: seedPhrase, alias: alias, chattingAddressIndex: index, family: family,
-                                   kind: previousAddress.map { WalletOnly.contains($0) ? .walletOnly : .social })
-
-        // The old identity's saved-account entry and snapshot are stale the moment the switch
-        // lands - the account IS the same seed, now living at the new address. Without this the
-        // saved-accounts list keeps a dead index-0 row forever.
-        if let previousAddress, let newAddress = currentWallet?.publicAddress, previousAddress != newAddress {
-            AccountBackupStatus.shared.moveStatus(from: previousAddress, to: newAddress)
-            savedAccounts.removeAll { $0.publicAddress == previousAddress }
-            persistSavedAccountsToStorage()
-            movePreviousChattingAddresses(from: previousAddress, to: newAddress)
-            GiftLinkWatch.moveOwners(from: previousAddress, to: newAddress)
-            // filed under either network's form of it
-            for variant in Self.accountAddressVariants(previousAddress) { try? keychainService.deleteAccountSnapshot(publicAddress: variant) }
-            // the spending chain's state is kept under the chatting address: carried over, then a
-            // Discover in the background, so a restore's addresses don't vanish from Wallet and
-            // handed-out slots aren't handed out again (audit 2026-12-10-2 M3)
-            await carrySpendingState(from: previousAddress, to: newAddress, previousWallet: previousWallet)
-            Task { await self.discoverSpendingAddresses() }
-        }
     }
 
     // MARK: - Storage

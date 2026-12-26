@@ -67,7 +67,6 @@
 "Currency" = "Valuta";
 "DPI" = "DPI";
 "Decline" = "Rifiuta";
-"Default" = "Predefinito";
 "Delete" = "Elimina";
 "Delete Account" = "Elimina account";
 "Delete Group" = "Elimina gruppo";
@@ -92,7 +91,6 @@
 "Group Info" = "Info gruppo";
 "Hidden Users" = "Utenti nascosti";
 "Hide User" = "Nascondi utente";
-"How K Uses Kaspa" = "Come K usa Kaspa";
 "IP Address Book" = "Rubrica IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Se la rete e occupata, Veloce o Priorita paga una commissione piu alta per aiutare questo a confermarsi prima. Tocca l'importo della commissione per impostarne una personalizzata.";
 "Import" = "Importa";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "Il tour iniziale completo: wallet, chat, pagamenti e altro.";
+"Choose your language and currency." = "Scegli la lingua e la valuta.";
 "Previous" = "Indietro";
 "Email" = "Email";
 "Help" = "Aiuto";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld domini";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "Pagato a un tuo indirizzo nuovissimo, solo per questa richiesta. La nota la vede chi paga, ma non viaggia con il pagamento.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "Eliminare %@ dai tuoi contatti?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "Salva gli indirizzi Kaspa che usi con un nome che riconosci. Restano in K, solo per questo wallet, e non finiscono mai nell'app Contatti del telefono.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "Salvato in K solo per questo wallet. Mai aggiunto all'app Contatti del telefono.";
-"Think of it like your phone number on K." = "Pensalo come il tuo numero di telefono su K.";
-"How People Reach You" = "Come ti contattano";
-"Share this address and people can message you. Only you can read what they send." = "Condividi questo indirizzo e potranno scriverti. Solo tu puoi leggere ciò che ti inviano.";
 "Say anything to the bot to get started." = "Scrivi qualsiasi cosa al bot per iniziare.";
 "Requested for payment" = "Pagamento richiesto";
 "Delete Chat?" = "Eliminare la chat?";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld persone";
 "Transaction" = "Transazione";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Questo account non ha un backup. Se lo elimini ora, l'account e i suoi fondi non potranno mai più essere recuperati.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Per eseguirne prima il backup, accedi e tocca l'avviso di backup in cima al Profilo.";
+"To back it up first, sign in to it and tap Back Up Now." = "Per eseguirne prima il backup, accedi e tocca Esegui backup ora.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Assicurati di aver salvato le tue 12 o 24 parole, e anche la passphrase se ne hai una. Sono l'unico modo per recuperare questo account e i suoi fondi.";
 "Couldn't load the coins at this address" = "Impossibile caricare le monete di questo indirizzo";
 "Failed to send. Tap to retry." = "Invio non riuscito. Tocca per riprovare.";
@@ -896,7 +890,6 @@
 "Cancel game" = "Annulla partita";
 "Hide password" = "Nascondi password";
 "Show password" = "Mostra password";
-"Change Chatting Address" = "Cambia indirizzo di chat";
 "Notify on receive" = "Notifica alla ricezione";
 "When a spending address receives Kaspa from someone else." = "Quando un indirizzo di spesa riceve Kaspa da qualcun altro.";
 "Checking address #%lld" = "Controllo dell'indirizzo #%lld";
@@ -971,7 +964,6 @@
 "Send Message" = "Invia messaggio";
 "Send Payment" = "Invia pagamento";
 "Send Audio" = "Invia audio";
-"Backup Your Account To Prevent Loss Of Funds" = "Fai il backup del tuo account per non perdere i fondi";
 "You now have funds that aren't backed up." = "Ora hai dei fondi di cui non è stato fatto il backup.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "Se perdi questo telefono, le tue 12 o 24 parole sono l'unico modo per rientrare.";
 "Delete That Screenshot" = "Elimina quello screenshot";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "Aggiungi al gruppo";
 "Remove from group" = "Rimuovi dal gruppo";
 "Already added to this group" = "Già aggiunto a questo gruppo";
-"Could not derive addresses from these words. Please try again." = "Impossibile ricavare gli indirizzi da queste parole. Riprova.";
-"Choose Your Chatting Address" = "Scegli il tuo indirizzo di chat";
-"Scanning addresses %lld to %lld..." = "Scansione degli indirizzi da %lld a %lld...";
-"Checking this wallet's address..." = "Controllo dell'indirizzo di questo wallet...";
-"Scanned the first %lld addresses." = "Scansionati i primi %lld indirizzi.";
-"This wallet type has a single address, so there is nothing further to scan." = "Questo tipo di wallet ha un solo indirizzo, quindi non c'è altro da scansionare.";
-"Scan Further" = "Scansiona oltre";
 "Current" = "Attuale";
-"Switch Chatting Address?" = "Cambiare indirizzo di chat?";
 "Copied to clipboard" = "Copiato negli appunti";
-"Tap the address to copy it" = "Tocca l'indirizzo per copiarlo";
-"Current Chatting Address" = "Indirizzo di chat attuale";
-"Set as Chatting Address" = "Imposta come indirizzo di chat";
-"Switch" = "Cambia";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "Queste parole hanno già conversazioni sull'indirizzo di chat attuale. Cambiando, si riparte da zero con il nuovo indirizzo. Le tue conversazioni esistenti restano con il vecchio indirizzo e non vengono eliminate.";
 "Done editing" = "Modifica terminata";
 "Enter account name" = "Inserisci il nome dell'account";
 "Confirm deleting this account" = "Conferma l'eliminazione di questo account";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "Rinnovalo prima che scada. Ogni nome mostra quando.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "Dopo la scadenza c’è un periodo di grazia per rinnovarlo prima che altri possano rivendicarlo.";
 "You can transfer it, list it for sale, or accept an offer for it." = "Puoi trasferirlo, metterlo in vendita o accettare un’offerta.";
-".kachat Names Guide" = "Guida ai nomi .kachat";
-"Claim a .kachat name, make it your name, and keep it." = "Rivendica un nome .kachat, rendilo tuo e tienilo.";
+"Usernames Guide" = "Guida ai nomi utente";
+"Claim a username, make it yours, and keep it." = "Rivendica un nome utente, rendilo tuo e tienilo.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Il tuo nome vive sulla rete Kaspa, detenuto dal tuo indirizzo di chat. Finché è tuo, nessuno può prenderlo o cambiarlo.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "È il nome con cui le persone ti vedono in tutto K e sul link del tuo profilo. Senza, vedono il tuo indirizzo.";
 "People can find you by typing your name." = "Le persone possono trovarti digitando il tuo nome.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "Non è un kpub valido";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Se queste parole contengono già la tua identità in un altro indirizzo - un nome .kachat o un saldo di chat finanziato -, sceglilo qui. Sono mostrati solo gli indirizzi con un saldo o dei nomi.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "Scambia";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "Ordine inviato";
 "Where should your Kaspa land?" = "Dove devono arrivare i tuoi Kaspa?";
 "Get a Username" = "Ottieni un nome utente";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Prenota un nome utente, come @alice, così le persone ti trovano e ti scrivono senza il tuo indirizzo lungo. Ottienilo in Kaspa Hub > Nomi utente.";
-"Share Your Chatting Address" = "Condividi il tuo indirizzo di chat";
-"Send it to someone so they can find and message you on K." = "Invialo a qualcuno così potrà trovarti e scriverti su K.";
 "Add Public Chat" = "Aggiungi chat pubblica";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Stanze conservate dall'indicizzatore: la cronologia viene salvata e possono avvisarti anche a K chiuso.";
 "Other Languages" = "Altre lingue";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "Trova chat pubbliche";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K ti permette di inviare e ricevere messaggi direttamente sulla rete Kaspa.";
-"Messages Cost a Tiny Fee" = "I messaggi costano una commissione minima";
-"Kaspa is required to pay fees when sending your messages." = "Kaspa è necessario per pagare le commissioni quando invii i tuoi messaggi.";
-"Fees Secure the Network" = "Le commissioni proteggono la rete";
-"The fee you pay goes to miners, who secure the network." = "La commissione che paghi va ai miner, che proteggono la rete.";
-"A Little Goes a Long Way" = "Poco basta per molto";
-"5 Kaspa lets you send around 2,500 messages." = "Con 5 Kaspa puoi inviare circa 2.500 messaggi.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Rivendica, compra e vendi nomi utente.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "Prossimo pezzo";
 "Turn the Piece" = "Ruota il pezzo";
 "Drop the Piece" = "Fai cadere il pezzo";
+"Back Up Now" = "Esegui backup ora";
+"Check Now" = "Controlla ora";
+"Do Later" = "Più tardi";

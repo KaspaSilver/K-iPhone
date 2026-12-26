@@ -1502,8 +1502,8 @@ private struct KasConverterCard: View {
 }
 
 extension View {
-    /// A main tab's title drawn above its list, with `AccountBackupBanner` just above it (KaPay's).
-    /// A system large title sat behind the strip. The bar runs inline, and the tab's principal item
+    /// A main tab's title drawn above its list (KaPay's).
+    /// A system large title sat behind the bar. The bar runs inline, and the tab's principal item
     /// keeps it from showing the title a second time.
     func pinnedTabHeader(_ title: LocalizedStringKey) -> some View {
         safeAreaInset(edge: .top, spacing: 0) {

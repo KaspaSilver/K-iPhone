@@ -1419,7 +1419,8 @@ struct GroupChatDetailView: View {
                                 feeEditorText = KaspaUnit.plain(fee)
                                 withAnimation { feePanelEditing = true }
                             },
-                            isCustomFee: feeIsCustom
+                            isCustomFee: feeIsCustom,
+                            alwaysFull: true
                         )
                         .padding(.horizontal, 16)
                         .padding(.top, 6)
@@ -1820,7 +1821,7 @@ struct GroupChatDetailView: View {
     }
 
     /// What a tapped avatar offers (owner, 2026-12-05: the app's panel; a half sheet before), each
-    /// with a line saying what it does, Cancel last (a tap outside). The name and address are its title.
+    /// with a line saying what it does, Cancel last. The name and address are its title.
     private func senderChoices(for target: SenderSheetTarget?) -> [FloatingActionMenu.Item] {
         guard let target else { return [] }
         let address = target.address
@@ -3444,7 +3445,7 @@ struct GroupChatInfoView: View {
     /// paid for, so ending it asks about the fee first (`showRename`).
     @State private var renamingInPlace = false
     @FocusState private var renameFocused: Bool
-    /// The fee question was answered (Save, Cancel or a tap outside). Put back unanswered (another panel was up), the
+    /// The fee question was answered (Save or Cancel). Put back unanswered (another panel was up), the
     /// field opens again with what was typed, never dropped (audit 2026-12-10-7).
     @State private var renameAnswered = false
     @State private var resendMessage: String?

@@ -956,7 +956,7 @@ struct ChatListView: View {
     }
 
     /// Deleting a room you made, asked in the app's panel (owner, 2026-12-05; a half sheet before).
-    /// Keep is last: a tap outside keeps it.
+    /// Keep is last.
     private var leaveRoomTitle: String {
         guard let name = roomToLeave else { return "" }
         return String(format: AppLocalization.string("Delete #%@?"), locale: AppLocalization.locale, name)

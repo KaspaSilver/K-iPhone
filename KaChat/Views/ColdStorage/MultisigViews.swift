@@ -1629,10 +1629,8 @@ private struct MultisigSendView: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Picker("Network Fee", selection: $tier) {
-                        ForEach(WithdrawFeeTier.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    // the fee itself is on the summary; its speeds as on every send
+                    SendFeeSpeeds(tier: $tier)
                 }
                 .padding(20)
             }

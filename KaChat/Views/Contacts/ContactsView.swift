@@ -3086,7 +3086,7 @@ enum ProfileQRCodeCache {
 /// guides (back 2026-11-21).
 struct HelpGuidesSection: View {
     let onWelcomeGuide: () -> Void
-    /// KaPay's .kachat Names Guide (back 2026-11-21 with the .kachat market), full screen.
+    /// The Usernames Guide, KaPay's (back 2026-11-21 with the .kachat market), full screen.
     @State private var showKachatSetupGuide = false
 
     var body: some View {
@@ -3094,15 +3094,15 @@ struct HelpGuidesSection: View {
                 helpRow(
                     icon: "sparkles",
                     title: "Welcome Guide",
-                    subtitle: "The full first-run tour: wallet, chats, payments and more."
+                    subtitle: "Choose your language and currency."
                 ) {
                     onWelcomeGuide()
                 }
                 // KaPay's two guides (2026-11-21, all-in-one)
                 helpRow(
                     icon: "person.text.rectangle",
-                    title: ".kachat Names Guide",
-                    subtitle: "Claim a .kachat name, make it your name, and keep it."
+                    title: "Usernames Guide",
+                    subtitle: "Claim a username, make it yours, and keep it."
                 ) {
                     showKachatSetupGuide = true
                 }

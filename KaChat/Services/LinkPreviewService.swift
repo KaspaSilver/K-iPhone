@@ -699,9 +699,8 @@ final class PaymentRequestRouter: ObservableObject {
     private init() {}
 }
 
-/// Which web links in a KaPost may draw a preview card (owner's call, 2026-11-18). Only a poster
-/// with a `.kachat` name gets previews at all, and then only for popular, mainstream sites on
-/// this list, so a preview never fetches from an unknown server or shows adult content. Anything
+/// Which web links in a KaPost may draw a preview card (owner's call, 2026-11-18): only popular, mainstream sites on this
+/// list, whoever posted it (a username isn't needed since 2026-12-25), so a preview never fetches from an unknown server or shows adult content. Anything
 /// else stays a plain link. A host matches itself and its subdomains (www., m., mobile.).
 /// The same list holds for every hop: a redirect is followed only to an allowed https page
 /// (`allowsRedirect`), and a preview's image loads only from the site or a known image server of

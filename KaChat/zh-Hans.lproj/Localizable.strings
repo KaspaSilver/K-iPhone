@@ -67,7 +67,6 @@
 "Currency" = "货币";
 "DPI" = "DPI";
 "Decline" = "拒绝";
-"Default" = "默认";
 "Delete" = "删除";
 "Delete Account" = "删除账户";
 "Delete Group" = "删除群组";
@@ -92,7 +91,6 @@
 "Group Info" = "群组信息";
 "Hidden Users" = "隐藏的用户";
 "Hide User" = "隐藏用户";
-"How K Uses Kaspa" = "K 如何使用 Kaspa";
 "IP Address Book" = "IP 地址簿";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "如果网络繁忙,快速或优先选项会支付更高的费用以帮助更快确认。点击费用金额可设置自定义费用。";
 "Import" = "导入";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "完整的新手导览：钱包、聊天、付款等。";
+"Choose your language and currency." = "选择你的语言和货币。";
 "Previous" = "上一步";
 "Email" = "电子邮件";
 "Help" = "帮助";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld 个域名";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "付到你的一个全新地址，仅用于此请求。付款人能看到备注，但备注不会随付款发送。";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "要从联系人中删除 %@ 吗？";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "用你认得出的名字保存你常用的 Kaspa 地址。它们只保存在 K 中、仅限此钱包，绝不会进入手机的通讯录应用。";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "仅为此钱包保存在 K 中。绝不会添加到手机的通讯录应用。";
-"Think of it like your phone number on K." = "可以把它看作你在 K 上的电话号码。";
-"How People Reach You" = "别人如何联系你";
-"Share this address and people can message you. Only you can read what they send." = "分享这个地址，别人就能给你发消息。只有你能读取他们发送的内容。";
 "Say anything to the bot to get started." = "对机器人说点什么即可开始。";
 "Requested for payment" = "请求付款";
 "Delete Chat?" = "要删除聊天吗？";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld 人";
 "Transaction" = "交易";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "此账户尚未备份。如果现在删除，它和其中的资金将永远无法找回。";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "要先备份，请登录该账户并点按个人资料顶部的备份提示。";
+"To back it up first, sign in to it and tap Back Up Now." = "要先备份，请登录该账户并点按“立即备份”。";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "请确认你的 12 或 24 个单词已备份，如果有密码短语，也要备份。它们是恢复此账户及其资金的唯一方式。";
 "Couldn't load the coins at this address" = "无法加载此地址上的币";
 "Failed to send. Tap to retry." = "发送失败。轻点重试。";
@@ -896,7 +890,6 @@
 "Cancel game" = "取消对局";
 "Hide password" = "隐藏密码";
 "Show password" = "显示密码";
-"Change Chatting Address" = "更改聊天地址";
 "Notify on receive" = "收到时通知";
 "When a spending address receives Kaspa from someone else." = "当支出地址收到别人发来的 Kaspa 时。";
 "Checking address #%lld" = "正在检查地址 #%lld";
@@ -971,7 +964,6 @@
 "Send Message" = "发送消息";
 "Send Payment" = "发送付款";
 "Send Audio" = "发送音频";
-"Backup Your Account To Prevent Loss Of Funds" = "请备份账户，以免丢失资金";
 "You now have funds that aren't backed up." = "你现在有未备份的资金。";
 "If you lose this phone, your 12 or 24 words are the only way back." = "如果你丢了这部手机，12 或 24 个单词是唯一的找回方式。";
 "Delete That Screenshot" = "删除那张截图";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "添加到群组";
 "Remove from group" = "移出群组";
 "Already added to this group" = "已在此群组中";
-"Could not derive addresses from these words. Please try again." = "无法从这些单词推导出地址，请重试。";
-"Choose Your Chatting Address" = "选择你的聊天地址";
-"Scanning addresses %lld to %lld..." = "正在扫描第 %lld 到 %lld 个地址...";
-"Checking this wallet's address..." = "正在检查此钱包的地址...";
-"Scanned the first %lld addresses." = "已扫描前 %lld 个地址。";
-"This wallet type has a single address, so there is nothing further to scan." = "此类钱包只有一个地址，所以没有更多可扫描的了。";
-"Scan Further" = "继续扫描";
 "Current" = "当前";
-"Switch Chatting Address?" = "要切换聊天地址吗？";
 "Copied to clipboard" = "已复制到剪贴板";
-"Tap the address to copy it" = "轻点地址即可复制";
-"Current Chatting Address" = "当前聊天地址";
-"Set as Chatting Address" = "设为聊天地址";
-"Switch" = "切换";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "这些单词在当前聊天地址上已有对话。切换后将用新地址重新开始。你现有的对话会留在旧地址上，不会被删除。";
 "Done editing" = "完成编辑";
 "Enter account name" = "输入账户名称";
 "Confirm deleting this account" = "确认删除此账户";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "请在到期前续期。每个名称都会显示到期时间。";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "到期后还有宽限期，在他人能认领前你仍可续期。";
 "You can transfer it, list it for sale, or accept an offer for it." = "你可以转让它、挂牌出售，或接受报价。";
-".kachat Names Guide" = ".kachat 名称指南";
-"Claim a .kachat name, make it your name, and keep it." = "认领一个 .kachat 名称，让它成为你的名字并保留它。";
+"Usernames Guide" = "用户名指南";
+"Claim a username, make it yours, and keep it." = "认领一个用户名，让它属于你并保留它。";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "你的名称存在于 Kaspa 网络上，由你的聊天地址持有。只要归你所有，谁也不能拿走或更改。";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "这是大家在 K 各处和你的资料链接中看到的你的名称。没有它，大家只会看到你的地址。";
 "People can find you by typing your name." = "别人输入你的名称就能找到你。";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "不是有效的 kpub";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "如果这些助记词已经在另一个地址上持有你的身份（一个 .kachat 名称或有余额的聊天地址），请在这里选择它。只显示有余额或名称的地址。";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "兑换";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "订单已发送";
 "Where should your Kaspa land?" = "你的 Kaspa 要到账到哪里？";
 "Get a Username" = "获取用户名";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "注册一个用户名，例如 @alice，别人无需你那串长地址就能找到你并发消息。在 Kaspa Hub > 用户名 中获取。";
-"Share Your Chatting Address" = "分享你的聊天地址";
-"Send it to someone so they can find and message you on K." = "发送给别人，他们就能在 K 上找到你并给你发消息。";
 "Add Public Chat" = "添加公共聊天";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "索引器保存的房间：会保留历史记录，即使 K 关闭也能通知你。";
 "Other Languages" = "其他语言";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "查找公共聊天";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K 让你直接在 Kaspa 网络上发送和接收消息。";
-"Messages Cost a Tiny Fee" = "消息只需极少手续费";
-"Kaspa is required to pay fees when sending your messages." = "发送消息时需要使用 Kaspa 支付手续费。";
-"Fees Secure the Network" = "手续费保护网络";
-"The fee you pay goes to miners, who secure the network." = "你支付的手续费将交给保护网络安全的矿工。";
-"A Little Goes a Long Way" = "一点点就够用很久";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa 大约可以发送 2,500 条消息。";
 "Bot" = "机器人";
 "Bot: %@" = "机器人：%@";
 "Claim, buy and sell usernames." = "领取、购买和出售用户名。";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "下一个方块";
 "Turn the Piece" = "旋转方块";
 "Drop the Piece" = "落下方块";
+"Back Up Now" = "立即备份";
+"Check Now" = "立即检查";
+"Do Later" = "稍后";

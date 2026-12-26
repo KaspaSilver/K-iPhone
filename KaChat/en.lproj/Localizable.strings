@@ -67,7 +67,6 @@
 "Currency" = "Currency";
 "DPI" = "DPI";
 "Decline" = "Decline";
-"Default" = "Default";
 "Delete" = "Delete";
 "Delete Account" = "Delete Account";
 "Delete Group" = "Delete Group";
@@ -92,7 +91,6 @@
 "Group Info" = "Group Info";
 "Hidden Users" = "Hidden Users";
 "Hide User" = "Hide User";
-"How K Uses Kaspa" = "How K Uses Kaspa";
 "IP Address Book" = "IP Address Book";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee.";
 "Import" = "Import";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "The full first-run tour: wallet, chats, payments and more.";
+"Choose your language and currency." = "Choose your language and currency.";
 "Previous" = "Previous";
 "Email" = "Email";
 "Help" = "Help";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld domains";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "Delete %@ from your contacts?";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "Saved in K for this wallet only. Never added to your phone's Contacts app.";
-"Think of it like your phone number on K." = "Think of it like your phone number on K.";
-"How People Reach You" = "How People Reach You";
-"Share this address and people can message you. Only you can read what they send." = "Share this address and people can message you. Only you can read what they send.";
 "Say anything to the bot to get started." = "Say anything to the bot to get started.";
 "Requested for payment" = "Requested for payment";
 "Delete Chat?" = "Delete Chat?";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld people";
 "Transaction" = "Transaction";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "This account isn't backed up. If you delete it now, it and its funds can never be recovered.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "To back it up first, sign in to it and tap the backup banner at the top of Profile.";
+"To back it up first, sign in to it and tap Back Up Now." = "To back it up first, sign in to it and tap Back Up Now.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds.";
 "Couldn't load the coins at this address" = "Couldn't load the coins at this address";
 "Failed to send. Tap to retry." = "Failed to send. Tap to retry.";
@@ -896,7 +890,6 @@
 "Cancel game" = "Cancel game";
 "Hide password" = "Hide password";
 "Show password" = "Show password";
-"Change Chatting Address" = "Change Chatting Address";
 "Notify on receive" = "Notify on receive";
 "When a spending address receives Kaspa from someone else." = "When a spending address receives Kaspa from someone else.";
 "Checking address #%lld" = "Checking address #%lld";
@@ -971,7 +964,6 @@
 "Send Message" = "Send Message";
 "Send Payment" = "Send Payment";
 "Send Audio" = "Send Audio";
-"Backup Your Account To Prevent Loss Of Funds" = "Backup Your Account To Prevent Loss Of Funds";
 "You now have funds that aren't backed up." = "You now have funds that aren't backed up.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "If you lose this phone, your 12 or 24 words are the only way back.";
 "Delete That Screenshot" = "Delete That Screenshot";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "Add to Group";
 "Remove from group" = "Remove from group";
 "Already added to this group" = "Already added to this group";
-"Could not derive addresses from these words. Please try again." = "Could not derive addresses from these words. Please try again.";
-"Choose Your Chatting Address" = "Choose Your Chatting Address";
-"Scanning addresses %lld to %lld..." = "Scanning addresses %lld to %lld...";
-"Checking this wallet's address..." = "Checking this wallet's address...";
-"Scanned the first %lld addresses." = "Scanned the first %lld addresses.";
-"This wallet type has a single address, so there is nothing further to scan." = "This wallet type has a single address, so there is nothing further to scan.";
-"Scan Further" = "Scan Further";
 "Current" = "Current";
-"Switch Chatting Address?" = "Switch Chatting Address?";
 "Copied to clipboard" = "Copied to clipboard";
-"Tap the address to copy it" = "Tap the address to copy it";
-"Current Chatting Address" = "Current Chatting Address";
-"Set as Chatting Address" = "Set as Chatting Address";
-"Switch" = "Switch";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted.";
 "Done editing" = "Done editing";
 "Enter account name" = "Enter account name";
 "Confirm deleting this account" = "Confirm deleting this account";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "Renew before it expires. It shows when, on each name.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "After it expires there's a grace period to renew it before anyone else can claim it.";
 "You can transfer it, list it for sale, or accept an offer for it." = "You can transfer it, list it for sale, or accept an offer for it.";
-".kachat Names Guide" = ".kachat Names Guide";
-"Claim a .kachat name, make it your name, and keep it." = "Claim a .kachat name, make it your name, and keep it.";
+"Usernames Guide" = "Usernames Guide";
+"Claim a username, make it yours, and keep it." = "Claim a username, make it yours, and keep it.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "It's the name people see you as across K and on your profile link. Without one, people see your address.";
 "People can find you by typing your name." = "People can find you by typing your name.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "Not a valid kpub";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "Swap";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "Order Sent";
 "Where should your Kaspa land?" = "Where should your Kaspa land?";
 "Get a Username" = "Get a Username";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames.";
-"Share Your Chatting Address" = "Share Your Chatting Address";
-"Send it to someone so they can find and message you on K." = "Send it to someone so they can find and message you on K.";
 "Add Public Chat" = "Add Public Chat";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed.";
 "Other Languages" = "Other Languages";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "Find Public Chats";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K lets you send and receive messages on the Kaspa network itself.";
-"Messages Cost a Tiny Fee" = "Messages Cost a Tiny Fee";
-"Kaspa is required to pay fees when sending your messages." = "Kaspa is required to pay fees when sending your messages.";
-"Fees Secure the Network" = "Fees Secure the Network";
-"The fee you pay goes to miners, who secure the network." = "The fee you pay goes to miners, who secure the network.";
-"A Little Goes a Long Way" = "A Little Goes a Long Way";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa lets you send around 2,500 messages.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Claim, buy and sell usernames.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "Next Piece";
 "Turn the Piece" = "Turn the Piece";
 "Drop the Piece" = "Drop the Piece";
+"Back Up Now" = "Back Up Now";
+"Check Now" = "Check Now";
+"Do Later" = "Do Later";

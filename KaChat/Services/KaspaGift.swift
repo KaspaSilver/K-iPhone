@@ -1297,17 +1297,6 @@ enum GiftLinkWatch {
         Task { await PushNotificationManager.shared.updateWatchedAddresses() }
     }
 
-    /// The chatting address changed: links made under the old one are still this account's, so their pushes keep being
-    /// worded (audit 2026-12-07-4 L22: the extension's owner check dropped them, and nothing re-stamped them).
-    static func moveOwners(from previous: String, to new: String) {
-        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
-        let previous = previous.lowercased()
-        let new = new.lowercased()
-        let before = (defaults.dictionary(forKey: ownersKey) as? [String: String]) ?? [:]
-        let after = before.mapValues { $0 == previous ? new : $0 }
-        if after != before { defaults.set(after, forKey: ownersKey) }
-    }
-
     /// Delete Account: the extension's list goes with it (audit 2026-12-05-2 L11).
     /// Only the deleted account's links (`owners`: its addresses), and any listed before owners were kept: another
     /// account's stay, or its pushes would word wrong (audit 2026-12-07-3 L11).

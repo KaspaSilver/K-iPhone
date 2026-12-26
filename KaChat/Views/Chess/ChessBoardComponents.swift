@@ -37,13 +37,9 @@ struct ChessLiveClockText: View {
 extension View {
     /// A chess screen's title, as KaPlay drew it: big, fixed above the content that scrolls, with
     /// the balance alone in the center of the bar. Keep `navigationTitle` as well: the next
-    /// screen's Back reads it. A tab's first screen passes `showsBackupBanner`, so
-    /// `AccountBackupBanner` sits above its title.
-    func fixedScreenTitle(_ title: Text, showsBackupBanner: Bool = false) -> some View {
+    /// screen's Back reads it.
+    func fixedScreenTitle(_ title: Text) -> some View {
         VStack(spacing: 0) {
-            if showsBackupBanner {
-                AccountBackupBanner()
-            }
             title
                 .font(.largeTitle.weight(.bold))
                 .lineLimit(1)

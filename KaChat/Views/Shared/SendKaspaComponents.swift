@@ -385,9 +385,46 @@ extension KaspaAmountEntry {
 
 // MARK: - Fee and coin control
 
+/// Whether the network is busy enough for the fee speeds to matter, by the usernames' own rule (`FeeEstimate.isBusy`):
+/// Normal costs clearly more than the least, or is a wait. Unknown is not busy.
+@MainActor
+final class NetworkCongestion: ObservableObject {
+    static let shared = NetworkCongestion()
+    @Published private(set) var isBusy = false
+    private var readAt = Date.distantPast
+    private var network: NetworkType?
+
+    /// Asks a node, at most every 20 seconds. Busy only when a second look, 2 seconds on, says so too: a node's estimate
+    /// jumps for a second at a time on a quiet network.
+    func refresh() async {
+        let now = AppSettings.activeNetwork
+        if network != now { isBusy = false; readAt = .distantPast }
+        guard Date().timeIntervalSince(readAt) > 20 else { return }
+        network = now
+        readAt = Date()
+        guard var busy = await Self.readsBusy() else {
+            if network == now { readAt = .distantPast }
+            return
+        }
+        if busy, !isBusy {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            busy = await Self.readsBusy() ?? false
+        }
+        guard network == now, busy != isBusy else { return }
+        isBusy = busy
+    }
+
+    private static func readsBusy() async -> Bool? {
+        guard let read = try? await NodePoolService.shared.feeEstimate() else { return nil }
+        return KachatNamesActions.FeeEstimate(normal: read.normal.feerate, normalSeconds: read.normal.seconds,
+                                              priority: read.priority.feerate, prioritySeconds: read.priority.seconds).isBusy
+    }
+}
+
 /// UTXO Selection (coin control) in its own card above, so people notice they can pick the
 /// coins a send spends (owner, 2026-11-22), then the network fee (tap to set a custom one) and
-/// the fee speed.
+/// the fee speed. On a quiet network that's one line, the fee and Advanced, which opens the rest; busy, it's all there from
+/// the start (owner, 2026-12-25). Once open it stays open, so nothing moves under a finger.
 struct SendFeeControls: View {
     @Binding var feeTier: WithdrawFeeTier
     @Binding var isEditingFee: Bool
@@ -405,12 +442,63 @@ struct SendFeeControls: View {
     var onEditFee: (() -> Void)? = nil
     /// A fee of one's own is set: no speed is lit, so any one can be tapped to go back to it (audit 2026-12-08-3 L6).
     var isCustomFee = false
+    /// The Network Fee panels, opened to pick one, and Raise the Fee: always all of it.
+    var alwaysFull = false
+    @ObservedObject private var congestion = NetworkCongestion.shared
+    @State private var isOpen = false
+
+    private var showsAll: Bool {
+        alwaysFull || isOpen || congestion.isBusy || isCustomFee || isEditingFee || feeTier != .normal || onEditFee == nil
+    }
 
     var body: some View {
         VStack(spacing: 12) {
             if showsCoinControl { utxoSelectionCard }
-            feeCard
+            if showsAll { feeCard } else { shortFeeCard }
         }
+        .animation(.easeInOut(duration: 0.2), value: showsAll)
+        .task {
+            guard !alwaysFull else { return }
+            while !Task.isCancelled {
+                await congestion.refresh()
+                if showsAll { isOpen = true; return }
+                try? await Task.sleep(nanoseconds: 21_000_000_000)
+            }
+        }
+    }
+
+    private var shortFeeCard: some View {
+        HStack(spacing: 10) {
+            Text("Network Fee")
+                .font(.subheadline)
+            Spacer(minLength: 8)
+            if isEstimatingFee {
+                ProgressView().scaleEffect(0.75)
+            } else {
+                Text(verbatim: feeText ?? "—")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundColor(feeText == nil ? .secondary : .primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Button {
+                Haptics.impact(.light)
+                isOpen = true
+            } label: {
+                Text("Advanced (sign-in)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .background(sendKaspaGlass(cornerRadius: 20))
     }
 
     private var utxoSelectionCard: some View {
@@ -520,6 +608,33 @@ struct SendFeeControls: View {
         }
         .padding(14)
         .background(sendKaspaGlass(cornerRadius: 20))
+    }
+}
+
+/// The fee speeds alone, for a Review that already shows its fee (multisig): there from the start on a busy network, behind
+/// Advanced on a quiet one, as `SendFeeControls`.
+struct SendFeeSpeeds: View {
+    @Binding var tier: WithdrawFeeTier
+    @ObservedObject private var congestion = NetworkCongestion.shared
+    @State private var isOpen = false
+
+    var body: some View {
+        Group {
+            if isOpen || congestion.isBusy || tier != .normal {
+                Picker("Network Fee", selection: $tier) {
+                    ForEach(WithdrawFeeTier.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .onAppear { isOpen = true }
+            } else {
+                Button("Advanced (sign-in)") {
+                    Haptics.impact(.light)
+                    isOpen = true
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+        }
+        .task { await congestion.refresh() }
     }
 }
 

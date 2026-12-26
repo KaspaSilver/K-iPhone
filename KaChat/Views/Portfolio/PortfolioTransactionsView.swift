@@ -453,7 +453,6 @@ struct PortfolioTransactionsView<Header: View>: View {
                 showToast(localizedFormat("Moved to %@.", portfolio.name))
             }
         }
-        // a tap outside is the last choice
         return choices + [.init(title: "Cancel", icon: "xmark", startsGroup: true)]
     }
 

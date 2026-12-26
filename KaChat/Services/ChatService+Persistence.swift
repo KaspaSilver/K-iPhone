@@ -219,10 +219,12 @@ extension ChatService {
         // that drives the two MainActor-only lookups (contact lookup, pending-read cursor) just
         // after it. Those are cheap - one call per *conversation*, not per message.
         var grouped: [String: [String: ChatMessage]] = [:]
+        let deletedTxIds = DeletedMessageLog.all(.chat)
         for stored in messages {
             let contactAddress = stored.contactAddress
             let txId = stored.message.txId
-            guard !txId.isEmpty else {
+            // One deleted here never comes back from a load that read the store as it was being deleted.
+            guard !txId.isEmpty, !deletedTxIds.contains(txId) else {
                 continue
             }
             // In-place via subscript-with-default (_modify) - taking a `var bucket` copy first made
@@ -296,9 +298,11 @@ extension ChatService {
         // disk read), so doing it unconditionally here doesn't reintroduce the original freeze.
         let live = Self.oneChatPerAddress(conversations)
         let latestByAddress = Dictionary(live.map { ($0.contact.address, $0) }, uniquingKeysWith: { first, _ in first })
+        let deletedByNow = DeletedMessageLog.all(.chat)
         let reconciled: [Conversation] = merged.map { conv in
             guard let latest = latestByAddress[conv.contact.address] else { return conv }
-            let combinedMessages = Self.dedupeMessages(latest.messages + conv.messages)
+            // and not one deleted while this load ran
+            let combinedMessages = Self.dedupeMessages(latest.messages + conv.messages).filter { !deletedByNow.contains($0.txId) }
             let shouldTrim = conv.contact.address != activeConversationAddress
             let finalMessages = shouldTrim ? Self.trimMessagesForMemory(combinedMessages) : combinedMessages
             // Read during the merge: `conv`'s count predates that, and taking the larger of the
@@ -514,7 +518,48 @@ extension ChatService {
                 byTxId[key] = message
             }
         }
-        return Array(byTxId.values).sorted(by: isMessageOrderedBefore)
+        return withoutFailedTwins(Array(byTxId.values)).sorted(by: isMessageOrderedBefore)
+    }
+
+    /// How long after a Failed message the same text going out settles it.
+    nonisolated static let failedTwinWindow: TimeInterval = 60 * 60
+
+    /// Without the Failed messages that went out after all (owner, 2026-12-25): the same content to the same person,
+    /// Sent, at the Failed one's time or up to an hour after its last try. Whether K was told a send failed that had
+    /// landed, or the text was typed again, the Failed bubble beside the delivered one was only a duplicate. One sent
+    /// before it settles nothing: that's another message. Never a payment (two of one amount are two payments).
+    /// `triedAt`: when a row was last retried, by its txId.
+    nonisolated static func withoutFailedTwins(_ messages: [ChatMessage], triedAt: [String: Date] = [:]) -> [ChatMessage] {
+        func isText(_ message: ChatMessage) -> Bool {
+            message.isOutgoing && (message.messageType == .contextual || message.messageType == .audio)
+        }
+        let failed = messages.filter { isText($0) && $0.deliveryStatus == .failed && $0.txId.hasPrefix("pending_") }
+        guard !failed.isEmpty else { return messages }
+        var settled = Set<UUID>()
+        for row in failed {
+            let until = max(row.timestamp, triedAt[row.txId] ?? row.timestamp).addingTimeInterval(failedTwinWindow)
+            if messages.contains(where: {
+                $0.deliveryStatus == .sent && isText($0) && $0.messageType == row.messageType
+                    && $0.timestamp >= row.timestamp && $0.timestamp <= until && $0.content == row.content
+            }) { settled.insert(row.id) }
+        }
+        return settled.isEmpty ? messages : messages.filter { !settled.contains($0.id) }
+    }
+
+    /// The same for a chat on screen, as a message goes out or a delivered copy comes in.
+    func dropFailedTwins(contactAddress: String) {
+        guard let index = conversations.firstIndex(where: { $0.contact.address == contactAddress }) else { return }
+        let before = conversations[index].messages
+        let kept = Self.withoutFailedTwins(before, triedAt: outgoingTriedAt)
+        guard kept.count < before.count else { return }
+        let keptIds = Set(kept.map(\.id))
+        updateConversation(at: index) { $0.messages = kept }
+        for row in before where !keptIds.contains(row.id) {
+            AppLog.log("[ChatService] Dropped a failed copy of a message that went out: %@", String(row.txId.prefix(16)))
+            removePendingOutgoing(contactAddress: contactAddress, pendingTxId: row.txId)
+            outgoingTriedAt[row.txId] = nil
+            messageStore.deleteMessage(txId: row.txId)
+        }
     }
 
     /// Reduce in-memory history while preserving protocol-critical/system-critical messages.

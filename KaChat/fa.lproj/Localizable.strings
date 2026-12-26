@@ -67,7 +67,6 @@
 "Currency" = "واحد پول";
 "DPI" = "DPI";
 "Decline" = "رد کردن";
-"Default" = "پیش‌فرض";
 "Delete" = "حذف";
 "Delete Account" = "حذف حساب";
 "Delete Group" = "حذف گروه";
@@ -92,7 +91,6 @@
 "Group Info" = "اطلاعات گروه";
 "Hidden Users" = "کاربران پنهان";
 "Hide User" = "پنهان کردن کاربر";
-"How K Uses Kaspa" = "K چگونه از Kaspa استفاده می‌کند";
 "IP Address Book" = "دفترچه آدرس IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "اگر شبکه شلوغ باشد، گزینه سریع یا اولویت‌دار کارمزد بالاتری می‌پردازد تا کمک کند این سریع‌تر تأیید شود. برای تنظیم کارمزد سفارشی روی مبلغ کارمزد ضربه بزنید.";
 "Import" = "وارد کردن";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "معرفی کامل شروع کار: کیف پول، گفتگوها، پرداخت‌ها و بیشتر.";
+"Choose your language and currency." = "زبان و ارز خود را انتخاب کنید.";
 "Previous" = "قبلی";
 "Email" = "ایمیل";
 "Help" = "راهنما";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld دامنه";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "به یک آدرس کاملاً تازه شما پرداخت می‌شود که فقط برای همین درخواست است. پرداخت‌کننده یادداشت را می‌بیند، اما همراه پرداخت ارسال نمی‌شود.";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "%@ از مخاطبان شما حذف شود؟";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "نشانی‌های کاسپا که استفاده می‌کنید را با نامی آشنا ذخیره کنید. فقط برای این کیف پول در K می‌مانند و هرگز وارد برنامهٔ مخاطبان گوشی نمی‌شوند.";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "فقط برای این کیف پول در K ذخیره می‌شود. هرگز به برنامهٔ مخاطبان گوشی اضافه نمی‌شود.";
-"Think of it like your phone number on K." = "آن را مثل شماره تلفن خود در K در نظر بگیرید.";
-"How People Reach You" = "چطور به شما پیام می‌دهند";
-"Share this address and people can message you. Only you can read what they send." = "این آدرس را به اشتراک بگذارید تا بتوانند به شما پیام بدهند. فقط شما می‌توانید پیام‌ها را بخوانید.";
 "Say anything to the bot to get started." = "برای شروع هر چیزی به ربات بگویید.";
 "Requested for payment" = "درخواست پرداخت";
 "Delete Chat?" = "گفتگو حذف شود؟";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld نفر";
 "Transaction" = "تراکنش";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "از این حساب نسخه پشتیبان وجود ندارد. اگر اکنون آن را حذف کنید، خودش و دارایی‌اش هرگز قابل بازیابی نیستند.";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "برای پشتیبان‌گیری اول، وارد آن حساب شوید و روی نوار پشتیبان‌گیری بالای نمایه بزنید.";
+"To back it up first, sign in to it and tap Back Up Now." = "برای پشتیبان‌گیری اول، وارد آن حساب شوید و روی «الان پشتیبان بگیر» بزنید.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "مطمئن شوید از ۱۲ یا ۲۴ کلمه خود و اگر عبارت عبور دارید از آن هم نسخه پشتیبان دارید. این‌ها تنها راه بازیابی این حساب و دارایی آن هستند.";
 "Couldn't load the coins at this address" = "سکه‌های این آدرس بارگذاری نشدند";
 "Failed to send. Tap to retry." = "ارسال نشد. برای تلاش دوباره ضربه بزنید.";
@@ -896,7 +890,6 @@
 "Cancel game" = "لغو بازی";
 "Hide password" = "پنهان کردن گذرواژه";
 "Show password" = "نمایش گذرواژه";
-"Change Chatting Address" = "تغییر آدرس گفتگو";
 "Notify on receive" = "اعلان هنگام دریافت";
 "When a spending address receives Kaspa from someone else." = "وقتی یک آدرس خرج کردن از کس دیگری Kaspa دریافت می‌کند.";
 "Checking address #%lld" = "در حال بررسی آدرس شماره %lld";
@@ -971,7 +964,6 @@
 "Send Message" = "ارسال پیام";
 "Send Payment" = "ارسال پرداخت";
 "Send Audio" = "ارسال صدا";
-"Backup Your Account To Prevent Loss Of Funds" = "برای جلوگیری از از دست رفتن دارایی، از حساب خود نسخه پشتیبان بگیرید";
 "You now have funds that aren't backed up." = "اکنون دارایی‌ای دارید که از آن نسخه پشتیبان وجود ندارد.";
 "If you lose this phone, your 12 or 24 words are the only way back." = "اگر این گوشی را گم کنید، ۱۲ یا ۲۴ کلمه شما تنها راه بازگشت است.";
 "Delete That Screenshot" = "آن عکس صفحه را پاک کنید";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "افزودن به گروه";
 "Remove from group" = "حذف از گروه";
 "Already added to this group" = "قبلاً به این گروه اضافه شده است";
-"Could not derive addresses from these words. Please try again." = "از این کلمات نمی‌توان آدرسی به دست آورد. لطفاً دوباره امتحان کنید.";
-"Choose Your Chatting Address" = "آدرس گفتگوی خود را انتخاب کنید";
-"Scanning addresses %lld to %lld..." = "در حال اسکن آدرس‌های %lld تا %lld...";
-"Checking this wallet's address..." = "در حال بررسی آدرس این کیف پول...";
-"Scanned the first %lld addresses." = "%lld آدرس اول اسکن شد.";
-"This wallet type has a single address, so there is nothing further to scan." = "این نوع کیف پول فقط یک آدرس دارد، پس چیزی برای اسکن بیشتر نیست.";
-"Scan Further" = "اسکن بیشتر";
 "Current" = "فعلی";
-"Switch Chatting Address?" = "آدرس گفتگو عوض شود؟";
 "Copied to clipboard" = "در کلیپ‌بورد کپی شد";
-"Tap the address to copy it" = "برای کپی آدرس، روی آن ضربه بزنید";
-"Current Chatting Address" = "آدرس گفتگوی فعلی";
-"Set as Chatting Address" = "تنظیم به عنوان آدرس گفتگو";
-"Switch" = "تعویض";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "این کلمات از قبل روی آدرس گفتگوی فعلی گفتگو دارند. با تعویض، با آدرس جدید از نو شروع می‌شود. گفتگوهای فعلی شما نزد آدرس قبلی می‌مانند و حذف نمی‌شوند.";
 "Done editing" = "پایان ویرایش";
 "Enter account name" = "نام حساب را وارد کنید";
 "Confirm deleting this account" = "تأیید حذف این حساب";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "پیش از انقضا تمدیدش کنید. تاریخ روی هر نام نشان داده می‌شود.";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "پس از انقضا یک دوره مهلت برای تمدید هست، پیش از آنکه کسی دیگر بتواند آن را ثبت کند.";
 "You can transfer it, list it for sale, or accept an offer for it." = "می‌توانید آن را منتقل کنید، برای فروش بگذارید یا پیشنهادی را بپذیرید.";
-".kachat Names Guide" = "راهنمای نام‌های .kachat";
-"Claim a .kachat name, make it your name, and keep it." = "یک نام .kachat ثبت کنید، نام خودتان کنید و نگهش دارید.";
+"Usernames Guide" = "راهنمای نام‌های کاربری";
+"Claim a username, make it yours, and keep it." = "یک نام کاربری ثبت کنید، آن را مال خود کنید و نگهش دارید.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "نام شما روی شبکه Kaspa است و آدرس گفتگوی شما آن را نگه می‌دارد. تا وقتی مال شماست کسی نمی‌تواند آن را بگیرد یا تغییر دهد.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "این نامی است که دیگران شما را با آن در سراسر K و در پیوند نمایه‌تان می‌بینند. بدون آن، آدرس شما را می‌بینند.";
 "People can find you by typing your name." = "دیگران با تایپ نام شما می‌توانند پیدایتان کنند.";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "kpub معتبر نیست";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "اگر این کلمات هویت شما را از قبل در نشانی دیگری نگه می‌دارند - یک نام ‎.kachat یا موجودی گفتگوی شارژشده - آن را اینجا انتخاب کنید. فقط نشانی‌هایی که موجودی یا نام دارند نشان داده می‌شوند.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "سوآپ";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "سفارش ارسال شد";
 "Where should your Kaspa land?" = "کسپای شما کجا برسد؟";
 "Get a Username" = "یک نام کاربری بگیرید";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "یک نام کاربری مثل @alice بگیرید تا دیگران بدون نشانی طولانی شما پیدایتان کنند و پیام بدهند. آن را از Kaspa Hub > نام‌های کاربری بگیرید.";
-"Share Your Chatting Address" = "نشانی گفتگوی خود را به اشتراک بگذارید";
-"Send it to someone so they can find and message you on K." = "آن را برای کسی بفرستید تا بتواند شما را در K پیدا کند و پیام بدهد.";
 "Add Public Chat" = "افزودن گفتگوی عمومی";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "اتاق‌هایی که ایندکسر نگه می‌دارد: تاریخچه‌شان ذخیره می‌شود و حتی وقتی K بسته است می‌توانند به شما اعلان بدهند.";
 "Other Languages" = "زبان‌های دیگر";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "پیدا کردن گفتگوهای عمومی";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "K به شما امکان می‌دهد پیام‌ها را مستقیماً در شبکه Kaspa بفرستید و دریافت کنید.";
-"Messages Cost a Tiny Fee" = "هر پیام کارمزد ناچیزی دارد";
-"Kaspa is required to pay fees when sending your messages." = "برای پرداخت کارمزد هنگام ارسال پیام‌هایتان به Kaspa نیاز است.";
-"Fees Secure the Network" = "کارمزدها شبکه را ایمن می‌کنند";
-"The fee you pay goes to miners, who secure the network." = "کارمزدی که می‌پردازید به استخراج‌کنندگانی می‌رسد که شبکه را ایمن نگه می‌دارند.";
-"A Little Goes a Long Way" = "کمی هم خیلی کار می‌کند";
-"5 Kaspa lets you send around 2,500 messages." = "با ۵ کسپا می‌توانید حدود ۲٬۵۰۰ پیام بفرستید.";
 "Bot" = "ربات";
 "Bot: %@" = "ربات: %@";
 "Claim, buy and sell usernames." = "نام‌های کاربری را ثبت کنید، بخرید و بفروشید.";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "قطعهٔ بعدی";
 "Turn the Piece" = "چرخاندن قطعه";
 "Drop the Piece" = "انداختن قطعه";
+"Back Up Now" = "الان پشتیبان بگیر";
+"Check Now" = "الان بررسی کن";
+"Do Later" = "بعداً";

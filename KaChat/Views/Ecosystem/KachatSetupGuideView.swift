@@ -36,7 +36,7 @@ struct KachatSetupGuideView: View {
                 )
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(".kachat Names")
+            .navigationTitle("Usernames Guide")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

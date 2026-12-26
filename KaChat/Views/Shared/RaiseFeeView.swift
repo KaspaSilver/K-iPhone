@@ -149,7 +149,7 @@ struct RaiseFeeView: View {
                             draft = fee.map { KaspaUnit.plain($0) } ?? ""
                             isEditing = true
                         },
-                        isCustomFee: typedFee != nil)
+                        isCustomFee: typedFee != nil, alwaysFull: true)
                     if takesFromAmount {
                         note(AppLocalization.string("Nothing was left over from this payment, so the extra fee comes out of the amount."), icon: "info.circle")
                     }

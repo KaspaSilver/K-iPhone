@@ -198,7 +198,7 @@ private struct KaPostsUnavailableView: View {
     }
 }
 
-/// Profile on such a network: the same, with Settings and the bell where they always are, the backup reminder and Log
+/// Profile on such a network: the same, with Settings and the bell where they always are, and Log
 /// Out (audit 2026-12-05 L21: Profile is the only place for them).
 private struct KaPostsUnavailableProfile: View {
     @State private var showSettings = false
@@ -208,7 +208,6 @@ private struct KaPostsUnavailableProfile: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                AccountBackupBanner()
                 KaPostsUnavailableView()
                 Button {
                     showLogOutConfirm = true
@@ -1516,11 +1515,10 @@ struct KaPostsView: View {
                         .onDisappear { if !feedsAwayFromTop.contains(tab) { feedsAwayFromTop.insert(tab) } }
                     KaPostsOfflineNote()
                     ForEach(visiblePosts) { post in
-                        let identity = posterIdentity(post.posterAddress)
+                        let posterName = posterDisplayName(post.posterAddress)
                         KaPostCellView(
                             post: post,
-                            displayName: identity.name,
-                            posterHasKachatName: identity.hasKachatName,
+                            displayName: posterName,
                             avatarURLString: nil,
                             isFollowing: followStore.isFollowing(post.posterAddress),
                             commentCount: commentCount(of: post),
@@ -2915,32 +2913,22 @@ struct KaPostsView: View {
 
     /// Poster name resolution, in priority order: the alias YOU set for a saved contact wins,
     /// else the poster's .kachat name, else a shortened Kaspa address.
-    /// `kachatName`: the poster's `.kachat` name when the caller already looked it up
-    /// (`posterIdentity`); left out, it is looked up here.
-    private func posterDisplayName(_ address: String, kachatName: String?? = nil) -> String {
+    private func posterDisplayName(_ address: String) -> String {
         guard !address.isEmpty else { return AppLocalization.string("Unknown") }
         if let assigned = ContactsManager.shared.getContact(byAddress: address)?.assignedName {
             return Self.displayKasName(assigned)
         }
         // Who they are: their .kachat name (a .kas domain isn't identity since 5.2).
-        let kachat: String? = kachatName ?? KachatLive.identityName(address)
-        if let name = kachat { return name }
+        if let name = KachatLive.identityName(address) { return name }
         return Contact.generateDefaultAlias(from: address)
     }
 
-    /// A row's poster, looked up once: the name shown and whether they have a `.kachat` name
-    /// (which decides whether their links preview).
     /// "Alice reposted", or "You reposted" for your own, over a repost drawn as X draws it.
     private func repostLine(for post: DraftPost) -> String? {
         guard let by = post.repostedBy else { return nil }
         let me = WalletManager.shared.currentWallet?.publicAddress ?? ""
         if !me.isEmpty, by.address.lowercased() == me.lowercased() { return AppLocalization.string("You reposted") }
         return String(format: AppLocalization.string("%@ reposted"), posterDisplayName(by.address))
-    }
-
-    private func posterIdentity(_ address: String) -> (name: String, hasKachatName: Bool) {
-        let kachatName = address.isEmpty ? nil : KachatLive.identityName(address)
-        return (posterDisplayName(address, kachatName: .some(kachatName)), kachatName != nil)
     }
 
     /// A name as it is SHOWN: as the user wrote it, trimmed.
@@ -4570,7 +4558,6 @@ struct KaPostsView: View {
             .init(title: "Quote", hint: "Adds your own words above it.", icon: "quote.bubble", showsHint: true) {
                 quoteComposerTarget = target
             },
-            // a tap outside is this one
             .init(title: "Cancel", icon: "xmark"),
         ])
     }
@@ -5279,11 +5266,10 @@ struct KaPostsView: View {
         truncates: Bool = false,
         onOpen: (() -> Void)? = nil
     ) -> some View {
-        let identity = posterIdentity(item.posterAddress)
+        let posterName = posterDisplayName(item.posterAddress)
         return KaPostCellView(
             post: item,
-            displayName: identity.name,
-            posterHasKachatName: identity.hasKachatName,
+            displayName: posterName,
             avatarURLString: nil,
             isFollowing: followStore.isFollowing(item.posterAddress),
             commentCount: commentCount(of: item),
@@ -6755,11 +6741,10 @@ struct KaPostsView: View {
 
     /// Cell wiring shared by both of MY profile's pager pages.
     private func myProfileCell(_ post: DraftPost) -> some View {
-        let identity = posterIdentity(post.posterAddress)
+        let posterName = posterDisplayName(post.posterAddress)
         return KaPostCellView(
             post: post,
-            displayName: identity.name,
-            posterHasKachatName: identity.hasKachatName,
+            displayName: posterName,
             avatarURLString: nil,
             isFollowing: followStore.isFollowing(post.posterAddress),
             commentCount: commentCount(of: post),
@@ -6797,11 +6782,10 @@ struct KaPostsView: View {
 
     /// Cell wiring shared by both of a tapped POSTER profile's pager pages.
     private func posterProfileCell(_ post: DraftPost) -> some View {
-        let identity = posterIdentity(post.posterAddress)
+        let posterName = posterDisplayName(post.posterAddress)
         return KaPostCellView(
             post: post,
-            displayName: identity.name,
-            posterHasKachatName: identity.hasKachatName,
+            displayName: posterName,
             avatarURLString: nil,
             isFollowing: followStore.isFollowing(post.posterAddress),
             commentCount: commentCount(of: post),
@@ -7287,11 +7271,10 @@ struct KaPostsView: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             ForEach(bookmarkedPosts) { post in
-                                let identity = posterIdentity(post.posterAddress)
+                                let posterName = posterDisplayName(post.posterAddress)
                                 KaPostCellView(
                                     post: post,
-                                    displayName: identity.name,
-                                    posterHasKachatName: identity.hasKachatName,
+                                    displayName: posterName,
                                     avatarURLString: nil,
                                     isFollowing: followStore.isFollowing(post.posterAddress),
                                     commentCount: commentCount(of: post),
@@ -7684,9 +7667,6 @@ private struct KaPostCellView: View {
     // stop an update from the cell's own observed objects - on every name or picture landing.
     let post: KaPostsView.DraftPost
     let displayName: String
-    /// The poster has a `.kachat` name: only then do the post's links preview
-    /// (`KaPostLinkPreviewPolicy`, owner's call, 2026-11-18). Passed in, like the name.
-    let posterHasKachatName: Bool
     let avatarURLString: String?
     let isFollowing: Bool
     let commentCount: Int
@@ -7797,11 +7777,10 @@ private struct KaPostCellView: View {
         /// under the text, and left out of the text itself.
         let arcadeLink: ArcadeChallenge.Match?
         /// A link to KaChat's own site: drawn as a preview card under the text, and left out of
-        /// the text itself. Only for a poster with a `.kachat` name: anyone else's links never
-        /// preview.
+        /// the text itself, whoever posted it (owner, 2026-12-25: only with a username before).
         let siteLink: KaChatSiteLink.Match?
         /// The post's first web link, drawn as its preview card in place of the link's text when
-        /// the poster has a `.kachat` name and the site is on the allowed list
+        /// the site is on the allowed list
         /// (`KaPostLinkPreviewPolicy`); a preview that can't load shows the link itself. Links
         /// KaPost draws its own way (posts, rooms, payment requests) and KaChat's site are left
         /// to their own cards.
@@ -7835,7 +7814,7 @@ private struct KaPostCellView: View {
 
     private var textParts: TextParts {
         let displayed = displayedText
-        let key = "\(posterHasKachatName)|\(truncatesLongText)|\(isExpandedInline)|\(displayed)" as NSString
+        let key = "\(truncatesLongText)|\(isExpandedInline)|\(displayed)" as NSString
         if let cached = Self.textPartsMemo.object(forKey: key) {
             // its card's fetch is held to the allow-lists (idempotent)
             if let link = cached.value.webLink { KaPostLinkPreviewPolicy.markForPreview(link.url) }
@@ -7861,9 +7840,9 @@ private struct KaPostCellView: View {
         }
         let challengeLink = KaPlayBotChallenge.match(in: displayed)
         let arcadeLink = ArcadeChallenge.match(in: displayed)
-        let siteLink = posterHasKachatName ? KaChatSiteLink.match(in: displayed) : nil
+        let siteLink = KaChatSiteLink.match(in: displayed)
         var webLink: KaPostLinkPreviewPolicy.Match?
-        if posterHasKachatName, siteLink == nil,
+        if siteLink == nil,
            let link = KaPostLinkPreviewPolicy.firstLink(in: displayed),
            KaChatInternalLink.parse(link.url) == nil,
            KaPostLinkPreviewPolicy.allows(link.url) {
@@ -8015,7 +7994,6 @@ private struct KaPostCellView: View {
                 UIPasteboard.general.string = url.absoluteString
                 Haptics.success()
             },
-            // a tap outside is this one
             .init(title: "Cancel", icon: "xmark"),
         ])
     }
@@ -9459,7 +9437,6 @@ extension KaPostCellView: Equatable {
     static func == (lhs: KaPostCellView, rhs: KaPostCellView) -> Bool {
         lhs.post == rhs.post &&
         lhs.displayName == rhs.displayName &&
-        lhs.posterHasKachatName == rhs.posterHasKachatName &&
         lhs.avatarURLString == rhs.avatarURLString &&
         lhs.isFollowing == rhs.isFollowing &&
         lhs.commentCount == rhs.commentCount &&
@@ -10204,7 +10181,8 @@ struct KaPostTipSheet: View {
                     onCommit: commitCustomFee,
                     coinControlSummary: coinControlSummary(manualUtxos),
                     onCoinControl: { showCoinControl = true },
-                    onEditFee: openFeeEditor
+                    onEditFee: openFeeEditor,
+                    isCustomFee: customExtraFeeSompi != nil
                 )
 
                 if let message = errorMessage ?? feeError {
@@ -10747,7 +10725,7 @@ private struct KaPostComposerView: View {
     var keptReplyRemoteId: String? = nil
     /// The X, for the Save Draft / Discard panel to grow from.
     @State private var closeAnchor = KaPostPanelAnchor.Reference()
-    /// Closing with something written: keep it in Drafts, or throw it away (a tap outside keeps writing).
+    /// Closing with something written: keep it in Drafts, or throw it away, or Cancel to go on writing.
     private var closeChoices: [FloatingActionMenu.Item] {
         [
             .init(title: "Save Draft", hint: "Keep it in Drafts to finish later.", icon: "square.and.arrow.down", showsHint: true) {
@@ -10757,6 +10735,7 @@ private struct KaPostComposerView: View {
             .init(title: "Discard", hint: "Throw this away.", icon: "trash", isDestructive: true, showsHint: true) {
                 dismiss()
             },
+            .init(title: "Cancel", icon: "xmark"),
         ]
     }
     @ObservedObject private var draftStore = KaPostsDraftStore.shared
@@ -10881,11 +10860,10 @@ private struct KaPostComposerView: View {
                 Button {
                     // Anything written is worth asking about - closing used to throw it away
                     // silently, which is the whole reason drafts exist. Asked in the app's panel,
-                    // growing out of the X (owner, 2026-12-05; a half sheet before); a tap outside
-                    // keeps writing.
+                    // growing out of the X (owner, 2026-12-05; a half sheet before).
                     if hasUnsavedContent, !editingPost, !editingScheduled {
                         KaPostPanel.shared.open(closeChoices, from: closeAnchor.view, placement: .below,
-                                                question: .init(title: "Save this post?", note: ""))
+                                                question: .init(title: "Save this post?", note: "", mustAnswer: true))
                     } else {
                         dismiss()
                     }
@@ -11344,7 +11322,8 @@ private struct KaPostComposerView: View {
                                 guard let fee = scaledPostFee else { return }
                                 feeDraft = KaspaUnit.plain(fee)
                                 withAnimation { feePanelEditing = true }
-                            }
+                            },
+                            alwaysFull: true
                         )
                         .padding(.horizontal, 16)
                         .padding(.top, 6)
@@ -11430,9 +11409,7 @@ private struct KaPostComposerView: View {
     }
 
     /// The links in the text the feed draws as cards, worked out as the feed does
-    /// (`KaPostCellView.textParts`): a payment request always, a link to KaChat's site or another
-    /// site only when you have a .kachat name (owner, 2026-11-24: the composer shows the post as
-    /// it will look).
+    /// (`KaPostCellView.textParts`; owner, 2026-11-24: the composer shows the post as it will look).
     typealias InlinePreviews = (payment: KaChatInternalLink.Match?, payRequest: PaymentRequest?, hub: (match: KaChatInternalLink.Match, tab: AppTab)?, room: (match: KaChatInternalLink.Match, channel: String)?, kLink: KaChatInternalLink.Match?, site: KaChatSiteLink.Match?, web: KaPostLinkPreviewPolicy.Match?)
 
     /// The last `inlinePreviews` and what it was worked out from. `previewSource` only changes
@@ -11440,7 +11417,6 @@ private struct KaPostComposerView: View {
     /// so filling it never costs a render.
     private final class InlinePreviewsMemo {
         var source: String?
-        var hasName = false
         var value: InlinePreviews = (nil, nil, nil, nil, nil, nil, nil)
     }
     @State private var inlinePreviewsMemo = InlinePreviewsMemo()
@@ -11448,22 +11424,19 @@ private struct KaPostComposerView: View {
     private var inlinePreviews: InlinePreviews {
         let source = previewSource
         guard !source.isEmpty else { return (nil, nil, nil, nil, nil, nil, nil) }
-        let me = WalletManager.shared.currentWallet?.publicAddress ?? ""
-        let hasName = !me.isEmpty && KachatLive.identityName(me) != nil
         let memo = inlinePreviewsMemo
-        if memo.source == source, memo.hasName == hasName {
+        if memo.source == source {
             // its card's fetch is held to the allow-lists (idempotent), as on a fresh match
             if let web = memo.value.web { KaPostLinkPreviewPolicy.markForPreview(web.url) }
             return memo.value
         }
-        let value = computeInlinePreviews(source, hasName: hasName)
+        let value = computeInlinePreviews(source)
         memo.source = source
-        memo.hasName = hasName
         memo.value = value
         return value
     }
 
-    private func computeInlinePreviews(_ source: String, hasName: Bool) -> InlinePreviews {
+    private func computeInlinePreviews(_ source: String) -> InlinePreviews {
         var payment: KaChatInternalLink.Match?
         var request: PaymentRequest?
         var hub: (match: KaChatInternalLink.Match, tab: AppTab)?
@@ -11482,9 +11455,9 @@ private struct KaPostComposerView: View {
                 kLink = match
             }
         }
-        let site = hasName ? KaChatSiteLink.match(in: source) : nil
+        let site = KaChatSiteLink.match(in: source)
         var web: KaPostLinkPreviewPolicy.Match?
-        if hasName, site == nil, let link = KaPostLinkPreviewPolicy.firstLink(in: source),
+        if site == nil, let link = KaPostLinkPreviewPolicy.firstLink(in: source),
            KaChatInternalLink.parse(link.url) == nil, KaPostLinkPreviewPolicy.allows(link.url) {
             web = link
             KaPostLinkPreviewPolicy.markForPreview(link.url)
@@ -13919,14 +13892,13 @@ extension View {
 
     /// A dock tab's title, fixed above its scrolling content like the Feed's: the status chrome
     /// fills the nav bar's center, and a system large title would move with the scroll view.
-    /// The backup strip sits above the title, as on the Feed. With something beside it (Profile's
+    /// With something beside it (Profile's
     /// Share Profile, owner's call, 2026-11-21).
     func kaPostsFixedTitle<Accessory: View>(
         _ title: LocalizedStringKey,
         @ViewBuilder accessory: () -> Accessory
     ) -> some View {
         VStack(spacing: 0) {
-            AccountBackupBanner()
             HStack(alignment: .center, spacing: 12) {
                 Text(title)
                     .font(.largeTitle.weight(.bold))
@@ -14607,7 +14579,7 @@ final class KaPostPanel: ObservableObject {
         }
     }
 
-    /// A question in the middle of the screen. A tap outside is the last choice.
+    /// A question in the middle of the screen. Only a choice closes it.
     func ask(_ title: String, note: String, choices: [FloatingActionMenu.Item]) {
         guard let window = Self.keyWindow, !choices.isEmpty, !menu.isOpen, !asking, !opening else { return }
         question = Question(title: title, note: note, choices: choices.map(afterClosing))

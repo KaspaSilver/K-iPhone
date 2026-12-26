@@ -928,6 +928,20 @@ final class MessageStore {
                     onConversationProgress?(conversationIndex + 1, totalConversations)
                 }
 
+                // A sent message's row is a new one under its real id: the one it had while going out goes with this save.
+                // Left behind, it came back as Failed or Sending once the sent one was deleted.
+                let sentIds = Set(conversations.flatMap(\.messages)
+                    .filter { $0.isOutgoing && !$0.txId.hasPrefix("pending_") }.map(\.id))
+                if !sentIds.isEmpty {
+                    let leftovers = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
+                    leftovers.predicate = walletAddr.map {
+                        NSPredicate(format: "txId BEGINSWITH %@ AND (walletAddress == %@ OR walletAddress == nil)", "pending_", $0)
+                    } ?? NSPredicate(format: "txId BEGINSWITH %@", "pending_")
+                    for row in (try? context.fetch(leftovers)) ?? [] {
+                        if let id = row.messageId, sentIds.contains(id), !currentTxIds.contains(row.txId) { context.delete(row) }
+                    }
+                }
+
                 // Only save if there are actual changes
                 if context.hasChanges {
                     let saveStart = Date()
@@ -1309,7 +1323,8 @@ final class MessageStore {
     }
 
     /// Deletes a specific message by txId for the CURRENT wallet only.
-    func deleteMessage(txId: String) {
+    /// `leftoverOf`: the message's own id, to take along the row it had while it was going out (`pending_…`).
+    func deleteMessage(txId: String, leftoverOf messageId: UUID? = nil) {
         guard ensureStoreLoaded() else { return }
         let walletAddr = currentWalletAddress
         let context = container.newBackgroundContext()
@@ -1319,6 +1334,10 @@ final class MessageStore {
                 fetch.predicate = NSPredicate(format: "txId == %@ AND (walletAddress == %@ OR walletAddress == nil)", txId, walletAddr)
             } else {
                 fetch.predicate = NSPredicate(format: "txId == %@", txId)
+            }
+            if let messageId, let own = fetch.predicate {
+                let leftover = NSPredicate(format: "txId BEGINSWITH %@ AND messageId == %@", "pending_", messageId as CVarArg)
+                fetch.predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [own, leftover])
             }
             let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetch)
             deleteRequest.resultType = .resultTypeObjectIDs

@@ -3,10 +3,10 @@ import Foundation
 /// Which accounts on this device still owe the backup steps (`AccountBackupView`). An account
 /// created here starts with it owed, since nobody has seen its seed phrase yet; an imported one
 /// never does, since whoever imported it has its seed. Kept for an account's addresses on both
-/// networks, so a switch to testnet doesn't lose or bring back the card.
+/// networks, so a switch to testnet doesn't lose or bring back the reminder.
 ///
 /// Finishing the backup steps or importing the account also starts a timer: six months later the
-/// Backup Hygiene card asks for a few of the words again (`BackupHygieneView`), and passing that or
+/// Backup Hygiene check asks for a few of the words again (`BackupHygieneView`), and passing that or
 /// redoing the backup starts it over. An account that has done neither has no timer.
 @MainActor
 final class AccountBackupStatus: ObservableObject {
@@ -40,15 +40,6 @@ final class AccountBackupStatus: ObservableObject {
         let now = Date().timeIntervalSince1970
         for variant in WalletManager.accountAddressVariants(address) { confirmedAt[variant] = now }
         UserDefaults.standard.set(confirmedAt, forKey: Self.confirmedKey)
-    }
-
-    /// The same account now lives at another address, after its chatting address changed.
-    func moveStatus(from oldAddress: String, to newAddress: String) {
-        if isPending(oldAddress) { markPending(newAddress) }
-        if let stamp = confirmedAt[oldAddress] {
-            for variant in WalletManager.accountAddressVariants(newAddress) { confirmedAt[variant] = stamp }
-        }
-        forget(oldAddress)
     }
 
     /// The account is gone from this device.

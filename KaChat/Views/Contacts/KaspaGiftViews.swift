@@ -986,15 +986,17 @@ struct KaspaGiftLinkPresenter: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
                 if TabSheets.canClose { shown = nil }
             }
-            .onAppear { take() }
-            .onChange(of: router.pending) { _ in take() }
-            .onChange(of: isHeld) { _ in take() }
+            .onAppear { take(held: isHeld) }
+            .onChange(of: router.pending) { _ in take(held: isHeld) }
+            // the new value, passed in: `self` here is the view as it was, so the guide still read as up when it closed and
+            // a gift left unopened there never came back (2026-12-25)
+            .onChange(of: isHeld) { held in take(held: held) }
     }
 
-    private func take() {
+    private func take(held: Bool) {
         // read live, not only from `isHeld`: this can run before MainTabView puts the guide up, and the guide of a new
         // account made from the link is where it opens (it took it from the guide, which then skipped its step)
-        guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
+        guard !held, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
               let link = router.pending else { return }
         // asking for a gift is a chat with whoever it's asked of
         if WalletOnly.isOn, case .ask = link {

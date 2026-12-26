@@ -764,6 +764,11 @@ final class AddressActivityNotifier: ObservableObject {
         // A Cold Storage address has no history sheet of its own here: the tap opens Wallet.
         let opensAddress = !opened.isEmpty && !isColdOnly(opened)
         if opensAddress { info["address"] = opened }
+        info["tx_id"] = dedupeKey
+        // K's own: with its `tx_id`, `willPresent` took it for a repeat of the notice claimed right below, and only listed
+        // it, so a real receive showed no banner (2026-12-25)
+        info[InAppBanner.userInfoKey] = true
+        info[ReceivedBanner.textKey] = sentence
         content.userInfo = info
 
         // One notice per transaction: none when its Received push (`address_activity`, same
@@ -1301,6 +1306,11 @@ extension Notification.Name {
 @MainActor
 enum OwnChangeLedger {
     static let key = "shared_own_change_v1"
+
+    static func holds(txId: String, address: String) -> Bool {
+        let ledger = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier)?.dictionary(forKey: key) as? [String: Double]
+        return ledger?["\(txId.lowercased())|\(address.lowercased())"] != nil
+    }
 
     static func note(_ transaction: KaspaRpcTransaction) {
         let candidates = WalletManager.freshChangeAddressesInFlight

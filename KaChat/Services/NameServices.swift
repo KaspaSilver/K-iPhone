@@ -80,20 +80,6 @@ final class NameServicesClient {
 
     private init() {}
 
-    /// The .kachat names each of `addresses` holds (active or in grace), where the registry is
-    /// live; empty elsewhere.
-    func kachatNames(of addresses: [String]) async -> [String: [OwnedServiceName]] {
-        guard NameServiceTLD.kachat.isLive, !addresses.isEmpty else { return [:] }
-        await KachatNamesRegistry.shared.refreshIfStale()
-        var result: [String: [OwnedServiceName]] = [:]
-        for address in addresses {
-            guard let key = KachatNamesRegistry.keyOf(address),
-                  let held = try? await KachatNamesRegistry.shared.heldNames(owner: key), !held.isEmpty else { continue }
-            result[address] = held.map { OwnedServiceName(name: $0.name, display: KachatNameLabel.display($0.name), tld: .kachat, isProvisional: false) }
-        }
-        return result
-    }
-
     /// Whether `address` holds a .kachat name. Account discovery asks this so an address that
     /// holds only a name, and no KAS, is still found.
     func ownsAnyName(_ address: String) async -> Bool {

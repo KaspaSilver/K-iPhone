@@ -287,6 +287,8 @@ final class ChatService: ObservableObject {
     var pendingOutgoingQueue: [String: [PendingOutgoingRef]] = [:]
     /// A send older than this has no task or retry timer left: they died with the last run.
     let runStartedAt = Date()
+    /// When a message was last tried, by its `pending_` id: a copy read back after a late Retry is still that message's.
+    var outgoingTriedAt: [String: Date] = [:]
     /// The accounts `failPendingSendsFromBeforeThisRun` has been through in this run.
     var leftoverPendingSendsCheckedWallets: Set<String> = []
     var olderHistoryPageTasks: [String: Task<Int, Never>] = [:]

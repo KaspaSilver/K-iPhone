@@ -324,11 +324,9 @@ struct ImportWalletView: View {
         // consumes this one-shot flag - before control returns here.
         walletManager.justCreatedNewWallet = true
         // The first sync runs during the Welcome Guide (owner, 2026-11-26): no hold. The guide has
-        // no text field to slow down any more, and a Change Chatting Address restarts the sync
-        // for the new address (`setChattingAddress` goes through `importWallet`).
-        // Import-only marker (create never sets it): lets the Welcome Guide's fees step offer
-        // "Change Chatting Address" - only an imported seed can have its identity at a nonzero
-        // derivation index. Cleared by the guide on Finish, or here on failure.
+        // no text field to slow down any more.
+        // Import-only marker (create never sets it): an imported account isn't new. Cleared by the guide on Finish, or
+        // here on failure.
         walletManager.justImportedWallet = true
         do {
             _ = try await walletManager.importWallet(

@@ -474,7 +474,7 @@ struct ColdStorageRemoveButton: View {
     let onRemove: () -> Void
 
     var body: some View {
-        PanelMenuDots(menu: menu, look: .trash, question: .init(title: title, note: note)) {
+        PanelMenuDots(menu: menu, look: .trash, question: .init(title: title, note: note, mustAnswer: true)) {
             [.init(title: "Remove", icon: "trash", isDestructive: true, action: onRemove),
              .init(title: "Cancel", icon: "xmark")]
         }
@@ -1770,7 +1770,8 @@ private struct ColdSendFlowView: View {
                         onEditFee: {
                             feeDraft = KaspaUnit.plain(effectiveFeeSompi)
                             go(to: .fee)
-                        }
+                        },
+                        isCustomFee: customFeeRateSompiPerGram != nil
                     )
                 }
                 .padding(.horizontal, 20)

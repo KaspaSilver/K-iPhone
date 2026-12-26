@@ -67,7 +67,6 @@
 "Currency" = "通貨";
 "DPI" = "DPI";
 "Decline" = "拒否";
-"Default" = "デフォルト";
 "Delete" = "削除";
 "Delete Account" = "アカウントを削除";
 "Delete Group" = "グループを削除";
@@ -92,7 +91,6 @@
 "Group Info" = "グループ情報";
 "Hidden Users" = "非表示のユーザー";
 "Hide User" = "ユーザーを非表示にする";
-"How K Uses Kaspa" = "KがKaspaを利用する仕組み";
 "IP Address Book" = "IPアドレス帳";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "ネットワークが混雑している場合、速いまたは優先はより高い手数料を支払い、より早く承認されるのを助けます。カスタム手数料を設定するには手数料額をタップしてください。";
 "Import" = "インポート";
@@ -272,7 +270,7 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"The full first-run tour: wallet, chats, payments and more." = "はじめてのツアー：ウォレット、チャット、支払いなど。";
+"Choose your language and currency." = "言語と通貨を選びます。";
 "Previous" = "戻る";
 "Email" = "メール";
 "Help" = "ヘルプ";
@@ -597,7 +595,6 @@
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
 /* An address's Domains tab: one card per name service */
-"%lld domains" = "%lld 件のドメイン";
 
 /* Request Payment: a spending-address request gets its own brand-new address */
 "Paid to a brand-new address of yours, used for this request only. The memo shows to whoever pays, but doesn't travel with the payment." = "このリクエスト専用の、まったく新しいあなたのアドレスに支払われます。メモは支払う人に表示されますが、支払いと一緒には送られません。";
@@ -750,9 +747,6 @@
 "Delete %@ from your contacts?" = "%@ を連絡先から削除しますか？";
 "Save the Kaspa addresses you use with a name you'll recognize. They stay in K, for this wallet only, and never go into your phone's Contacts app." = "使う Kaspa アドレスを、わかりやすい名前で保存できます。K 内のこのウォレット専用で、スマートフォンの連絡先アプリには入りません。";
 "Saved in K for this wallet only. Never added to your phone's Contacts app." = "このウォレット専用で K に保存されます。スマートフォンの連絡先アプリには追加されません。";
-"Think of it like your phone number on K." = "Kでの電話番号のようなものです。";
-"How People Reach You" = "連絡を受ける方法";
-"Share this address and people can message you. Only you can read what they send." = "このアドレスを共有すると、メッセージを受け取れます。届いた内容を読めるのはあなただけです。";
 "Say anything to the bot to get started." = "ボットに何か話しかけて始めましょう。";
 "Requested for payment" = "支払いをリクエストしました";
 "Delete Chat?" = "チャットを削除しますか？";
@@ -844,7 +838,7 @@
 "%lld people" = "%lld人";
 "Transaction" = "トランザクション";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "このアカウントはバックアップされていません。今削除すると、アカウントも資金も二度と復元できません。";
-"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "先にバックアップするには、そのアカウントにサインインしてプロフィールの上部にあるバックアップ案内をタップしてください。";
+"To back it up first, sign in to it and tap Back Up Now." = "先にバックアップするには、そのアカウントにサインインして「今すぐバックアップ」をタップしてください。";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "12語または24語がバックアップされていることを確認してください。パスフレーズがある場合は、それも確認してください。これらがこのアカウントと資金を復元する唯一の方法です。";
 "Couldn't load the coins at this address" = "このアドレスのコインを読み込めませんでした";
 "Failed to send. Tap to retry." = "送信に失敗しました。タップして再試行";
@@ -896,7 +890,6 @@
 "Cancel game" = "ゲームを中止";
 "Hide password" = "パスワードを隠す";
 "Show password" = "パスワードを表示";
-"Change Chatting Address" = "チャットアドレスを変更";
 "Notify on receive" = "受信時に通知";
 "When a spending address receives Kaspa from someone else." = "支出アドレスが他の人からKaspaを受け取ったとき。";
 "Checking address #%lld" = "アドレス #%lld を確認中";
@@ -971,7 +964,6 @@
 "Send Message" = "メッセージを送信";
 "Send Payment" = "支払いを送信";
 "Send Audio" = "音声を送信";
-"Backup Your Account To Prevent Loss Of Funds" = "資金を失わないよう、アカウントをバックアップしましょう";
 "You now have funds that aren't backed up." = "バックアップされていない資金があります。";
 "If you lose this phone, your 12 or 24 words are the only way back." = "この携帯を紛失した場合、12語または24語がアカウントに戻る唯一の方法です。";
 "Delete That Screenshot" = "そのスクリーンショットを削除";
@@ -1082,21 +1074,8 @@
 "Add to Group" = "グループに追加";
 "Remove from group" = "グループから削除";
 "Already added to this group" = "すでにこのグループに追加されています";
-"Could not derive addresses from these words. Please try again." = "これらの単語からアドレスを導出できませんでした。もう一度お試しください。";
-"Choose Your Chatting Address" = "チャットアドレスを選択";
-"Scanning addresses %lld to %lld..." = "アドレス%lldから%lldをスキャン中...";
-"Checking this wallet's address..." = "このウォレットのアドレスを確認しています...";
-"Scanned the first %lld addresses." = "最初の%lld個のアドレスをスキャンしました。";
-"This wallet type has a single address, so there is nothing further to scan." = "このウォレットの種類にはアドレスが1つしかないため、これ以上スキャンするものはありません。";
-"Scan Further" = "さらにスキャン";
 "Current" = "現在";
-"Switch Chatting Address?" = "チャットアドレスを切り替えますか？";
 "Copied to clipboard" = "クリップボードにコピーしました";
-"Tap the address to copy it" = "アドレスをタップしてコピー";
-"Current Chatting Address" = "現在のチャットアドレス";
-"Set as Chatting Address" = "チャットアドレスに設定";
-"Switch" = "切り替え";
-"These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted." = "これらの単語には、現在のチャットアドレスでの会話がすでにあります。切り替えると、新しいアドレスで最初から始まります。既存の会話は古いアドレスに残り、削除されません。";
 "Done editing" = "編集を完了";
 "Enter account name" = "アカウント名を入力";
 "Confirm deleting this account" = "このアカウントの削除を確認";
@@ -2524,8 +2503,8 @@
 "Renew before it expires. It shows when, on each name." = "期限が切れる前に更新しましょう。各名前に期限が表示されます。";
 "After it expires there's a grace period to renew it before anyone else can claim it." = "期限切れ後も、ほかの人が取得できるようになる前に更新できる猶予期間があります。";
 "You can transfer it, list it for sale, or accept an offer for it." = "移転、販売への出品、オファーの受け入れができます。";
-".kachat Names Guide" = ".kachat 名ガイド";
-"Claim a .kachat name, make it your name, and keep it." = ".kachat 名を取得して自分の名前にし、維持しましょう。";
+"Usernames Guide" = "ユーザー名ガイド";
+"Claim a username, make it yours, and keep it." = "ユーザー名を取得して自分のものにし、維持しましょう。";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "名前は Kaspa ネットワーク上にあり、あなたのチャットアドレスが保有します。あなたのものである間、誰も奪ったり変えたりできません。";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "K全体とプロフィールリンクで、みんながあなたを見るときの名前です。なければアドレスが表示されます。";
 "People can find you by typing your name." = "名前を入力するだけで見つけてもらえます。";
@@ -2570,7 +2549,6 @@
 "Not a valid kpub" = "有効な kpub ではありません";
 
 /* Pinned public chats (2026-11-23) */
-"If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "このワードがすでに別のアドレスであなたのアイデンティティを持っている場合（.kachat 名または残高のあるチャットアドレス）、ここで選んでください。残高か名前のあるアドレスだけが表示されます。";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
 "Swap" = "スワップ";
@@ -3053,9 +3031,6 @@
 "Order Sent" = "注文を送信しました";
 "Where should your Kaspa land?" = "Kaspaの受け取り先はどこにしますか？";
 "Get a Username" = "ユーザー名を取得";
-"Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@aliceのようなユーザー名を取得すると、長いアドレスなしで見つけてもらい、メッセージを受け取れます。Kaspa Hub > ユーザー名から取得できます。";
-"Share Your Chatting Address" = "チャットアドレスを共有";
-"Send it to someone so they can find and message you on K." = "相手に送れば、Kであなたを見つけてメッセージを送れます。";
 "Add Public Chat" = "パブリックチャットを追加";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "インデクサーが保存するルーム：履歴が残り、Kを閉じていても通知できます。";
 "Other Languages" = "その他の言語";
@@ -3881,13 +3856,6 @@
 "Find Public Chats" = "パブリックチャットを探す";
 
 /* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
-"K lets you send and receive messages on the Kaspa network itself." = "Kでは、Kaspaネットワーク上で直接メッセージを送受信できます。";
-"Messages Cost a Tiny Fee" = "メッセージの手数料はごくわずか";
-"Kaspa is required to pay fees when sending your messages." = "メッセージを送信する際の手数料を支払うためにKaspaが必要です。";
-"Fees Secure the Network" = "手数料がネットワークを守る";
-"The fee you pay goes to miners, who secure the network." = "支払った手数料は、ネットワークを保護するマイナーに渡ります。";
-"A Little Goes a Long Way" = "少しで十分";
-"5 Kaspa lets you send around 2,500 messages." = "5 Kaspaで約2,500件のメッセージを送れます。";
 "Bot" = "ボット";
 "Bot: %@" = "ボット: %@";
 "Claim, buy and sell usernames." = "ユーザー名の取得・購入・販売。";
@@ -4481,3 +4449,6 @@
 "Next Piece" = "次のピース";
 "Turn the Piece" = "ピースを回転";
 "Drop the Piece" = "ピースを落とす";
+"Back Up Now" = "今すぐバックアップ";
+"Check Now" = "今すぐ確認";
+"Do Later" = "あとで";

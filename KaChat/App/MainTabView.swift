@@ -31,8 +31,6 @@ struct MainTabView: View {
     // The dock's badges follow it through `DockBadgeSync` (audit 2026-11-24 #29).
     /// The dock's tabs: fixed (`AppTab.defaultDock`), Kaspa Hub leaving it only with every section off.
     @ObservedObject private var layout = DockLayout.shared
-    /// The yellow dot on the dock's Profile icon while the account's backup is owed.
-    @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @Environment(\.colorScheme) private var colorScheme
     /// Your avatar for the Profile tab's icon (the person glyph until you have one).
     @ObservedObject private var dockAvatar = DockAvatar.shared
@@ -51,19 +49,12 @@ struct MainTabView: View {
                             if tab == .hub, let logo = KaspaDockIcon.image {
                                 logo
                             } else if tab == .profile {
-                                // your picture, with a yellow dot while the backup is owed
+                                // your picture
                                 Image(uiImage: ProfileDockIcon.image(
                                     avatar: dockAvatar.image,
                                     avatarKey: dockAvatar.shownKey,
-                                    backupOwed: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress),
                                     selected: selectedTab == tab.tag,
                                     dark: colorScheme == .dark))
-                            } else if tab == .settings {
-                                // a wallet-only account's: where the backup is asked for, as Profile's
-                                Image(uiImage: DockDotIcon.image(
-                                    DockDotIcon.symbol("gearshape.fill", selected: selectedTab == tab.tag, dark: colorScheme == .dark),
-                                    dot: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress) ? .systemYellow : nil,
-                                    dark: colorScheme == .dark, key: "settings-\(selectedTab == tab.tag)"))
                             } else {
                                 Image(systemName: tab.icon)
                             }
@@ -221,6 +212,8 @@ struct MainTabView: View {
         // A gift link, from anywhere: a new account's waits for its Welcome Guide.
         .modifier(KaspaGiftLinkPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // Get a Username, then Find People to Talk To, when K opens (owner, 2026-12-10)
+        // the backup owed, asked each time K opens until it's done (owner, 2026-12-25)
+        .modifier(BackupReminderPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         .modifier(StarterTipsPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in

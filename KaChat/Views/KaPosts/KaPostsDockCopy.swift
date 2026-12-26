@@ -44,7 +44,6 @@ extension Notification.Name {
 struct KaPostsDockCopy: View {
     @ObservedObject private var router = KaPostsDockRouter.shared
     @ObservedObject private var layout = DockLayout.shared
-    @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @ObservedObject private var notifCenter = KaPostsNotificationCenter.shared
     @ObservedObject private var globalNotifCenter = GlobalNotificationCenter.shared
     /// The Chats and Wallet badges' numbers as last drawn. Their services aren't observed here (they publish far more
@@ -176,20 +175,7 @@ struct KaPostsDockCopy: View {
             Image(systemName: tab.icon)
                 .symbolVariant(.fill)
                 .font(.system(size: 22, weight: .medium))
-                // Profile carries the backup dot, as on the real dock
-                .overlay(alignment: .topTrailing) {
-                    if tab == .profile, backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress) {
-                        dot(.yellow).offset(x: 4, y: -3)
-                    }
-                }
         }
-    }
-
-    private func dot(_ color: Color) -> some View {
-        Circle()
-            .fill(color)
-            .frame(width: 9, height: 9)
-            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
     }
 
     /// The real dock's badges (`AppTabBadge`); an empty label is its dot.

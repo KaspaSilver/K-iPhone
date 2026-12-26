@@ -78,7 +78,6 @@ struct SettingsView: View {
                     .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
                         WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
                     }
-                if WalletOnly.isOn { AccountBackupBanner() }
                 Form {
                     // Seven, most used first (owner, 2026-12-02; fourteen in alphabetical order before).
                     // An option goes in one of these, not in a row of its own here.
@@ -669,7 +668,7 @@ struct WhoCanMessageView: View {
     }
 
     /// The re-sync question's choices. Three outcomes rather than a yes/no, each saying what it
-    /// actually does; a tap outside is Cancel.
+    /// actually does.
     private var resyncChoices: [FloatingActionMenu.Item] {
         [
             .init(title: "Yes, All Chats",
@@ -3004,17 +3003,13 @@ struct ProfileSettingsButton: View {
     }
 }
 
-/// A dock icon with a dot at its top right, drawn as one full-colour image (a tab bar item can only be an
-/// image): the Profile picture with a yellow dot while the account's backup is owed
-/// (`AccountBackupStatus`).
+/// A dock icon as a full-colour image (a tab bar item can only be an image).
 /// A symbol is drawn in the tab bar's own colours: the accent when selected, the label colour
 /// otherwise.
 @MainActor
 enum DockDotIcon {
-    private static var cache: [String: UIImage] = [:]
-
     private static var symbols: [String: UIImage] = [:]
-    /// The no-dot copies, kept with the image they were made from (compared by identity, so a
+    /// The copies, kept with the image they were made from (compared by identity, so a
     /// new picture never gets an old copy).
     private static var plain: [String: (base: UIImage, image: UIImage)] = [:]
 
@@ -3031,45 +3026,26 @@ enum DockDotIcon {
         return image
     }
 
-    /// `base` with `dot` at its top right; `base` as is when there's no dot.
-    static func image(_ base: UIImage, dot: UIColor?, dark: Bool, key: String) -> UIImage {
-        guard let dot else {
-            let plainKey = "\(key)-\(dark)"
-            if let kept = plain[plainKey], kept.base === base { return kept.image }
-            let image = base.withRenderingMode(.alwaysOriginal)
-            if plain.count > 32 { plain.removeAll() }
-            plain[plainKey] = (base, image)
-            return image
-        }
-        let cacheKey = "\(key)-\(dot.description)-\(dark)"
-        if let cached = cache[cacheKey] { return cached }
-        let dotSide: CGFloat = 9
-        let ring: CGFloat = 1.5
-        let size = CGSize(width: base.size.width + dotSide / 2, height: base.size.height + dotSide / 2)
-        let image = UIGraphicsImageRenderer(size: size).image { _ in
-            base.draw(at: CGPoint(x: 0, y: dotSide / 2))
-            let dotRect = CGRect(x: size.width - dotSide - ring, y: ring, width: dotSide, height: dotSide)
-            (dark ? UIColor.black : UIColor.white).setFill()
-            UIBezierPath(ovalIn: dotRect.insetBy(dx: -ring, dy: -ring)).fill()
-            dot.setFill()
-            UIBezierPath(ovalIn: dotRect).fill()
-        }.withRenderingMode(.alwaysOriginal)
-        if cache.count > 64 { cache.removeAll() }
-        cache[cacheKey] = image
+    /// `base` drawn as it is, the same object for the same picture.
+    static func image(_ base: UIImage, dark: Bool, key: String) -> UIImage {
+        let plainKey = "\(key)-\(dark)"
+        if let kept = plain[plainKey], kept.base === base { return kept.image }
+        let image = base.withRenderingMode(.alwaysOriginal)
+        if plain.count > 32 { plain.removeAll() }
+        plain[plainKey] = (base, image)
         return image
     }
 }
 
-/// The dock's Profile icon: your picture (or the person symbol), with a yellow dot while the
-/// account isn't backed up (owner's call, 2026-11-23: the backup card shows on Profile only).
+/// The dock's Profile icon: your picture (or the person symbol). No backup dot since 2026-12-25: `BackupReminderPresenter` asks.
 @MainActor
 enum ProfileDockIcon {
     /// `avatarKey` names the picture (`DockAvatar.shownKey`): the composite is cached by it, not
     /// by the image's object address, which a later picture can reuse (audit 2026-11-24 #29).
-    static func image(avatar: UIImage?, avatarKey: String?, backupOwed: Bool, selected: Bool, dark: Bool) -> UIImage {
+    static func image(avatar: UIImage?, avatarKey: String?, selected: Bool, dark: Bool) -> UIImage {
         let base = avatar ?? DockDotIcon.symbol("person.crop.circle.fill", selected: selected, dark: dark)
         let key = avatar.map { _ in "profile-photo-\(avatarKey ?? "unknown")" } ?? "profile-symbol-\(selected)"
-        return DockDotIcon.image(base, dot: backupOwed ? .systemYellow : nil, dark: dark, key: key)
+        return DockDotIcon.image(base, dark: dark, key: key)
     }
 }
 
@@ -4760,8 +4736,7 @@ struct CacheSettingsPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await cache.refreshSizes() }
         .task { await cache.refreshSizes() }
-        // Each asks in the app's panel (a half sheet before): what goes, then the choice; a tap
-        // outside is Cancel.
+        // Each asks in the app's panel (a half sheet before): what goes, then the choice.
         .panelQuestion("Remove Contact Photos?",
                        note: String(format: AppLocalization.string("Frees %@. Saved addresses keep their names; they show the avatar their owner set instead."),
                                     CacheManager.formatted(contactPhotoBytes ?? 0)),

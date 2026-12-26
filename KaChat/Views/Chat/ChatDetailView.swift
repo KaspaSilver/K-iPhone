@@ -259,6 +259,8 @@ struct ChatDetailView: View {
         var sourceCount = 0
         var lastImmediateId: UUID?
         var displayedMessages: [ChatMessage] = []
+        /// The chat's list as this screen last got it, before any grouping.
+        var lastSeen: [ChatMessage] = []
         var timelineItems: [ChatTimelineItem] = []
         var photosUnlockDate: Date?
         /// Long voice notes' parts (MESSAGING.md, "Long voice notes (multi-part)"): each shows as
@@ -697,6 +699,7 @@ struct ChatDetailView: View {
 
     private func rebuildMessageSnapshotIfNeeded(force: Bool, from changed: [ChatMessage]? = nil) {
         let source = changed ?? conversation?.messages ?? []
+        derivedCache.lastSeen = source
         let digest = messageSnapshotDigest(for: source)
         if !force, lastMessageSnapshotDigest == digest {
             return
@@ -1506,7 +1509,10 @@ struct ChatDetailView: View {
         .onReceive(chatService.$conversations) { changed in
             guard initialLayoutReady else { return }
             let now = changed.first(where: { $0.contact.address == contact.address })?.messages
-            guard now != conversation?.messages else { return }
+            // Against the list last seen, not the one in memory: a change made in a tap (Delete) arrives here once memory
+            // already has it, so the two were the same and the deleted message stayed on screen (owner, 2026-12-25).
+            guard now ?? [] != derivedCache.lastSeen else { return }
+            derivedCache.lastSeen = now ?? []
             scheduleMessageSnapshotRebuild(from: now ?? [])
         }
         // Only until the first layout; after it the value is a constant nil, so no message list is compared per pass.
@@ -3415,7 +3421,8 @@ struct ChatDetailView: View {
                         feeEditorText = KaspaUnit.plain(fee)
                         goToPaymentStep(.messageFeeEdit)
                     },
-                    isCustomFee: messageFeeIsCustom
+                    isCustomFee: messageFeeIsCustom,
+                    alwaysFull: true
                 )
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
@@ -4297,7 +4304,8 @@ struct ChatDetailView: View {
                         coinControlSummary: coinControlSummary(paymentManualUtxos),
                         onCoinControl: {},
                         onEditFee: openPaymentFeeEditor,
-                        isCustomFee: paymentCustomExtraFeeSompi != nil
+                        isCustomFee: paymentCustomExtraFeeSompi != nil,
+                        alwaysFull: true
                     )
                     if let message = paymentFeeError {
                         Text(message)

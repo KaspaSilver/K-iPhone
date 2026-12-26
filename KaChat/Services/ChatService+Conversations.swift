@@ -1626,6 +1626,7 @@ extension ChatService {
         return ShownMessage(contact: contact, message: pendingMessage, walletAddress: wallet.publicAddress, privateKey: privateKey)
     }
 
+
     /// And the rest of it.
     func sendShownMessage(_ shown: ShownMessage, feeOverride: UInt64? = nil, feeScale: Double = 1) async throws {
         let contact = shown.contact, pendingMessage = shown.message
@@ -4706,8 +4707,12 @@ extension ChatService {
     func spendingAddressUsedState(_ address: String, skipSessionCache: Bool = false) async -> Bool? {
         if let cached = cachedSpendingAddressUsedState(address), cached || !skipSessionCache { return cached }
         guard let url = kaspaRestURL(path: "/addresses/\(address)/transactions-count") else { return nil }
+        return await readUsedState(of: address, from: url, timeout: 8)
+    }
+
+    private func readUsedState(of address: String, from url: URL, timeout: TimeInterval) async -> Bool? {
         var request = URLRequest(url: url)
-        request.timeoutInterval = 8
+        request.timeoutInterval = timeout
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse,
@@ -4729,11 +4734,33 @@ extension ChatService {
 
     /// For an address about to be handed out as a fresh one: the history says whether it was ever used, and a node whether it holds anything
     /// now. The history alone can be behind, or not go back far enough, and another phone with the same words may have used it (2026-12-17).
-    func freshAddressUsedState(_ address: String, skipSessionCache: Bool = false) async -> Bool? {
-        let used = await spendingAddressUsedState(address, skipSessionCache: skipSessionCache)
-        guard used != true, let coins = try? await nodeAnsweredUtxos([address]), !coins.isEmpty else { return used }
-        markSpendingAddressUsed(address)
-        return true
+    ///
+    /// One slow or refused answer used to be the end of it: "Couldn't reach the network" on a Fresh Address (owner, 2026-12-25). So it's
+    /// asked again, of the Explorer's server too when K's own address is the one set (never past a server someone chose).
+    /// `nodeIsEnough`: with no history to be had, a node saying the address is empty counts as fresh.
+    func freshAddressUsedState(_ address: String, skipSessionCache: Bool = false, nodeIsEnough: Bool = false) async -> Bool? {
+        var used: Bool?
+        if let cached = cachedSpendingAddressUsedState(address), cached || !skipSessionCache {
+            used = cached
+        } else {
+            let path = "/addresses/\(address)/transactions-count"
+            let own = kaspaRestURL(path: path)
+            let settings = currentSettings
+            let isBuiltIn = settings.kaspaRestAPIURL == AppSettings.defaultKaspaRestURL(for: settings.networkType)
+            let other = isBuiltIn ? URL(string: ExplorerAPI.baseURL + path) : own
+            for (url, timeout) in [(own, 5.0), (other, 5.0), (own, 4.0)] {
+                guard let url, !Task.isCancelled else { break }
+                used = await readUsedState(of: address, from: url, timeout: timeout)
+                if used != nil { break }
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+        }
+        guard used != true, let coins = try? await nodeAnsweredUtxos([address]) else { return used }
+        guard coins.isEmpty else {
+            markSpendingAddressUsed(address)
+            return true
+        }
+        return used ?? (nodeIsEnough ? false : nil)
     }
 
     /// `wrapReply: false` sizes the content exactly as given: a long voice note's parts never
@@ -5383,12 +5410,14 @@ extension ChatService {
         // poll would fetch them again and put them back.
         DeletedMessageLog.add(txIds, kind: .chat)
 
+        let rowIds = Dictionary(conversations[index].messages.filter { txIds.contains($0.txId) }.map { ($0.txId, $0.id) },
+                                uniquingKeysWith: { first, _ in first })
         updateConversation(at: index, persist: false) { updated in
             updated.messages.removeAll { txIds.contains($0.txId) }
         }
 
         for txId in txIds {
-            messageStore.deleteMessage(txId: txId)
+            messageStore.deleteMessage(txId: txId, leftoverOf: rowIds[txId])
         }
         // a deleted message is no reply's original any more (audit 2026-12-10-4 L1)
         storedOriginalMemo = storedOriginalMemo.filter { !txIds.contains($0.value.txId) }
@@ -6237,6 +6266,7 @@ extension ChatService {
         if let convIndex = conversations.firstIndex(where: { $0.contact.address == contactAddress }) {
             if updatePendingMessage(in: convIndex, pendingTxId: pendingTxId, withRealTxId: txId) {
                 removePendingOutgoingGlobally(pendingTxId)
+                dropFailedTwins(contactAddress: conversations[convIndex].contact.address)
                 return true
             }
         }
@@ -6246,6 +6276,7 @@ extension ChatService {
         }) {
             if updatePendingMessage(in: convIndex, pendingTxId: pendingTxId, withRealTxId: txId) {
                 removePendingOutgoingGlobally(pendingTxId)
+                dropFailedTwins(contactAddress: conversations[convIndex].contact.address)
                 return true
             }
         }
@@ -6324,9 +6355,13 @@ extension ChatService {
         markOutgoingAttemptFailed(messageId: resolveMessageIdForPending(contactAddress: contactAddress, pendingTxId: pendingTxId), pendingTxId: pendingTxId)
         removePendingOutgoing(contactAddress: contactAddress, pendingTxId: pendingTxId)
         clearNoInputRetryState(for: pendingTxId)
+        // its copy may already be here
+        dropFailedTwins(contactAddress: contactAddress)
     }
 
     func resetPendingMessage(_ pendingTxId: String, contactAddress: String) {
+        // a copy read back is matched to this try, not only to when the message was written
+        outgoingTriedAt[pendingTxId] = Date()
         if let convIndex = conversations.firstIndex(where: { $0.contact.address == contactAddress }) {
             updateConversation(at: convIndex) { conversation in
                 if let msgIndex = conversation.messages.firstIndex(where: { $0.txId == pendingTxId }) {
@@ -6370,6 +6405,7 @@ extension ChatService {
             return false
         }
 
+        let triedAt = outgoingTriedAt
         var didUpdate = false
         updateConversation(at: convIndex) { conversation in
             if let existingIndex = conversation.messages.firstIndex(where: { $0.txId == newTxId }) {
@@ -6404,8 +6440,8 @@ extension ChatService {
             let copyMs: Int64 = copyTimeMs.flatMap { $0 > 0 ? Int64(clamping: $0) : nil }
                 ?? Int64(Date().timeIntervalSince1970 * 1000)
             func sentNear(_ row: ChatMessage) -> Bool {
-                let rowMs = Int64(row.timestamp.timeIntervalSince1970 * 1000)
-                return abs(copyMs - rowMs) <= Self.failedRowTakeoverWindowMs
+                let times = [row.timestamp, triedAt[row.txId]].compactMap { $0 }
+                return times.contains { abs(copyMs - Int64($0.timeIntervalSince1970 * 1000)) <= Self.failedRowTakeoverWindowMs }
             }
             guard !content.isEmpty,
                   !conversation.messages.contains(where: {
@@ -6460,6 +6496,7 @@ extension ChatService {
             )
         }
         saveMessages()
+        dropFailedTwins(contactAddress: contactAddress)
         sendOwedSpendingNoticeIfAny(txId: txId, contactAddress: contactAddress)
         return true
     }
@@ -6511,6 +6548,8 @@ extension ChatService {
 
         guard didUpdate, let oldPendingTxId else { return false }
         removePendingOutgoingGlobally(oldPendingTxId)
+        outgoingTriedAt[oldPendingTxId] = nil
+        if deliveryStatus == .sent { dropFailedTwins(contactAddress: conversations[convIndex].contact.address) }
         return true
     }
 
@@ -6719,6 +6758,11 @@ enum DeletedMessageLog {
         let ids = Set(order)
         cache[key] = (order, ids)
         return (key, order, ids)
+    }
+
+    static func all(_ kind: Kind) -> Set<String> {
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress else { return [] }
+        return entry(kind, wallet: wallet).ids
     }
 
     static func contains(_ txId: String, kind: Kind) -> Bool {

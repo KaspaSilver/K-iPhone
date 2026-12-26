@@ -251,7 +251,7 @@ struct DeleteAccountSheet: View {
                         .foregroundColor(.red)
                         .multilineTextAlignment(.center)
                     if onBackUp == nil {
-                        Text("To back it up first, sign in to it and tap the backup banner at the top of Profile.")
+                        Text("To back it up first, sign in to it and tap Back Up Now.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -1110,7 +1110,138 @@ final class PanelPresence {
 
 /// What a panel drawn by a SwiftUI value (a question, an action button) holds its place with.
 final class PanelSlot {
-    var isUp = false
+    var isUp = false {
+        didSet { if isUp { raisedAt = Date() } }
+    }
+    private var raisedAt = Date.distantPast
+    /// Behind a question's panel (`PanelSlotProbe`): whether the panel is really on screen.
+    weak var probe: UIView?
+
+    /// A question holds the place only while someone can see it. One raised on a screen that isn't showing (Posts' error
+    /// under another tab, a screen beneath a pushed chat) held it unseen, and every question asked elsewhere was refused
+    /// without a word: a chat's trash did nothing (owner, 2026-12-25).
+    @MainActor var isSeen: Bool {
+        guard isUp else { return false }
+        // just raised: not laid out yet
+        guard Date().timeIntervalSince(raisedAt) > 0.6 else { return true }
+        guard let probe else { return false }
+        return Self.isOnTop(probe)
+    }
+
+    /// On screen, with no sheet or cover over its own screen.
+    @MainActor static func isOnTop(_ probe: UIView) -> Bool {
+        guard let window = probe.window else { return false }
+        // covered by a sheet or cover over its own screen; one drawn straight over the window isn't
+        var chain: [UIViewController] = []
+        var next = window.rootViewController
+        while let controller = next, !controller.isBeingDismissed {
+            chain.append(controller)
+            next = controller.presentedViewController
+        }
+        guard let top = chain.last, !probe.isDescendant(of: top.view) else { return true }
+        return !chain.contains { probe.isDescendant(of: $0.view) }
+    }
+}
+
+private struct PanelSlotProbe: UIViewRepresentable {
+    let slot: PanelSlot
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        slot.probe = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { slot.probe = view }
+}
+
+/// Behind a pop-up's panel: while it's up, only the panel takes touches (owner, 2026-12-25: a pop-up closes only from one of
+/// its options). The dimmed backdrop is under the bars, so Back, the dock and a swipe back went past it and took the
+/// pop-up with them. What stops them is asked at each touch, and goes with the panel: it can't be left behind.
+struct PanelGuard: UIViewRepresentable {
+    let isUp: @MainActor () -> Bool
+
+    func makeUIView(context: Context) -> GuardView {
+        let view = GuardView()
+        view.isUserInteractionEnabled = false
+        view.isUp = isUp
+        return view
+    }
+
+    func updateUIView(_ view: GuardView, context: Context) { view.isUp = isUp }
+
+    /// The panel's own place, which stays open.
+    final class GuardView: UIView {
+        var isUp: @MainActor () -> Bool = { false }
+        private let shield = Shield()
+        private let swipes = SwipeStop()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            shield.removeFromSuperview()
+            swipes.view?.removeGestureRecognizer(swipes)
+            guard let window else { return }
+            shield.panel = self
+            shield.frame = window.bounds
+            shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            window.addSubview(shield)
+            swipes.panel = self
+            swipes.delegate = swipes
+            window.addGestureRecognizer(swipes)
+        }
+
+        /// The panel's frame in the window while it's really up; nil lets everything through.
+        fileprivate var openFrame: CGRect? {
+            guard let window, isUp(), PanelSlot.isOnTop(self) else { return nil }
+            let frame = convert(bounds, to: window)
+            return frame.width > 1 && frame.height > 1 ? frame : nil
+        }
+    }
+
+    /// Over the whole window, bars included: takes every touch outside the panel and does nothing with it.
+    private final class Shield: UIView {
+        weak var panel: GuardView?
+
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            guard let open = panel?.openFrame else { return false }
+            return !open.contains(convert(point, to: nil))
+        }
+    }
+
+    /// A sideways swipe that starts on the panel itself: the swipe back waits for this one, which takes it.
+    private final class SwipeStop: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        weak var panel: GuardView?
+        private var start: CGPoint = .zero
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard state == .possible, panel?.openFrame != nil, let touch = touches.first else { state = .failed; return }
+            start = touch.location(in: nil)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let touch = touches.first else { return }
+            if state == .began || state == .changed { state = .changed; return }
+            guard state == .possible else { return }
+            let point = touch.location(in: nil)
+            let x = abs(point.x - start.x), y = abs(point.y - start.y)
+            guard max(x, y) > 6 else { return }
+            state = x > y ? .began : .failed
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = state == .possible ? .failed : .ended
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = state == .possible ? .failed : .cancelled
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && panel?.openFrame != nil
+        }
+    }
 }
 
 /// A panel's title, note or row: a localization key is translated, anything else (a name someone chose)
@@ -1143,6 +1274,8 @@ final class PanelMenu: ObservableObject {
         let note: String
         /// Orange, with a warning sign, under the note (Storage's sync trouble).
         var warning = ""
+        /// A pop-up, not a menu with a note: only one of its choices closes it, never a tap outside (owner, 2026-12-25).
+        var mustAnswer = false
     }
     @Published private(set) var question: Question?
     @Published private(set) var placement: Placement = .below
@@ -1271,16 +1404,17 @@ struct PanelMenuOverlay: View {
             let x = min(max(trailing ? button.maxX - width : button.minX, 16), max(16, area.width - width - 16))
             let y = above ? max(8, button.minY - 8 - panelHeight) : max(0, button.maxY + 6)
             ZStack(alignment: .topLeading) {
-                // a tap outside closes it
+                // a tap outside closes a menu, never a question
                 Color.black.opacity(menu.isOpen ? 0.35 : 0)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
-                    .onTapGesture { menu.close() }
+                    .onTapGesture { if menu.question?.mustAnswer != true { menu.close() } }
                     .accessibilityHidden(true)
                 FloatingActionPanel(items: menu.items, width: width, highlighted: menu.highlighted,
                                     selected: menu.selected, maxHeight: max(120, room), question: menu.question) { menu.pick($0) }
                     .environment(\.layoutDirection, appDirection)
                     .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
+                    .background(PanelGuard(isUp: { [weak menu] in menu?.isOpen == true && menu?.question?.mustAnswer == true }))
                     .background(GeometryReader { panel in
                         // Where it rests, as one value taken from the change itself: values the closure
                         // captured are the last pass's, so a panel that moved (the keyboard going down)
@@ -1438,16 +1572,16 @@ struct PanelMenuDots: View {
 
 extension View {
     /// An alert in the app's panel (owner, 2026-12-03), in the middle of the screen: for a question or a notice no
-    /// button on screen asks for. A tap outside is the last choice, unless `tapOutsideCloses` is false: then only a choice
-    /// closes it (the starter tips, owner 2026-12-22). `note` is a localization key, or text as it is.
+    /// button on screen asks for. Only one of its choices closes it, never a tap outside (owner, 2026-12-25), so there's
+    /// always one that backs out, last. `note` is a localization key, or text as it is.
     func panelQuestion(_ title: String, note: String, warning: String = "", isPresented: Binding<Bool>,
-                       tapOutsideCloses: Bool = true, choices: [FloatingActionMenu.Item]) -> some View {
+                       choices: [FloatingActionMenu.Item]) -> some View {
         modifier(PanelQuestion(question: .init(title: title, note: note, warning: warning), isPresented: isPresented,
-                               choices: choices, waitsItsTurn: false, tapOutsideCloses: tapOutsideCloses))
+                               choices: choices, waitsItsTurn: false))
     }
 
     /// "Use a High Fee?" as the app's panel, never a system alert (audit 2026-12-08-4 L28). Shown while `isPresented`;
-    /// each choice clears what it was about itself (a tap outside is Cancel).
+    /// each choice clears what it was about itself.
     func highFeeQuestion(isPresented: Bool, note: String, onUse: @escaping () -> Void, onCancel: @escaping () -> Void) -> some View {
         // a picked choice clears its own state; a refused one (another panel up, a hidden Hub section) is a Cancel, a turn
         // later, so the question never stays pending unseen (audit 2026-12-08-5 L15)
@@ -1488,8 +1622,6 @@ private struct PanelQuestion: ViewModifier {
     let choices: [FloatingActionMenu.Item]
     /// A notice: shown whatever else is up. A question asked while another panel is up is refused (M11).
     let waitsItsTurn: Bool
-    /// A tap on the dimmed screen picks the last choice; false, it does nothing (the backdrop still takes the tap).
-    var tapOutsideCloses = true
 
     @State private var slot = PanelSlot()
     @State private var shown = false
@@ -1506,11 +1638,14 @@ private struct PanelQuestion: ViewModifier {
                             Color.black.opacity(0.45)
                                 .ignoresSafeArea()
                                 .contentShape(Rectangle())
-                                .onTapGesture { if tapOutsideCloses, let last = choices.last { pick(last) } }
+                                // taken, so nothing behind gets it, but it closes nothing (owner, 2026-12-25)
+                                .onTapGesture {}
+                                .background(PanelSlotProbe(slot: slot))
                                 .accessibilityHidden(true)
                                 .transition(.opacity)
                             FloatingActionPanel(items: choices, width: min(320, geo.size.width - 40), maxHeight: geo.size.height - 40,
                                                 question: question) { pick($0) }
+                                .background(PanelGuard(isUp: { [weak slot] in slot?.isUp ?? false }))
                                 .transition(.scale(scale: 0.85).combined(with: .opacity))
                         }
                     }
@@ -1548,7 +1683,7 @@ private struct PanelQuestion: ViewModifier {
             return
         }
         let slot = slot
-        let claimed = PanelPresence.shared.claim(slot, isUp: { [weak slot] in slot?.isUp ?? false })
+        let claimed = PanelPresence.shared.claim(slot, isUp: { [weak slot] in slot?.isSeen ?? false })
         guard claimed || waitsItsTurn else {
             // another panel is up (a bar button beside it): this one is refused, its binding put back
             DispatchQueue.main.async { isPresented = false }
@@ -2276,7 +2411,7 @@ struct StarterTipsPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .panelQuestion("Get a Username", note: "A username makes it easier for people to recognize you and find you on K.",
-                           isPresented: $showUsername, tapOutsideCloses: false, choices: [
+                           isPresented: $showUsername, choices: [
                 .init(title: "Claim a Username", icon: "at") {
                     StarterTips.username.markShown()
                     NotificationCenter.default.post(name: .openKachatName, object: nil)
@@ -2285,7 +2420,7 @@ struct StarterTipsPresenter: ViewModifier {
                 .init(title: "Not Now", icon: "xmark") { StarterTips.username.markShown(); askPublicChatsNext() },
             ])
             .panelQuestion("Find People to Talk To", note: "Public chats are where to meet other people on K and talk about anything.",
-                           isPresented: $showPublicChats, tapOutsideCloses: false, choices: [
+                           isPresented: $showPublicChats, choices: [
                 .init(title: "Find Public Chats", icon: "number") { StarterTips.publicChats.markShown(); AddPublicChatRoute.open() },
                 .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.publicChats.neverAgain() },
                 .init(title: "Not Now", icon: "xmark") { StarterTips.publicChats.markShown() },
@@ -2334,6 +2469,8 @@ struct StarterTipsPresenter: ViewModifier {
             defer { task = nil }
             // the tabs settle first: a launch's routes, a notification's screen
             try? await Task.sleep(nanoseconds: 3_000_000_000)
+            // the backup is asked first; Back Up Now's sheet keeps the tips away, Do Later doesn't
+            while !Task.isCancelled, BackupReminderPresenter.isAsking { try? await Task.sleep(nanoseconds: 700_000_000) }
             // read live, never `isHeld`: a task outlives the view value it started from (the guide is a cover, which
             // `screenIsFree` sees)
             guard !Task.isCancelled, !StarterTips.heldThisLaunch, !WelcomeGuideView.isOnboardingRunPending,
