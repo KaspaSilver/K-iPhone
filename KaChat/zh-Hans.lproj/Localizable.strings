@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "每条消息都是一笔 Kaspa 交易，只需少量网络费用：文字约 %@，照片和语音会多一些。";
 "%@ is plenty to start. It covers hundreds of messages." = "开始使用有 %@ 就足够了，可以发送数百条消息。";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "这里只放聊天需要的部分，其余的放在钱包里你的其他地址上。";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "添加机器人";
+"Price alerts, wallet tracking and answers about Kaspa." = "价格提醒、钱包追踪和 Kaspa 问答。";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "每个机器人都在自己的聊天中回复。你可以随时删除，并在此处重新添加。";
+"No bots yet" = "还没有机器人";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "添加一个，即可获取价格提醒、关注钱包或挖矿地址，或询问有关 Kaspa 的问题。";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "这将从此设备永久删除此聊天中的所有消息。你可以随时重新添加机器人，但消息无法恢复。";
+"%@ removed. Add it back anytime from Add Bot." = "已移除%@。可随时从“添加机器人”重新添加。";

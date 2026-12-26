@@ -2238,7 +2238,7 @@ enum KaChatLinkRouter {
         let normalized = address.lowercased()
         guard KaspaAddress.isValid(normalized) else { return }
         // a bot's link (its Share, owner 2026-12-10) opens its chat: a bot has no profile to see first, and starting it
-        // is safe (it's always in Chats)
+        // adds it to Chats
         if let bot = KaChatBot.bot(for: normalized), let contact = bot.startChat() {
             ChatService.shared.pendingChatNavigation = contact.address
             NotificationCenter.default.post(name: .openChat, object: nil, userInfo: ["contactAddress": contact.address])

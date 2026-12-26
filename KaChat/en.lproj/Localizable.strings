@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes.";
 "%@ is plenty to start. It covers hundreds of messages." = "%@ is plenty to start. It covers hundreds of messages.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Keep only what you need for chatting here, and the rest on your other addresses in Wallet.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "Add Bot";
+"Price alerts, wallet tracking and answers about Kaspa." = "Price alerts, wallet tracking and answers about Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "Each bot answers in its own chat. Delete one anytime, and add it back here.";
+"No bots yet" = "No bots yet";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages.";
+"%@ removed. Add it back anytime from Add Bot." = "%@ removed. Add it back anytime from Add Bot.";

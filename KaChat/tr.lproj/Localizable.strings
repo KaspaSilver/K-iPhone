@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Her mesaj, küçük bir ağ ücreti olan bir Kaspa işlemidir: metin için yaklaşık %@, fotoğraf ve sesli notlar için daha fazla.";
 "%@ is plenty to start. It covers hundreds of messages." = "Başlamak için %@ fazlasıyla yeter. Yüzlerce mesajı karşılar.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Burada yalnızca sohbet için gerekeni tut, kalanını Cüzdan'daki diğer adreslerinde sakla.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "Bot Ekle";
+"Price alerts, wallet tracking and answers about Kaspa." = "Fiyat uyarıları, cüzdan takibi ve Kaspa hakkında yanıtlar.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "Her bot kendi sohbetinde yanıt verir. İstediğin zaman silip buradan yeniden ekleyebilirsin.";
+"No bots yet" = "Henüz bot yok";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Fiyat uyarıları almak, bir cüzdan veya madencilik adresini takip etmek ya da Kaspa hakkında soru sormak için bir bot ekle.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Bu, bu sohbetteki tüm mesajları bu cihazdan kalıcı olarak siler. Botu istediğin zaman yeniden ekleyebilirsin, ama mesajları geri gelmez.";
+"%@ removed. Add it back anytime from Add Bot." = "%@ kaldırıldı. İstediğin zaman Bot Ekle'den yeniden ekleyebilirsin.";

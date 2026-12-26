@@ -1114,6 +1114,8 @@ final class WalletManager: ObservableObject {
                     "kachat_rooms_indexer_listed_v1_\(lowered)",
                     // Public Chats' one-time clear of the rooms K had added (2026-11-26)
                     "kachat_rooms_opt_in_v1_\(lowered)",
+                    // the bots in Chats
+                    AddedBots.key(variant),
                     // the address each website in K's browser last connected (`KaChatSiteWallet`)
                     "kachat_site_connections_\(lowered)",
                     // Buy Kaspa with Debit Card's order being followed (`CardBuyTracker`)
@@ -1161,6 +1163,7 @@ final class WalletManager: ObservableObject {
     /// Last in a removal, once the keys are gone: until then these are what re-derive the
     /// account's key from its seed, on a removal that fails part-way.
     private func removeDerivationRecords(forAccount address: String) {
+        AddedBots.shared.forgetLoaded()
         for owned in addressesHoldingLocalData(ofAccount: address) {
             UserDefaults.standard.removeObject(forKey: chattingIndexKey(for: owned))
             UserDefaults.standard.removeObject(forKey: walletSourceFamilyKey(for: owned))

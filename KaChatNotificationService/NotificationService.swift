@@ -1904,6 +1904,9 @@ class NotificationService: UNNotificationServiceExtension {
         // You? and the request below, as the app's `isMessageRequest` decides it (audit
         // 2026-12-01 M6).
         if getSharedContact(address: sender)?.isAccepted == true { return nil }
+        // A bot that isn't one of this account's chats was deleted, and goes on sending: silent until it's added back.
+        if BotNames.key(for: address) != nil, defaults.string(forKey: "shared_contacts_wallet") == wallet,
+           getSharedContact(address: sender) == nil { return .silent }
         // Who Can Message You? set to usernames only (the app's `WhoCanMessage`): a first message
         // from someone with no .kachat name this phone knows rings nothing, and isn't recorded as
         // rung, so a later message once their name is known can still announce the request.

@@ -32,7 +32,7 @@ struct ChatListView: View {
     /// What the + opened, carried by the sheet itself (a flag beside a separate step once showed the
     /// wrong one, 2026-11-26).
     private enum CreateOpen: String, Identifiable {
-        case chat, group, publicRoom
+        case chat, group, publicRoom, bot
         var id: String { rawValue }
     }
 
@@ -86,6 +86,8 @@ struct ChatListView: View {
     /// and each of those re-merged and sorted the whole list.
     @ObservedObject private var roomSummaries = PublicChatRoomSummaries.shared
     @ObservedObject private var fetchStates = ChatFetchStates.shared
+    /// The bots added to the list (owner, 2026-12-25: none until then).
+    @ObservedObject private var addedBots = AddedBots.shared
     /// For actions only (join, mute, mark read): never read for drawing.
     private var publicChats: PublicChatService { PublicChatService.shared }
     @State private var selectedPublicRoom: String?
@@ -220,12 +222,12 @@ struct ChatListView: View {
                 .scrollDismissesKeyboard(.immediately)
                 // room to scroll the last row out from under Chat Actions
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if editMode != .active, listFilter != .bots { Color.clear.frame(height: 80) }
+                    if editMode != .active { Color.clear.frame(height: 80) }
                 }
         }
             .overlay {
-                // Nothing to add to the bots, and never over what a search found.
-                if editMode != .active, listFilter != .bots, searchText.isEmpty {
+                // never over what a search found
+                if editMode != .active, searchText.isEmpty {
                     newButton
                 }
             }
@@ -260,7 +262,7 @@ struct ChatListView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     // On both pages (owner, 2026-11-25): rooms are marked read or unread, pinned
-                    // and deleted in bulk too. Bots (2026-12-02) have all of it but Delete.
+                    // and deleted in bulk too, and bots.
                     Button(editMode == .active ? "Cancel" : "Select") {
                         withAnimation {
                             editMode = editMode == .active ? .inactive : .active
@@ -296,7 +298,7 @@ struct ChatListView: View {
         // variables for the same type-checker reason as the rest of this chain.
         let withRowDeleteAlert = withAlerts
             .panelQuestion("Delete Chat?",
-                           note: "This permanently deletes every message in this chat from this device. This cannot be undone.",
+                           note: rowDeleteNote,
                            isPresented: Binding(get: { rowDeleteContact != nil }, set: { if !$0 { rowDeleteContact = nil } }),
                            choices: rowDeleteChoices)
 
@@ -718,9 +720,9 @@ struct ChatListView: View {
         }
     }
 
-    /// Chat Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner before): New Chat, New Group Chat and
-    /// Add Public Chat rise out of it (`FloatingActionMenu`). With only the groups or the public chats showing it's
-    /// New Group Chat or Add Public Chat, and says so.
+    /// Chat Actions, a pill at the bottom center (owner, 2026-12-17; a + in the corner before): New Chat, New Group Chat,
+    /// Add Public Chat and Add Bot rise out of it (`FloatingActionMenu`). With only the groups, the public chats or the bots
+    /// showing it's that one alone, and says so.
     private var newButton: some View {
         FloatingActionMenu(
             label: newButtonTitle,
@@ -736,12 +738,16 @@ struct ChatListView: View {
                 .init(title: "Add Public Chat", hint: "Join a public chat, or create your own.", icon: "number") {
                     createOpen = .publicRoom
                 },
+                .init(title: "Add Bot", hint: "Price alerts, wallet tracking and answers about Kaspa.", icon: "cpu") {
+                    createOpen = .bot
+                },
             ],
             interceptTap: {
                 switch listFilter {
                 case .groups: createOpen = .group
                 case .publicChats: createOpen = .publicRoom
-                case .all, .chats, .bots: return false
+                case .bots: createOpen = .bot
+                case .all, .chats: return false
                 }
                 return true
             }
@@ -752,7 +758,8 @@ struct ChatListView: View {
         switch listFilter {
         case .groups: return "New Group Chat"
         case .publicChats: return "Add Public Chat"
-        case .all, .chats, .bots: return "Chat Actions"
+        case .bots: return "Add Bot"
+        case .all, .chats: return "Chat Actions"
         }
     }
 
@@ -787,6 +794,14 @@ struct ChatListView: View {
                     onOpenRoom: { name in
                         createOpen = nil
                         openRoom(name)
+                    },
+                    onClose: { createOpen = nil }
+                )
+            case .bot:
+                AddBotView(
+                    onOpen: { bot in
+                        createOpen = nil
+                        openBot(bot)
                     },
                     onClose: { createOpen = nil }
                 )
@@ -1029,6 +1044,31 @@ struct ChatListView: View {
         .padding(32)
     }
 
+    /// The Bots filter with none added, as Public Chats' empty page.
+    private var emptyBotsView: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "cpu")
+                .font(.system(size: 44))
+                .foregroundColor(.accentColor)
+            Text("No bots yet")
+                .font(.headline)
+            Text(KaChatBot.available.isEmpty
+                 ? "Bots run on mainnet only."
+                 : "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                createOpen = .bot
+            } label: {
+                Label("Add Bot", systemImage: "plus")
+                    .foregroundColor(.black)
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(32)
+    }
+
     /// The title, which picks what the list shows (owner, 2026-12-02), and Invite.
     private var filterTitle: some View {
         HStack(spacing: 8) {
@@ -1170,7 +1210,7 @@ struct ChatListView: View {
         let groupDates = groups.map { groupMessages[$0.id]?.last?.timestamp ?? $0.createdAt }
         let rooms = listFilter.showsRooms ? displayedRooms(pins) : []
         let bots = listFilter.showsBots ? listedBots(pins) : []
-        let botDates = bots.map { $0.conversation?.lastMessage?.timestamp ?? Date.distantPast }
+        let botDates = bots.map { $0.conversation?.lastMessage?.timestamp ?? addedBots.date($0.bot.address) }
         // Worked out again only when what it's built from changed (audit 2026-11-27 C4): every
         // ChatService publish while a chat is open re-ran this merge and sort under it. An
         // unchanged chat list is the same array, so comparing it is a pointer check.
@@ -1233,8 +1273,8 @@ struct ChatListView: View {
 
     // MARK: - Bots
 
-    /// Every bot, always, with its chat when there is one. A bot is its own row, never one of the
-    /// chats: it can be pinned, silenced and marked, but not deleted (owner, 2026-12-02).
+    /// The bots added (owner, 2026-12-25; all of them, always, before), each with its chat when there is one. A bot is its
+    /// own row, never one of the chats.
     private var botEntries: [BotEntry] {
         let chats = Dictionary(
             chatService.conversations
@@ -1242,22 +1282,32 @@ struct ChatListView: View {
                 .map { ($0.contact.address.lowercased(), $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        return KaChatBot.available.map { BotEntry(bot: $0, conversation: chats[$0.address.lowercased()]) }
+        return KaChatBot.available.filter { addedBots.contains($0.address) }.map { BotEntry(bot: $0, conversation: chats[$0.address.lowercased()]) }
     }
 
-    /// The bots matching the search, latest activity first; ones never written to keep their order.
+    /// The bots matching the search, latest activity first; ones never written to by when they were added.
     private var displayedBots: [BotEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let matching: [BotEntry] = botEntries.filter { entry in
             query.isEmpty || entry.bot.name.range(of: query, options: .caseInsensitive) != nil
         }
         let dated: [(at: Date, offset: Int)] = matching.enumerated().map { item in
-            (at: item.element.conversation?.lastMessage?.timestamp ?? Date.distantPast, offset: item.offset)
+            (at: item.element.conversation?.lastMessage?.timestamp ?? addedBots.date(item.element.bot.address), offset: item.offset)
         }
         let order = dated.sorted { a, b in
             a.at == b.at ? a.offset < b.offset : a.at > b.at
         }
         return order.map { matching[$0.offset] }
+    }
+
+    /// A bot's Delete: asked first when it has messages, which go for good. One that never said anything just leaves.
+    private func deleteBot(_ entry: BotEntry) {
+        let contact = contactsManager.getOrCreateContact(address: entry.bot.address)
+        if entry.conversation?.lastMessage == nil {
+            deleteConversations([contact])
+        } else {
+            rowDeleteContact = contact
+        }
     }
 
     /// Opens the bot's chat, starting it the first time.
@@ -1311,6 +1361,12 @@ struct ChatListView: View {
         }
         .buttonStyle(ChatRowPressStyle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button {
+                deleteBot(entry)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
             if let contact = entry.conversation?.contact {
                 let isSilent = contact.notificationModeOverride == .off
                 Button {
@@ -1627,7 +1683,6 @@ struct ChatListView: View {
         return items
     }
 
-    /// Never Delete.
     private func botMenu(_ entry: BotEntry) -> [FloatingActionMenu.Item] {
         var items: [FloatingActionMenu.Item] = []
         if let conversation = entry.conversation, conversation.lastMessage != nil {
@@ -1652,6 +1707,9 @@ struct ChatListView: View {
                 showToast(AppLocalization.string("Copied to clipboard"))
             })
         }
+        items.append(.init(title: "Delete", icon: "trash", isDestructive: true) {
+            deleteBot(entry)
+        })
         return items
     }
 
@@ -1761,9 +1819,8 @@ struct ChatListView: View {
                     // tappable, for its Add Public Chat
                     emptyRoomsView
                 case .bots:
-                    Text("Bots run on mainnet only.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
+                    // tappable, for its Add Bot
+                    emptyBotsView
                 }
             }
         }
@@ -2178,7 +2235,7 @@ struct ChatListView: View {
     }
 
     /// Select mode, whatever mix is picked: mark read, mark unread, silence, pin (all of them done
-    /// already: undone) and delete. Delete leaves out the bots and your own chat, which always stay.
+    /// already: undone) and delete. Delete leaves out your own chat, which always stays.
     private var selectionButtons: some View {
         let bots = selectedBots
         let groups = selectedGroups
@@ -2260,9 +2317,9 @@ struct ChatListView: View {
         .disabled(!enabled)
     }
 
-    /// The chats and groups picked that Delete would take: not your own chat (bots aren't chats here).
+    /// The chats, groups and bots picked that Delete would take: not your own chat.
     private var deletableThreadCount: Int {
-        selectedChats.filter { !isOwnChat($0.contact) }.count + selectedGroups.count
+        selectedChats.filter { !isOwnChat($0.contact) }.count + selectedGroups.count + selectedBots.count
     }
 
     private var balanceToolbarView: some View {
@@ -2371,6 +2428,7 @@ struct ChatListView: View {
     private func refreshFilteredConversations() {
         refreshClock.at = Date()
         refreshClock.isBehind = false
+        addedBots.note(chatService.conversations)
         let next = filteredConversations()
         // An unchanged list isn't written back: each write redraws the whole list a second time.
         if next != filteredConversationsCache { filteredConversationsCache = next }
@@ -2443,6 +2501,7 @@ struct ChatListView: View {
             .init(title: "Delete", icon: "trash", isDestructive: true) {
                 // read before any of them goes: each delete changes what's selected
                 let contacts = selectedChats.map { $0.contact }
+                    + selectedBots.map { contactsManager.getOrCreateContact(address: $0.bot.address) }
                 let groups = selectedGroups
                 let rooms = selectedRoomNames
                 if !contacts.isEmpty { deleteConversations(contacts) }
@@ -2453,6 +2512,13 @@ struct ChatListView: View {
             },
             .init(title: "Cancel", icon: "xmark", startsGroup: true),
         ]
+    }
+
+    private var rowDeleteNote: String {
+        if let contact = rowDeleteContact, KaChatBot.isBot(contact.address) {
+            return "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages."
+        }
+        return "This permanently deletes every message in this chat from this device. This cannot be undone."
     }
 
     /// The chat captured now: picking a choice clears `rowDeleteContact` before its action runs.
@@ -2509,22 +2575,31 @@ struct ChatListView: View {
     /// Shared delete path for both Select-mode bulk deletes and single-row deletes (a row's swipe,
     /// a pinned chat's menu) - per-contact cleanup with one resubscribe and toast at the end.
     private func deleteConversations(_ contacts: [Contact]) {
-        // Your own chat is never deleted, even when it was part of a Select All, nor a bot's.
-        let contacts = contacts.filter { !isOwnChat($0) && !KaChatBot.isBot($0.address) }
+        // Your own chat is never deleted, even when it was part of a Select All.
+        let contacts = contacts.filter { !isOwnChat($0) }
         guard !contacts.isEmpty else {
             return
         }
         for contact in contacts {
             chatService.removeConversation(for: contact.address)
             contactsManager.deleteContact(contact)
+            if KaChatBot.isBot(contact.address) {
+                addedBots.remove(contact.address)
+                // beside the list on an iPad: writing there would be to a chat that's gone
+                if selectedContact?.address == contact.address { selectedContact = nil }
+            }
         }
         // A deleted chat leaves the row too.
-        let deletedPins = Set(contacts.map { Self.chatPinId($0.address) })
+        let deletedPins = Set(contacts.flatMap { [Self.chatPinId($0.address), "b:\($0.address.lowercased())"] })
         if circlePins.contains(where: deletedPins.contains) {
             circlePins.removeAll { deletedPins.contains($0) }
             if let key = circlePinsKey { UserDefaults.standard.set(circlePins, forKey: key) }
         }
         chatService.checkAndResubscribeIfNeeded()
+        if contacts.count == 1, let bot = KaChatBot.bot(for: contacts[0].address) {
+            showToast(String(format: AppLocalization.string("%@ removed. Add it back anytime from Add Bot."), bot.name))
+            return
+        }
         // One key per form (audit 2026-11-24 #33).
         showToast(contacts.count == 1
                   ? AppLocalization.string("Chat deleted.")

@@ -98,6 +98,10 @@ of Nextcloud below describe what was, except received links.
   content that isn't words must be refused in `SearchableMessage.words`. Requests and blocked chats are never searched.
 - **A bio always shows whole** (`ProfileBioText`, User Info too), as on X: no More or Show less (owner, 2026-12-25); its links are
   tappable, through `KaChatLinkRouter.openAnywhere`. A profile link's card says "Tap to view profile", contact or not.
+- **Bots are added, not there by default** (owner, 2026-12-25; before, all of them always, never deleted): Chat Actions > Add Bot (`AddBotView`, laid out
+  as Add Public Chat; the pill itself with the filter on Bots). `AddedBots` (KaChatBot.swift, per account) says which are in Chats: ones added or opened from a
+  link, and any with messages, so nobody lost one they use. A deleted bot goes on sending: its messages are dropped and silent (`addMessageToConversation`, the
+  push extension) until it's added back, and then its chat starts empty (`clearDeletionTombstone(startingNow:)`).
 - **A profile's buttons are glass** (owner, 2026-12-25: all as Share Profile), yours, other people's and User Info's: `GlassChipLabel`, and
   `CycleCapsuleButton(isGlass:)` for Posts / Replies. Log Out is red on it; Follow stays filled.
 - **The fund button opens the Chatting Address's QR code** straight away, no half sheet of choices (owner, 2026-12-25). That screen
@@ -252,13 +256,13 @@ rooms from their edit indexes; 2026-11-25). **Everything is one list** (owner,
 2026-12-02, ending a few days of separate pages): chats, groups, public chats and bots by latest activity, and
 the "Chats" title is its filter (`ListFilter`: All, Private Chats, Group Chats (owner, 2026-12-03; groups were under Private Chats before, and the + is New Group Chat there), Public Chats, Bots; `TitlePicker`, shared with
 Posts: the action button's own panel under the title, never the system's glass menu, drawn by `PanelMenuOverlay`; tap, or hold and slide, a tab beside it naming what's shown). The search field is always
-there (5.6.1); the top left icon opens Contacts (`showContacts`: pushed; a chat asked for from it waits for it to close). **Bots** are always there as rows (the last message, or what the bot does), and can be
-pinned, silenced and marked, never deleted, and never renamed (owner, 2026-12-04: `BotNames` in MessageNotification.swift, read by the app and the
+there (5.6.1); the top left icon opens Contacts (`showContacts`: pushed; a chat asked for from it waits for it to close). **Bots** are rows once added (5.6.1's rules; the last message, or what the bot does), and can be
+pinned, silenced, marked and deleted, never renamed (owner, 2026-12-04: `BotNames` in MessageNotification.swift, read by the app and the
 notification extension before any contact, Address Book or username; a new bot's name goes there and in the extension's strings too). Your own chat (Your Address) is always the first row (owner, 2026-12-04), except in search results. **Pins** are circles above the list in a grid, 4 across and 2 down, at
 most 8 of any kind (`PinnedGrid`, `resolvedPins`, `maxPins`; a ninth is refused with a toast, and one saved past 8
 by an older build stays in the list); the filter applies to them too, and a held circle lifts with its menu, like an app on the Home Screen (below).
-Select (`selectionButtons`) marks read / unread, silences, pins and deletes any mix, the pinned circles too (a tap picks one there; owner, 2026-12-03), leaving out of Delete the bots
-and your own chat. Opening something the filter hides (a notification) puts the filter back on All, as does Chats
+Select (`selectionButtons`) marks read / unread, silences, pins and deletes any mix, the pinned circles too (a tap picks one there; owner, 2026-12-03), leaving out of Delete
+your own chat. Opening something the filter hides (a notification) puts the filter back on All, as does Chats
 tapped again on the dock. Pins are saved as "c:<address>" and "b:<address>" in `kachat_chat_circle_pins_<wallet>`,
 groups in `kachat_group_pins_<wallet>`, public chats in `kachat_room_pins_<wallet>` (pinned groups and rooms show at once on
 launch from a sealed copy of what was last shown, `ChatListSnapshotStore.Pins`, until their stores open); while searching, pinned ones show in the results instead. Settings > Chats & Posts > Who Can Message You?

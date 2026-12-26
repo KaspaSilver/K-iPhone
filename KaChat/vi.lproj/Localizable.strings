@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Mỗi tin nhắn là một giao dịch Kaspa với phí mạng nhỏ: khoảng %@ cho một tin văn bản, nhiều hơn cho ảnh và tin nhắn thoại.";
 "%@ is plenty to start. It covers hundreds of messages." = "%@ là quá đủ để bắt đầu. Số đó đủ cho hàng trăm tin nhắn.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Chỉ giữ ở đây phần bạn cần để trò chuyện, phần còn lại để ở các địa chỉ khác của bạn trong Ví.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "Thêm bot";
+"Price alerts, wallet tracking and answers about Kaspa." = "Cảnh báo giá, theo dõi ví và giải đáp về Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "Mỗi bot trả lời trong cuộc trò chuyện riêng. Xóa bất cứ lúc nào và thêm lại tại đây.";
+"No bots yet" = "Chưa có bot nào";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Thêm một bot để nhận cảnh báo giá, theo dõi ví hoặc địa chỉ đào, hoặc hỏi về Kaspa.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Thao tác này xóa vĩnh viễn mọi tin nhắn trong cuộc trò chuyện này khỏi thiết bị này. Bạn có thể thêm lại bot bất cứ lúc nào, nhưng không lấy lại được tin nhắn.";
+"%@ removed. Add it back anytime from Add Bot." = "Đã xóa %@. Thêm lại bất cứ lúc nào từ Thêm bot.";

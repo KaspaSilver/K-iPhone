@@ -101,8 +101,18 @@ final class ContactsManager: ObservableObject {
     /// those made the new request look like a chat you had already accepted - it skipped
     /// Message Requests (`isDeletedAsOf` still suppresses below the floor). A deliberate add
     /// (`addContact`) clears the floor too.
-    func clearDeletionTombstone(_ address: String) {
+    ///
+    /// `startingNow` (a bot added back) moves the floor up to now: what came while it was deleted stays out too. Two minutes
+    /// back, so a phone clock running ahead of the network's doesn't hold off the first answers.
+    func clearDeletionTombstone(_ address: String, startingNow: Bool = false) {
         guard deletedAddresses.remove(address) != nil else { return }
+        if startingNow {
+            let floor = Int64(Date().timeIntervalSince1970 * 1000) - 120_000
+            if floor > deletedAtByAddress[address] ?? 0 {
+                deletedAtByAddress[address] = floor
+                deletedTxIdsByAddress[address] = []
+            }
+        }
         saveDeletedAddresses()
     }
 

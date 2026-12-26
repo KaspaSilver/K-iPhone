@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "메시지 하나하나가 Kaspa 트랜잭션이라 소액의 네트워크 수수료가 들어요. 텍스트는 약 %@, 사진과 음성 메모는 더 들어요.";
 "%@ is plenty to start. It covers hundreds of messages." = "시작하기에는 %@면 충분해요. 메시지를 수백 개 보낼 수 있어요.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "여기에는 채팅에 필요한 만큼만 두고, 나머지는 지갑의 다른 주소에 보관하세요.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "봇 추가";
+"Price alerts, wallet tracking and answers about Kaspa." = "가격 알림, 지갑 추적, Kaspa에 대한 답변.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "각 봇은 자체 채팅에서 답합니다. 언제든지 삭제하고 여기에서 다시 추가할 수 있습니다.";
+"No bots yet" = "아직 봇이 없습니다";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "봇을 추가해 가격 알림을 받거나, 지갑 또는 채굴 주소를 추적하거나, Kaspa에 대해 물어보세요.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "이 채팅의 모든 메시지가 이 기기에서 영구 삭제됩니다. 봇은 언제든지 다시 추가할 수 있지만 메시지는 되돌릴 수 없습니다.";
+"%@ removed. Add it back anytime from Add Bot." = "%@ 봇을 삭제했습니다. 봇 추가에서 언제든지 다시 추가할 수 있습니다.";

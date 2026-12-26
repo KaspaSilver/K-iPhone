@@ -851,6 +851,8 @@ extension ChatService {
             // handshake through and then keep dropping every message that followed - a chat that
             // exists but never receives anything.
             if !isOutgoing, contactsManager.isAddressDeleted(contactAddress) {
+                // a deleted bot comes back only from Add Bot
+                if KaChatBot.isBot(contactAddress) { continue }
                 AppLog.log("%@", "[ChatService] New handshake from a deleted contact - reopening \(contactAddress.suffix(10))")
                 contactsManager.clearDeletionTombstone(contactAddress)
             }
@@ -3251,6 +3253,9 @@ extension ChatService {
         if contactsManager.isDeletedAsOf(contactAddress, txId: message.txId, blockTime: Int64(clamping: message.blockTime)) {
             return false
         }
+        // A deleted bot doesn't know it was, and goes on sending its alerts: none of them brings it back, only Add Bot does
+        // (owner, 2026-12-25).
+        if KaChatBot.isBot(contactAddress), contactsManager.isAddressDeleted(contactAddress) { return false }
         // A message deleted on this device: the chain still serves it, so syncs keep offering it.
         if DeletedMessageLog.contains(message.txId, kind: .chat) {
             return false

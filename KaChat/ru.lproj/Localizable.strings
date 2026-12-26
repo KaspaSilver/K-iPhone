@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Каждое сообщение — это транзакция Kaspa с небольшой комиссией сети: около %@ за текст, больше за фото и голосовые.";
 "%@ is plenty to start. It covers hundreds of messages." = "Для начала вполне хватит %@. Этого достаточно на сотни сообщений.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Держите здесь только то, что нужно для общения, а остальное — на других своих адресах в кошельке.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "Добавить бота";
+"Price alerts, wallet tracking and answers about Kaspa." = "Оповещения о цене, отслеживание кошельков и ответы о Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "Каждый бот отвечает в своём чате. Удалите любого когда угодно и добавьте снова здесь.";
+"No bots yet" = "Ботов пока нет";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Добавьте бота, чтобы получать оповещения о цене, следить за кошельком или адресом майнинга или спрашивать о Kaspa.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Это навсегда удалит с этого устройства все сообщения в этом чате. Бота можно добавить снова в любое время, а его сообщения вернуть нельзя.";
+"%@ removed. Add it back anytime from Add Bot." = "Удалено: %@. Добавить снова можно в любое время через «Добавить бота».";

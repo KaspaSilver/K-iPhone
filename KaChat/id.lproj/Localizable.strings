@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Setiap pesan adalah transaksi Kaspa dengan biaya jaringan kecil: sekitar %@ untuk teks, lebih untuk foto dan pesan suara.";
 "%@ is plenty to start. It covers hundreds of messages." = "%@ sudah lebih dari cukup untuk mulai. Itu cukup untuk ratusan pesan.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Simpan di sini hanya yang Anda perlukan untuk mengobrol, sisanya di alamat Anda yang lain di Dompet.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "Tambah Bot";
+"Price alerts, wallet tracking and answers about Kaspa." = "Peringatan harga, pelacakan dompet, dan jawaban tentang Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "Setiap bot menjawab di obrolannya sendiri. Hapus kapan saja, dan tambahkan lagi di sini.";
+"No bots yet" = "Belum ada bot";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Tambahkan satu untuk mendapat peringatan harga, mengikuti dompet atau alamat mining, atau bertanya tentang Kaspa.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Ini menghapus permanen semua pesan di obrolan ini dari perangkat ini. Bot bisa ditambahkan lagi kapan saja, tetapi pesannya tidak.";
+"%@ removed. Add it back anytime from Add Bot." = "%@ dihapus. Tambahkan lagi kapan saja dari Tambah Bot.";

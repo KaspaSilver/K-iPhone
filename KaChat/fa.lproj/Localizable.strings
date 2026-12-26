@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "هر پیام یک تراکنش Kaspa با کارمزد شبکهٔ کم است: حدود %@ برای یک متن، و بیشتر برای عکس و پیام صوتی.";
 "%@ is plenty to start. It covers hundreds of messages." = "%@ برای شروع کاملاً کافی است و صدها پیام را پوشش می‌دهد.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "اینجا فقط به اندازهٔ نیاز گفتگو نگه دارید و بقیه را در آدرس‌های دیگرتان در کیف پول بگذارید.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "افزودن ربات";
+"Price alerts, wallet tracking and answers about Kaspa." = "هشدار قیمت، پیگیری کیف پول و پاسخ درباره Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "هر ربات در گفتگوی خودش پاسخ می‌دهد. هر زمان خواستید حذفش کنید و دوباره از اینجا اضافه کنید.";
+"No bots yet" = "هنوز رباتی ندارید";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "یکی اضافه کنید تا هشدار قیمت بگیرید، یک کیف پول یا نشانی استخراج را دنبال کنید یا درباره Kaspa بپرسید.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "این کار همه پیام‌های این گفتگو را برای همیشه از این دستگاه حذف می‌کند. ربات را هر زمان می‌توانید دوباره اضافه کنید، اما پیام‌هایش برنمی‌گردند.";
+"%@ removed. Add it back anytime from Add Bot." = "%@ حذف شد. هر زمان خواستید از افزودن ربات دوباره اضافه‌اش کنید.";

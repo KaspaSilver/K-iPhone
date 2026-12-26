@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "Cada mensaje es una transacción de Kaspa con una pequeña comisión de red: unos %@ por un texto, más por fotos y notas de voz.";
 "%@ is plenty to start. It covers hundreds of messages." = "%@ es más que suficiente para empezar. Cubre cientos de mensajes.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "Deja aquí solo lo que necesites para chatear y el resto en tus otras direcciones, en Cartera.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "Añadir bot";
+"Price alerts, wallet tracking and answers about Kaspa." = "Alertas de precio, seguimiento de carteras y respuestas sobre Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "Cada bot responde en su propio chat. Elimina uno cuando quieras y vuelve a añadirlo aquí.";
+"No bots yet" = "Aún no hay bots";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Añade uno para recibir alertas de precio, seguir una cartera o dirección de minería, o preguntar sobre Kaspa.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Esto borra de forma permanente todos los mensajes de este chat en este dispositivo. Puedes volver a añadir el bot cuando quieras, pero no sus mensajes.";
+"%@ removed. Add it back anytime from Add Bot." = "%@ eliminado. Vuelve a añadirlo cuando quieras desde Añadir bot.";

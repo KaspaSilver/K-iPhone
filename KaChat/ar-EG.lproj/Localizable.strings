@@ -4457,3 +4457,12 @@
 "Each message is a Kaspa transaction with a small network fee: about %@ for a text, more for photos and voice notes." = "كل رسالة معاملة على Kaspa برسوم شبكة صغيرة: حوالي %@ للرسالة النصية، وأكتر للصور والرسايل الصوتية.";
 "%@ is plenty to start. It covers hundreds of messages." = "%@ كفاية جدًا للبداية. بتغطي مئات الرسايل.";
 "Keep only what you need for chatting here, and the rest on your other addresses in Wallet." = "سيب هنا اللي محتاجه للشات بس، والباقي على عناوينك التانية في المحفظة.";
+
+/* Chat Actions > Add Bot, and a bot deleted from Chats */
+"Add Bot" = "ضيف بوت";
+"Price alerts, wallet tracking and answers about Kaspa." = "تنبيهات السعر ومتابعة المحافظ وإجابات عن Kaspa.";
+"Each bot answers in its own chat. Delete one anytime, and add it back here." = "كل بوت بيرد في محادثته الخاصة. امسح أي واحد في أي وقت وضيفه تاني من هنا.";
+"No bots yet" = "مفيش بوتات لسه";
+"Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "ضيف بوت عشان توصلك تنبيهات السعر أو تتابع محفظة أو عنوان تعدين أو تسأل عن Kaspa.";
+"This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "ده بيمسح نهائيًا كل رسالة في المحادثة دي من الجهاز ده. تقدر تضيف البوت تاني في أي وقت، بس رسايله مش هترجع.";
+"%@ removed. Add it back anytime from Add Bot." = "اتشال %@. ضيفه تاني في أي وقت من ضيف بوت.";
