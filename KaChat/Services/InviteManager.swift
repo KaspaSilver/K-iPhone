@@ -174,6 +174,14 @@ final class InviteManager: ObservableObject {
         GiftLinkWatch.changed()
     }
 
+    /// When each link goes back to the pot by itself (address -> ms), for the extension's words. A little early, as it's
+    /// counted in blocks: canceled before then, "Nobody opened your invite" after.
+    var linkEnds: [String: Double] {
+        load()
+        let life = Double(contracts.linkBack) * 100 * 0.98
+        return Dictionary(made.map { ($0.address.lowercased(), $0.createdAt.timeIntervalSince1970 * 1000 + life) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// Every link this account made, finished or not (`GiftLinkWatch`'s owners).
     var madeAddresses: Set<String> {
         load()

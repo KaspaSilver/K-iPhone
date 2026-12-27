@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Thêm một bot để nhận cảnh báo giá, theo dõi ví hoặc địa chỉ đào, hoặc hỏi về Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Thao tác này xóa vĩnh viễn mọi tin nhắn trong cuộc trò chuyện này khỏi thiết bị này. Bạn có thể thêm lại bot bất cứ lúc nào, nhưng không lấy lại được tin nhắn.";
 "%@ removed. Add it back anytime from Add Bot." = "Đã xóa %@. Thêm lại bất cứ lúc nào từ Thêm bot.";
+"To the vault's current address" = "Đến địa chỉ hiện tại của két";
+"Move It" = "Chuyển đi";
+"Where should this Kaspa go?" = "Kaspa này nên đi đâu?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "Người khác đã gửi khoản này đến đây. Đây không phải lần rút của bạn và bạn có thể chuyển nó đi.";

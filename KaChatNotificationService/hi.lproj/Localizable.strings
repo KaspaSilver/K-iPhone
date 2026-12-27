@@ -78,3 +78,7 @@
 "Posts" = "पोस्ट";
 "Your gift was returned" = "आपका उपहार लौटा दिया गया";
 "%@ is yours again." = "%@ फिर आपका है।";
+"Your invite was canceled" = "आपका आमंत्रण रद्द किया गया";
+"Nobody opened your invite" = "किसी ने आपका आमंत्रण नहीं खोला";
+"Its Kaspa went back to the shared pot." = "इसका Kaspa साझा कोष में लौट गया।";
+"Quiet update" = "शांत अपडेट";

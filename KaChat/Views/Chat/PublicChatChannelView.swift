@@ -789,17 +789,14 @@ struct PublicChatChannelView: View {
         }
     }
 
-    /// Opened from a message the search found: older pages come in until it's among them.
+    /// Opened from a message the search found. It's on this phone, so the room goes back to it from its own store, however
+    /// old it is: paging the indexer to it was slow, and the room's first read then hid it (audit 2026-12-26 M6).
     @MainActor
     private func goToFoundMessage(_ id: String) async {
         let isLoaded = { publicChatService.messages(forChannel: channelName).contains { $0.id == id } }
-        // the room's own window is read as it opens
-        if !(await TakesMessageJump.wait(1, until: isLoaded)) {
-            for _ in 0..<40 {
-                guard !Task.isCancelled, !isLoaded(), publicChatService.hasOlderMessages(forChannel: channelName),
-                      await publicChatService.loadOlderMessages(forChannel: channelName) else { break }
-            }
-        }
+        guard await TakesMessageJump.wait(3, until: { publicChatService.isViewing(channel: channelName) }) else { return }
+        _ = await publicChatService.showHeldMessage(id, inChannel: channelName)
+        _ = await TakesMessageJump.wait(1, until: isLoaded)
         // the push over, and the rows there
         try? await Task.sleep(nanoseconds: 250_000_000)
         guard !Task.isCancelled else { return }
@@ -1001,7 +998,8 @@ struct PublicChatChannelView: View {
                     message: message
                 )
             },
-            onReply: { publicChatService.startReplyTo(message) },
+            // not one still Sending or Failed: a reply names its transaction, and it has none yet (audit 2026-12-26)
+            onReply: message.id.hasPrefix("pending_") ? nil : { publicChatService.startReplyTo(message) },
             onCopyMessage: {
                 UIPasteboard.general.string = displayContent(for: message).text
                 showToast("Message copied.")
@@ -1055,7 +1053,7 @@ struct PublicChatChannelView: View {
         .equatable()
         // slid to the right, as in iMessage (owner, 2026-12-25)
         .replySlide(id: message.id, isAway: activeReply?.id == message.id,
-                    onReply: publicChatService.editTarget(inChannel: channelName) != nil ? nil : { publicChatService.startReplyTo(message) })
+                    onReply: message.id.hasPrefix("pending_") || publicChatService.editTarget(inChannel: channelName) != nil ? nil : { publicChatService.startReplyTo(message) })
         // a delete on its way (M8)
         .opacity(deletingMessageIds.contains(message.id) ? 0.45 : 1)
         .id(message.id)
@@ -2000,7 +1998,7 @@ private struct PublicChatMessageRow: View, Equatable {
     /// Tapping the avatar. The parent presents the sender half sheet (see
     /// `PublicChatChannelView.senderSheet`); the row itself no longer owns a menu.
     let onAvatarTap: () -> Void
-    let onReply: () -> Void
+    let onReply: (() -> Void)?
     let onCopyMessage: () -> Void
     let onRetry: () -> Void
     /// Tapping the reply quote (if any) jumps to and highlights the original message - nil when
@@ -2187,10 +2185,10 @@ private struct PublicChatMessageRow: View, Equatable {
                             onReact(emoji)
                             activeQuickReactionMessageId.wrappedValue = nil
                         },
-                        onReply: {
-                            onReply()
+                        onReply: onReply.map { reply in {
+                            reply()
                             activeQuickReactionMessageId.wrappedValue = nil
-                        },
+                        } },
                         onMore: {
                             // Close the bar and hand off in one go: the screen owns the
                             // picker, so it survives this bar going away.
@@ -2502,7 +2500,7 @@ private struct PublicChatMessageRow: View, Equatable {
                             actions.append(.copyLink { UIPasteboard.general.string = url.absoluteString })
                         }
                         // Reply, as 1:1 and groups have it (audit 2026-12-06 L15)
-                        actions.append(.reply(onReply))
+                        if let onReply { actions.append(.reply(onReply)) }
                         return actions
                     }, linkText: voicePayload == nil ? displayText : nil) {
                         bubbleActions(voicePayload: voicePayload)
@@ -2548,7 +2546,7 @@ private struct PublicChatMessageRow: View, Equatable {
                 if onReact != nil {
                     activeQuickReactionMessageId.wrappedValue = message.id
                 } else {
-                    onReply()
+                    onReply?()
                 }
             })
     }
@@ -2562,7 +2560,7 @@ private struct PublicChatMessageRow: View, Equatable {
         // Reply was reachable only by double-tapping into the quick-reaction bar,
         // which is not where anyone looks for it. Android has had it here all
         // along.
-        var actions: [MessageAction] = [.reply(onReply)]
+        var actions: [MessageAction] = onReply.map { [.reply($0)] } ?? []
         if let onEdit { actions.append(.edit(onEdit)) }
         if let firstLink {
             actions.append(.openLink {

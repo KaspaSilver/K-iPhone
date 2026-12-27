@@ -436,6 +436,23 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
 
     // MARK: - Self Stash
 
+    /// Whether K wrote any note to itself from this address: nil when the indexer can't say. Import asks it to tell an
+    /// account's address from its others (audit 2026-12-26 M3).
+    func hasSelfStash(owner: String) async -> Bool? {
+        guard hasIndexer, await !shouldSkipIndexer() else { return nil }
+        let scope = Data("saved_handshake".utf8).map { String(format: "%02x", $0) }.joined()
+        let limited = Task { () -> [SelfStashResponse] in
+            try await get(endpoint: "/self-stash/by-owner", params: ["owner": owner, "scope": scope, "limit": "1", "block_time": "0"])
+        }
+        // import is waiting: three seconds, no more
+        let cutOff = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            limited.cancel()
+        }
+        defer { cutOff.cancel() }
+        return await withTaskCancellationHandler { (try? await limited.value).map { !$0.isEmpty } } onCancel: { limited.cancel() }
+    }
+
     /// `startBlockTime` 0 reads the whole stash; a caller that keeps a high-water mark passes it
     /// (rewound for reorg safety) to read only what landed since. Also says whether the read
     /// actually reached the end of the owner's stash - a

@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "ضيف بوت عشان توصلك تنبيهات السعر أو تتابع محفظة أو عنوان تعدين أو تسأل عن Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "ده بيمسح نهائيًا كل رسالة في المحادثة دي من الجهاز ده. تقدر تضيف البوت تاني في أي وقت، بس رسايله مش هترجع.";
 "%@ removed. Add it back anytime from Add Bot." = "اتشال %@. ضيفه تاني في أي وقت من ضيف بوت.";
+"To the vault's current address" = "لعنوان الخزنة الحالي";
+"Move It" = "انقلها";
+"Where should this Kaspa go?" = "الكاسبا دي تروح فين؟";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "حد تاني بعت ده هنا. ده مش سحب من عندك، وتقدر تنقله.";

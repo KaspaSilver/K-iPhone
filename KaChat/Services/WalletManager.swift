@@ -86,11 +86,11 @@ enum WalletSourceFamily: String, Codable, CaseIterable {
         }
     }
 
-    /// How many addresses import's auto-detect checks. The standard chain keeps the depth of one
-    /// page of the old chatting address picker; the others only have to be recognised.
+    /// How many addresses import's auto-detect checks. The standard chain goes two pages into the
+    /// chatting address picker older builds had; the others only have to be recognised.
     var importSearchDepth: Range<Int> {
         switch self {
-        case .kaspaStandard: return 0..<50
+        case .kaspaStandard: return 0..<100
         case .kaspaLegacy972, .oneKey: return 0..<20
         case .chainge: return 0..<1
         }
@@ -2326,9 +2326,10 @@ final class WalletManager: ObservableObject {
     }
 
     /// Import's auto-detect: every wallet type's addresses, keeping the ones with funds, plus any
-    /// address #0 with transaction history (a chat identity or an emptied wallet holds no coins).
+    /// one with transaction history (a chat identity or an emptied wallet holds no coins).
     /// The wallet type holding the most comes first and each type's addresses are in index order,
-    /// so the first entry is the likeliest account. Empty when nothing has any activity; nil when
+    /// so the first entry is the likeliest account - unless one is already an account on this phone, or
+    /// it's another address K has written its notes from (`likeliestMovedAccount`). Empty when nothing has any activity; nil when
     /// the words are invalid or the balances couldn't be checked.
     func findImportAccounts(words: [String], passphrase: String) async -> [ImportAccountCandidate]? {
         let seedPhrase = SeedPhrase(words: words, passphrase: passphrase.isEmpty ? nil : passphrase)
@@ -2338,16 +2339,24 @@ final class WalletManager: ObservableObject {
         }
         seed.zeroOut()
         guard !candidates.isEmpty else { return nil }
+        let candidateIsPastZero = Set(candidates.filter { $0.index > 0 }.map(\.address))
 
         async let balances = try? NodePoolService.shared.getUtxosByAddresses(candidates.map(\.address))
-        async let used = addressesWithHistory(candidates.filter { $0.index == 0 }.map(\.address))
+        async let usedAtZero = addressesWithHistory(candidates.filter { $0.index == 0 }.map(\.address))
+        // every address's last use, in one question; not answered soon, #0's alone is known, as before
+        async let lastUsed = Self.lastUse(of: candidates.map(\.address), within: 5)
         guard let utxos = await balances else { return nil }
-        let withHistory = await used
-
-        var balanceByAddress: [String: UInt64] = [:]
-        for utxo in utxos {
-            balanceByAddress[utxo.address] = (balanceByAddress[utxo.address] ?? 0).addingSaturated(utxo.amount)
+        var withHistory = await usedAtZero
+        if let lastUsed = await lastUsed {
+            withHistory.formUnion(lastUsed.keys.filter { !candidateIsPastZero.contains($0) })
+            // emptied addresses of a long-used wallet could be dozens: the last ones used are enough to pick from
+            withHistory.formUnion(lastUsed.filter { candidateIsPastZero.contains($0.key) }
+                .sorted { $0.value > $1.value }.prefix(8).map(\.key))
         }
+
+        // a node may leave the address off a coin (audit 2026-12-26)
+        let balanceByAddress = UTXOsByAddress.group(utxos, asked: candidates.map(\.address))
+            .mapValues { $0.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
         var totals: [WalletSourceFamily: UInt64] = [:]
         var active: [ImportAccountCandidate] = []
         for var candidate in candidates {
@@ -2358,12 +2367,50 @@ final class WalletManager: ObservableObject {
             active.append(candidate)
         }
         let familyOrder = WalletSourceFamily.allCases
-        return active.sorted { lhs, rhs in
+        var sorted = active.sorted { lhs, rhs in
             guard lhs.family != rhs.family else { return lhs.index < rhs.index }
             let (left, right) = (totals[lhs.family] ?? 0, totals[rhs.family] ?? 0)
             if left != right { return left > right }
             // Ties go to the earlier type, so the standard wallet wins when nothing tells them apart.
             return (familyOrder.firstIndex(of: lhs.family) ?? 0) < (familyOrder.firstIndex(of: rhs.family) ?? 0)
+        }
+        let known = sorted.firstIndex { found in savedAccounts.contains { Self.isSameAccount($0.publicAddress, found.address) } }
+        var moved: Int?
+        if known == nil { moved = await likeliestMovedAccount(in: sorted) }
+        if let first = known ?? moved, first > 0 { sorted.insert(sorted.remove(at: first), at: 0) }
+        return sorted
+    }
+
+    /// An account whose Chatting Address an older K moved off #0: K writes notes to itself from the address it chats from,
+    /// so the one that has some, when #0 has none, is the account. nil when that isn't plain (audit 2026-12-26 M3).
+    private func likeliestMovedAccount(in found: [ImportAccountCandidate]) async -> Int? {
+        let standard = found.indices.filter { found[$0].family == .kaspaStandard }
+        guard standard.contains(where: { found[$0].index > 0 }) else { return nil }
+        let asked = standard.prefix(12).map { (at: $0, address: found[$0].address, isZero: found[$0].index == 0) }
+        let answers = await withTaskGroup(of: (Int, Bool?).self) { group -> [Int: Bool] in
+            for one in asked {
+                group.addTask { (one.at, await KasiaAPIClient.shared.hasSelfStash(owner: one.address)) }
+            }
+            var result: [Int: Bool] = [:]
+            for await (at, has) in group { result[at] = has }
+            return result
+        }
+        // #0 has to have said none itself: no answer from it is never "none"
+        guard asked.allSatisfy({ !$0.isZero || answers[$0.at] == false }) else { return nil }
+        return answers.filter(\.value).keys.min()
+    }
+
+    /// `AddressActivityService.lastActivity`, or nil once `seconds` are up.
+    private nonisolated static func lastUse(of addresses: [String], within seconds: Double) async -> [String: Int64]? {
+        await withTaskGroup(of: [String: Int64]?.self) { group in
+            group.addTask { await AddressActivityService.lastActivity(for: addresses) }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
         }
     }
 

@@ -29,6 +29,13 @@ final class ReceivedBanner {
     private var window: UIWindow?
     private var hideTask: Task<Void, Never>?
 
+    /// K left the front: what's waiting is in Profile's bell, and shown when K is next opened it would be old news.
+    private init() {
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { ReceivedBanner.shared.clear() }
+        }
+    }
+
     /// True when this notification is Kaspa received and K showed it itself.
     func takesOver(_ notification: UNNotification) -> Bool {
         guard UIApplication.shared.applicationState == .active,
@@ -80,8 +87,10 @@ final class ReceivedBanner {
         guard own != nil || type == "payment", KaspaAddress.isValid(person) else { return nil }
         let name = ContactsManager.shared.getContact(byAddress: person).map { ContactsManager.shared.displayName(for: $0) }
             ?? KachatLive.identityName(person) ?? AddressActivityNotifier.shortAddress(person)
+        // a push from a server of one's own only claims who sent it (audit 2026-12-26)
+        let isNamed = own != nil || SharedDataManager.isBuiltInPushServer(AppSettings.load().pushIndexerURL)
         let text = own ?? kas.map { String(format: AppLocalization.string("Received %@"), $0) } ?? String(format: AppLocalization.string("Received %@"), "Kaspa")
-        return Item(id: id, title: name, text: text, person: person) {
+        return Item(id: id, title: isNamed ? name : nil, text: text, person: isNamed ? person : nil) {
             ChatService.shared.pendingChatNavigation = person
             NotificationCenter.default.post(name: .openChat, object: nil, userInfo: ["contactAddress": person])
         }
@@ -107,10 +116,21 @@ final class ReceivedBanner {
 
     /// One at a time, in the order they came.
     private func show(_ item: Item) -> Bool {
-        if window != nil {
+        if window != nil || !waiting.isEmpty {
             waiting.append(item)
+            showNext()
             return true
         }
+        return put(item)
+    }
+
+    /// The next one leaves the line only once it's up: K may not be in front just then (Control Center, a call).
+    private func showNext() {
+        guard window == nil, let next = waiting.first else { return }
+        if put(next) { waiting.removeFirst() } else { AppActiveGate.whenActive(key: "received-banner") { [weak self] in self?.showNext() } }
+    }
+
+    private func put(_ item: Item) -> Bool {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }) else { return false }
         let bounds = scene.coordinateSpace.bounds
@@ -162,7 +182,7 @@ final class ReceivedBanner {
             window.rootViewController = nil
             guard let self, self.window === window else { return }
             self.window = nil
-            if !self.waiting.isEmpty { _ = self.show(self.waiting.removeFirst()) }
+            self.showNext()
         }
     }
 

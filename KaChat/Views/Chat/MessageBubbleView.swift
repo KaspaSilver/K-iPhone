@@ -194,6 +194,7 @@ struct MessageBubbleView: View, Equatable {
         guard a.replyQuote == b.replyQuote, a.replySenderDisplayName == b.replySenderDisplayName,
               a.replyQuotePreview == b.replyQuotePreview, a.isEdited == b.isEdited,
               (a.onEdit == nil) == (b.onEdit == nil), (a.onReact == nil) == (b.onReact == nil),
+              (a.onReply == nil) == (b.onReply == nil),
               (a.onAcceptHandshake == nil) == (b.onAcceptHandshake == nil) else { return false }
         guard a.avatarURLString == b.avatarURLString, a.avatarDisplayName == b.avatarDisplayName, a.photosBlocked == b.photosBlocked,
               a.linkPreviewsAutoLoad == b.linkPreviewsAutoLoad else { return false }
@@ -258,10 +259,10 @@ struct MessageBubbleView: View, Equatable {
                             onReact(emoji)
                             activeQuickReactionMessageId = nil
                         },
-                        onReply: {
-                            onReply?()
+                        onReply: onReply.map { reply in {
+                            reply()
                             activeQuickReactionMessageId = nil
-                        },
+                        } },
                         onMore: {
                             // Close the bar and hand off in one go: the screen owns the picker,
                             // so it survives this bar going away.

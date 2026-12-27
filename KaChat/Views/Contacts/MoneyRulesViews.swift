@@ -407,14 +407,15 @@ struct WaitingPeriodsView: View {
             },
             .init(title: "Cancel", icon: "xmark", startsGroup: true),
         ])
-        .panelQuestion("Cancel This Send?", note: cancelling.map {
-            String(format: AppLocalization.string("%1$@ never reaches %2$@. Put it back in the vault, or, if your account's words may have leaked, send it to a Safe Address with your Recovery Phrase."),
+        .panelQuestion(cancelling?.stray == true ? "Where should this Kaspa go?" : "Cancel This Send?", note: cancelling.map {
+            $0.stray == true ? "" : String(format: AppLocalization.string("%1$@ never reaches %2$@. Put it back in the vault, or, if your account's words may have leaked, send it to a Safe Address with your Recovery Phrase."),
                    WaitingPeriodText.amount($0.sompi), WaitingPeriodManager.title(of: $0))
         } ?? "", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), choices: ([
             // none on the last rule: there's no address after it (audit 2026-12-21 L-Vaults)
             .init(title: "Put Back in Vault", icon: "arrow.uturn.backward") { [hold = cancelling] in if let hold { open(.back(hold)) } },
             .init(title: "Send to Safe Address", icon: "lock.shield", isDestructive: true) { [hold = cancelling] in if let hold { open(.cancel(hold)) } },
-            .init(title: "Let It Go Ahead", icon: "hourglass", startsGroup: true),
+            cancelling?.stray == true ? .init(title: "Cancel", icon: "xmark", startsGroup: true)
+                : .init(title: "Let It Go Ahead", icon: "hourglass", startsGroup: true),
         ] as [FloatingActionMenu.Item]).filter { $0.title != "Put Back in Vault" || (cancelling?.index ?? 0) < WaitingPeriod.chainLength - 1 })
         .panelQuestion("Sweep Everything to Your Safe Address?",
                        note: "Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked.",
@@ -685,14 +686,21 @@ struct WaitingPeriodsView: View {
                     Spacer(minLength: 8)
                     Image(systemName: "hourglass").foregroundColor(.orange)
                 }
-                HStack(spacing: 6) {
-                    Text("To").foregroundColor(.secondary)
-                    Text(verbatim: WaitingPeriodManager.title(of: hold))
-                        .fontWeight(.semibold)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                if hold.stray == true {
+                    Text("Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    HStack(spacing: 6) {
+                        Text("To").foregroundColor(.secondary)
+                        Text(verbatim: WaitingPeriodManager.title(of: hold))
+                            .fontWeight(.semibold)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .font(.subheadline)
                 }
-                .font(.subheadline)
                 // someone else's coin on the hold address: no countdown and no alarm, only a way to move it (audit 2026-12-21 review)
                 if hold.stray != true {
                     ProgressView(value: min(1, max(0, context.date.timeIntervalSince(hold.startedAt) / Double(hold.wait))))
@@ -721,7 +729,11 @@ struct WaitingPeriodsView: View {
                             holdButton("Speed Up", tint: .accentColor, isBusy: false) { sheet = .hurry(hold) }
                         }
                     }
-                    holdButton("Cancel", tint: .red, isBusy: isBusy) { cancelling = hold }
+                    if hold.stray == true {
+                        holdButton("Move It", tint: .accentColor, isBusy: isBusy) { cancelling = hold }
+                    } else {
+                        holdButton("Cancel", tint: .red, isBusy: isBusy) { cancelling = hold }
+                    }
                 }
                 .disabled(isBusy)
             }
@@ -888,7 +900,9 @@ struct VaultHistoryView: View {
         case .cancelled, .swept: return String(format: AppLocalization.string("To %@"), AppLocalization.string("Safe Address"))
         case .escaped: return String(format: AppLocalization.string("To %@"), AppLocalization.string("Trusted Address"))
         // its key was shown: the rest went along to the next address, still in the vault
-        case .moved, .back: return AppLocalization.string("To the vault's next address")
+        case .moved: return AppLocalization.string("To the vault's next address")
+        // straight to the address the vault is on now, which may be several on (owner, 2026-12-21)
+        case .back: return AppLocalization.string("To the vault's current address")
         }
     }
 

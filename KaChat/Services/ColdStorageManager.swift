@@ -532,7 +532,7 @@ final class ColdStorageManager: ObservableObject {
         // the REST API alone answering is no read of what's empty: as a failed one, the last figures stand (audit
         // 2026-12-08-4 L23)
         let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(allAddresses)
-        if let read, !read.fromRest, case let utxos = read.utxos {
+        if let read, !read.fromRest, case let utxos = UTXOsByAddress.filled(read.utxos, asked: allAddresses) {
             for utxo in utxos {
                 balanceByAddress[utxo.address, default: 0] = balanceByAddress[utxo.address, default: 0].addingSaturated(utxo.amount)
             }
@@ -690,7 +690,7 @@ final class ColdStorageManager: ObservableObject {
             var funded: Set<String> = []
             if !touched.isEmpty {
                 if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
-                    funded = Set(utxos.map { $0.address })
+                    funded = Set(UTXOsByAddress.filled(utxos, asked: touched.map { $0.1 }).map { $0.address })
                 } else {
                     // Not "nothing funded": with no matches the write-back below hides nothing
                     // and raises nothing, so what is revealed stays as it was.
@@ -751,7 +751,7 @@ final class ColdStorageManager: ObservableObject {
                     balancesUnavailable = true
                     break
                 }
-                let funded = Set(utxos.map { $0.address })
+                let funded = Set(UTXOsByAddress.filled(utxos, asked: derived.map { $0.1 }).map { $0.address })
 
                 for (i, address) in derived {
                     let matches: Bool

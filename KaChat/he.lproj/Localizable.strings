@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "הוסף בוט כדי לקבל התראות מחיר, לעקוב אחר ארנק או כתובת כרייה, או לשאול על Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "פעולה זו מוחקת לצמיתות את כל ההודעות בצ'אט הזה מהמכשיר הזה. אפשר להוסיף שוב את הבוט בכל עת, אבל לא את ההודעות שלו.";
 "%@ removed. Add it back anytime from Add Bot." = "הבוט %@ הוסר. אפשר להוסיף אותו שוב בכל עת דרך הוספת בוט.";
+"To the vault's current address" = "לכתובת הנוכחית של הכספת";
+"Move It" = "העברה";
+"Where should this Kaspa go?" = "לאן להעביר את ה-Kaspa הזה?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "מישהו אחר שלח את זה לכאן. זו לא משיכה שלך, ואפשר להעביר את זה.";

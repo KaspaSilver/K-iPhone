@@ -78,3 +78,7 @@
 "Posts" = "Gönderiler";
 "Your gift was returned" = "Hediyen iade edildi";
 "%@ is yours again." = "%@ yeniden senin.";
+"Your invite was canceled" = "Davetin iptal edildi";
+"Nobody opened your invite" = "Davetini kimse açmadı";
+"Its Kaspa went back to the shared pot." = "Kaspa'sı ortak havuza geri döndü.";
+"Quiet update" = "Sessiz güncelleme";

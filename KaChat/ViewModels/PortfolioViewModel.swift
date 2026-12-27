@@ -697,9 +697,16 @@ final class PortfolioViewModel: ObservableObject {
         // swapping `transactions` out from under it.
         priceBackfillTask?.cancel()
         priceBackfillTask = nil
-        guard let normalizedAddress, let defaultPortfolioId = PortfolioManager.shared.portfolios.first?.id else {
+        guard let normalizedAddress else {
             transactions = []
             fees = []
+            return
+        }
+        guard let defaultPortfolioId = PortfolioManager.shared.portfolios.first?.id else {
+            // Nothing in the list, or a list this build can't read: rows still saved are kept, or the next portfolio's
+            // first entry was saved over them (audit 2026-12-26)
+            transactions = PortfolioLedgerStore.load(walletAddress: normalizedAddress, defaultPortfolioId: UUID())
+            fees = PortfolioLedgerStore.loadFees(walletAddress: normalizedAddress)
             return
         }
         transactions = PortfolioLedgerStore.load(walletAddress: normalizedAddress, defaultPortfolioId: defaultPortfolioId)

@@ -214,6 +214,13 @@ class NotificationService: UNNotificationServiceExtension {
                 stamped = mutable
             }
             let settled = Self.applyingDeviceSettings(stamped, contactChoseSound: soundChoice.contactChoseSound)
+            // One K keeps quiet. iOS shows the push service's own words (the sender's address, "New message") for a push
+            // left empty, so it goes out in neutral ones instead (audit 2026-12-26 M1).
+            if settled.title.isEmpty, settled.body.isEmpty {
+                deliver(Self.quietNotice(settled, identifier: request.identifier))
+                return
+            }
+            Self.forgetQuiet(request.identifier)
             // Settings > Notifications > Show in Notifications (owner, 2026-12-19): name and message, name only, or nothing
             let kept = NotificationPrivacy.applied(settled, hasSender: soundChoice.sender != nil,
                                                    newMessage: localizedPushString("New message", comment: ""),
@@ -946,11 +953,16 @@ class NotificationService: UNNotificationServiceExtension {
         // pot: never "opened", checked before anything else (owner, 2026-12-07: a cancelled invite read as opened).
         // A gift says it was returned (owner, 2026-12-25): silenced, the push showed the service's own "Your gift was opened."
         if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) {
-            guard !isInvite else { return false }
-            describeGiftReturned(content, userInfo: userInfo, byHand: true)
+            if isInvite { describeInviteReturned(content, address: address) } else { describeGiftReturned(content, userInfo: userInfo, byHand: true) }
             return true
         }
-        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
+        // an invite cancelled or gone back pays the shared invite pot, never someone new (audit 2026-12-05-2 M1). Left
+        // empty, the push showed the service's own "There's news about one of your links." (owner, 2026-12-26)
+        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) {
+            guard isInvite else { return false }
+            describeInviteReturned(content, address: address)
+            return true
+        }
         // the largest output going home, never any: the opener picks the outputs (Desktop's audit 2026-12-07 L8)
         if let own = getWalletAddress()?.lowercased(), paid.max(by: { $0.sompi < $1.sompi })?.address == own {
             // a gift back on the giver's own address: its time ran out (owner, 2026-12-05: say so). An invite never
@@ -964,8 +976,6 @@ class NotificationService: UNNotificationServiceExtension {
             describeGiftReturned(content, userInfo: userInfo, byHand: byHand)
             return true
         }
-        // an invite cancelled or gone back pays the shared invite pot, never someone new (audit 2026-12-05-2 M1)
-        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         let opener = paid.filter { $0.address != address }.max { $0.sompi < $1.sompi }?.address
         // a blocked address rings nothing, an opening included (audit 2026-12-08-3 L26)
         if let opener, isBlockedAddress(opener) { return false }
@@ -1013,6 +1023,20 @@ class NotificationService: UNNotificationServiceExtension {
             content.title = localizedPushString("Your gift has returned", comment: "")
             content.body = String(format: localizedPushString("Nobody opened your gift link, so %@ is yours again.", comment: ""), amount)
         }
+    }
+
+    /// An invite of this account's back in the shared pot: cancelled, or nobody opened it in its 30 days. Its transaction
+    /// doesn't say which, so the time does (`GiftLinkWatch.expiriesKey`).
+    private func describeInviteReturned(_ content: UNMutableNotificationContent, address: String) {
+        let ends = (UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_gift_expiries_v1") as? [String: Double])?[address]
+        let ranOut = ends.map { Date().timeIntervalSince1970 * 1000 >= $0 } ?? false
+        content.threadIdentifier = "gifts"
+        content.subtitle = ""
+        var info = content.userInfo
+        info["gift_event"] = "invite_returned"
+        content.userInfo = info
+        content.title = localizedPushString(ranOut ? "Nobody opened your invite" : "Your invite was canceled", comment: "")
+        content.body = localizedPushString("Its Kaspa went back to the shared pot.", comment: "")
     }
 
     /// A push's `amount` (sompi, as number or text) in KAS without trailing zeros.
@@ -1987,8 +2011,9 @@ class NotificationService: UNNotificationServiceExtension {
         return defaultSoundEnabled ? .sound : .noSound
     }
 
-    /// Blanks a notification: no title, text, sound or badge, delivered passively. A push with
-    /// an empty title and body isn't shown.
+    /// Marks a notification as one to keep quiet: no title, text, sound or badge. The delivering closure puts neutral words
+    /// on it (`quietNotice`): an app can't drop a push without Apple's filtering entitlement, and iOS shows an emptied one
+    /// as the push service sent it.
     private func silence(_ content: UNMutableNotificationContent) {
         content.title = ""
         content.subtitle = ""
@@ -1998,7 +2023,37 @@ class NotificationService: UNNotificationServiceExtension {
         content.interruptionLevel = .passive
     }
 
-    /// The app's Push Notifications switch, as mirrored to the App Group. Absent = on.
+    private static let quietIdsKey = "shared_quiet_push_ids_v1"
+
+    /// What a push K keeps quiet goes out as: "K", "Quiet update", no sound, sender or badge, in Notification Center alone,
+    /// and only the last of them (the one before it is taken away). `k_quiet` tells the app, which shows none of them
+    /// while it's open and clears them when it opens.
+    private static func quietNotice(_ content: UNNotificationContent, identifier: String) -> UNNotificationContent {
+        guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+        copy.title = "K"
+        copy.subtitle = ""
+        copy.body = localizedPushString("Quiet update", comment: "A notification K keeps quiet: iOS lets no app drop one")
+        copy.sound = nil
+        copy.badge = nil
+        copy.interruptionLevel = .passive
+        copy.categoryIdentifier = ""
+        copy.userInfo["k_quiet"] = true
+        let defaults = UserDefaults(suiteName: "group.com.kachat.app")
+        let earlier = (defaults?.stringArray(forKey: quietIdsKey) ?? []).filter { $0 != identifier }
+        if !earlier.isEmpty {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: earlier)
+        }
+        defaults?.set([identifier], forKey: quietIdsKey)
+        return copy
+    }
+
+    /// A real one took a quiet one's place (the same collapse id): the next quiet one mustn't take it away.
+    private static func forgetQuiet(_ identifier: String) {
+        let defaults = UserDefaults(suiteName: "group.com.kachat.app")
+        guard let ids = defaults?.stringArray(forKey: quietIdsKey), ids.contains(identifier) else { return }
+        defaults?.set(ids.filter { $0 != identifier }, forKey: quietIdsKey)
+    }
+
     /// Whether pushes come from K's own push server (`shared_push_server_is_builtin`, written by the
     /// app with the notification settings). Absent = yes: an app from before this never changed it
     /// unasked, and the next time K opens it writes the real answer (audit 2026-12-10-6 S1).
@@ -2006,6 +2061,7 @@ class NotificationService: UNNotificationServiceExtension {
         (UserDefaults(suiteName: "group.com.kachat.app")?.object(forKey: "shared_push_server_is_builtin") as? Bool) ?? true
     }
 
+    /// The app's Push Notifications switch, as mirrored to the App Group. Absent = on.
     private static var notificationsEnabledOnDevice: Bool {
         (UserDefaults(suiteName: "group.com.kachat.app")?.object(forKey: notificationsEnabledKey) as? Bool) ?? true
     }

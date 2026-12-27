@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "कीमत अलर्ट पाने, किसी वॉलेट या माइनिंग पते पर नज़र रखने या Kaspa के बारे में पूछने के लिए एक जोड़ें।";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "यह इस चैट के सभी संदेश इस डिवाइस से हमेशा के लिए हटा देता है। बॉट को कभी भी फिर जोड़ा जा सकता है, पर उसके संदेश वापस नहीं आएंगे।";
 "%@ removed. Add it back anytime from Add Bot." = "%@ हटाया गया। बॉट जोड़ें से कभी भी फिर जोड़ें।";
+"To the vault's current address" = "तिजोरी के मौजूदा पते पर";
+"Move It" = "इसे ले जाएँ";
+"Where should this Kaspa go?" = "यह Kaspa कहाँ जाए?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "यह किसी और ने यहाँ भेजा है। यह आपकी निकासी नहीं है, और आप इसे ले जा सकते हैं।";

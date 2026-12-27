@@ -364,6 +364,7 @@ final class PublicChatService: ObservableObject {
             indexerFetchedChannels = []
             // "Load earlier messages" widened the other account's rooms, not this one's.
             windowSizeByChannel = [:]
+            foundFloor = [:]
             windowExhausted = []
         }
         // A room can already be on screen when the wallet lands: a cold launch from a room's
@@ -2206,6 +2207,7 @@ final class PublicChatService: ObservableObject {
                           self.liveViewRefCounts[normalized] == nil else { return }
                     self.windowTrimWork[normalized] = nil
                     self.windowSizeByChannel.removeValue(forKey: normalized)
+                    self.foundFloor.removeValue(forKey: normalized)
                     self.windowExhausted.remove(normalized)
                     if self.messagesByChannel[normalized] != nil { self.loadMessages(for: normalized) }
                 }
@@ -2535,6 +2537,9 @@ final class PublicChatService: ObservableObject {
     /// an unread count up to "99+".
     static let summaryWindowSize = 100
     private var windowSizeByChannel: [String: Int] = [:]
+    /// The block time an open room shows its rows from, below the gap `olderHistoryCursor` marks: a message the search
+    /// found is on this phone, so the room shows it whatever is still to be filled in above today's (audit 2026-12-26 M6).
+    private var foundFloor: [String: Int64] = [:]
     /// Rooms whose last read came back shorter than the window: nothing older to load.
     private var windowExhausted: Set<String> = []
     /// A read that finishes after a newer one began is dropped, not published.
@@ -2623,6 +2628,22 @@ final class PublicChatService: ObservableObject {
         return !failed || (messagesByChannel[channel]?.count ?? 0) > countBefore
     }
 
+    /// Widens an open room's window back to a message this phone holds, with a little above it, from the store alone. False
+    /// when it isn't held (deleted, or its sender hidden).
+    func showHeldMessage(_ id: String, inChannel name: String) async -> Bool {
+        let channel = PublicChatChannelName.normalize(name)
+        guard isViewing(channel: channel) else { return false }
+        let generation = walletGeneration
+        let held = await store.messages(forChannel: channel, newestLimit: Self.maxSearchedPerRoom)
+        guard isCurrentWallet(generation), isViewing(channel: channel),
+              let index = held.firstIndex(where: { $0.id == id }) else { return false }
+        let top = max(0, index - 40)
+        windowSizeByChannel[channel] = max(windowSize(for: channel) ?? 0, held.count - top)
+        foundFloor[channel] = min(held[top].blockTime, foundFloor[channel] ?? .max)
+        await reloadMessagesNow(for: channel)
+        return messagesByIdByChannel[channel]?[id] != nil
+    }
+
     /// Reads the room's window on a background context and publishes it if it changed. Not
     /// synchronous any more: the read used to be a main-thread `performAndWait` over the whole
     /// room, on every merge, prune and open.
@@ -2652,7 +2673,8 @@ final class PublicChatService: ObservableObject {
         // Rows from before a gap the indexer hasn't filled yet stay out of sight until Load earlier reaches them:
         // after a month away they sat right above today's, as if nothing were missing (audit 2026-12-03 L14).
         let edge = isViewing(channel: channel) ? olderHistoryCursor[channel] : nil
-        let rows = edge.map { edge in held.filter { $0.blockTime >= edge - 1 } } ?? held
+        let floor = foundFloor[channel] ?? .max
+        let rows = edge.map { edge in held.filter { $0.blockTime >= min(edge - 1, floor) } } ?? held
         // A read of the store the account had before a switch is not this account's room (and
         // nothing a caller waits for: true, so `reloadMessagesNow` doesn't try again).
         guard isCurrentWallet(walletAtStart) else { return true }

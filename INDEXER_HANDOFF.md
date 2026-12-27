@@ -21,6 +21,11 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-26 - Don't send pushes K would only hide.** iOS doesn't let K's extension drop a push (Apple's filtering entitlement, not
+  granted): one K empties shows the server's own text. K now shows a silent "K / Quiet update" in its place, so nothing leaks, but the row
+  is still there. Please leave these out on the server, from what a phone already registers or can register: 1:1 pushes from senders it
+  blocked, and from bots it doesn't have (`AddedBots`); edits and reactions; `gift_opened` for a gift its giver took back; whatever is
+  switched off. K doesn't send a blocked or deleted list yet: say what field you want and K adds it. Not in the indexer repo yet.
 - **2026-12-25 - Blocks in Arcade (K 5.6.1).** `BlocksEngine` in `ArcadeEngines.swift`. A third arcade game: check
   `"game":"blocks"` stamps in `#kplay-arcade` by replaying them (ARCADE.md §4b: the pieces, the order they come in, the
   score, how `m` is written, a test vector) and serve `GET /arcade/leaderboard?game=blocks`. Until then K shows only the

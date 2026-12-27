@@ -59,7 +59,9 @@ struct BackupReminderPresenter: ViewModifier {
 
     /// Asks once for this opening of K, as soon as nothing is in the way.
     private func ask() {
-        guard Self.isOwed(WalletManager.shared.currentWallet?.publicAddress), !askBackup, !askCheck else { return }
+        guard Self.isOwed(WalletManager.shared.currentWallet?.publicAddress), !askBackup, !askCheck,
+              // the steps are open already, left for a moment: not again as they close (audit 2026-12-26)
+              !showBackup, !showCheck else { return }
         task?.cancel()
         answered = false
         Self.isAsking = true

@@ -142,6 +142,8 @@ struct GroupChatDetailView: View {
     @State private var pendingJumpToTxId: String?
     /// Opened at a message the search found: straight there, no ride past the ones between.
     @State private var jumpLandsAtOnce = false
+    /// When the search last took this chat to a message.
+    @State private var foundMessageAt = Date.distantPast
     /// Which message (if any) currently has its double-tap quick-reaction bar open - mirrors 1:1
     /// chat's identical `ChatDetailView.activeQuickReactionMessageId`.
     @State private var activeQuickReactionMessageId: UUID?
@@ -650,7 +652,8 @@ struct GroupChatDetailView: View {
                     if let last = messages.last, last.isOutgoing, last.txId.hasPrefix("pending_") {
                         landNearBottomIfFar(using: proxy)
                         SendFlight.shared.land { scrollToBottom(using: proxy, animated: true) }
-                    } else if messages.last?.isOutgoing == true || isBottomAnchorVisible {
+                    } else if (messages.last?.isOutgoing == true && Date().timeIntervalSince(foundMessageAt) > 10) || isBottomAnchorVisible {
+                        // not just after a jump to a found message: older history still landing isn't a new message
                         let scroll = { scrollToBottom(using: proxy, animated: true) }
                         if arrivals.hasNew { SendFlight.shared.arrive(otherwise: scroll) } else { scroll() }
                     }
@@ -2485,6 +2488,7 @@ struct GroupChatDetailView: View {
         }
         guard !Task.isCancelled else { return }
         jumpLandsAtOnce = true
+        foundMessageAt = Date()
         pendingJumpToTxId = txId
     }
 
@@ -2674,7 +2678,8 @@ struct GroupChatDetailView: View {
             onMuteSender: { muteSender($0) },
             onAvatarTap: { senderSheetTarget = SenderSheetTarget(address: $0, isOwnMessage: $0 == myAddress) },
             onRetry: { retry(message) },
-            onReply: { groupChatService.startReplyTo(message) },
+            // not one still Sending or Failed: a reply names its transaction, and it has none yet (audit 2026-12-26)
+            onReply: message.txId.hasPrefix("pending_") ? nil : { groupChatService.startReplyTo(message) },
             onSelect: { enterSelectMode(with: message.txId) },
             reactions: reactions,
             myReactorAddress: myAddress ?? "",
@@ -2711,7 +2716,7 @@ struct GroupChatDetailView: View {
         }
         // slid to the right, as in iMessage (owner, 2026-12-25)
         .replySlide(id: message.txId, isAway: activeReply?.txId == message.txId,
-                    onReply: isSelectingMessages || groupChatService.editing(in: group.id) != nil ? nil : { groupChatService.startReplyTo(message) })
+                    onReply: isSelectingMessages || message.txId.hasPrefix("pending_") || groupChatService.editing(in: group.id) != nil ? nil : { groupChatService.startReplyTo(message) })
     }
 
     /// The message a reply is being written to, as the screen shows it (`replyMode`).
@@ -2885,7 +2890,7 @@ private struct GroupMessageBubbleRow: View, Equatable {
     /// `GroupChatDetailView.senderChoices`); the row itself no longer owns a menu.
     let onAvatarTap: (String) -> Void
     let onRetry: () -> Void
-    let onReply: () -> Void
+    let onReply: (() -> Void)?
     /// Enters the chat's message multi-select mode with this message pre-selected - nil disables
     /// the "Select" context-menu action entirely (matches 1:1 chat's identical convention).
     var onSelect: (() -> Void)? = nil
@@ -3144,10 +3149,10 @@ private struct GroupMessageBubbleRow: View, Equatable {
                             onReact(emoji)
                             activeQuickReactionMessageId.wrappedValue = nil
                         },
-                        onReply: {
-                            onReply()
+                        onReply: onReply.map { reply in {
+                            reply()
                             activeQuickReactionMessageId.wrappedValue = nil
-                        },
+                        } },
                         onMore: {
                             // Close the bar and hand off in one go: the screen owns the picker,
                             // so it survives this bar going away.
@@ -3304,10 +3309,10 @@ private struct GroupMessageBubbleRow: View, Equatable {
                                     UIPasteboard.general.string = url.absoluteString
                                 })
                             }
-                            actions.append(.reply(onReply))
+                            if let onReply { actions.append(.reply(onReply)) }
                             return actions
                         }, linkText: displayContent) {
-                            var actions: [MessageAction] = [.reply(onReply)]
+                            var actions: [MessageAction] = onReply.map { [.reply($0)] } ?? []
                             if let onEdit { actions.append(.edit(onEdit)) }
                             actions.append(.copyMessage {
                                 onCopy(displayContent, .success)

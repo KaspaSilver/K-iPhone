@@ -895,7 +895,6 @@ struct KachatClaimsListSheet: View {
 struct KachatRegistrationCard: View {
     let registration: KachatNames.PendingRegistration
     @ObservedObject private var actions = KachatNamesActions.shared
-    @State private var confirmCancel = false
     @State private var working = false
     @State private var error: String?
     @State private var done: KachatTxDone?
@@ -958,10 +957,13 @@ struct KachatRegistrationCard: View {
         }
         .sheet(item: $done) { KachatTxDoneSheet(done: $0) }
         .closesOnRoute { done = nil } // (audit 2026-12-10-2 M6)
-        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
-        .panelQuestion("Cancel the commit?",
-                       note: KaspaUnit.label(AppLocalization.string("The registration stops and the commit's 0.2 KAS comes back to you, less the network fee.")),
-                       isPresented: $confirmCancel, choices: [
+    }
+
+    /// The app's panel over the whole window: drawn on this card it had only the card's room (audit 2026-12-26).
+    private func askCancel() {
+        KaPostPanel.shared.ask("Cancel the commit?",
+                               note: KaspaUnit.label(AppLocalization.string("The registration stops and the commit's 0.2 KAS comes back to you, less the network fee.")),
+                               choices: [
             .init(title: "Cancel Commit", icon: "arrow.uturn.backward", isDestructive: true) { authorizeCancel() },
             .init(title: "Keep", icon: "xmark", startsGroup: true),
         ])
@@ -999,7 +1001,7 @@ struct KachatRegistrationCard: View {
                     .buttonStyle(.bordered)
             }
         case .taken:
-            Button("Cancel Commit", role: .destructive) { confirmCancel = true }
+            Button("Cancel Commit", role: .destructive) { askCancel() }
                 .buttonStyle(.bordered)
                 .disabled(working)
         case .failed:
@@ -1020,7 +1022,7 @@ struct KachatRegistrationCard: View {
                     .buttonStyle(.bordered)
                     .disabled(working)
                 } else {
-                    Button("Cancel Commit", role: .destructive) { confirmCancel = true }
+                    Button("Cancel Commit", role: .destructive) { askCancel() }
                         .buttonStyle(.bordered)
                         .disabled(working)
                 }
@@ -2257,8 +2259,13 @@ struct KachatClaimSheet: View {
                 quoteError = nil
                 notOpen = nil
                 do {
-                    quote = try await KachatNamesActions.shared.quote(name: target.name, years: years, gap: target.gap,
-                                                                      feeTier: feeTier, customFeerate: customFeerate)
+                    let read = try await KachatNamesActions.shared.quote(name: target.name, years: years, gap: target.gap,
+                                                                         feeTier: feeTier, customFeerate: customFeerate)
+                    // an earlier speed's price, answered late (audit 2026-12-26)
+                    guard !Task.isCancelled else { return }
+                    quote = read
+                } catch where Task.isCancelled {
+                    return
                 } catch let error as KachatNamesActions.ActionError {
                     if error.isNotOpenYet {
                         notOpen = UserFacingError.message(for: error)

@@ -3370,6 +3370,9 @@ extension ChatService {
             return false
         }
 
+        // Something new in a deleted chat makes it a chat again: with the mark left on, syncs and the next launch would
+        // skip it (audit 2026-12-26 M2). What was deleted stays below the floor.
+        if !local, contactsManager.isAddressDeleted(contactAddress) { contactsManager.clearDeletionTombstone(contactAddress) }
         let contact = contactsManager.getOrCreateContact(address: contactAddress)
         if message.isOutgoing {
             contactsManager.markHasSentOutgoingMessage(address: contactAddress)
@@ -3707,7 +3710,8 @@ extension ChatService {
     func recoverMissingReplyOriginal(replyToId: String, replyBlockTime: UInt64, contactAddress: String, force: Bool) {
         // deleted on this device, or a gift request row only this phone has: not missing, and a rewind can't bring it
         // (Desktop's audit 2026-12-07 M10)
-        if DeletedMessageLog.contains(replyToId, kind: .chat) || GiftRequestChat.contains(replyToId) { return }
+        // nor one an older K named before it was sent (audit 2026-12-26)
+        if DeletedMessageLog.contains(replyToId, kind: .chat) || GiftRequestChat.contains(replyToId) || replyToId.hasPrefix("pending_") { return }
         if !force, Self.replyRecoveryAttempted.contains(replyToId) { return }
         if Self.replyRecoveryAttempted.count > 2_000 { Self.replyRecoveryAttempted.removeAll() }
         Self.replyRecoveryAttempted.insert(replyToId)

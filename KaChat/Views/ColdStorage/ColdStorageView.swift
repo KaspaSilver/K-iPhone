@@ -1323,6 +1323,10 @@ private struct ColdSendFlowView: View {
     @State private var isValidAddress = false
     @State private var amountText = ""
     @State private var isEstimatingMax = false
+    /// The amount Max last set: while it's still the amount, a new fee works Max out again.
+    @State private var maxSetAmount: String?
+    @State private var maxTask: Task<Void, Never>?
+    @State private var maxProblem: String?
     @State private var showRecipientScanner = false
 
     @State private var isResolvingKNS = false
@@ -1566,11 +1570,14 @@ private struct ColdSendFlowView: View {
                     }
                 }
             }
+            .panelNotice("Max", $maxProblem)
             .sheet(isPresented: $showCoinControl) {
                 // the build leaves out immature mining rewards and coins a send just spent
                 CoinControlView(fromAddress: fromAddress, initialSelection: manualUtxos,
                                 unavailableReason: CoinControlView.hotWalletReason(chatting: false)) { selection in
+                    let wasMax = usedMax
                     manualUtxos = selection
+                    if wasMax { setMaxAmount() }
                     schedulePreview()
                 }
             }
@@ -1601,10 +1608,22 @@ private struct ColdSendFlowView: View {
         .onChange(of: feeTier) { _ in
             customFeeRateSompiPerGram = nil
             isEditingFee = false
-            schedulePreview()
+            feeRateChanged()
         }
-        .onChange(of: customFeeRateSompiPerGram) { _ in schedulePreview() }
-        .onChange(of: liveFeeRateSompiPerGram) { _ in schedulePreview() }
+        .onChange(of: customFeeRateSompiPerGram) { _ in feeRateChanged() }
+        .onChange(of: liveFeeRateSompiPerGram) { _ in feeRateChanged() }
+    }
+
+    /// The amount is what Max set (or Compound's, which is always Max).
+    private var usedMax: Bool {
+        isCompoundMode ? manualUtxos != nil : maxSetAmount != nil && maxSetAmount == amountText
+    }
+
+    /// A new fee takes another bite out of a Max: it's worked out again, or the total goes over what's there and
+    /// building it fails (audit 2026-12-26 M4).
+    private func feeRateChanged() {
+        if usedMax { setMaxAmount() }
+        schedulePreview()
     }
 
     private var screenTitle: LocalizedStringKey {
@@ -1682,7 +1701,7 @@ private struct ColdSendFlowView: View {
                               onBack: isCompoundMode ? nil : { go(to: .amount) },
                               onCancel: { dismiss() },
                               continueTitle: isBuilding ? "Building the transaction…" : "Build Unsigned Transaction",
-                              canContinue: canBuild && !isBuilding) {
+                              canContinue: canBuild && !isBuilding && !isEstimatingMax) {
             buildAfterFeeCheck()
         } content: {
             ScrollView {
@@ -2155,22 +2174,27 @@ private struct ColdSendFlowView: View {
     private func setMaxAmount() {
         guard hasValidRecipient else { return }
         isEstimatingMax = true
-        let overrideRate = chosenFeeRateSompiPerGram
-        let utxos = manualUtxos
-        let recipient = effectiveAddress
-        Task {
+        // from the view as it is after the change that asked for this
+        maxTask?.cancel()
+        maxTask = Task { @MainActor in
+            let overrideRate = chosenFeeRateSompiPerGram
+            let utxos = manualUtxos
+            let recipient = effectiveAddress
             do {
                 let maxSompi = try await ColdStorageSendEngine.shared.estimateMaxAmount(fromAddress: fromAddress, toAddress: recipient, feeRateOverride: overrideRate, manualUtxos: utxos)
-                await MainActor.run {
-                    // exact to the sompi (audit 2026-11-29): a Double lost the last sompi on a
-                    // large balance and could ask for more than Max
-                    amountText = fiatAmountState.setMaxSompi(maxSompi, priceInCurrency: portfolioViewModel.currentPriceUsd)
-                    isEstimatingMax = false
-                }
+                guard !Task.isCancelled else { return }
+                // exact to the sompi (audit 2026-11-29): a Double lost the last sompi on a
+                // large balance and could ask for more than Max
+                amountText = fiatAmountState.setMaxSompi(maxSompi, priceInCurrency: portfolioViewModel.currentPriceUsd)
+                maxSetAmount = amountText
+                isEstimatingMax = false
             } catch {
-                await MainActor.run {
-                    isEstimatingMax = false
-                }
+                guard !Task.isCancelled else { return }
+                // the old amount is over what's there at the new fee: none, and the next fee or coin change asks again
+                amountText = ""
+                maxSetAmount = ""
+                isEstimatingMax = false
+                maxProblem = UserFacingError.message(for: error)
             }
         }
     }

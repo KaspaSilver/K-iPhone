@@ -1353,8 +1353,11 @@ extension WalletManager {
     /// uses it, so picking it and leaving uses nothing up. nil when none could be checked on chain.
     func freshSelfSendAddress() async -> String? {
         guard let owner = currentWallet?.publicAddress, let key = spendingDefaultsKey("selfSendFresh", owner: owner) else { return nil }
-        if let saved = UserDefaults.standard.string(forKey: key), ChatService.shared.cachedSpendingAddressUsedState(saved) != true {
-            return saved
+        if let saved = UserDefaults.standard.string(forKey: key) {
+            // another phone with the same words may have used it since (audit 2026-12-26)
+            let used = await ChatService.shared.freshAddressUsedState(saved, skipSessionCache: true, nodeIsEnough: true)
+            guard currentWallet?.publicAddress == owner, let used else { return nil }
+            if !used { return saved }
         }
         guard let fresh = await reserveFreshSpendingAddresses(count: 1, nodeIsEnough: true).first?.address,
               currentWallet?.publicAddress == owner else { return nil }

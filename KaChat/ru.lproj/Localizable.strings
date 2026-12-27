@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Добавьте бота, чтобы получать оповещения о цене, следить за кошельком или адресом майнинга или спрашивать о Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Это навсегда удалит с этого устройства все сообщения в этом чате. Бота можно добавить снова в любое время, а его сообщения вернуть нельзя.";
 "%@ removed. Add it back anytime from Add Bot." = "Удалено: %@. Добавить снова можно в любое время через «Добавить бота».";
+"To the vault's current address" = "На текущий адрес хранилища";
+"Move It" = "Переместить";
+"Where should this Kaspa go?" = "Куда отправить эти Kaspa?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "Это прислал сюда кто-то другой. Это не ваш вывод, и вы можете это переместить.";

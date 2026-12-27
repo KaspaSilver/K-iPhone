@@ -14149,6 +14149,7 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        if window == nil { Self.isSwiping = false }
         if window == nil, let handle {
             KaPostsSlideHandle.didDetach(handle)
         }
@@ -14294,7 +14295,11 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func handlePan(_ pan: UIScreenEdgePanGestureRecognizer) {
-        guard let controller = host, let view = controller.view, let container = view.superview else { return }
+        guard let controller = host, let view = controller.view, let container = view.superview else {
+            // gone mid-swipe: quoted posts take taps again (audit 2026-12-26)
+            Self.isSwiping = false
+            return
+        }
         let width = max(container.bounds.width, 1)
         let translation = max(0, pan.translation(in: container).x)
         switch pan.state {
@@ -14516,6 +14521,8 @@ final class KaPostPanel: ObservableObject {
         DispatchQueue.main.async { [self] in
             opening = false
             menu.open(items, selected: nil, at: frame, placement: placement, question: question)
+            // another panel was up first: the clear layer goes again (audit 2026-12-26)
+            if !menu.isOpen { closing() }
         }
     }
 

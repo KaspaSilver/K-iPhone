@@ -3451,12 +3451,12 @@ final class GroupChatService: ObservableObject {
             let hidden = hiddenMemberAddresses(for: group.id)
             let names = Dictionary(group.members.map { ($0.address, ContactsManager.shared.displayName(for: $0.address)) },
                                    uniquingKeysWith: { first, _ in first })
-            let rows = await store.messageRows(forGroup: group.id)
+            // photos and voice notes have no words: never held, let alone decrypted (audit 2026-12-26 M5)
+            let rows = await store.messageRows(forGroup: group.id, maxBytes: SearchableMessage.maxStoredBytes)
             let edits = await store.fetchGroupEditsAsync(groupId: group.id)
             guard currentWalletAddress == owner else { return [] }
             result += await Task.detached(priority: .userInitiated) {
-                let small = rows.filter { $0.contentEncrypted.count <= SearchableMessage.maxStoredBytes }
-                return Self.decryptGroupRows(small, groupId: group.id, gid: gid, bag: bag).compactMap { message -> SearchableMessage? in
+                return Self.decryptGroupRows(rows, groupId: group.id, gid: gid, bag: bag).compactMap { message -> SearchableMessage? in
                     guard message.senderAddress != "system", !hidden.contains(message.senderAddress ?? "") else { return nil }
                     let content = edits[message.txId].map { MessageEditCodec.apply($0.text, to: message.content) } ?? message.content
                     guard let words = SearchableMessage.words(in: content) else { return nil }

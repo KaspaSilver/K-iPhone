@@ -589,7 +589,7 @@ final class MultisigManager: ObservableObject {
                   // the REST API alone: no node said what's there, so nothing is stored, nor any spend called sent (L23),
                   // told by the read itself (2026-12-08-5 L29)
                   !read.fromRest else { return false }
-            let utxos = read.utxos
+            let utxos = UTXOsByAddress.filled(read.utxos, asked: Array(byAddress.keys))
             let found = utxos.compactMap { utxo in byAddress[utxo.address].map { MultisigCoin(utxo: utxo, place: $0) } }
             // nothing found and its history never read: not known to be empty
             if found.isEmpty, wallet.historyWasRead != true { return false }

@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Fiyat uyarıları almak, bir cüzdan veya madencilik adresini takip etmek ya da Kaspa hakkında soru sormak için bir bot ekle.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Bu, bu sohbetteki tüm mesajları bu cihazdan kalıcı olarak siler. Botu istediğin zaman yeniden ekleyebilirsin, ama mesajları geri gelmez.";
 "%@ removed. Add it back anytime from Add Bot." = "%@ kaldırıldı. İstediğin zaman Bot Ekle'den yeniden ekleyebilirsin.";
+"To the vault's current address" = "Kasanın şu anki adresine";
+"Move It" = "Taşı";
+"Where should this Kaspa go?" = "Bu Kaspa nereye gitsin?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "Bunu buraya başka biri gönderdi. Senin çekimin değil ve taşıyabilirsin.";

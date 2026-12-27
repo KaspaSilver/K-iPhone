@@ -286,6 +286,18 @@ enum UTXOsByAddress {
         }
         return out
     }
+
+    /// The same coins, each with its address filled in; one that's on none of those asked is left out.
+    static func filled(_ coins: [UTXO], asked: [String]) -> [UTXO] {
+        if !coins.contains(where: { $0.address.isEmpty }) { return coins }
+        return group(coins, asked: asked).flatMap { address, coins in
+            coins.map { coin in
+                guard coin.address.isEmpty else { return coin }
+                return UTXO(address: address, outpoint: coin.outpoint, amount: coin.amount, scriptPublicKey: coin.scriptPublicKey,
+                            blockDaaScore: coin.blockDaaScore, isCoinbase: coin.isCoinbase, covenantId: coin.covenantId, fromRest: coin.fromRest)
+            }
+        }
+    }
 }
 
 @MainActor
@@ -1045,7 +1057,8 @@ enum GiftLinkWatch {
     /// opened (audit 2026-12-05-2 M1).
     static let invitePotKey = "shared_invite_pot_v1"
     /// When each gift ends (address -> ms), for the extension: one back on the giver's address before then was taken
-    /// back by hand, never "Nobody opened your gift link" (audit 2026-12-06 M11).
+    /// back by hand, never "Nobody opened your gift link" (audit 2026-12-06 M11). Invites too: one back in the pot before
+    /// then was canceled (owner, 2026-12-26).
     static let expiriesKey = "shared_gift_expiries_v1"
     /// Each link's account, so the extension words a push only for links of the account signed in (audit 2026-12-07-2
     /// L18: the list is the whole phone's).
@@ -1172,7 +1185,7 @@ enum GiftLinkWatch {
         }
         // still none: the screen waits for it, Invites for an invite (audit 2026-12-08 L27)
         guard let account = WalletManager.shared.currentWallet?.publicAddress else {
-            if event == "invite_opened" || inviteOpenedTxIds.contains(txId) { InvitesRoute.open() } else { GiftsRoute.open() }
+            if event == "invite_opened" || event == "invite_returned" || inviteOpenedTxIds.contains(txId) { InvitesRoute.open() } else { GiftsRoute.open() }
             return
         }
         // just signed in: the new tabs settle first, or where the user "is" was the last account's (L27)
@@ -1181,9 +1194,10 @@ enum GiftLinkWatch {
         let here = Place.now
         let opener = (info["opener"] as? String)?.lowercased() ?? opener(inPush: info)
         // an invite opened or taken back: Chats' Invites lists it, Kaspa Gifts doesn't (audit 2026-12-07-4 L4)
-        let isInvite = event == "invite_opened" || inviteOpenedTxIds.contains(txId)
+        let isInvite = event == "invite_opened" || event == "invite_returned" || inviteOpenedTxIds.contains(txId)
             || ((info["address"] as? String).map { InviteManager.shared.madeAddresses.contains($0.lowercased()) } ?? false)
         let fallback: @MainActor () -> Void = { isInvite ? InvitesRoute.open() : GiftsRoute.open() }
+        if event == "invite_returned" { return fallback() }
         if event == "returned" || returnedTxIds.contains(txId) || (opener == nil && event == nil && (info["outputs"] == nil)) {
             if !(await openOpenersChat(txId: txId, opener: nil, account: account, tries: 1, stayingAt: here)) { fallback() }
             return
@@ -1288,6 +1302,7 @@ enum GiftLinkWatch {
             for item in KaspaGiftManager.shared.given where known[item.address.lowercased()] != nil {
                 ends[item.address.lowercased()] = Double(item.expiresAt)
             }
+            for (address, end) in InviteManager.shared.linkEnds where known[address] != nil { ends[address] = end }
             ends = ends.filter { known[$0.key] != nil }
             if ends != endsBefore { defaults.set(ends, forKey: expiriesKey) }
         }

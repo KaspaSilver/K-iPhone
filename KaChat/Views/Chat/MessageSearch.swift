@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreData
 
 /// Searching the words of every message on this phone (owner, 2026-12-25: "like iMessage it actually shows messages so you
 /// can click and go right to it"): private chats, groups, public chats and bots. Chats' list shows the hits under the chats
@@ -6,7 +7,7 @@ import SwiftUI
 ///
 /// Messages are encrypted in the store, so there's nothing for SQLite to look through: the first search of a session reads
 /// and decrypts them once, off the main thread, and each letter typed after that only looks through what was read. It's let
-/// go of when search closes.
+/// go of when the field is emptied, and read again only once something in a store has changed (audit 2026-12-26 M5).
 struct MessageHit: Identifiable, Equatable {
     enum Place: Hashable {
         case chat(String), group(String), room(String), bot(String)
@@ -63,11 +64,38 @@ final class MessageSearch: ObservableObject {
 
     /// Newest first; a letter alone can match everything.
     nonisolated private static let maxHits = 300
-    /// Read again once older than this, so what arrived since is found.
+    /// What was read is used at least this long, so a busy moment doesn't read everything on every letter; after it,
+    /// again once a message arrived or changed.
     private static let freshFor: TimeInterval = 20
+    /// Read again after this whatever happened: a clear-out of old messages isn't announced as a save.
+    private static let oldAfter: TimeInterval = 600
 
     private var messages: [SearchableMessage]?
     private var readAt = Date.distantPast
+    /// A store saved a message, edit or deletion since the read began.
+    private var isStale = false
+    private var saves: NSObjectProtocol?
+
+    init() {
+        saves = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextDidSave, object: nil, queue: nil) { [weak self] note in
+            guard Self.changesMessages(note) else { return }
+            Task { @MainActor [weak self] in self?.isStale = true }
+        }
+    }
+
+    deinit { if let saves { NotificationCenter.default.removeObserver(saves) } }
+
+    /// Read on the thread that saved, names only: read marks, cursors and reactions aren't words.
+    nonisolated private static func changesMessages(_ note: Notification) -> Bool {
+        for key in [NSInsertedObjectsKey, NSUpdatedObjectsKey, NSDeletedObjectsKey] {
+            guard let objects = note.userInfo?[key] as? Set<NSManagedObject> else { continue }
+            if objects.contains(where: { object in
+                guard let name = object.entity.name else { return false }
+                return name.hasSuffix("Message") || name.hasSuffix("Edit")
+            }) { return true }
+        }
+        return false
+    }
     private var readTask: Task<[SearchableMessage], Never>?
     private var searchTask: Task<Void, Never>?
 
@@ -76,8 +104,7 @@ final class MessageSearch: ObservableObject {
         searchTask?.cancel()
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else {
-            if !hits.isEmpty { hits = [] }
-            isReading = false
+            close()
             return
         }
         searchTask = Task { [weak self] in
@@ -89,7 +116,9 @@ final class MessageSearch: ObservableObject {
             guard !Task.isCancelled else { return }
             // which of them the filter shows, asked here once per place rather than per message
             let shown = Set(Set(all.map(\.place)).filter(isShown))
-            let looking = Task.detached(priority: .userInitiated) { Self.find(words, in: all, shown: shown) }
+            // deleted here since the read: not listed while it's reused
+            let deleted = DeletedMessageLog.all(.chat).union(DeletedMessageLog.all(.group))
+            let looking = Task.detached(priority: .userInitiated) { Self.find(words, in: all, shown: shown, deleted: deleted) }
             let found = await withTaskCancellationHandler { await looking.value } onCancel: { looking.cancel() }
             guard !Task.isCancelled else { return }
             self.isReading = false
@@ -97,7 +126,7 @@ final class MessageSearch: ObservableObject {
         }
     }
 
-    /// Search closed, or another account: nothing read stays in memory.
+    /// The field emptied, or another account: nothing read stays in memory.
     func close() {
         searchTask?.cancel()
         readTask?.cancel()
@@ -109,8 +138,9 @@ final class MessageSearch: ObservableObject {
     }
 
     private func allMessages() async -> [SearchableMessage] {
-        if let messages, Date().timeIntervalSince(readAt) < Self.freshFor { return messages }
+        if let messages, Date().timeIntervalSince(readAt) < (isStale ? Self.freshFor : Self.oldAfter) { return messages }
         if let readTask { return await readTask.value }
+        isStale = false
         let task = Task { await Self.readEverything() }
         readTask = task
         let read = await task.value
@@ -134,12 +164,13 @@ final class MessageSearch: ObservableObject {
     nonisolated private static let matching: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
 
     /// Every word typed has to be in the message, anywhere, whatever the case or accents.
-    nonisolated private static func find(_ words: [String], in messages: [SearchableMessage], shown: Set<MessageHit.Place>) -> [MessageHit] {
+    nonisolated private static func find(_ words: [String], in messages: [SearchableMessage], shown: Set<MessageHit.Place>,
+                                         deleted: Set<String>) -> [MessageHit] {
         var found: [MessageHit] = []
         var seen = Set<String>()
         for (index, message) in messages.enumerated() {
             if index % 256 == 0, Task.isCancelled { return [] }
-            guard shown.contains(message.place),
+            guard shown.contains(message.place), !deleted.contains(message.txId),
                   words.allSatisfy({ message.text.range(of: $0, options: matching) != nil }) else { continue }
             let hit = MessageHit(place: message.place, txId: message.txId, senderAddress: message.senderAddress,
                                  isOutgoing: message.isOutgoing, date: message.date, snippet: snippet(of: message.text, words: words))

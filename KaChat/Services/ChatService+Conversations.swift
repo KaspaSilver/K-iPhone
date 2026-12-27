@@ -5608,6 +5608,9 @@ extension ChatService {
     /// someone does - and it lifts a block, since messaging them is consent.
     func acceptChat(_ address: String) {
         let key = address.lowercased()
+        // Writing to someone whose chat was deleted (reopened from Contacts, a post, a group) makes it a chat again, or
+        // syncs and the next launch go on skipping it. What was deleted stays deleted (audit 2026-12-26 M2).
+        contactsManager.clearDeletionTombstone(address, startingNow: KaChatBot.isBot(address))
         let state = chatRequestState()
         if state.accepted.contains(key), !state.blocked.contains(key), !declinedContacts.contains(address) { return }
         updateChatRequests {
@@ -5714,6 +5717,13 @@ extension ChatService {
             let sender = message.sender
             guard !sender.isEmpty, sender.lowercased() != wallet.lowercased(),
                   !isChatBlocked(sender), !senders.contains(sender) else { continue }
+            if contactsManager.isAddressDeleted(sender) {
+                // deleted: only something sent since brings them back, and a bot only through Add Bot
+                guard !KaChatBot.isBot(sender),
+                      !contactsManager.isDeletedAsOf(sender, txId: message.txId, blockTime: message.blockTime.map { Int64(clamping: $0) })
+                else { continue }
+                contactsManager.clearDeletionTombstone(sender) // (audit 2026-12-26 M2)
+            }
             senders.append(sender)
         }
         // Someone already known is fetched by the ordinary sweep (it has their aliases); only a

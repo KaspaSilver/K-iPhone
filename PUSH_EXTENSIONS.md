@@ -121,7 +121,9 @@ Honor removal counter-actions: an `unvote`/`unquote` should not generate a push.
   **Status check (5.0):** users with Likes switched OFF are still being pinged for likes, which
   means the server is not yet skipping on these fields. Please honor them - and, until then,
   send `"mutable-content": 1` in `aps` so the notification service extension runs and blanks
-  the switched-off push on the device (a push with empty title and body is not shown).
+  the switched-off push on the device. (Corrected 2026-12-26: iOS shows a push the extension emptied
+  in the words the server sent, so K now puts neutral ones on it, "K: Quiet update", with no sound.
+  Only not sending it keeps it off the phone.)
 - Body text (match the app's own in-app wording): `liked your post`, `disliked your post`,
   `replied to your post: <snippet>`, `quoted your post: <snippet>`, `reposted your post`,
   `followed you`. Snippets: marker-stripped (drop the leading U+2060), ~140 chars.

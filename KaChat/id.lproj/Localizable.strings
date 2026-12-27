@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Tambahkan satu untuk mendapat peringatan harga, mengikuti dompet atau alamat mining, atau bertanya tentang Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Ini menghapus permanen semua pesan di obrolan ini dari perangkat ini. Bot bisa ditambahkan lagi kapan saja, tetapi pesannya tidak.";
 "%@ removed. Add it back anytime from Add Bot." = "%@ dihapus. Tambahkan lagi kapan saja dari Tambah Bot.";
+"To the vault's current address" = "Ke alamat brankas saat ini";
+"Move It" = "Pindahkan";
+"Where should this Kaspa go?" = "Ke mana Kaspa ini dikirim?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "Orang lain mengirim ini ke sini. Ini bukan penarikan Anda, dan Anda bisa memindahkannya.";

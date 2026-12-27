@@ -1046,6 +1046,10 @@ actor LinkPreviewService {
         if let existing = imageInFlight[key] {
             return await existing.value
         }
+        if let failed = imageFailedAt[key] {
+            if Date().timeIntervalSince(failed) < 180 { return nil }
+            imageFailedAt[key] = nil
+        }
 
         // A picture on another host than its page's: a public one only (audit 2026-12-03 L8).
         guard let imageHost = url.host?.lowercased(),
@@ -1068,6 +1072,11 @@ actor LinkPreviewService {
         let data = await task.value
         imageInFlight.removeValue(forKey: key)
 
+        // only one a server refused: a phone with no signal asks again at once
+        if data == nil, refusedImages.remove(url) != nil {
+            if imageFailedAt.count > 500 { imageFailedAt.removeAll() }
+            imageFailedAt[key] = Date()
+        }
         if let data, data.count <= imageCache.totalCostLimit {
             imageCache.setObject(data as NSData, forKey: key as NSString, cost: data.count)
         }
@@ -1082,9 +1091,15 @@ actor LinkPreviewService {
         do {
             let (data, response) = try await fetchCapped(request, limit: maxBytes ?? maxImageBytes, onOverflow: .fail, redirectPolicy: redirectPolicy)
             guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else { return nil }
+                  (200..<300).contains(http.statusCode) else {
+                refusedImages.insert(url)
+                return nil
+            }
+            refusedImages.remove(url)
             return data
         } catch {
+            // too large, or redirected where it may not go
+            if !(error is URLError) { refusedImages.insert(url) }
             return nil
         }
     }
@@ -1103,10 +1118,33 @@ actor LinkPreviewService {
         return final
     }
 
+    private static let mostAtOnce = 6
+    private var reading = 0
+    private var turns: [CheckedContinuation<Void, Never>] = []
+
+    private func takeTurn() async {
+        if reading < Self.mostAtOnce { reading += 1; return }
+        await withCheckedContinuation { turns.append($0) }
+    }
+
+    /// The next one waiting takes this one's place.
+    private func giveTurn() {
+        if turns.isEmpty { reading -= 1 } else { turns.removeFirst().resume() }
+    }
+
+    /// Pictures that didn't come, with when: not asked for again for a few minutes, every time their card is scrolled past
+    /// (audit 2026-12-26).
+    private var imageFailedAt: [String: Date] = [:]
+    /// Set by `fetchImageBytes` when a server answered without the picture, read once by `imageData`.
+    private var refusedImages: Set<URL> = []
+
     /// A body read no further than `limit` bytes, on the shared session with the reader as the
     /// task's delegate (audit 2026-12-10-2 M11). See `CappedResponseReader`.
     private func fetchCapped(_ request: URLRequest, limit: Int, onOverflow: CappedResponseReader.Overflow, redirectPolicy: (@Sendable (URL) -> Bool)? = nil) async throws -> (Data, URLResponse) {
         let reader = CappedResponseReader(limit: limit, onOverflow: onOverflow, redirectPolicy: redirectPolicy)
+        // a room or feed full of links asked for all of them at once (audit 2026-12-26)
+        await takeTurn()
+        defer { giveTurn() }
         return try await reader.read(request, using: session)
     }
 
@@ -1324,6 +1362,12 @@ actor LinkPreviewService {
         }
         transientFailureAt.removeValue(forKey: key)
         store(result, forKey: key)
+        // an X post without its picture: asked again in ten minutes, not tomorrow (audit 2026-12-26)
+        if let result, result.imageURLString == nil, result.siteName == "x.com", url.path.contains("/status") {
+            let then = Date().addingTimeInterval(600 - Self.cacheTTL)
+            cacheStoredAt[key] = then
+            Self.syncCache.set(result, for: key, at: then)
+        }
         return result
     }
 
@@ -2010,10 +2054,10 @@ private final class SyncCacheMirror: @unchecked Sendable {
         return .some(entry.value)
     }
 
-    func set(_ value: LinkPreviewData?, for key: String) {
+    func set(_ value: LinkPreviewData?, for key: String, at: Date = Date()) {
         lock.lock()
         defer { lock.unlock() }
-        storage[key] = (value, Date())
+        storage[key] = (value, at)
     }
 
     func remove(for key: String) {

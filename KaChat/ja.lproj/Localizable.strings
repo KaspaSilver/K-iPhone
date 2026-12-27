@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "追加すると、価格アラートを受け取ったり、ウォレットやマイニングアドレスを追跡したり、Kaspaについて質問したりできます。";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "このチャットのすべてのメッセージを、この端末から完全に削除します。ボットはいつでも再追加できますが、メッセージは戻りません。";
 "%@ removed. Add it back anytime from Add Bot." = "%@を削除しました。「ボットを追加」からいつでも再追加できます。";
+"To the vault's current address" = "金庫の現在のアドレスへ";
+"Move It" = "移動する";
+"Where should this Kaspa go?" = "このKaspaをどこへ送りますか？";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "ほかの人がここに送ったものです。あなたの出金ではなく、自由に移動できます。";

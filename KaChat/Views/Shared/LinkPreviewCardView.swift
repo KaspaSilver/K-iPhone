@@ -77,7 +77,8 @@ struct LinkPreviewCardView: View {
         self.onSelect = onSelect
         self.onDoubleTap = onDoubleTap
         self.isOutgoing = isOutgoing
-        self.autoFetch = autoFetch
+        // Low Data Mode: a tap loads it (audit 2026-12-26)
+        self.autoFetch = autoFetch && !NetworkEpochMonitor.shared.isConstrained
         self.photosBlocked = photosBlocked
         self.blockedSenderName = blockedSenderName
         // If this exact URL was already resolved earlier (e.g. scrolled past once already, or

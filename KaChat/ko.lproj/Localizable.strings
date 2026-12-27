@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "봇을 추가해 가격 알림을 받거나, 지갑 또는 채굴 주소를 추적하거나, Kaspa에 대해 물어보세요.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "이 채팅의 모든 메시지가 이 기기에서 영구 삭제됩니다. 봇은 언제든지 다시 추가할 수 있지만 메시지는 되돌릴 수 없습니다.";
 "%@ removed. Add it back anytime from Add Bot." = "%@ 봇을 삭제했습니다. 봇 추가에서 언제든지 다시 추가할 수 있습니다.";
+"To the vault's current address" = "금고의 현재 주소로";
+"Move It" = "옮기기";
+"Where should this Kaspa go?" = "이 Kaspa를 어디로 보낼까요?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "다른 사람이 여기로 보낸 것입니다. 내 출금이 아니며, 옮길 수 있습니다.";

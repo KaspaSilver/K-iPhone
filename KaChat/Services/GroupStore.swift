@@ -501,7 +501,9 @@ final class GroupStore {
     /// full for the process lifetime. Opening a thread passes nil: the group thread has no
     /// "load older" paging to fall back on, so a cap there would simply lose history from the
     /// screen rather than defer it.
-    func messageRows(forGroup groupId: String, newestLimit: Int? = nil) async -> [CDGroupMessageSnapshot] {
+    ///
+    /// `maxBytes` leaves bigger rows (photos, voice notes) out, a page at a time, so none of them stays in memory.
+    func messageRows(forGroup groupId: String, newestLimit: Int? = nil, maxBytes: Int? = nil) async -> [CDGroupMessageSnapshot] {
         guard isLoaded else { return [] }
         let context = container.newBackgroundContext()
         return await withCheckedContinuation { (continuation: CheckedContinuation<[CDGroupMessageSnapshot], Never>) in
@@ -513,8 +515,21 @@ final class GroupStore {
                 let newestFirst = newestLimit != nil
                 request.sortDescriptors = [NSSortDescriptor(key: "blockTime", ascending: !newestFirst)]
                 if let newestLimit { request.fetchLimit = newestLimit }
+                if maxBytes != nil { request.fetchBatchSize = 250 }
                 let rows = (try? context.fetch(request)) ?? []
-                var result = rows.map(Self.makeSnapshot)
+                var result: [CDGroupMessageSnapshot]
+                if let maxBytes {
+                    result = []
+                    for index in rows.indices {
+                        autoreleasepool {
+                            let row = rows[index]
+                            if (row.contentEncrypted?.count ?? 0) <= maxBytes { result.append(Self.makeSnapshot(from: row)) }
+                            context.refresh(row, mergeChanges: false)
+                        }
+                    }
+                } else {
+                    result = rows.map(Self.makeSnapshot)
+                }
                 if newestFirst { result.reverse() }
                 continuation.resume(returning: result)
             }

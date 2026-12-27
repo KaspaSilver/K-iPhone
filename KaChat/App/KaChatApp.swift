@@ -236,7 +236,11 @@ struct KaChatApp: App {
             ChatService.shared.scheduleBadgeUpdate()
             // Mentions from rooms you haven't joined that came while K was away: into the bell.
             UNUserNotificationCenter.current().getDeliveredNotifications { notes in
-                let rooms = notes.filter { $0.request.content.threadIdentifier.hasPrefix("broadcast:") }
+                // the ones K keeps quiet have nothing to say: they go (audit 2026-12-26 M1)
+                let isQuiet: (UNNotification) -> Bool = { ($0.request.content.userInfo["k_quiet"] as? Bool) == true }
+                let quiet = notes.filter(isQuiet).map(\.request.identifier)
+                if !quiet.isEmpty { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: quiet) }
+                let rooms = notes.filter { !isQuiet($0) && $0.request.content.threadIdentifier.hasPrefix("broadcast:") }
                 guard !rooms.isEmpty else { return }
                 Task { @MainActor in
                     for note in rooms {
@@ -797,6 +801,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 }
             }
             // KaPosts and Public Chats (back since 2026-11-21, as in KaPost).
+            // one the extension keeps quiet: nothing of it shows while K is open (audit 2026-12-26 M1)
+            let isQuiet = (userInfo["k_quiet"] as? Bool) == true
             if threadId.hasPrefix("kaposts") || threadId.hasPrefix("broadcast:") {
                 // A room push while open: the message lands in the room and the Chats list
                 // first, then the banner (at most 4 s later), never the other way round.
@@ -808,6 +814,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                         // a room push's collapse id is its message's txid (no `tx_id` key)
                         txId: InAppBanner.txId(of: notification)
                     )
+                }
+                if isQuiet {
+                    if threadId == "kaposts" { KaPostsNotificationService.shared.pollSoon() }
+                    completionHandler([])
+                    return
                 }
                 completionHandler(Self.kaPostsOrRoomPresentation(notification, settings: settings))
                 return
@@ -833,7 +844,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             // silence; nothing from a blocked address) - a push it emptied must not surface as a
             // blank banner, and a pending request's or blocked sender's message never rings.
             let content = notification.request.content
-            let emptiedByExtension = content.title.isEmpty && content.body.isEmpty
+            let emptiedByExtension = isQuiet || (content.title.isEmpty && content.body.isEmpty)
             // A group push the notification extension never reworded (it timed out, or didn't
             // run) still has the server's raw text: the sender's address and "New group message",
             // even for a member accepting an invite, which isn't a message at all. While K is
@@ -1166,6 +1177,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             _ = await PushNotificationManager.shared.handleRemoteNotification(
                 response.notification.request.content.userInfo
             )
+        }
+        // One K keeps quiet names nothing, so it opens nothing but K (audit 2026-12-26 M1).
+        if (response.notification.request.content.userInfo["k_quiet"] as? Bool) == true {
+            completionHandler()
+            return
         }
         // The threadIdentifier contains the contact address, or "group:<groupId>" for a group
         // chat notification.

@@ -5301,7 +5301,7 @@ struct ChatDetailView: View {
             replyQuotePreview: replyOriginal?.preview,
             // K's own rows (gift requests, notes) are this phone's only: nothing to quote, react to or edit on chain
             // (audit 2026-12-07-3 L6)
-            onReply: giftCard == nil ? { chatService.startReplyTo(message, in: contact.address) } : nil,
+            onReply: giftCard == nil && canSlideToReply && !message.txId.hasPrefix("pending_") ? { chatService.startReplyTo(message, in: contact.address) } : nil,
             onSelect: { enterSelectMode(with: message.txId) },
             reactions: chatService.reactionsByTxId[message.txId] ?? [],
             myReactorAddress: walletManager.currentWallet?.publicAddress ?? "",
@@ -5367,7 +5367,7 @@ struct ChatDetailView: View {
         }
         // slid to the right, as in iMessage (owner, 2026-12-25)
         .replySlide(id: message.txId, isAway: activeReply?.txId == message.txId,
-                    onReply: giftCard == nil && canSlideToReply ? { chatService.startReplyTo(message, in: contact.address) } : nil,
+                    onReply: giftCard == nil && canSlideToReply && !message.txId.hasPrefix("pending_") ? { chatService.startReplyTo(message, in: contact.address) } : nil,
                     onEnd: { markUserScrollInteractionEndedSoon() })
     }
 
@@ -5377,7 +5377,8 @@ struct ChatDetailView: View {
         return chatService.reply(in: contact.address)
     }
 
-    /// Not where there's no composer (a Message Request), nor over an edit.
+    /// Not where there's no composer (a Message Request), nor over an edit. Nor, where it's asked, your own message still
+    /// Sending or Failed: a reply names the message's transaction, and it has none yet (audit 2026-12-26).
     private var canSlideToReply: Bool {
         !isSelectingMessages && !isDeclined && chatService.editing(in: contact.address) == nil
             && conversation.map { !chatService.isMessageRequest($0) } ?? true

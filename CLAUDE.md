@@ -56,6 +56,8 @@ of Nextcloud below describe what was, except received links.
 - **A profile link's card** (`KaChatInternalLinkCardView`) shows their picture (looked up for anyone, as in Posts), your name for them or
   @username, and "Profile", never "KaChat Profile".
 - **A gift taken back** says "Your gift was returned" (`KaspaGiftManager.refresh`, the extension's `describeGiftReturned`), never opened.
+  An invite back in the shared pot says "Your invite was canceled", or "Nobody opened your invite" once its 30 days are up (`describeInviteReturned`):
+  a push the extension leaves empty shows the server's own text.
 - **Blocks** is Arcade's third game (`BlocksEngine`, `BlocksPlayView`, ARCADE.md §4b): never call it by the trademark, and keep its own
   look (K's accent, a board of 10 by 18). Its rules can't change once scores are on chain.
 - **X links** (`LinkPreviewService.fetchXPreview`): X's page says only "X" to anyone not signed in, so a post is read from X's open oEmbed
@@ -762,6 +764,23 @@ looks for its Kaspa at the places the contract lets it go.
   message already held readable is still opened when it's a setup whose key isn't known (`learnQuantumSafeSetup`).
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
+
+**Rules from the whole-app audit of 2026-12-26 (fixed 2026-12-26, AUDIT_2026-12-26.md; built, not tried on a phone):**
+- **The push extension can't hide a push**: left empty, iOS shows the server's own text (dropping one needs Apple's filtering entitlement, which K doesn't
+  have). So a push K means to hide becomes "K" / "Quiet update" (`quietNotice`, `k_quiet`): no sound, no badge, one at a time, never shown with K open,
+  removed when K opens. The push service should leave out what it can (INDEXER_HANDOFF.md 2026-12-26).
+- **Writing to someone, or something new from them, clears their deletion mark** (`acceptChat`, `syncInbox`, `addMessageToConversation`): what was deleted
+  stays deleted. A deleted bot stays deleted until it's added back or written to.
+- Import looks at every searched address's last use (`AddressActivityService.lastActivity`), not only #0's, and puts first an address already an account on
+  this phone, else the one K wrote its notes from (`likeliestMovedAccount`), since choosing another Chatting Address is gone.
+- Cold Storage works Max and Compound out again when the fee or the coins change (`usedMax`, `feeRateChanged`), as every other send.
+- Search lets go of what it read when the field is empty, and reads again only once a message store saved something (`isStale`), or after 10 minutes. Media
+  never comes out of the group store for it (`messageRows(maxBytes:)`).
+- A room opens at a found message from its own store (`showHeldMessage`, `foundFloor`), never by paging the indexer to it.
+- No reply to a message still Sending or Failed: a reply names its transaction, and it has none yet.
+- `UTXOsByAddress.filled` / `group` wherever coins are matched to addresses: a node can leave the address off.
+- Link previews load at most 6 at once, a picture that failed waits 3 minutes, and in Low Data Mode a tap loads them.
+- A question from a card inside a list goes through `KaPostPanel.shared.ask`, over the whole window: a `.panelQuestion` on the card has only its room.
 
 **Rules from the whole-app audit of 2026-12-21 (fixed 2026-12-21, AUDIT_2026-12-21.md; code only, nothing run):**
 - A payment whose outcome is unknown never stays staged in a chat's composer: its card goes, so Send can't build a second one from

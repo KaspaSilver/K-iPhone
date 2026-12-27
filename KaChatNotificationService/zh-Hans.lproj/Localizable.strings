@@ -78,3 +78,7 @@
 "Posts" = "帖子";
 "Your gift was returned" = "你的礼物已归还";
 "%@ is yours again." = "%@ 重新归你。";
+"Your invite was canceled" = "你的邀请已取消";
+"Nobody opened your invite" = "没有人打开你的邀请";
+"Its Kaspa went back to the shared pot." = "其中的 Kaspa 已退回共享池。";
+"Quiet update" = "静默更新";

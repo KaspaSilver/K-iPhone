@@ -1063,6 +1063,8 @@ struct BlocksPlayView: View {
         loop?.cancel()
         loop = nil
         running = false
+        // a drag cut short never ends (audit 2026-12-26)
+        dragged = 0
     }
 
     private func run() {

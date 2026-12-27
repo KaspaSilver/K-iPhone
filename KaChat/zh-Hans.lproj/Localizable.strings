@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "添加一个，即可获取价格提醒、关注钱包或挖矿地址，或询问有关 Kaspa 的问题。";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "这将从此设备永久删除此聊天中的所有消息。你可以随时重新添加机器人，但消息无法恢复。";
 "%@ removed. Add it back anytime from Add Bot." = "已移除%@。可随时从“添加机器人”重新添加。";
+"To the vault's current address" = "到保险库的当前地址";
+"Move It" = "转移";
+"Where should this Kaspa go?" = "这笔 Kaspa 要去哪里？";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "这是别人发到这里的。它不是你的提取，你可以把它转走。";

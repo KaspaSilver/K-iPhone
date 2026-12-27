@@ -78,3 +78,7 @@
 "Posts" = "投稿";
 "Your gift was returned" = "ギフトが返却されました";
 "%@ is yours again." = "%@はあなたのもとに戻りました。";
+"Your invite was canceled" = "あなたの招待はキャンセルされました";
+"Nobody opened your invite" = "あなたの招待は開けられませんでした";
+"Its Kaspa went back to the shared pot." = "そのKaspaは共有プールに戻りました。";
+"Quiet update" = "サイレント更新";

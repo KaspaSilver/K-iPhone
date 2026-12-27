@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Aggiungine uno per ricevere avvisi di prezzo, seguire un wallet o un indirizzo di mining, o fare domande su Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "Questo elimina definitivamente da questo dispositivo tutti i messaggi di questa chat. Puoi aggiungere di nuovo il bot quando vuoi, ma non i suoi messaggi.";
 "%@ removed. Add it back anytime from Add Bot." = "%@ rimosso. Aggiungilo di nuovo quando vuoi da Aggiungi bot.";
+"To the vault's current address" = "All'indirizzo attuale della cassaforte";
+"Move It" = "Spostalo";
+"Where should this Kaspa go?" = "Dove deve andare questo Kaspa?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "Qualcun altro ha inviato questo qui. Non è un tuo prelievo e puoi spostarlo.";

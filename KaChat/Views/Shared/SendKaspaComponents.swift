@@ -393,10 +393,19 @@ final class NetworkCongestion: ObservableObject {
     @Published private(set) var isBusy = false
     private var readAt = Date.distantPast
     private var network: NetworkType?
+    private var look: Task<Void, Never>?
 
     /// Asks a node, at most every 20 seconds. Busy only when a second look, 2 seconds on, says so too: a node's estimate
     /// jumps for a second at a time on a quiet network.
+    ///
+    /// The look goes on when the screen that asked closes: cut short between its two reads it counted as a quiet network
+    /// for the next 20 seconds (audit 2026-12-26).
     func refresh() async {
+        if look == nil { look = Task { await read(); look = nil } }
+        await look?.value
+    }
+
+    private func read() async {
         let now = AppSettings.activeNetwork
         if network != now { isBusy = false; readAt = .distantPast }
         guard Date().timeIntervalSince(readAt) > 20 else { return }
@@ -462,7 +471,8 @@ struct SendFeeControls: View {
             while !Task.isCancelled {
                 await congestion.refresh()
                 if showsAll { isOpen = true; return }
-                try? await Task.sleep(nanoseconds: 21_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat()
+                await AppActiveGate.untilActive()
             }
         }
     }

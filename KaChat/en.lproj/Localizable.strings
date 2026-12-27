@@ -4466,3 +4466,7 @@
 "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa." = "Add one to get price alerts, follow a wallet or mining address, or ask about Kaspa.";
 "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages." = "This permanently deletes every message in this chat from this device. You can add the bot back anytime, but not its messages.";
 "%@ removed. Add it back anytime from Add Bot." = "%@ removed. Add it back anytime from Add Bot.";
+"To the vault's current address" = "To the vault's current address";
+"Move It" = "Move It";
+"Where should this Kaspa go?" = "Where should this Kaspa go?";
+"Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move." = "Someone else sent this here. It isn't a withdrawal of yours, and it's yours to move.";

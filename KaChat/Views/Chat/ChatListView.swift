@@ -1855,10 +1855,11 @@ struct ChatListView: View {
     private func searchMessages(_ query: String, filter: ListFilter) {
         messageSearch.search(query) { place in
             switch place {
-            case .chat: return filter.showsChats
+            // a chat deleted since the messages were read has gone, its messages too (audit 2026-12-26)
+            case .chat(let address): return filter.showsChats && !contactsManager.isAddressDeleted(address)
             case .group: return filter.showsGroups
             case .room: return filter.showsRooms
-            case .bot: return filter.showsBots
+            case .bot(let address): return filter.showsBots && !contactsManager.isAddressDeleted(address)
             }
         }
     }
@@ -2596,6 +2597,8 @@ struct ChatListView: View {
             if let key = circlePinsKey { UserDefaults.standard.set(circlePins, forKey: key) }
         }
         chatService.checkAndResubscribeIfNeeded()
+        // deleted from the search's results: its messages leave them too (audit 2026-12-26)
+        if !searchText.isEmpty { searchMessages(searchText, filter: listFilter) }
         if contacts.count == 1, let bot = KaChatBot.bot(for: contacts[0].address) {
             showToast(String(format: AppLocalization.string("%@ removed. Add it back anytime from Add Bot."), bot.name))
             return

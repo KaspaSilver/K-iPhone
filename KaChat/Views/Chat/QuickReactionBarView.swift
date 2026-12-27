@@ -9,7 +9,8 @@ import SwiftUI
 struct QuickReactionBarView: View {
     var emojis: [String] = AppSettings.defaultQuickReactionEmojis
     let onReact: (String) -> Void
-    let onReply: () -> Void
+    /// nil: nothing to reply to yet (still Sending, or Failed), so no button.
+    let onReply: (() -> Void)?
     /// Opens the full emoji picker. The HOST presents it, not this view.
     ///
     /// This bar lives inside the message list, and the list carries a `simultaneousGesture` that
@@ -48,7 +49,7 @@ struct QuickReactionBarView: View {
                     .buttonStyle(.plain)
                 }
             }
-            HStack {
+            if let onReply { HStack {
                 Spacer()
                 Button(action: onReply) {
                     Image(systemName: "arrowshape.turn.up.left.fill")
@@ -60,7 +61,7 @@ struct QuickReactionBarView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Reply"))
-            }
+            } }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
