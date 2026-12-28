@@ -267,6 +267,7 @@ extension ChatService {
         // `Task.detached`; only assigning the result back to `conversations` needs to happen here.
         // tips are filed read: the bell and the Posts notice say them (audit 2026-12-16 T4)
         let quietRows = GiftRequestChat.quietSet.union(KaPostTipLedger.shared.txIds)
+        let unreadReactions = Dictionary(allContactAddresses.map { ($0, UnreadReactions.shared.count(.chat($0))) }, uniquingKeysWith: { first, _ in first })
         let merged = await Task.detached(priority: .userInitiated) {
             Self.buildMergedConversations(
                 grouped: grouped,
@@ -276,7 +277,8 @@ extension ChatService {
                 allContactAddresses: allContactAddresses,
                 existingConversations: existingConversations,
                 activeConversationAddress: currentActiveConversationAddress,
-                quietRows: quietRows
+                quietRows: quietRows,
+                unreadReactions: unreadReactions
             )
         }.value
 
@@ -363,7 +365,8 @@ extension ChatService {
         allContactAddresses: Set<String>,
         existingConversations: [Conversation],
         activeConversationAddress: String?,
-        quietRows: Set<String> = []
+        quietRows: Set<String> = [],
+        unreadReactions: [String: Int] = [:]
     ) -> [Conversation] {
         var loaded: [Conversation] = []
         for contactAddress in allContactAddresses {
@@ -386,7 +389,7 @@ extension ChatService {
                     // a row nobody can read is never unread, as when it came in (audit 2026-12-20)
                     !msg.isOutgoing && !msg.isHiddenPlaceholder && Int64(clamping: msg.blockTime) > lastReadBlockTime
                         && !quietRows.contains(msg.txId.lowercased())
-                })
+                }) + (unreadReactions[contactAddress] ?? 0)
             } else {
                 // Fallback to stored unreadCount (backward compatibility)
                 unreadCount = convMeta?.unreadCount ?? 0
@@ -431,7 +434,7 @@ extension ChatService {
                     unreadCount = VoicePartGrouping.unreadUnits(combinedMessages.filter { msg in
                         !msg.isOutgoing && !msg.isHiddenPlaceholder && Int64(clamping: msg.blockTime) > storedLastReadBlockTime
                             && !quietRows.contains(msg.txId.lowercased())
-                    })
+                    }) + (unreadReactions[address] ?? 0)
                 } else {
                     // No stored read cursor - prefer in-memory value
                     unreadCount = existing.unreadCount

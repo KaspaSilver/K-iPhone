@@ -1045,9 +1045,24 @@ final class GroupChatService: ObservableObject {
         ChatService.shared.scheduleBadgeUpdate()
     }
 
+    /// Counts a member's reaction as unread when it's on a message of yours (owner, 2026-12-28).
+    private func countReaction(_ reaction: MessageReactionContent, txId: String, reactorAddress: String, groupId: String, at: Int64) {
+        guard let me = WalletManager.shared.currentWallet?.publicAddress, reactorAddress != me,
+              UnreadReactions.shared.isNew(txId: txId, at: at),
+              let target = storedOriginalIncludingStore(replyToId: reaction.targetTxId, groupId: groupId),
+              target.isOutgoing || target.senderAddress == me else { return }
+        let isOnScreen = activeGroupId == groupId && UIApplication.shared.applicationState == .active
+        let change = UnreadReactions.shared.note(.group(groupId), target: reaction.targetTxId, reactor: reactorAddress, txId: txId,
+                                                 at: at, isAdded: reaction.action == "add", isOnScreen: isOnScreen)
+        guard change != 0 else { return }
+        objectWillChange.send()
+        ChatService.shared.scheduleBadgeUpdate()
+    }
+
     /// Marks a group as opened, clearing its unread badge contribution.
     func markGroupAsRead(_ groupId: String) {
         ChatService.clearDeliveredNotifications(threadIdentifier: "group:\(groupId)")
+        UnreadReactions.shared.read(.group(groupId))
         // Up to the newest message shown, by block time, not the phone's clock (audit
         // 2026-12-01-3 C2): unread compares block times, so a clock ahead of the chain swallowed
         // a message mined just after reading. Incoming only (your own unsent ones carry the
@@ -1082,13 +1097,15 @@ final class GroupChatService: ObservableObject {
             lastBlockTime: messages.last?.blockTime ?? 0,
             lastReadAt: groupLastReadAt[group.id],
             hiddenSenders: hiddenMemberAddresses(for: group.id),
-            late: groupLateUnread[group.id] ?? []
+            late: groupLateUnread[group.id] ?? [],
+            reactions: UnreadReactions.shared.count(.group(group.id), leavingOut: hiddenMemberAddresses(for: group.id))
         )
         if let cached = unreadCache[group.id], cached.fingerprint == fingerprint {
             return cached.value
         }
         let value = computeUnreadCount(for: group, messages: messages, lastReadAt: fingerprint.lastReadAt,
                                        hiddenSenders: fingerprint.hiddenSenders, late: fingerprint.late)
+            + fingerprint.reactions
         unreadCache[group.id] = (fingerprint, value)
         return value
     }
@@ -1126,6 +1143,8 @@ final class GroupChatService: ObservableObject {
         let hiddenSenders: Set<String>
         /// Late arrivals under the read marker (audit 2026-12-01-3 C2).
         let late: Set<String>
+        /// Reactions to your messages, not looked at yet.
+        let reactions: Int
     }
 
     /// Memoises `unreadCount(for:)`, which SwiftUI calls from view bodies - the Chats tab
@@ -2097,6 +2116,7 @@ final class GroupChatService: ObservableObject {
         handledGroupTxIds.removeAll()
         groups.removeAll { $0.id == groupId }
         groupMessages.removeValue(forKey: groupId)
+        UnreadReactions.shared.read(.group(groupId))
         SharedDataManager.syncGroupsForExtension()
         updateScanningStateIfNeeded()
         // Tombstone it so discovery/recovery never re-adds it, and publish an on-chain delete
@@ -3814,6 +3834,7 @@ final class GroupChatService: ObservableObject {
             }
 
             if let reaction = MessageReactionCodec.parse(plaintext) {
+                countReaction(reaction, txId: txId, reactorAddress: senderAddress, groupId: group.id, at: blockTime)
                 if reaction.action == "add" {
                     applyLocalGroupReaction(targetTxId: reaction.targetTxId, groupId: group.id, reactorAddress: senderAddress, emoji: reaction.emoji)
                     store.upsertGroupReaction(targetTxId: reaction.targetTxId, groupId: group.id, reactorAddress: senderAddress, emoji: reaction.emoji, reactionTxId: txId, blockTime: blockTime)
@@ -4491,6 +4512,7 @@ final class GroupChatService: ObservableObject {
         handledGroupTxIds.removeAll()
         groups.removeAll { $0.id == groupId }
         groupMessages.removeValue(forKey: groupId)
+        UnreadReactions.shared.read(.group(groupId))
         SharedDataManager.syncGroupsForExtension()
         updateScanningStateIfNeeded()
     }

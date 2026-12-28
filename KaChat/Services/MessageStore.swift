@@ -1234,6 +1234,19 @@ final class MessageStore {
         }
     }
 
+    /// Whether `txId` is a message this account sent, as far as this phone holds it.
+    func isOutgoingMessage(txId: String) async -> Bool {
+        guard ensureStoreLoaded() else { return false }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            container.performBackgroundTask { context in
+                let request = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
+                request.predicate = NSPredicate(format: "txId == %@ AND isOutgoing == YES", txId)
+                request.fetchLimit = 1
+                continuation.resume(returning: ((try? context.count(for: request)) ?? 0) > 0)
+            }
+        }
+    }
+
     func fetchLatestIncomingCursor(contactAddress: String) async -> (txId: String?, blockTime: Int64)? {
         guard ensureStoreLoaded() else { return nil }
         let walletAddr = currentWalletAddress

@@ -662,7 +662,7 @@ class NotificationService: UNNotificationServiceExtension {
             }
         }
 
-        let shouldIncrementUnread = defaults.map { !hasStoredTxId(txId: txId, defaults: $0) } ?? false
+        var shouldIncrementUnread = defaults.map { !hasStoredTxId(txId: txId, defaults: $0) } ?? false
 
         // Set body based on message type
         switch messageType {
@@ -703,6 +703,7 @@ class NotificationService: UNNotificationServiceExtension {
                     return
                 }
                 voicePartKey = Self.voicePartKey(in: decrypted, sender: senderAddress)
+                if isUncountedReaction(decrypted, isOnMine: true) { shouldIncrementUnread = false }
                 content.body = paymentNoticePreviewText(for: decrypted)
                     ?? reactionPreviewText(for: decrypted)
                     ?? chessPreviewText(for: decrypted)
@@ -1365,7 +1366,7 @@ class NotificationService: UNNotificationServiceExtension {
     ) {
         let defaults = UserDefaults(suiteName: appGroupIdentifier)
         let defaultSoundEnabled = (defaults?.object(forKey: incomingNotificationSoundEnabledKey) as? Bool) ?? true
-        let shouldIncrementUnread = defaults.map { !hasStoredTxId(txId: txId, defaults: $0) } ?? false
+        var shouldIncrementUnread = defaults.map { !hasStoredTxId(txId: txId, defaults: $0) } ?? false
 
         // The push is the only banner source: the main app posts none of its own for the
         // messages it discovers itself.
@@ -1456,6 +1457,7 @@ class NotificationService: UNNotificationServiceExtension {
                 return
             }
             let reactionTargetsMine = isReactionToMyMessage(match.plaintext)
+            if isUncountedReaction(match.plaintext, isOnMine: reactionTargetsMine) { shouldIncrementUnread = false }
             let displayBody = reactionPreviewText(for: match.plaintext, inGroup: !reactionTargetsMine)
                 ?? chessPreviewText(for: match.plaintext)
                 ?? unwrapReplyText(match.plaintext)
@@ -2487,6 +2489,16 @@ class NotificationService: UNNotificationServiceExtension {
         /// The reacted-to message's txId (always sent by every platform; optional here only so a
         /// hypothetical envelope without it still decodes to a preview).
         let targetTxId: String?
+    }
+
+    /// A reaction K's own unread count leaves out: one taken back, or in a group on someone else's message. The app icon then
+    /// showed a number that opening K dropped (owner, 2026-12-28).
+    private func isUncountedReaction(_ content: String, isOnMine: Bool) -> Bool {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.first == "{", let data = trimmed.data(using: .utf8),
+              let parsed = try? JSONDecoder().decode(PushReactionEnvelope.self, from: data),
+              parsed.type == "reaction" else { return false }
+        return parsed.action == "remove" || !isOnMine
     }
 
     /// `inGroup`: this extension has no message store, so in a GROUP it usually can't resolve

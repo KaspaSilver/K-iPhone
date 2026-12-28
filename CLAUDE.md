@@ -84,6 +84,9 @@ of Nextcloud below describe what was, except received links.
   through `AddressActivityService.everUsed(_:owner:)` (used is for good, "never used" for a day, saved per account; what landed since is a node's to
   say, and no node answering is "couldn't check"), never `lastActivity` on every look. A history page waits as long as the server's Retry-After
   says, 90 s at most (`waitsForLimit: false` for a caller with another way to know). A total nobody has checked is "--".
+- **A reaction to a message of yours counts as unread** (owner, 2026-12-28, `UnreadReactions`, ChatService+Reactions.swift): in private chats,
+  groups and public chats, one per person and message, on the chat's row, the dock and the app icon as a message there does. Taken back, it
+  goes; reading the chat clears it. Never one to someone else's message, your own, one you were looking at, or one from before this list began.
 - **A fresh address is checked more than once** (`freshAddressUsedState`): K's server, the Explorer's, K's again; for a send to yourself a node
   saying it's empty is then enough (`nodeIsEnough`), so one slow answer is never "Couldn't reach the network".
 - **The share site's gift, invite and gift request buttons** go to the store by themselves without K (`openKOrStore`, links/open/open.js): on

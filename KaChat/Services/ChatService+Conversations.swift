@@ -5384,6 +5384,7 @@ extension ChatService {
     /// contact/message/tombstone side of the same delete.
     func removeConversation(for address: String) {
         conversations.removeAll { $0.contact.address == address }
+        UnreadReactions.shared.read(.chat(address))
         routingStates.removeValue(forKey: address)
         conversationAliases.removeValue(forKey: address)
         declinedContacts.remove(address)
@@ -5641,6 +5642,7 @@ extension ChatService {
             $0.accepted.remove(key)
             $0.privateChats.remove(key)
         }
+        UnreadReactions.shared.read(.chat(contact.address))
         Task { await messageStore.deleteConversation(contactAddress: contact.address) }
         removeConversation(for: contact.address)
         contactsManager.deleteContact(contact)
@@ -6643,6 +6645,8 @@ extension ChatService {
         // the account this chat is read in: a switch during the store read leaves the other account's chats as they are
         // (audit 2026-12-08-3 L10)
         let owner = WalletManager.shared.currentWallet?.publicAddress
+        let chat = UnreadReactions.Place.chat(conversation.contact.address)
+        let seenReactions = UnreadReactions.shared.txIds(chat)
         if conversations.contains(where: { $0.id == conversation.id }) {
             // Use both in-memory window and persistent store cursor so pagination does not
             // block read marker advancement.
@@ -6657,12 +6661,13 @@ extension ChatService {
             // kept across it could clear another chat's unread count.
             guard WalletManager.shared.currentWallet?.publicAddress == owner,
                   let index = conversations.firstIndex(where: { $0.contact.address == conversation.contact.address }) else { return }
+            UnreadReactions.shared.read(chat, only: seenReactions)
             let targetBlockTime = max(inMemoryBlockTime, storeBlockTime)
             // one that came in during the store read wasn't seen: it stays unread (audit 2026-12-17-2)
             let seen = Set(conversation.messages.map(\.txId))
             let cameIn = conversations[index].messages.filter {
                 !$0.isOutgoing && !seen.contains($0.txId) && Int64(clamping: $0.blockTime) > targetBlockTime
-            }.count
+            }.count + UnreadReactions.shared.count(chat)
             updateConversation(at: index, persist: false) { updated in
                 updated.unreadCount = cameIn
             }

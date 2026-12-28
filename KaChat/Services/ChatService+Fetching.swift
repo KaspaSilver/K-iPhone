@@ -3038,6 +3038,10 @@ extension ChatService {
             messageStore.removeReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress)
             noteHandledSideTx(message.txId)
         }
+        if !message.isOutgoing, reactorAddress.lowercased() != WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            countReaction(reaction, txId: message.txId, reactorAddress: reactorAddress, contactAddress: contactAddress,
+                          at: message.blockTime > 0 ? Int64(clamping: message.blockTime) : Int64(Date().timeIntervalSince1970 * 1000))
+        }
     }
 
     func hasLocalMessage(txId: String) async -> Bool {
@@ -3496,6 +3500,7 @@ extension ChatService {
                     if !message.isOutgoing {
                         if isUserViewing {
                             conversation.unreadCount = 0
+                            UnreadReactions.shared.read(.chat(contactAddress))
                         } else if message.isHiddenPlaceholder || quiet {
                             // never shown, so never unread: a badge nobody could clear (or a note of one's own doing)
                         } else if isLaterVoicePart {
@@ -4361,6 +4366,7 @@ extension ChatService {
             }
             updated[index].messages.removeAll(where: { !$0.isOutgoing && !GiftRequestChat.contains($0.txId) })
             updated[index].unreadCount = 0
+            UnreadReactions.shared.read(.chat(updated[index].contact.address))
         }
         conversations = updated
         // and the ones only in the store, trimmed out of memory (audit 2026-12-07-3 L10)

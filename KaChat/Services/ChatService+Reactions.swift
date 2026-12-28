@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import UIKit
 
 // MARK: - Message reactions (1:1) - see MessageReactionContent/MessageReactionCodec
 
@@ -43,7 +44,140 @@ struct HandledSideTxIds {
     mutating func removeAll() { self = HandledSideTxIds() }
 }
 
+/// Reactions to your messages nobody has looked at yet, in every kind of chat (owner, 2026-12-28): a reaction is never a
+/// row, so nothing counted it, while its push put one on the app icon. Per account, on this phone. Reading the chat clears
+/// its own.
+@MainActor
+final class UnreadReactions {
+    static let shared = UnreadReactions()
+
+    enum Place {
+        case chat(String), group(String), room(String)
+        fileprivate var key: String {
+            switch self {
+            case .chat(let address): return "c:" + address.lowercased()
+            case .group(let id): return "g:" + id.lowercased()
+            case .room(let name): return "r:" + name.lowercased()
+            }
+        }
+    }
+
+    private struct Entry: Codable {
+        let txId: String
+        /// message|reactor: one reaction each
+        let pair: String
+        let at: Int64
+        var reactor: String { pair.components(separatedBy: "|").last ?? "" }
+    }
+
+    private struct Saved: Codable {
+        /// Nothing from before this is new: when the account first had this list, then the oldest one forgotten.
+        var since: Int64
+        var seen: [Entry] = []
+        var unread: [String: [Entry]] = [:]
+    }
+
+    private static let seenLimit = 500
+    private var owner: String?
+    private var saved = Saved(since: 0)
+
+    static func key(_ address: String) -> String { "kachat_unread_reactions_v1_\(address.lowercased())" }
+
+    private func load() -> Bool {
+        guard let account = WalletManager.shared.currentWallet?.publicAddress else { return false }
+        if owner == account { return true }
+        owner = account
+        if let data = UserDefaults.standard.data(forKey: Self.key(account)),
+           let stored = try? JSONDecoder().decode(Saved.self, from: data) {
+            saved = stored
+        } else {
+            saved = Saved(since: Int64(Date().timeIntervalSince1970 * 1000))
+            save()
+        }
+        return true
+    }
+
+    private func save() {
+        guard let owner, let data = try? JSONEncoder().encode(saved) else { return }
+        UserDefaults.standard.set(data, forKey: Self.key(owner))
+    }
+
+    /// Before looking up whose message it is: a history read brings thousands of old ones.
+    func isNew(txId: String, at: Int64) -> Bool {
+        load() && at > saved.since && !saved.seen.contains { $0.txId == txId }
+    }
+
+    /// A reaction to a message of yours, given (`isAdded`) or taken back. How much the chat's count changes by.
+    func note(_ place: Place, target: String, reactor: String, txId: String, at: Int64, isAdded: Bool, isOnScreen: Bool) -> Int {
+        guard isNew(txId: txId, at: at) else { return 0 }
+        let entry = Entry(txId: txId, pair: "\(target.lowercased())|\(reactor.lowercased())", at: at)
+        let isLatest = !saved.seen.contains { $0.pair == entry.pair && $0.at > at }
+        saved.seen.append(entry)
+        if saved.seen.count > Self.seenLimit {
+            saved.seen.sort { $0.at < $1.at }
+            saved.since = max(saved.since, saved.seen.removeFirst().at)
+        }
+        defer { save() }
+        guard isLatest else { return 0 }
+        var list = saved.unread[place.key] ?? []
+        let before = list.count
+        list.removeAll { $0.pair == entry.pair }
+        if isAdded, !isOnScreen { list.append(entry) }
+        saved.unread[place.key] = list.isEmpty ? nil : list
+        return list.count - before
+    }
+
+    func count(_ place: Place, leavingOut hidden: Set<String> = []) -> Int {
+        guard load(), let list = saved.unread[place.key] else { return 0 }
+        guard !hidden.isEmpty else { return list.count }
+        let hidden = Set(hidden.map { $0.lowercased() })
+        return list.filter { !hidden.contains($0.reactor) }.count
+    }
+
+    func txIds(_ place: Place) -> Set<String> {
+        guard load() else { return [] }
+        return Set((saved.unread[place.key] ?? []).map(\.txId))
+    }
+
+    /// The chat was read, or is gone. `only`: the ones there when the reading began.
+    func read(_ place: Place, only: Set<String>? = nil) {
+        guard load(), let list = saved.unread[place.key] else { return }
+        let left = only.map { ids in list.filter { !ids.contains($0.txId) } } ?? []
+        saved.unread[place.key] = left.isEmpty ? nil : left
+        save()
+    }
+}
+
 extension ChatService {
+    /// Counts someone's reaction in a 1:1 chat as unread when it's on a message of yours (owner, 2026-12-28).
+    func countReaction(_ reaction: MessageReactionContent, txId: String, reactorAddress: String, contactAddress: String, at: Int64) {
+        guard UnreadReactions.shared.isNew(txId: txId, at: at) else { return }
+        let target = reaction.targetTxId
+        let isAdded = reaction.action == "add"
+        let held = conversations.first { $0.contact.address == contactAddress }?.messages.last { $0.txId == target }
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let isMine: Bool
+            if let held { isMine = held.isOutgoing } else { isMine = await self.messageStore.isOutgoingMessage(txId: target) }
+            guard isMine, WalletManager.shared.currentWallet?.publicAddress == owner else { return }
+            let isOnScreen = self.activeConversationAddress == contactAddress
+                && UIApplication.shared.applicationState == .active
+            let change = UnreadReactions.shared.note(.chat(contactAddress), target: target, reactor: reactorAddress, txId: txId,
+                                                     at: at, isAdded: isAdded, isOnScreen: isOnScreen)
+            if isAdded, (self.latestReactionByContact[contactAddress]?.blockTime ?? 0) < at {
+                // the chat's row says it at once, not on the list's next visit
+                self.latestReactionByContact[contactAddress] = MessageStore.LatestReactionPreview(
+                    emoji: reaction.emoji, reactorAddress: reactorAddress, blockTime: at, targetTxId: target,
+                    targetMessageIsOutgoing: true)
+            }
+            guard change != 0, let index = self.conversations.firstIndex(where: { $0.contact.address == contactAddress }) else { return }
+            self.updateConversation(at: index, persist: false) { $0.unreadCount = max(0, $0.unreadCount + change) }
+            self.messageStore.updateConversationUnread(contactAddress: contactAddress, unreadCount: self.conversations[index].unreadCount)
+            self.scheduleBadgeUpdate()
+        }
+    }
+
     static var handledSideTxIds = HandledSideTxIds()
 
     /// Whether `txId` is an edit, reaction or notice this account already handled (audit 2026-12-10 H2).

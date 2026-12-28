@@ -899,13 +899,30 @@ final class PublicChatService: ObservableObject {
         if changed { persistLateUnread() }
     }
 
+    /// Counts people's reactions to messages of yours as unread (owner, 2026-12-28).
+    private func countReactions(_ reactions: [PublicChatStore.IncomingReaction], channel: String) {
+        guard let me = WalletManager.shared.currentWallet?.publicAddress.lowercased(),
+              !Self.serviceChannels.contains(channel), !Self.hiddenIndexerRooms.contains(channel) else { return }
+        var changed = false
+        for reaction in reactions.sorted(by: { $0.blockTime < $1.blockTime }) {
+            guard reaction.reactorAddress.lowercased() != me,
+                  UnreadReactions.shared.isNew(txId: reaction.reactionTxId, at: reaction.blockTime),
+                  store.sender(ofMessage: reaction.targetTxId)?.senderAddress.lowercased() == me else { continue }
+            if UnreadReactions.shared.note(.room(channel), target: reaction.targetTxId, reactor: reaction.reactorAddress,
+                                           txId: reaction.reactionTxId, at: reaction.blockTime, isAdded: reaction.emoji != nil,
+                                           isOnScreen: isViewing(channel: channel)) != 0 { changed = true }
+        }
+        if changed { objectWillChange.send() }
+    }
+
     /// Messages from other people newer than the read marker. A room seen for the first time
     /// counts from now, not from the start of its history.
     func unreadCount(forChannel name: String) -> Int {
         let channel = PublicChatChannelName.normalize(name)
         guard !isViewing(channel: channel), !hiddenCuratedChannels.contains(channel) else { return 0 }
         let manual = manuallyUnreadChannels.contains(channel) ? 1 : 0
-        guard let marker = lastReadByChannel[channel] else { return manual }
+        let reactions = UnreadReactions.shared.count(.room(channel))
+        guard let marker = lastReadByChannel[channel] else { return max(reactions, manual) }
         let mine = WalletManager.shared.currentWallet?.publicAddress
         let late = lateUnreadByChannel[channel] ?? []
         // A long voice note's parts count once.
@@ -918,7 +935,7 @@ final class PublicChatService: ObservableObject {
             }
             return total + 1
         }
-        return max(count, manual)
+        return max(count + reactions, manual)
     }
 
     func markChannelRead(_ name: String) {
@@ -936,6 +953,7 @@ final class PublicChatService: ObservableObject {
         lastReadByChannel[channel] = marker
         manuallyUnreadChannels.remove(channel)
         lateUnreadByChannel[channel] = nil
+        UnreadReactions.shared.read(.room(channel))
         persistReadState()
     }
 
@@ -1363,6 +1381,7 @@ final class PublicChatService: ObservableObject {
         editsByChannel.removeValue(forKey: normalized)
         failedEditsByChannel.removeValue(forKey: normalized)
         if lateUnreadByChannel.removeValue(forKey: normalized) != nil { persistLateUnread() }
+        UnreadReactions.shared.read(.room(normalized))
         // The store no longer has what these say was fetched and applied: a rejoin this session
         // pages the room in again.
         deepBackfilledChannels.remove(normalized)
@@ -2002,6 +2021,7 @@ final class PublicChatService: ObservableObject {
             // once the store has seen its tx (applied, or superseded) it never needs it again.
             if storeReady {
                 for reaction in incomingReactions { markApplied(reaction.reactionTxId, channel: channel) }
+                countReactions(incomingReactions, channel: channel)
             }
             // Edits only once they land: one met before its target message (history pages come
             // newest first) has to be tried again when the target arrives.
@@ -4181,7 +4201,12 @@ final class PublicChatService: ObservableObject {
                     reactionTxId: hit.txId,
                     blockTime: hit.blockTime
                 )
-                if changed { reactionChannels.insert(hit.channel) }
+                if changed {
+                    reactionChannels.insert(hit.channel)
+                    countReactions([.init(targetTxId: reaction.targetTxId, reactorAddress: hit.senderAddress,
+                                          emoji: reaction.action == "remove" ? nil : reaction.emoji,
+                                          reactionTxId: hit.txId, blockTime: hit.blockTime)], channel: hit.channel)
+                }
                 continue
             }
             messageHits.append(hit)

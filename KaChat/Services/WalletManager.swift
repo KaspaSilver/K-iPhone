@@ -1127,6 +1127,7 @@ final class WalletManager: ObservableObject {
                     "kachat_broadcast_last_read_\(lowered)",
                     // rooms' rows indexed late, still unread (`noteLateUnread`, audit 2026-11-29)
                     "kachat_broadcast_late_unread_\(lowered)",
+                    UnreadReactions.key(variant),
                     "kachat_broadcast_manual_unread_\(lowered)",
                     "kaposts_broadcast_default_bells_\(lowered)",
                     // the starter tips' Don't Show Again and last showing (`StarterTips`, audit 2026-12-10-4 L3)
