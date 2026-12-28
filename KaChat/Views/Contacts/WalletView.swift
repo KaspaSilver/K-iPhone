@@ -556,7 +556,8 @@ struct WalletView: View {
         Task { @MainActor in
             async let kaspa = walletManager.discoverSpendingAddresses()
             async let tokens: Void = discoverTokens()
-            _ = await (kaspa, tokens)
+            async let others = OtherWalletFinder.shared.look(asks: true)
+            _ = await (kaspa, tokens, others)
             if walletManager.currentWallet?.publicAddress == account { await refresh(force: true) }
             withAnimation { isScanningAddresses = false }
         }

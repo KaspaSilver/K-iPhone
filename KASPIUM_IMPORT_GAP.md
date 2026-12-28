@@ -1,6 +1,18 @@
 # Importing a Kaspium seed: coins K doesn't find
 
-**Status:** found and written up 2026-12-27 for a later session to build. Nothing is changed yet.
+**Status:** built on iPhone 2026-12-28 (`KaChat/Services/OtherWalletFunds.swift`, `KaChat/Views/Contacts/OtherWalletViews.swift`):
+steps 1 to 5 below. K-Android and K-Desktop still have the gap. "What K's import does today" describes K before this.
+
+How it was built, where it differs from the suggestion:
+
+- The move goes to a fresh **quantum-protected** address, through the usual Review (every address, the fee, swipe up).
+- An address counts as used when the REST API's history **or** a node's coins say so. History alone isn't enough: on testnet it
+  missed four funded addresses.
+- The import itself still opens one address and never waits for this search. K asks after it, and on every pull down of Wallet while there is any; Manage Addresses keeps a card.
+- Not built: the line by the recovery phrase ("The same gap in reverse").
+- Checked on testnet-10: the addresses of all six chains against a separate derivation, the search, the import screen, the
+  question after it, and moves from `/0/<i>`, `/1/<i>` and both `972` chains. Not checked: a seed made in Kaspium itself, a
+  passphrase, a move of more than 80 coins, mainnet coins.
 **Applies to:** K on iPhone (this repo), and the same import code in K-Android and K-Desktop.
 
 ## The short version

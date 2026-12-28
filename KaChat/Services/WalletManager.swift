@@ -646,6 +646,8 @@ final class WalletManager: ObservableObject {
         // right without anyone knowing to tap it (owner's call, 2026-10-21). Only this path: a
         // typed-in recovery phrase; creating or switching accounts doesn't scan.
         Task { await self.discoverSpendingAddresses() }
+        // and what the wallet the words came from left on addresses K never uses, to offer it (2026-12-28)
+        OtherWalletFinder.shared.imported(wallet.publicAddress)
         return wallet
     }
 

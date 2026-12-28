@@ -44,6 +44,9 @@ struct ManageAddressesView: View {
     /// The Chatting Address card's Send and Receive.
     @State private var showChattingSend = false
     @State private var showChattingReceive = false
+    /// Kaspa another wallet left on addresses of the same words, and its move's Review.
+    @ObservedObject private var otherWallet = OtherWalletFinder.shared
+    @State private var showOtherWalletMove = false
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     /// Addresses that own at least one KNS domain (cached assets-by-owner lookup) - drives the
@@ -117,7 +120,7 @@ struct ManageAddressesView: View {
         // (audit 2026-12-10-2 M7).
         .onScreenPresence(appear: { onScreen = true }, disappear: { onScreen = false })
         // a route elsewhere closes these (audit 2026-12-08-4 M7)
-        .closesOnRoute { showVisibilityManager = false; qrTarget = nil; sendTarget = nil; showChattingSend = false; showChattingReceive = false; sendToChattingTarget = nil }
+        .closesOnRoute { showVisibilityManager = false; qrTarget = nil; sendTarget = nil; showChattingSend = false; showChattingReceive = false; sendToChattingTarget = nil; showOtherWalletMove = false }
         .sheet(isPresented: $showVisibilityManager, onDismiss: {
             // Apply the visibility edits to the rows we already have IMMEDIATELY -
             // loadEntries() re-fetches every balance and used-flag, which takes long
@@ -179,6 +182,9 @@ struct ManageAddressesView: View {
                 .environmentObject(ContactsManager.shared)
             }
         }
+        .sheet(isPresented: $showOtherWalletMove) {
+            OtherWalletMoveView { reloadAfterActivity() }
+        }
         .sheet(isPresented: $showChattingReceive) {
             if let wallet = WalletManager.shared.currentWallet {
                 NavigationStack {
@@ -210,6 +216,13 @@ struct ManageAddressesView: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+
+        if let funds = otherWallet.found, !(funds.movable.isEmpty && funds.ecdsa.isEmpty) {
+            OtherWalletCard(funds: funds) { showOtherWalletMove = true }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
 
         discoveryStatus
             .listRowInsets(EdgeInsets())
@@ -1015,6 +1028,8 @@ struct ManageAddressesView: View {
         var lastProgress = Date.distantPast
         // A balance read failed: the scan stopped short, so "nothing found" would be untrue.
         var balancesUnavailable = false
+        // another wallet's addresses of the same words too (2026-12-28)
+        async let otherLook = OtherWalletFinder.shared.look(asks: false)
         let discovered = await walletManager.discoverSpendingAddresses(onProgress: { progress in
             let now = Date()
             guard progress.foundCount != discoveryProgress?.foundCount
@@ -1025,14 +1040,17 @@ struct ManageAddressesView: View {
             balancesUnavailable = true
         })
         await loadEntries()
+        let lookedAtOthers = await otherLook
         isDiscovering = false
         discoveryProgress = nil
-        if balancesUnavailable {
+        if balancesUnavailable || !lookedAtOthers {
             showToast(AppLocalization.string("Please check your network connection and try again."), style: .error)
             return
         }
         // One key per plural form, translated (audit 2026-11-24 #34, #36).
-        let summary = discovered == 0
+        let summary = discovered == 0 && otherWallet.found?.movable.isEmpty == false
+            ? AppLocalization.string("Found Kaspa on another wallet's addresses.")
+            : discovered == 0
             ? AppLocalization.string("No addresses with a balance or username found.")
             : discovered == 1
                 ? AppLocalization.string("Found 1 address with a balance or username.")

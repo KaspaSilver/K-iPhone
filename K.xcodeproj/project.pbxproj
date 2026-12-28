@@ -16,6 +16,8 @@
 		RULB00000000000000000002 /* WaitingPeriodManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000002 /* WaitingPeriodManager.swift */; };
 		VLTB00000000000000000001 /* VaultRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = VLTF00000000000000000001 /* VaultRecovery.swift */; };
 		RULB00000000000000000001 /* WaitingPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000001 /* WaitingPeriod.swift */; };
+		0EF0B0000000000000000001 /* OtherWalletFunds.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EF0F0000000000000000001 /* OtherWalletFunds.swift */; };
+		0EF0B0000000000000000002 /* OtherWalletViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EF0F0000000000000000002 /* OtherWalletViews.swift */; };
 		5A0E5E0D000000000000B001 /* SlowSends.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0E5E0D000000000000F001 /* SlowSends.swift */; };
 		INHBB0000000000000000001 /* InheritanceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = INHBF0000000000000000001 /* InheritanceManager.swift */; };
 		WOKAB0000000000000000001 /* AccountKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = WOKAF0000000000000000001 /* AccountKind.swift */; };
@@ -389,6 +391,8 @@
 		RULF00000000000000000002 /* WaitingPeriodManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriodManager.swift; sourceTree = "<group>"; };
 		VLTF00000000000000000001 /* VaultRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultRecovery.swift; sourceTree = "<group>"; };
 		RULF00000000000000000001 /* WaitingPeriod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriod.swift; sourceTree = "<group>"; };
+		0EF0F0000000000000000001 /* OtherWalletFunds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtherWalletFunds.swift; sourceTree = "<group>"; };
+		0EF0F0000000000000000002 /* OtherWalletViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtherWalletViews.swift; sourceTree = "<group>"; };
 		5A0E5E0D000000000000F001 /* SlowSends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlowSends.swift; sourceTree = "<group>"; };
 		INHBF0000000000000000001 /* InheritanceManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InheritanceManager.swift; sourceTree = "<group>"; };
 		WOKAF0000000000000000001 /* AccountKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountKind.swift; sourceTree = "<group>"; };
@@ -960,6 +964,7 @@
 				RULF00000000000000000002 /* WaitingPeriodManager.swift */,
 				VLTF00000000000000000001 /* VaultRecovery.swift */,
 				RULF00000000000000000001 /* WaitingPeriod.swift */,
+				0EF0F0000000000000000001 /* OtherWalletFunds.swift */,
 				5A0E5E0D000000000000F001 /* SlowSends.swift */,
 				INHBF0000000000000000001 /* InheritanceManager.swift */,
 				INHAF0000000000000000001 /* Inheritance.swift */,
@@ -1200,6 +1205,7 @@
 				INVF00000000000000000005 /* InviteViews.swift */,
 				GRQF00000000000000000001 /* GiftRequestViews.swift */,
 				RULF00000000000000000004 /* MoneyRulesViews.swift */,
+				0EF0F0000000000000000002 /* OtherWalletViews.swift */,
 				VAUF00000000000000000001 /* VaultActionViews.swift */,
 				INHCF0000000000000000001 /* InheritanceViews.swift */,
 				SA0001A0000000000000001 /* ManageAddressesView.swift */,
@@ -1716,6 +1722,8 @@
 				RULB00000000000000000002 /* WaitingPeriodManager.swift in Sources */,
 				VLTB00000000000000000001 /* VaultRecovery.swift in Sources */,
 				RULB00000000000000000001 /* WaitingPeriod.swift in Sources */,
+				0EF0B0000000000000000001 /* OtherWalletFunds.swift in Sources */,
+				0EF0B0000000000000000002 /* OtherWalletViews.swift in Sources */,
 				5A0E5E0D000000000000B001 /* SlowSends.swift in Sources */,
 				INHBB0000000000000000001 /* InheritanceManager.swift in Sources */,
 				INHAB0000000000000000001 /* Inheritance.swift in Sources */,

@@ -214,6 +214,8 @@ struct MainTabView: View {
         // Get a Username, then Find People to Talk To, when K opens (owner, 2026-12-10)
         // the backup owed, asked each time K opens until it's done (owner, 2026-12-25)
         .modifier(BackupReminderPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
+        // Kaspa an import found on another wallet's addresses, offered once (2026-12-28)
+        .modifier(OtherWalletPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         .modifier(StarterTipsPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in

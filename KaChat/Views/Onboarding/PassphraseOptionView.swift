@@ -530,6 +530,8 @@ struct PassphraseAddressPreview: View {
     @State private var searchTimeoutTask: Task<Void, Never>?
     /// The funds search failed or ran out of time: Import goes to #0, and the screen says so.
     @State private var searchIncomplete = false
+    /// What the words hold on every address another wallet could have used (`OtherWalletFunds`).
+    @State private var otherFunds: OtherWalletFunds?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -559,6 +561,10 @@ struct PassphraseAddressPreview: View {
                 }
                     .font(.caption.weight(.semibold))
                     .padding(.top, 4)
+            }
+            // all but the address being opened: its own balance is above
+            if let others = otherFunds?.without(previewAddress), !(others.movable.isEmpty && others.ecdsa.isEmpty) {
+                OtherWalletImportNote(funds: others)
             }
             if searchIncomplete {
                 VStack(alignment: .leading, spacing: 6) {
@@ -710,6 +716,7 @@ struct PassphraseAddressPreview: View {
         previewBalanceFailed = false
         previewHasHistory = false
         foundAddresses = []
+        otherFunds = nil
         everyWalletType = []
         showsEveryWalletType = false
         selection?.wrappedValue = ImportAccountChoice()
@@ -766,6 +773,9 @@ struct PassphraseAddressPreview: View {
                 } else {
                     previewBalanceSompi = 0
                 }
+                // Import doesn't wait for this one: it runs again once the account is in, which then offers to move it
+                let others = await walletManager.findOtherWalletFunds(SeedPhrase(words: words, passphrase: typed.isEmpty ? nil : typed))
+                if !Task.isCancelled { otherFunds = others }
                 return
             }
             let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])

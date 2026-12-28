@@ -72,6 +72,13 @@ of Nextcloud below describe what was, except received links.
   and Edit; busy (the usernames' rule, `FeeEstimate.isBusy`), all of it from the start. A panel opened to pick a fee, and Raise the Fee, pass
   `alwaysFull`. Multisig's Review has the speeds alone (`SendFeeSpeeds`).
 - **Links preview whoever sent them** in Posts and public chats: a username isn't needed any more; the allowed list of sites still is.
+- **Kaspa another wallet left on these words** (owner, 2026-12-28, `OtherWalletFunds`, `OtherWalletFinder`, OtherWalletViews.swift; KASPIUM_IMPORT_GAP.md):
+  Kaspium and wallets like it put change on `m/44'/111111'/0'/1/<i>` and move their receive address on, which K never watches. Import, Discover
+  Addresses and Wallet's pull down look along both chains, the older `972` paths and ECDSA until 30 in a row are unused. "Used" is what the REST history
+  **or** a node says: the history alone missed coins. Every pull down of Wallet asks about it for as long as it's there, Not Now or not (owner, 2026-12-28, `OtherWalletPresenter`); Manage
+  Addresses has it as a card.
+  Move to This Account is a `VaultPlan` with its Review, never by itself, to a fresh quantum-protected address. ECDSA is only explained. These
+  addresses never become K's own to watch.
 - **A fresh address is checked more than once** (`freshAddressUsedState`): K's server, the Explorer's, K's again; for a send to yourself a node
   saying it's empty is then enough (`nodeIsEnough`), so one slow answer is never "Couldn't reach the network".
 - **The share site's gift, invite and gift request buttons** go to the store by themselves without K (`openKOrStore`, links/open/open.js): on
