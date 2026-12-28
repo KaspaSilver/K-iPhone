@@ -115,13 +115,13 @@ extension WalletManager {
     }
 
     /// Which of these were ever used: any the REST API's history knows, and any a node shows coins on. nil when nobody says.
-    private static func otherWalletUsed(_ addresses: [String]) async -> Set<String>? {
+    private static func otherWalletUsed(_ addresses: [String], owner: String?) async -> Set<String>? {
         guard !addresses.isEmpty else { return [] }
         // both, side by side: the server's history can have holes where a node shows the coins (seen on testnet 2026-12-28)
-        async let history = AddressActivityService.lastActivity(for: addresses)
+        async let history = AddressActivityService.everUsed(addresses, owner: owner)
         async let coins = try? await NodePoolService.shared.getUtxosByAddressesSourced(addresses)
         let (activity, read) = await (history, coins)
-        var used = Set(activity.map { Array($0.keys) } ?? [])
+        var used = activity?.used ?? []
         if let read, !(read.fromRest && read.utxos.isEmpty) {
             used.formUnion(UTXOsByAddress.group(read.utxos, asked: addresses).filter { !$0.value.isEmpty }.keys)
         } else if activity == nil {
@@ -136,6 +136,8 @@ extension WalletManager {
         guard var nodes = otherWalletNodes(words) else { return nil }
         defer { nodes.wipe() }
         let network = AppSettings.activeNetwork
+        // none yet during an import; the look right after it remembers for the account
+        let owner = currentWallet?.publicAddress
 
         struct Walk { var next = 0; var lastUsed = -1; var isOver = false }
         var walks = Dictionary(uniqueKeysWithValues: OtherWalletFunds.Chain.allCases.map { ($0, Walk()) })
@@ -165,8 +167,8 @@ extension WalletManager {
             // apart: a server that doesn't know ECDSA addresses mustn't lose the rest
             let plainOnes = window.filter { !$0.chain.isECDSA }.map(\.address)
             let ecdsaOnes = window.filter(\.chain.isECDSA).map(\.address)
-            async let plainUsed = Self.otherWalletUsed(plainOnes)
-            async let ecdsaUsed = Self.otherWalletUsed(ecdsaOnes)
+            async let plainUsed = Self.otherWalletUsed(plainOnes, owner: owner)
+            async let ecdsaUsed = Self.otherWalletUsed(ecdsaOnes, owner: owner)
             let (plain, ecdsa) = await (plainUsed, ecdsaUsed)
             guard let plain, AppSettings.activeNetwork == network, !Task.isCancelled else { return nil }
             if ecdsa == nil { for chain in OtherWalletFunds.Chain.allCases where chain.isECDSA { walks[chain]?.isOver = true } }

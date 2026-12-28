@@ -442,6 +442,19 @@ extension ChatService {
     /// public endpoint that rate-limits, and a single 429 used to end the whole fetch.
     private static let historyPageRetryDelaysSeconds: [Double] = [0, 0.6, 2, 5]
 
+    /// The Kaspa REST API counts what one internet connection asks (3,000 points that fill back up at about 2 a second, a
+    /// point an address in a big lookup, shared with every other app and phone on it) and says how long to wait once that's
+    /// used up: until when, per host. Giving up after the 8 s above left gifts on "Checking…" (owner, 2026-12-28).
+    private static var restLimitedUntil: [String: Date] = [:]
+    /// The longest one page waits for that in all.
+    private static let restLimitLongestWait: TimeInterval = 90
+
+    private static func noteRestLimit(_ response: HTTPURLResponse, host: String) {
+        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let seconds = Double(raw), seconds.isFinite, seconds > 0 else { return }
+        restLimitedUntil[host] = Date().addingTimeInterval(min(seconds, 600))
+    }
+
     // MARK: - Received-payment signature check (REST path)
 
     /// Checks a received transaction's signatures (versions 0 and 1). Inputs the REST API left
@@ -715,11 +728,13 @@ extension ChatService {
         ).transactions
     }
 
+    /// `waitsForLimit: false`: for a caller with another way to know, which a minute's wait would only hold up.
     func fetchFullTransactionsResult(
         for address: String,
         stopAtBlockTime: UInt64 = 0,
         pageSize: Int = 50,
-        maxTransactions: Int = 10000
+        maxTransactions: Int = 10000,
+        waitsForLimit: Bool = true
     ) async -> HistoryFetchResult {
         var allTransactions: [KaspaFullTransactionResponse] = []
         var offset = 0
@@ -746,9 +761,19 @@ extension ChatService {
             // This page, retried on a backoff. Nil means every attempt failed, which is a
             // genuinely incomplete fetch rather than the end of the list.
             var pageTransactions: [KaspaFullTransactionResponse]?
+            // another network is another allowance
+            let host = "\(url.host ?? "") \(NetworkEpochMonitor.shared.epochId)"
+            let giveUpAt = Date().addingTimeInterval(waitsForLimit ? Self.restLimitLongestWait : 8)
             for (attempt, delay) in Self.historyPageRetryDelaysSeconds.enumerated() {
-                if delay > 0 {
-                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                var pause = delay
+                if let until = Self.restLimitedUntil[host], until > Date() {
+                    // a little apart, so everything that waited doesn't ask in the same instant
+                    let wait = until.timeIntervalSinceNow + Double.random(in: 0.2...1.5)
+                    if Date().addingTimeInterval(wait) > giveUpAt { break }
+                    pause = max(pause, wait)
+                }
+                if pause > 0 {
+                    try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
                 }
                 if Task.isCancelled { return HistoryFetchResult(transactions: allTransactions, complete: false) }
                 // The first try on the shared connection, 10 s idle; a retry on a connection of its
@@ -766,6 +791,7 @@ extension ChatService {
                         let worthRetrying = httpResponse.statusCode == 429 || httpResponse.statusCode >= 500
                         AppLog.log("[ChatService] History page %d: HTTP %d%@",
                                    pageCount, httpResponse.statusCode, worthRetrying ? " (retrying)" : "")
+                        if httpResponse.statusCode == 429 { Self.noteRestLimit(httpResponse, host: host) }
                         if !worthRetrying { break }
                         continue
                     }

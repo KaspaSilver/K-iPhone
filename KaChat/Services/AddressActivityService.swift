@@ -19,8 +19,12 @@ enum AddressActivityService {
     ///
     /// From measurement, not taste: 250 addresses answer in ~350ms and 300 in ~315ms, but 500 in a
     /// single body stalls past 25 seconds. The ceiling is real and it is well under 500.
-    static let batchSize = 250
-    static let concurrency = 2
+    ///
+    /// Mainnet since 2026-12-28: 100 at a time, one after another. The server lets a request through on whatever is left of the
+    /// allowance and then has everything wait until it's made up for, about half a second an address, so two of 250 at once
+    /// could hold up all of K for four minutes. Testnet's answers too slowly for that.
+    static var batchSize: Int { AppSettings.activeNetwork == .mainnet ? 100 : 250 }
+    static var concurrency: Int { AppSettings.activeNetwork == .mainnet ? 1 : 2 }
     /// A stalled request must not hold a scan open indefinitely - the caller has a fallback.
     /// Testnet's server takes 13 to 27 seconds over 100 different addresses, mainnet's about 1 (measured 2026-12-17).
     static var timeout: TimeInterval { AppSettings.activeNetwork == .mainnet ? 20 : 45 }
@@ -62,6 +66,55 @@ enum AddressActivityService {
         }
 
         return unavailable ? nil : merged
+    }
+
+    // MARK: - Asked before
+
+    /// By the address's last 16 characters (its checksum covers the network), 0 for used, else when it was said to be unused.
+    @MainActor private static var remembered: [String: Double] = [:]
+    @MainActor private static var loadedOwners: Set<String> = []
+    private static let unusedGoodFor: TimeInterval = 86_400
+
+    /// Goes with the account: `removeSpendingData` takes every kachat_spending_ key of it.
+    private static func askedKey(_ owner: String) -> String { "kachat_spending_askedBefore_\(owner)" }
+
+    /// Which of these were ever used, asking the server only about ones it hasn't answered for: it counts every address
+    /// against an allowance the whole internet connection shares, 3,000 that fill back up at about 2 a second, and each pull
+    /// down of Wallet asked about 1,450, after which nothing could be read for minutes (owner, 2026-12-28). A used address
+    /// stays used; "never used" is good for a day. nil when it couldn't be asked.
+    /// `isFromMemory`: some "never used" were remembered, so what landed there since is for a node to say.
+    @MainActor static func everUsed(_ addresses: [String], owner: String?) async -> (used: Set<String>, isFromMemory: Bool)? {
+        if let owner, loadedOwners.insert(owner).inserted,
+           let saved = UserDefaults.standard.dictionary(forKey: askedKey(owner)) as? [String: Double] {
+            remembered.merge(saved) { $0 == 0 || $1 == 0 ? 0 : max($0, $1) }
+        }
+        let now = Date().timeIntervalSince1970
+        func answer(_ address: String) -> Bool? {
+            guard let said = remembered[String(address.suffix(16))] else { return nil }
+            return said == 0 ? true : now - said < unusedGoodFor && said <= now ? false : nil
+        }
+        let isFromMemory = addresses.contains { answer($0) == false }
+        let unasked = addresses.filter { answer($0) == nil }
+        var isComplete = true
+        // a part at a time, each kept: a refusal halfway doesn't have the first part asked, and counted, again
+        for start in stride(from: 0, to: unasked.count, by: batchSize * concurrency) {
+            let part = Array(unasked[start..<min(start + batchSize * concurrency, unasked.count)])
+            guard let said = await lastActivity(for: part) else {
+                isComplete = false
+                break
+            }
+            for address in part { remembered[String(address.suffix(16))] = said[address] != nil ? 0 : now }
+        }
+        if let owner, !unasked.isEmpty {
+            var saved = UserDefaults.standard.dictionary(forKey: askedKey(owner)) as? [String: Double] ?? [:]
+            for address in unasked {
+                let key = String(address.suffix(16))
+                if let said = remembered[key] { saved[key] = said }
+            }
+            UserDefaults.standard.set(saved, forKey: askedKey(owner))
+        }
+        guard isComplete else { return nil }
+        return (Set(addresses.filter { answer($0) == true }), isFromMemory)
     }
 
     // MARK: - Wire

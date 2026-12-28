@@ -79,6 +79,11 @@ of Nextcloud below describe what was, except received links.
   Addresses has it as a card.
   Move to This Account is a `VaultPlan` with its Review, never by itself, to a fresh quantum-protected address. ECDSA is only explained. These
   addresses never become K's own to watch.
+- **The Kaspa REST API has an allowance** (2026-12-28; api.kaspa.stream shares it): 3,000 points for a whole internet connection, filling back up at
+  about 2 a second, one point an address in a big lookup. Each pull down of Wallet used about 1,450 and left gifts on "Checking…". So a scan asks
+  through `AddressActivityService.everUsed(_:owner:)` (used is for good, "never used" for a day, saved per account; what landed since is a node's to
+  say, and no node answering is "couldn't check"), never `lastActivity` on every look. A history page waits as long as the server's Retry-After
+  says, 90 s at most (`waitsForLimit: false` for a caller with another way to know). A total nobody has checked is "--".
 - **A fresh address is checked more than once** (`freshAddressUsedState`): K's server, the Explorer's, K's again; for a send to yourself a node
   saying it's empty is then enough (`nodeIsEnough`), so one slow answer is never "Couldn't reach the network".
 - **The share site's gift, invite and gift request buttons** go to the store by themselves without K (`openKOrStore`, links/open/open.js): on

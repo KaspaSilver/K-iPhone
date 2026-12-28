@@ -389,6 +389,9 @@ final class KaspaGiftManager: ObservableObject {
             .map { $0.address.lowercased() }
     }
 
+    /// One of them hasn't been read yet, so what's still waiting in all isn't known.
+    var isChecking: Bool { sent.contains { state(of: $0.address) == .unknown } }
+
     /// Still on their addresses, waiting to be opened or to come back.
     var lockedSompi: UInt64 {
         sent.reduce(0) { sum, item in
@@ -801,7 +804,11 @@ final class KaspaGiftManager: ObservableObject {
             // push (`gift_opened`) already said so
             // (once: a gift already over never gets here)
             if !wentHome, !isOurs, given.contains(where: { $0.address == address }) {
-                let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
+                // accepted, but the server left its time out: not now, or an opening of weeks ago was a new message in Chats
+                // (owner, 2026-12-28); a gift whose time is up was opened by then
+                let known = [spend.blockTime, spend.acceptingBlockTime].compactMap { $0 }.first { $0 > 1_262_304_000_000 }.map(Double.init)
+                let now = Date().timeIntervalSince1970 * 1000
+                let at = known ?? (spend.isAccepted == true ? min(now, Double(gift.expiresAt)) : now)
                 let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
                 Task { await GiftLinkWatch.announceOpened(kind: "gift", txId: spend.transactionId, opener: opener, sompi: sompi, atMs: at, owner: owner) }
             }

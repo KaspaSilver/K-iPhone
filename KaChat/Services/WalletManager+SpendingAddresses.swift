@@ -2002,11 +2002,21 @@ extension WalletManager {
         }
 
         if !orderedWindow.isEmpty,
-           let activity = await AddressActivityService.lastActivity(for: orderedWindow.map { $0.1 }) {
-            let touched = orderedWindow.filter { activity[$0.1] != nil }
+           let activity = await AddressActivityService.everUsed(orderedWindow.map { $0.1 }, owner: account.owner) {
+            var touched = orderedWindow.filter { activity.used.contains($0.1) }
 
             var funded: Set<String> = []
-            if !touched.isEmpty {
+            let everyone = orderedWindow.map { $0.1 }
+            // "never used" remembered from an earlier look: a node says what has landed since
+            if activity.isFromMemory {
+                if let coins = try? await NodePoolService.shared.getUtxosByAddresses(everyone, allowRestFallback: false) {
+                    funded = Set(UTXOsByAddress.group(coins, asked: everyone).filter { !$0.value.isEmpty }.keys)
+                    touched = orderedWindow.filter { activity.used.contains($0.1) || funded.contains($0.1) }
+                } else {
+                    AppLog.log("%@", "[WalletManager] Spending discovery: balances unavailable, stopping")
+                    balancesUnavailable = true
+                }
+            } else if !touched.isEmpty {
                 // an empty answer only the REST API gave isn't "nothing funded" (audit 2026-12-08-6 L17)
                 if let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(touched.map { $0.1 }),
                    !(read.fromRest && read.utxos.isEmpty) {
@@ -2181,9 +2191,20 @@ extension WalletManager {
             // Activity decides how far the chain reaches; funds decide what is shown. Without the
             // bulk activity answer (a REST server that doesn't serve it), only this window's
             // balances can be read, and the sweep stops there as before.
-            let activity = await AddressActivityService.lastActivity(for: ordered.map { $0.1 })
-            let touched = activity.map { a in ordered.filter { a[$0.1] != nil } } ?? ordered
-            if !touched.isEmpty {
+            let everyone = ordered.map { $0.1 }
+            let activity = await AddressActivityService.everUsed(everyone, owner: account.owner)
+            var touched = activity.map { a in ordered.filter { a.used.contains($0.1) } } ?? ordered
+            if let activity, activity.isFromMemory {
+                // "never used" remembered from an earlier look: a node says what has landed since
+                guard let coins = try? await NodePoolService.shared.getUtxosByAddresses(everyone, allowRestFallback: false) else {
+                    AppLog.log("%@", "[WalletManager] Quantum discovery: balances unavailable, stopping")
+                    balancesUnavailable = true
+                    break
+                }
+                let funded = Set(UTXOsByAddress.group(coins, asked: everyone).filter { !$0.value.isEmpty }.keys)
+                touched = ordered.filter { activity.used.contains($0.1) || funded.contains($0.1) }
+                matched += ordered.filter { funded.contains($0.1) }.map { $0.0 }
+            } else if !touched.isEmpty {
                 guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(touched.map { $0.1 }),
                       !(read.fromRest && read.utxos.isEmpty) else {
                     // unknown, not empty: nothing from this window counts (an empty REST-only answer too; audit

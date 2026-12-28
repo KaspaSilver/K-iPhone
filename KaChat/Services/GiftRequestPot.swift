@@ -458,7 +458,7 @@ enum GiftRequestAsker {
     /// from the Kaspa REST API; when that can't be read (a slow or blocked connection), the node: an address holding
     /// nothing counts as new, as the owner's K still tags it by its history.
     static func isUnused(_ address: String) async -> Bool? {
-        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 5, maxTransactions: 5)
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 5, maxTransactions: 5, waitsForLimit: false)
         if !history.transactions.isEmpty { return false }
         if history.complete { return true }
         guard let coins = try? await NodePoolService.shared.getUtxosByAddresses([address]) else { return nil }
