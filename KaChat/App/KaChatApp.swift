@@ -2742,16 +2742,18 @@ enum WindowAppearance {
             rootView.semanticContentAttribute = semantic
         }
         if #available(iOS 17.0, *) {
+            // An override that isn't set raises an exception when it's read, so `contains` always comes first: with a
+            // language picked, K closed at every launch on iOS 17 and later (5.6, 2026-12-29).
+            let isSet = window.traitOverrides.contains(UITraitLayoutDirection.self)
+            let direction: UITraitEnvironmentLayoutDirection
             switch semantic {
-            case .forceRightToLeft:
-                if window.traitOverrides.layoutDirection != .rightToLeft { window.traitOverrides.layoutDirection = .rightToLeft }
-            case .forceLeftToRight:
-                if window.traitOverrides.layoutDirection != .leftToRight { window.traitOverrides.layoutDirection = .leftToRight }
+            case .forceRightToLeft: direction = .rightToLeft
+            case .forceLeftToRight: direction = .leftToRight
             default:
-                if window.traitOverrides.contains(UITraitLayoutDirection.self) {
-                    window.traitOverrides.remove(UITraitLayoutDirection.self)
-                }
+                if isSet { window.traitOverrides.remove(UITraitLayoutDirection.self) }
+                return
             }
+            if !isSet || window.traitOverrides.layoutDirection != direction { window.traitOverrides.layoutDirection = direction }
         }
     }
 

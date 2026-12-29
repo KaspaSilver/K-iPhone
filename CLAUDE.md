@@ -104,6 +104,8 @@ of Nextcloud below describe what was, except received links.
 - **The Welcome Guide is Language, Currency, and the gift** for an account made from a gift or invite link, then straight into K. Its other
   steps are deleted, and so is choosing another Chatting Address in it (`ChattingAddressPickerView`, `setChattingAddress`): import still finds
   the address the words were used at, and an account an older build moved keeps its own.
+- **A trait override that isn't set can't be read** (`traitOverrides.layoutDirection`): UIKit raises an exception, so ask `contains` first. With a
+  language picked, 5.6 closed at every launch on iOS 17 and later (`WindowAppearance`, 2026-12-29).
 - **An `onChange` closure reads the view as it was before the change**: pass the new value on, never read `isHeld` there. A gift left
   unopened in the guide, and a payment request, never came back after it for that.
 - **An open 1:1 chat compares what arrives with the list it last saw** (`DerivedMessagesCache.lastSeen`), never with ChatService's: a delete made
