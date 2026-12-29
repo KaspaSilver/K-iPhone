@@ -594,6 +594,9 @@ struct ChatListView: View {
                             set: { linkedProfileContact = $0 }
                         )
                     )
+                    // another person's link opened with this up: a screen of its own, never the last one's counts, aliases or
+                    // the name being typed (audit 2026-12-29)
+                    .id(contact.address)
                 }
             }
         }
@@ -1205,9 +1208,8 @@ struct ChatListView: View {
         let showsChats = listFilter.showsChats
         let chats = showsChats ? filteredConversationsCache : []
         let pinnedChats = showsChats ? pins.chats : [:]
-        let groupMessages = groupChatService.groupMessages
         let groups = listFilter.showsGroups ? displayedGroups(pins) : []
-        let groupDates = groups.map { groupMessages[$0.id]?.last?.timestamp ?? $0.createdAt }
+        let groupDates = groups.map { groupChatService.newestMessage(in: $0.id)?.timestamp ?? $0.createdAt }
         let rooms = listFilter.showsRooms ? displayedRooms(pins) : []
         let bots = listFilter.showsBots ? listedBots(pins) : []
         let botDates = bots.map { $0.conversation?.lastMessage?.timestamp ?? addedBots.date($0.bot.address) }

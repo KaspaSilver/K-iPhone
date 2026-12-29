@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "이 포지션을 Kaspa 노드에서 확인할 수 없습니다. 기록대로 없으면 노드가 인출을 거부하고 아무것도 전송되지 않습니다.";
 "The network fee is more than a tenth of what this moves." = "네트워크 수수료가 이동 금액의 10분의 1을 넘습니다.";
 "Swap Stablecoins" = "스테이블코인 스왑";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "새 주소로 받거나 지갑 탭에서 거래, 스왑을 차례로 누르세요.";
 "Swapped %@ for %@" = "%@을(를) %@(으)로 스왑했습니다";
 "Swap sent: %@ for %@" = "스왑 전송됨: %@ → %@";
 "Swap Complete" = "스왑 완료";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K 안에서 Trestly 자체 코드가 만들고 확인합니다. 풀이 먼저 움직이면 다시 견적을 내며, 이 견적 이상일 때만 진행하고, 더 적으면 다시 묻고, 사이트의 최소 아래로는 절대 가지 않습니다.";
 "More stablecoins will show here as K adds them." = "K가 추가하면 다른 스테이블코인도 여기에 표시됩니다.";
 "On Trestly, inside K" = "K 안의 Trestly에서";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KAS와 kUSDT를 스왑하려면 지갑 탭에서 거래, 스왑을 차례로 누르세요. 풀에 추가하려면 kUSDT 관리 화면에서 Trestly 열기를 누르세요. 선택한 주소에 연결된 Trestly 사이트가 K 안에서 열립니다.";
 "Trestly asks K to" = "Trestly가 K에 요청:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "같은 단어를 쓰는 다른 앱에도 같은 kUSDT가 보이고 보낼 수 있습니다. 스왑은 여기서 합니다.";
 "Trestly Site URL" = "Trestly 사이트 URL";
 "Trestly Site" = "Trestly 사이트";
 "Tip asks whether to send Kaspa or kUSDT each time." = "팁을 누를 때마다 Kaspa와 kUSDT 중 무엇을 보낼지 묻습니다.";
 "Trestly's pool code couldn't start in K." = "Trestly의 풀 코드를 K에서 시작할 수 없습니다.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "누군가 내 게시물에 좋아요, 답글, 공유를 하거나 지갑에 Kaspa 또는 kUSDT가 들어오면 여기에 표시됩니다.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT가 무엇인지, 어디에 있는지, 보내기와 교환이 어떻게 되는지.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly의 코드는 이 주소의 코인을 읽고, 설정에서 고른 노드가 아니라 공개 Kaspa 노드(kaspa.stream 및 미러)를 통해 거래를 보냅니다. 이 노드들은 이 주소와 사용자의 IP 주소를 볼 수 있습니다.";
 "Powered by Trestly" = "Trestly 제공";
 "kUSDT on Kaspa" = "Kaspa의 kUSDT";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "점수는 저장되지 않습니다.";
 "End Round" = "라운드 끝내기";
 "Keep Playing" = "계속 플레이";
+"Receive it on any of your regular addresses." = "일반 주소 중 어디로든 받을 수 있습니다.";
+"What kUSDT is, where it lives, and how sending works." = "kUSDT가 무엇인지, 어디에 있는지, 보내기가 어떻게 되는지.";
+"Not counted here: %@." = "여기에 포함되지 않음: %@.";
+"kUSDT isn't counted here." = "kUSDT는 여기에 포함되지 않습니다.";
+"Instagram post" = "Instagram 게시물";
+"Instagram reel" = "Instagram 릴스";
+"Instagram story" = "Instagram 스토리";
+"%@ on Instagram" = "Instagram의 %@";
+"Open in Instagram." = "Instagram에서 열기.";
+"Your other apps on the same words show the same kUSDT and can send it." = "같은 단어를 쓰는 다른 앱에도 같은 kUSDT가 보이고 보낼 수 있습니다.";

@@ -2567,7 +2567,7 @@ enum AppLanguage: String, Codable, CaseIterable {
             return true
         case .system:
             let code = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
-            return Locale.characterDirection(forLanguage: code) == .rightToLeft
+            return Locale.Language(identifier: code).characterDirection == .rightToLeft
         default:
             return false
         }

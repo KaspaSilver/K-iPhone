@@ -295,7 +295,8 @@ extension ChatService {
         }
 
         let importedConversations = Array(importedByAddress.values)
-        guard !importedConversations.isEmpty else {
+        // groups alone are something to restore too (audit 2026-12-29)
+        guard !importedConversations.isEmpty || archive.groups?.isEmpty == false else {
             throw ChatHistoryArchiveError.emptyArchive
         }
 
@@ -659,7 +660,8 @@ extension ChatService {
     private func pollPaymentsWhileSweepCovers() async {
         let now = Date()
         let sinceLast = fallbackPaymentPollAt.map { now.timeIntervalSince($0) } ?? pollDelayAfterSync
-        let lookBack = min(15 * 60, sinceLast + 120)
+        // a clock set back meanwhile gives a time to come: never below the slack (audit 2026-12-29)
+        let lookBack = min(15 * 60, max(0, sinceLast) + 120)
         requestPaymentCatchUp(lookBackMs: UInt64(lookBack * 1000))
         await fetchMissedPaymentsIfNeeded()
         // `fetchMissedPaymentsIfNeeded` clears the window only when both reads succeeded.

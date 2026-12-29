@@ -146,7 +146,6 @@ private enum KaChatShortcutHelpers {
         case "m4a": return "audio/mp4"
         case "aac": return "audio/aac"
         case "wav": return "audio/wav"
-        case "caf": return "audio/x-caf"
         case "flac": return "audio/flac"
         default: return nil
         }

@@ -376,7 +376,7 @@ final class SendFlight {
 
     // MARK: The flight
 
-    private final class Flight {
+    @MainActor private final class Flight {
         let box: UIView
         /// Where it was to come to rest when it left, and how far that has moved since: later messages push it up, the composer
         /// gets smaller as it's emptied, and a list's length is a guess until its new row has been measured.
@@ -398,7 +398,7 @@ final class SendFlight {
     }
 
     /// The list on its way to its end, a frame at a time: its rows are made as they come in, as with any scroll.
-    private final class Ride {
+    @MainActor private final class Ride {
         weak var scroller: UIScrollView?
         /// Where the list was, and how long, before the message came.
         let from: CGFloat

@@ -1671,7 +1671,9 @@ final class WaitingPeriodManager: ObservableObject {
         var spent: Set<String> = []
         for tx in history.transactions where tx.isAccepted != false {
             for output in tx.outputs where output.scriptPublicKeyAddress?.lowercased() == address {
-                received.insert("\(tx.transactionId.lowercased()):\(output.index)")
+                // with no number it can't be named (an optional written out read "Optional(0)", which matched no coin)
+                guard let at = output.index else { continue }
+                received.insert("\(tx.transactionId.lowercased()):\(at)")
             }
             let used = (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }
             guard !used.isEmpty else { continue }
@@ -2412,7 +2414,7 @@ extension WaitingPeriodManager {
             if let look = backupLooks[setup], Date().timeIntervalSince(look.at) < Self.pause(look, isInUse: setup == generation) { continue }
             guard let coins = try? await readMarkers(root: root, generation: setup), let keys = keys(setup),
                   let data = try? await readData(root: root, generation: setup), owner == account, !isActing else { return }
-            try? await adopt(coins, setup: setup, root: root)
+            _ = try? await adopt(coins, setup: setup, root: root)
             guard owner == account, !isActing else { return }
             var look = BackupLook()
             var missing = false

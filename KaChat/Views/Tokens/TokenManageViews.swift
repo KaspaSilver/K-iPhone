@@ -246,7 +246,7 @@ struct TokenManageView: View {
             TokenIcon(token: token, size: 48)
             Text(verbatim: String(format: AppLocalization.string("No %@ Yet"), token.symbol))
                 .font(.headline)
-            Text("Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab.")
+            Text("Receive it on any of your regular addresses.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

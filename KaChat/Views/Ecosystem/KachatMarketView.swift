@@ -97,8 +97,8 @@ struct KachatMarketView: View {
             }
             // A swipe down takes the search keyboard away (owner, 2026-12-09).
             .scrollDismissesKeyboard(.interactively)
-            // Pull to refresh on testnet only; mainnet has nothing to refresh.
-            .modifier(KachatRefreshable(enabled: live.isLive) { await live.refresh() })
+            // Pull to refresh once it's up, and to try again when it couldn't be reached.
+            .modifier(KachatRefreshable(enabled: live.isLive || live.ready == false) { await live.refresh() })
             // Only while the section shows: a kept, hidden section got `.task` (a status
             // request and a node call) on every Hub tab selection (audit 2026-11-24 #23).
             .onScreenPresence(appear: {
@@ -173,7 +173,7 @@ struct KachatMarketView: View {
                 }
             }
             .fullScreenCover(isPresented: $showHowItWorks) {
-                KachatHelpView(isLive: live.isLive) { showHowItWorks = false }
+                KachatHelpView(isLive: KachatLive.isEnabled && !live.upgrading) { showHowItWorks = false }
             }
         }
         // on the stack, so the Marketplace page it opens from can be pushed
@@ -318,7 +318,7 @@ struct KachatMarketView: View {
             .padding(.top, 8)
             .padding(.bottom, 28)
         }
-        .modifier(KachatRefreshable(enabled: live.isLive) { await live.refresh() })
+        .modifier(KachatRefreshable(enabled: live.isLive || live.ready == false) { await live.refresh() })
         .background(Color(.systemGroupedBackground))
         .navigationTitle(LocalizedStringKey(page.title))
         .navigationBarTitleDisplayMode(.inline)
@@ -331,7 +331,12 @@ struct KachatMarketView: View {
     /// pages remain only for a testnet registry that is setting up.
     @ViewBuilder
     private func pageContent(_ page: Page) -> some View {
-        if live.isLive || !KachatNamesService.isLaunched {
+        if KachatLive.isEnabled, !live.isLive, !live.upgrading {
+            // on its way, or unreachable (the header says why): never the placeholders (audit 2026-12-29 M2)
+            if live.ready == nil {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+            }
+        } else if live.isLive || !KachatNamesService.isLaunched {
             switch page {
             case .market: KachatLiveMarketPage(model: live)
             case .expired: KachatLiveExpiredPage(model: live)
@@ -394,9 +399,11 @@ struct KachatMarketView: View {
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
-            } else {
+            } else if !KachatLive.isEnabled {
                 comingSoonPill
-                if KachatLive.isEnabled, live.ready == false, let error = live.setupError {
+            } else {
+                KachatTestnetBadge()
+                if live.ready == false, let error = live.setupError {
                     Text(verbatim: error)
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -1107,9 +1114,18 @@ private struct KachatNameSearchCard: View {
                         Text(verbatim: KachatNameLabel.display(typed))
                             .font(.headline)
                             .lineLimit(1)
-                        Text("Registration isn't open yet.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                        // still connecting isn't "not open" (audit 2026-12-29 M2)
+                        Group {
+                            if KachatLive.isEnabled, live.ready == nil {
+                                Text("Checking…")
+                            } else if KachatLive.isEnabled, !live.upgrading, let error = live.setupError {
+                                Text(verbatim: error)
+                            } else {
+                                Text("Registration isn't open yet.")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                     }
                     Spacer()
                     Button("Claim") {}

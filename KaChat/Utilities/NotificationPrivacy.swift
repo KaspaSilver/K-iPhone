@@ -66,7 +66,6 @@ enum NotificationPrivacy {
             copy.subtitle = ""
             copy.body = generic
         }
-        copy.summaryArgument = ""
         return copy
     }
 

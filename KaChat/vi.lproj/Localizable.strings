@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Không thể kiểm tra vị thế này trên node Kaspa. Nếu nó không có như đã ghi, node sẽ từ chối lệnh rút và không gửi gì.";
 "The network fee is more than a tenth of what this moves." = "Phí mạng lớn hơn một phần mười số tiền được chuyển.";
 "Swap Stablecoins" = "Hoán đổi stablecoin";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Nhận vào một địa chỉ mới, hoặc chạm Giao dịch, rồi Hoán đổi ở tab Ví.";
 "Swapped %@ for %@" = "Đã hoán đổi %@ lấy %@";
 "Swap sent: %@ for %@" = "Đã gửi hoán đổi: %@ lấy %@";
 "Swap Complete" = "Hoán đổi hoàn tất";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước, giá sẽ được tính lại: chỉ tiếp tục ở giá này hoặc tốt hơn, hỏi lại nếu thấp hơn và không bao giờ dưới mức tối thiểu của trang.";
 "More stablecoins will show here as K adds them." = "Các stablecoin khác sẽ hiện ở đây khi K thêm vào.";
 "On Trestly, inside K" = "Trên Trestly, ngay trong K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Để hoán đổi KAS và kUSDT, hãy chạm Giao dịch, rồi Hoán đổi ở tab Ví. Để thêm vào pool, hãy chạm Mở Trestly ở màn hình quản lý kUSDT: trang của Trestly mở ngay trong K, kết nối với địa chỉ bạn chọn.";
 "Trestly asks K to" = "Trestly yêu cầu K";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Các ứng dụng khác của bạn dùng cùng bộ từ sẽ hiển thị cùng kUSDT và có thể gửi. Hoán đổi diễn ra ở đây.";
 "Trestly Site URL" = "URL trang Trestly";
 "Trestly Site" = "Trang Trestly";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Tip hỏi mỗi lần nên gửi Kaspa hay kUSDT.";
 "Trestly's pool code couldn't start in K." = "Mã pool của Trestly không thể khởi động trong K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Khi ai đó thích, trả lời hoặc chia sẻ bài viết của bạn, hoặc Kaspa hay kUSDT đến ví của bạn, nó sẽ hiện ở đây.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT là gì, nằm ở đâu, và cách gửi, hoán đổi.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Mã của Trestly đọc các coin của địa chỉ này và gửi giao dịch qua các node Kaspa công khai (kaspa.stream và các bản sao), không qua node đã chọn trong Cài đặt. Các node đó thấy địa chỉ này và địa chỉ IP của bạn.";
 "Powered by Trestly" = "Cung cấp bởi Trestly";
 "kUSDT on Kaspa" = "kUSDT trên Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "Điểm sẽ không được lưu.";
 "End Round" = "Kết thúc ván";
 "Keep Playing" = "Chơi tiếp";
+"Receive it on any of your regular addresses." = "Nhận vào bất kỳ địa chỉ thường nào của bạn.";
+"What kUSDT is, where it lives, and how sending works." = "kUSDT là gì, nằm ở đâu, và cách gửi.";
+"Not counted here: %@." = "Không tính ở đây: %@.";
+"kUSDT isn't counted here." = "kUSDT không được tính ở đây.";
+"Instagram post" = "Bài viết Instagram";
+"Instagram reel" = "Reel Instagram";
+"Instagram story" = "Story Instagram";
+"%@ on Instagram" = "%@ trên Instagram";
+"Open in Instagram." = "Mở trong Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Các ứng dụng khác của bạn dùng cùng bộ từ sẽ hiển thị cùng kUSDT và có thể gửi.";

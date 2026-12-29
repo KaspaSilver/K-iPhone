@@ -548,10 +548,10 @@ final class WRPCSocket: NSObject, URLSessionWebSocketDelegate, @unchecked Sendab
         let session = URLSession(configuration: config, delegate: self, delegateQueue: delegateQueue)
         let task = session.webSocketTask(with: url)
         task.maximumMessageSize = Self.maximumMessageSize
-        lock.lock()
-        self.session = session
-        self.task = task
-        lock.unlock()
+        lock.withLock {
+            self.session = session
+            self.task = task
+        }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 lock.lock()

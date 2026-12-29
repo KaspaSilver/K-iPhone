@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "No se pudo comprobar esta posición en el nodo de Kaspa. Si no está como se registró, el nodo rechaza la retirada y no se envía nada.";
 "The network fee is more than a tenth of what this moves." = "La comisión de red supera una décima parte de lo que esto mueve.";
 "Swap Stablecoins" = "Intercambiar stablecoins";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Recíbelo en una dirección nueva, o toca Transacción y luego Intercambiar en la pestaña Cartera.";
 "Swapped %@ for %@" = "Intercambiaste %@ por %@";
 "Swap sent: %@ for %@" = "Intercambio enviado: %@ por %@";
 "Swap Complete" = "Intercambio completado";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Creado y comprobado por el propio código de Trestly dentro de K. Si el pool se mueve antes, cotiza de nuevo: solo sigue con esta cotización o una mejor, te pregunta otra vez si es menos y nunca baja del mínimo de la web.";
 "More stablecoins will show here as K adds them." = "Aquí aparecerán más stablecoins cuando K las añada.";
 "On Trestly, inside K" = "En Trestly, dentro de K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Para intercambiar KAS y kUSDT, toca Transacción y luego Intercambiar en la pestaña Cartera. Para añadir al pool, toca Abrir Trestly donde gestionas tu kUSDT: la web de Trestly se abre dentro de K, conectada a la dirección que elijas.";
 "Trestly asks K to" = "Trestly pide a K:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Tus otras apps con las mismas palabras muestran los mismos kUSDT y pueden enviarlos. El intercambio se hace aquí.";
 "Trestly Site URL" = "URL del sitio de Trestly";
 "Trestly Site" = "Sitio de Trestly";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Propina pregunta cada vez si enviar Kaspa o kUSDT.";
 "Trestly's pool code couldn't start in K." = "El código del pool de Trestly no pudo iniciarse en K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Cuando alguien da me gusta, responde o comparte tus publicaciones, o llega Kaspa o kUSDT a tu billetera, aparece aquí.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "Qué es kUSDT, dónde se guarda y cómo funcionan los envíos y los intercambios.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "El código de Trestly lee las monedas de esta dirección y envía el intercambio a través de nodos públicos de Kaspa (kaspa.stream y sus espejos), no del nodo elegido en Ajustes. Esos nodos ven esta dirección y tu dirección IP.";
 "Powered by Trestly" = "Con tecnología de Trestly";
 "kUSDT on Kaspa" = "kUSDT en Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "No se guardará la puntuación.";
 "End Round" = "Terminar ronda";
 "Keep Playing" = "Seguir jugando";
+"Receive it on any of your regular addresses." = "Recíbelo en cualquiera de tus direcciones normales.";
+"What kUSDT is, where it lives, and how sending works." = "Qué es kUSDT, dónde se guarda y cómo funcionan los envíos.";
+"Not counted here: %@." = "No se cuenta aquí: %@.";
+"kUSDT isn't counted here." = "kUSDT no se cuenta aquí.";
+"Instagram post" = "Publicación de Instagram";
+"Instagram reel" = "Reel de Instagram";
+"Instagram story" = "Historia de Instagram";
+"%@ on Instagram" = "%@ en Instagram";
+"Open in Instagram." = "Abrir en Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Tus otras apps con las mismas palabras muestran los mismos kUSDT y pueden enviarlos.";

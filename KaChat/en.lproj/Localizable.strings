@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent.";
 "The network fee is more than a tenth of what this moves." = "The network fee is more than a tenth of what this moves.";
 "Swap Stablecoins" = "Swap Stablecoins";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab.";
 "Swapped %@ for %@" = "Swapped %@ for %@";
 "Swap sent: %@ for %@" = "Swap sent: %@ for %@";
 "Swap Complete" = "Swap Complete";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum.";
 "More stablecoins will show here as K adds them." = "More stablecoins will show here as K adds them.";
 "On Trestly, inside K" = "On Trestly, inside K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick.";
 "Trestly asks K to" = "Trestly asks K to";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here.";
 "Trestly Site URL" = "Trestly Site URL";
 "Trestly Site" = "Trestly Site";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Tip asks whether to send Kaspa or kUSDT each time.";
 "Trestly's pool code couldn't start in K." = "Trestly's pool code couldn't start in K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "What kUSDT is, where it lives, and how sending and swapping work.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address.";
 "Powered by Trestly" = "Powered by Trestly";
 "kUSDT on Kaspa" = "kUSDT on Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "Its score won't be kept.";
 "End Round" = "End Round";
 "Keep Playing" = "Keep Playing";
+"Receive it on any of your regular addresses." = "Receive it on any of your regular addresses.";
+"What kUSDT is, where it lives, and how sending works." = "What kUSDT is, where it lives, and how sending works.";
+"Not counted here: %@." = "Not counted here: %@.";
+"kUSDT isn't counted here." = "kUSDT isn't counted here.";
+"Instagram post" = "Instagram post";
+"Instagram reel" = "Instagram reel";
+"Instagram story" = "Instagram story";
+"%@ on Instagram" = "%@ on Instagram";
+"Open in Instagram." = "Open in Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Your other apps on the same words show the same kUSDT and can send it.";

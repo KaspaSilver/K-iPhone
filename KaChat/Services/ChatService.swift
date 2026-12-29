@@ -735,7 +735,8 @@ final class ChatService: ObservableObject {
     func startEditing(_ message: ChatMessage, in address: String) {
         replyingTo = nil
         // one left unfinished in another chat: its text isn't a message to send there
-        if editingMessage != nil, let other = editingIn, other != address { clearDraft(for: other) }
+        // (what was typed there before it is: back in its place, audit 2026-12-29)
+        if editingMessage != nil, let other = editingIn, other != address { setDraft(TextBeforeEdit.take(in: other), for: other) }
         editingIn = address
         editingMessage = message
     }

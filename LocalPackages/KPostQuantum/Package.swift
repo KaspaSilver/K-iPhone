@@ -26,7 +26,10 @@ let package = Package(
                 "crypto/bio/socket_helper.cc",
                 "crypto/bio/socket.cc",
             ],
-            resources: [.copy("PrivacyInfo.xcprivacy")]
+            resources: [.copy("PrivacyInfo.xcprivacy")],
+            // BoringSSL's own code, unchanged: its narrowing conversions are upstream's to look after
+            cSettings: [.unsafeFlags(["-Wno-shorten-64-to-32"])],
+            cxxSettings: [.unsafeFlags(["-Wno-shorten-64-to-32"])]
         ),
         .target(name: "CKPQShims", dependencies: ["CKPQBoringSSL"]),
         .target(name: "KPostQuantum", dependencies: ["CKPQShims"]),

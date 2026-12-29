@@ -272,6 +272,12 @@ struct DeleteAccountSheet: View {
                             .foregroundColor(.orange)
                             .multilineTextAlignment(.center)
                     }
+                    if let dollarsNote {
+                        Text(verbatim: dollarsNote)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.orange)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
                 if notBackedUp, let onBackUp {
@@ -324,6 +330,20 @@ struct DeleteAccountSheet: View {
             .addingSaturated(KaspaGiftManager.shared.lockedSompi)
         guard held > 0 else { return nil }
         return String(format: AppLocalization.string("Not counted here: %@ in Covenants."), locale: AppLocalization.locale, KaspaUnit.amount(held))
+    }
+
+    /// kUSDT isn't in the total either: how much, when it's this account and known, else that it isn't counted, when the
+    /// account has ever had some (audit 2026-12-29).
+    private var dollarsNote: String? {
+        guard let accountAddress else { return nil }
+        let wallet = TokenWallet.shared
+        if WalletManager.shared.currentWallet.map({ WalletManager.isSameAccount($0.publicAddress, accountAddress) }) == true, wallet.holdingsKnown {
+            let units = wallet.holdings(of: .kusdt).reduce(UInt64(0)) { $0.addingSaturated($1.units) }
+            guard units > 0 else { return nil }
+            return String(format: AppLocalization.string("Not counted here: %@."), locale: AppLocalization.locale,
+                          TokenAmount.amount(units, token: .kusdt))
+        }
+        return TokenWallet.hasEverHeld(account: accountAddress) ? AppLocalization.string("kUSDT isn't counted here.") : nil
     }
 
     /// "Total Balance": what the account's chatting address and every spending address this phone derived for it hold.
@@ -1388,6 +1408,11 @@ struct PanelMenuOverlay: View {
 
     @State private var panelHeight: CGFloat = 0
 
+    /// Asked at each touch, holding on to nothing.
+    private static func mustAnswer(_ menu: PanelMenu) -> @MainActor () -> Bool {
+        { [weak menu] in menu?.isOpen == true && menu?.question?.mustAnswer == true }
+    }
+
     /// Wider for rows with a line under their name.
     private var width: CGFloat { menu.question != nil || menu.items.contains { $0.showsHint } ? 310 : 236 }
 
@@ -1411,7 +1436,7 @@ struct PanelMenuOverlay: View {
                                     selected: menu.selected, maxHeight: max(120, room), question: menu.question) { menu.pick($0) }
                     .environment(\.layoutDirection, appDirection)
                     .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
-                    .background(PanelGuard(isUp: { [weak menu] in menu?.isOpen == true && menu?.question?.mustAnswer == true }))
+                    .background(PanelGuard(isUp: Self.mustAnswer(menu)))
                     .background(GeometryReader { panel in
                         // Where it rests, as one value taken from the change itself: values the closure
                         // captured are the last pass's, so a panel that moved (the keyboard going down)
@@ -1621,6 +1646,12 @@ private struct PanelQuestion: ViewModifier {
     let waitsItsTurn: Bool
 
     @State private var slot = PanelSlot()
+
+    /// Asked at each touch, holding on to nothing.
+    private static func isUp(_ slot: PanelSlot) -> @MainActor () -> Bool {
+        { [weak slot] in slot?.isUp ?? false }
+    }
+
     @State private var shown = false
     /// Kept alive, hidden in Kaspa Hub: a question there is closed, or it held every other panel off (audit 2026-12-08-3 M7).
     @Environment(\.hubSectionHidden) private var hubHidden
@@ -1642,7 +1673,7 @@ private struct PanelQuestion: ViewModifier {
                                 .transition(.opacity)
                             FloatingActionPanel(items: choices, width: min(320, geo.size.width - 40), maxHeight: geo.size.height - 40,
                                                 question: question) { pick($0) }
-                                .background(PanelGuard(isUp: { [weak slot] in slot?.isUp ?? false }))
+                                .background(PanelGuard(isUp: Self.isUp(slot)))
                                 .transition(.scale(scale: 0.85).combined(with: .opacity))
                         }
                     }

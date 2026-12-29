@@ -1,6 +1,6 @@
 import Foundation
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// Own-address receive notifications: alerts the user when any of the wallet's NON-chatting
 /// addresses - spending-chain addresses (Manage Addresses), and Cold Storage accounts' addresses

@@ -1195,12 +1195,23 @@ final class GroupChatService: ObservableObject {
         replyingTo = nil
     }
 
+    /// The newest message a group holds, by its time: older ones found by a catch-up can come after it in the list, and the
+    /// Chats row showed one of those (audit 2026-12-29).
+    func newestMessage(in groupId: String) -> GroupMessage? {
+        guard let rows = groupMessages[groupId], var newest = rows.last else { return nil }
+        for row in rows.suffix(100) where row.timestamp > newest.timestamp { newest = row }
+        return newest
+    }
+
     // MARK: - Edit
 
     func startEditing(_ message: GroupMessage) {
         replyingTo = nil
         // one left unfinished in another group: its text isn't a message to send there
-        if let other = editingMessage?.groupId, other != message.groupId { ChatService.shared.clearDraft(for: "group:\(other)") }
+        // (what was typed there before it is, audit 2026-12-29)
+        if let other = editingMessage?.groupId, other != message.groupId {
+            ChatService.shared.setDraft(TextBeforeEdit.take(in: "group:\(other)"), for: "group:\(other)")
+        }
         editingMessage = message
     }
 
@@ -4401,7 +4412,7 @@ final class GroupChatService: ObservableObject {
             if var bag = try? keychain.loadGroupBag(groupId: groupId), let deviceId = Data(hexString: bag.deviceId) {
                 bag.msgCounter += 1
                 guard (try? keychain.saveGroupBag(bag)) != nil else { continue }
-                let sent = try? await sendMemberStatus(
+                let sent: Void? = try? await sendMemberStatus(
                     .joined, groupId: groupId, rootHex: bag.groupRootEpoch, blindingKeyHex: bag.blindingKey, epoch: bag.currentEpoch,
                     msgId: GroupCipher.buildMsgId(deviceId: deviceId, counter: bag.msgCounter), owner: owner
                 )
@@ -4415,7 +4426,7 @@ final class GroupChatService: ObservableObject {
         for invite in groupInvites where invite.rejected == true {
             guard stillOwner() else { return }
             let root = invite.latest
-            let sent = try? await sendMemberStatus(
+            let sent: Void? = try? await sendMemberStatus(
                 .declined, groupId: invite.groupId, rootHex: root.groupRootEpoch, blindingKeyHex: root.blindingKey, epoch: root.epoch,
                 msgId: GroupCipher.buildMsgId(deviceId: GroupCipher.generateDeviceId(), counter: 1), owner: owner
             )

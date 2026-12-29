@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "无法在 Kaspa 节点上核实此仓位。如果它不在记录的位置，节点会拒绝取出，不会发送任何内容。";
 "The network fee is more than a tenth of what this moves." = "网络费用超过所转移金额的十分之一。";
 "Swap Stablecoins" = "兑换稳定币";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "可在新地址接收，或在“钱包”标签页依次点按“交易”和“兑换”。";
 "Swapped %@ for %@" = "已将 %@ 兑换为 %@";
 "Swap sent: %@ for %@" = "兑换已发送：%@ → %@";
 "Swap Complete" = "兑换完成";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动，会重新报价：只在此报价或更好时继续，更少时再次询问，绝不低于网站的最低值。";
 "More stablecoins will show here as K adds them." = "K 添加更多稳定币后，会显示在这里。";
 "On Trestly, inside K" = "在 K 内的 Trestly 上";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "要兑换 KAS 和 kUSDT，请在“钱包”标签页依次点按“交易”和“兑换”。要向资金池添加，请在管理 kUSDT 的页面点按“打开 Trestly”：Trestly 自己的网站会在 K 内打开，并连接到你选择的地址。";
 "Trestly asks K to" = "Trestly 请求 K：";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "使用相同助记词的其他应用会显示相同的 kUSDT，也能发送。兑换在这里进行。";
 "Trestly Site URL" = "Trestly 网站 URL";
 "Trestly Site" = "Trestly 网站";
 "Tip asks whether to send Kaspa or kUSDT each time." = "每次打赏都会询问发送 Kaspa 还是 kUSDT。";
 "Trestly's pool code couldn't start in K." = "Trestly 的资金池代码无法在 K 中启动。";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "当有人点赞、回复或分享你的帖子，或有 Kaspa 或 kUSDT 到达你的钱包时，会显示在这里。";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT 是什么、存放在哪里，以及发送和兑换如何进行。";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly 的代码会读取此地址的币，并通过公共 Kaspa 节点（kaspa.stream 及其镜像）发送交易，而不是你在设置中选择的节点。这些节点能看到此地址和你的 IP 地址。";
 "Powered by Trestly" = "由 Trestly 提供支持";
 "kUSDT on Kaspa" = "Kaspa 上的 kUSDT";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "本局得分不会保留。";
 "End Round" = "结束本局";
 "Keep Playing" = "继续玩";
+"Receive it on any of your regular addresses." = "可用您的任意普通地址接收。";
+"What kUSDT is, where it lives, and how sending works." = "kUSDT 是什么、存放在哪里，以及如何发送。";
+"Not counted here: %@." = "未计入此处：%@。";
+"kUSDT isn't counted here." = "kUSDT 未计入此处。";
+"Instagram post" = "Instagram 帖子";
+"Instagram reel" = "Instagram Reels 短片";
+"Instagram story" = "Instagram 快拍";
+"%@ on Instagram" = "Instagram 上的 %@";
+"Open in Instagram." = "在 Instagram 中打开。";
+"Your other apps on the same words show the same kUSDT and can send it." = "使用相同助记词的其他应用会显示相同的 kUSDT，也能发送。";

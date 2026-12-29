@@ -2617,9 +2617,10 @@ struct OwnAddressList: View {
     /// Multi Send (owner, 2026-12-15): several can be picked, each with Kaspa on it, with what they hold together and
     /// Select All on top. `onPick` isn't called.
     var picks: Binding<[SendSource]>? = nil
+    /// Before `onLoaded`, so a trailing closure is this one.
+    var onPick: (SendSource) -> Void = { _ in }
     /// Once a node has said what each holds: what can be picked, and whether every balance is known.
     var onLoaded: (_ pickable: [SendSource], _ isSure: Bool) -> Void = { _, _ in }
-    var onPick: (SendSource) -> Void = { _ in }
     @State private var retry = 0
     /// The nodes' answer is in: an empty list means there's none.
     @State private var isRead = false

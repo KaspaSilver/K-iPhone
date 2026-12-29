@@ -294,7 +294,7 @@ enum EIP712 {
 
     /// A decimal string of at most 19 digits as a UInt64 (USDC amounts, deadlines); nil otherwise.
     static func smallUInt(_ value: Any?) -> UInt64? {
-        if let number = value as? NSNumber, !isBoolean(value) {
+        if let number = value as? NSNumber, !isBoolean(number) {
             let double = number.doubleValue
             return double >= 0 && double.rounded() == double && double < 1e18 ? number.uint64Value : nil
         }

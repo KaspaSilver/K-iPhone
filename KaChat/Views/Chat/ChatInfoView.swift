@@ -772,7 +772,8 @@ struct ChatInfoView: View {
         } else {
             pubkey = await KaPostsView.resolveKaPostsPubkey(address: contact.address)
         }
-        kaPostsPubkey = pubkey
+        // a look cut short finds nothing: it never undoes one that did, which left the counts there with their lists off (audit 2026-12-29)
+        if let pubkey { kaPostsPubkey = pubkey }
         guard let pubkey,
               let details = try? await KaPostsAPIClient.shared.fetchUserDetails(pubkey: pubkey) else { return }
         followersCount = details.followersCount

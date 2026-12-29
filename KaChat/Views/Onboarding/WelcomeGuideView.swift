@@ -114,6 +114,8 @@ struct WelcomeGuideView: View {
                     // guideBottomBar) - only skipping forward stays forbidden.
                 }
         }
+        // its title, text and buttons stay on screen together
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onAppear { takeGiftLink() }
         .onReceive(KaspaGiftLinkRouter.shared.$pending) { takeGiftLink($0) }
         // Both presenters use fullScreenCover today (no swipe-down exists), but if the guide is
@@ -342,7 +344,14 @@ private struct GuideHero: View {
     let icon: String
     var size: CGFloat = 104
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        // the largest text sizes need its room, or Next ran off the bottom (audit 2026-12-29)
+        if !typeSize.isAccessibilitySize { hero }
+    }
+
+    private var hero: some View {
         ZStack {
             Circle()
                 .fill(GuideStyle.glow.opacity(0.10))

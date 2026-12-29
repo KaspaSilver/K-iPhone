@@ -1115,7 +1115,7 @@ actor GRPCStreamConnection {
             let wasPinned = isPinned
             Task {
                 await self.disconnect()
-                if wasPinned { await self.reconnectAfterLateAnswer() }
+                if wasPinned { self.reconnectAfterLateAnswer() }
             }
             return
         }

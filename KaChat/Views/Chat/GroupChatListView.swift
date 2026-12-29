@@ -98,10 +98,8 @@ struct GroupChatRow: View {
 enum GroupChatRowValues {
     static func content(for group: GroupChat, service: GroupChatService, contacts: ContactsManager,
                         myAddress: String?, dayStamp: Int) -> GroupChatRowContent {
-        // Messages are stored oldest-first (loaded sorted, then appended), so the newest is the
-        // last element. This used to be a `max` scan of the whole array - evaluated several times
-        // per row body, on every one of the service's frequent publishes during a sync.
-        let lastMessage = service.groupMessages[group.id]?.last
+        // Among the last hundred only, never the whole array: worked out again on every one of the service's publishes.
+        let lastMessage = service.newestMessage(in: group.id)
         let preview = reactionPreviewText(group: group, lastMessage: lastMessage, service: service, contacts: contacts,
                                           myAddress: myAddress)
             ?? lastMessage.map { previewText(for: $0, group: group, service: service, contacts: contacts) }

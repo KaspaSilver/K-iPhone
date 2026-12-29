@@ -46,6 +46,8 @@ final class GroupStore {
             return
         }
 
+        // rows a refused save left behind are this account's: never saved into the next one's file (audit 2026-12-29)
+        container.viewContext.rollback()
         let coordinator = container.persistentStoreCoordinator
         for store in coordinator.persistentStores {
             try? coordinator.remove(store)
@@ -808,7 +810,7 @@ final class GroupStore {
     private func saveNow(_ context: NSManagedObjectContext) {
         guard context.hasChanges else { return }
         do {
-            try context.save()
+            try context.guardedSave()
         } catch {
             AppLog.log("[GroupStore] Save failed: %@", error.localizedDescription)
         }

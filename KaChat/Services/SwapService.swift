@@ -1819,7 +1819,7 @@ final class SwapService: ObservableObject {
     /// Swap opens only once both third-party agreements are accepted (`SwapAgreementsView`):
     /// ChangeNOW for coins on other networks, Trestly for kUSDT. Kept per account (its chatting
     /// address) on this device; a new version of the text (`agreementsVersion`) asks again.
-    static let agreementsVersion = 1
+    nonisolated static let agreementsVersion = 1
 
     private static func agreementsStorageKey(version: Int = SwapService.agreementsVersion, account: String) -> String {
         "kachat_swap_agreements_v\(version)_\(account)"

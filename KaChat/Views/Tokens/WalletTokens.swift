@@ -1268,6 +1268,15 @@ final class TokenWallet: ObservableObject {
         return found
     }
 
+    /// Any kUSDT history or coin this phone has kept for the account, signed in or not.
+    static func hasEverHeld(account: String) -> Bool {
+        WalletManager.accountAddressVariants(account).contains { address in
+            // an empty list is saved for every account
+            (UserDefaults.standard.data(forKey: "token_activity_\(WalletToken.kusdt.id)_\(address)")?.count ?? 0) > 2
+                || UserDefaults.standard.dictionary(forKey: "token_seen_\(WalletToken.kusdt.id)_\(address)")?.isEmpty == false
+        }
+    }
+
     /// An account removed from this phone (`WalletManager.removeLocalData`: Delete Account and
     /// the other removals): its token history, known coins and Address Visibility choices go, and
     /// so do the balances in memory if they're that account's.

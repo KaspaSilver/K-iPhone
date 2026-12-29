@@ -1,7 +1,7 @@
 import CryptoKit
 import SwiftUI
 import Foundation
-import UserNotifications
+@preconcurrency import UserNotifications
 import UIKit
 
 /// Inheritance vaults (owner, 2026-12-16; Wallet > Covenants, testnet first): Kaspa kept until a date, which Check In moves on,

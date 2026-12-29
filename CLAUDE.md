@@ -104,6 +104,9 @@ of Nextcloud below describe what was, except received links.
 - **The Welcome Guide is Language, Currency, and the gift** for an account made from a gift or invite link, then straight into K. Its other
   steps are deleted, and so is choosing another Chatting Address in it (`ChattingAddressPickerView`, `setChattingAddress`): import still finds
   the address the words were used at, and an account an older build moved keeps its own.
+- **Network Activity** (owner, 2026-12-29), under the Explorer's K Activity: every transaction on Kaspa, each once, block rewards left out. 24 Hours and
+  All Time are kaspa.stream's (`/transactions/count/`; Kaspalytics has only full days, from October 2023), 7 Days is Kaspalytics', kaspa.stream's when it
+  doesn't answer and on testnet. The card says which.
 - **A trait override that isn't set can't be read** (`traitOverrides.layoutDirection`): UIKit raises an exception, so ask `contains` first. With a
   language picked, 5.6 closed at every launch on iOS 17 and later (`WindowAppearance`, 2026-12-29).
 - **An `onChange` closure reads the view as it was before the change**: pass the new value on, never read `isHeld` there. A gift left
@@ -782,6 +785,18 @@ looks for its Kaspa at the places the contract lets it go.
   message already held readable is still opened when it's a setup whose key isn't known (`learnQuantumSafeSetup`).
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
+
+**Rules from the whole-app audit of 2026-12-29 (fixed 2026-12-29, AUDIT_2026-12-29.md; tried in the simulator, not on a phone):**
+- **A number from somebody else never goes through a plain `UInt64(…)`, `Int(…)` or range**: `UInt64(exactly:)`, bounded by `KsptCodec.maxSompi` for amounts,
+  and checked again when it's read back from storage. The same for a time difference (a clock can be set back).
+- **A received sound file reaches Apple's player only through `ReceivedAudioCheck`** (`isPlayable` by its bytes, never the type its sender names, then `opens` on the file): CAF and AU never
+  play. Lengths shown go through `ReceivedAudioCheck.lengths`. A new format is added there, and tried with damaged files first.
+- **Core Data saves go through `guardedSave()`**: with the store swapped mid-sync it raises an exception Swift can't catch.
+- No text tells anyone to swap or buy in K while `nativeExchanges` is off (App Review 3.1.5).
+- Usernames says "Coming soon" only where names aren't launched: connecting is a spinner, unreachable says why and pulls down to try again.
+- An edit begun somewhere else gives the first chat its typed text back (`TextBeforeEdit.take`; saved, so K closed mid-edit opens with it, never the edit's text), and an edit's text is that chat's draft from the start.
+- A group's newest message is `GroupChatService.newestMessage(in:)`, never `.last`: a catch-up can put older ones after it.
+- A Kaspa Hub section that isn't offered everywhere goes through `DockLayout.isOffered` (its page, Settings and the dock).
 
 **Rules from the whole-app audit of 2026-12-28 (fixed 2026-12-28, AUDIT_2026-12-28.md; tried in the simulator, not on a phone):**
 - **One block for everything**: `ChatService.isChatBlocked` is Rejects and Posts' and rooms' blocks together, in private chats and the push extension

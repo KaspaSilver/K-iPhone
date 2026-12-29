@@ -464,7 +464,7 @@ final class KaPostsAPIClient: ObservableObject {
         return url
     }
 
-    private func get<T: Decodable>(_ path: String, query: [String: String]) async throws -> T {
+    private func get<T: Decodable & SendableMetatype>(_ path: String, query: [String: String]) async throws -> T {
         let base = try baseURL()
         var components = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)
         components?.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
@@ -522,7 +522,7 @@ final class KaPostsAPIClient: ObservableObject {
         }
     }
 
-    private func savedPage<T: Decodable>(_ key: String?) async -> T? {
+    private func savedPage<T: Decodable & SendableMetatype>(_ key: String?) async -> T? {
         guard let key, let data = await KaPostsPageCache.load(key: key),
               let page = try? await Self.decodeOffMain(T.self, from: data) else { return nil }
         // served from the phone, not live (audit 2026-12-10-5 L6)
@@ -598,7 +598,7 @@ final class KaPostsAPIClient: ObservableObject {
     /// The feed decode, off the main actor. This client is `@MainActor`, so the plain
     /// `JSONDecoder().decode` here ran on the main thread - a 50-post page with nested
     /// profiles and pagination is enough to drop frames while the feed is scrolling.
-    nonisolated private static func decodeOffMain<T: Decodable>(_ type: T.Type, from data: Data) async throws -> T {
+    nonisolated private static func decodeOffMain<T: Decodable & SendableMetatype>(_ type: T.Type, from data: Data) async throws -> T {
         try await Task.detached(priority: .userInitiated) {
             try JSONDecoder().decode(T.self, from: data)
         }.value

@@ -95,8 +95,6 @@ final class PortfolioManager: ObservableObject {
         }
     }
 
-    /// `makeActive: false` adds it without switching to it (a CSV import naming a new portfolio).
-    @discardableResult
     /// The untouched "Portfolio 1" a wallet starts with, when it has none - saved unstamped like
     /// the seed in `setCurrentWallet`, so it still counts as pristine and a CSV that names its
     /// portfolio renames it instead of adding a second one beside it.
@@ -109,6 +107,8 @@ final class PortfolioManager: ObservableObject {
         setActivePortfolio(seeded.id)
     }
 
+    /// `makeActive: false` adds it without switching to it (a CSV import naming a new portfolio).
+    @discardableResult
     func addPortfolio(name: String, makeActive: Bool = true) -> Portfolio? {
         guard portfolios.count < Self.maxPortfolios else { return nil }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

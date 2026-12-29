@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Não foi possível verificar esta posição no nó Kaspa. Se ela não estiver lá como registrada, o nó recusa a retirada e nada é enviado.";
 "The network fee is more than a tenth of what this moves." = "A taxa de rede passa de um décimo do que isto movimenta.";
 "Swap Stablecoins" = "Trocar stablecoins";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Receba em um endereço novo ou toque em Transação e depois em Trocar na aba Carteira.";
 "Swapped %@ for %@" = "Trocou %@ por %@";
 "Swap sent: %@ for %@" = "Troca enviada: %@ por %@";
 "Swap Complete" = "Troca concluída";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Montado e verificado pelo próprio código da Trestly dentro do K. Se o pool mudar antes, cota de novo: só segue nesta cotação ou melhor, pergunta de novo se for menos e nunca fica abaixo do mínimo do site.";
 "More stablecoins will show here as K adds them." = "Mais stablecoins aparecerão aqui conforme o K as adicionar.";
 "On Trestly, inside K" = "Na Trestly, dentro do K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Para trocar KAS e kUSDT, toque em Transação e depois em Trocar na aba Carteira. Para adicionar ao pool, toque em Abrir Trestly onde você gerencia seu kUSDT: o site da Trestly abre dentro do K, conectado ao endereço que você escolher.";
 "Trestly asks K to" = "A Trestly pede ao K para:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Seus outros apps com as mesmas palavras mostram os mesmos kUSDT e podem enviá-los. A troca acontece aqui.";
 "Trestly Site URL" = "URL do site Trestly";
 "Trestly Site" = "Site Trestly";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Gorjeta pergunta sempre se deve enviar Kaspa ou kUSDT.";
 "Trestly's pool code couldn't start in K." = "O código do pool da Trestly não pôde iniciar no K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Quando alguém curte, responde ou compartilha suas publicações, ou chega Kaspa ou kUSDT na sua carteira, aparece aqui.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "O que é o kUSDT, onde ele fica e como funcionam os envios e as trocas.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "O código da Trestly lê as moedas deste endereço e envia a troca por nós públicos da Kaspa (kaspa.stream e seus espelhos), não pelo nó escolhido em Ajustes. Esses nós veem este endereço e seu endereço IP.";
 "Powered by Trestly" = "Com tecnologia Trestly";
 "kUSDT on Kaspa" = "kUSDT na Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "A pontuação não será salva.";
 "End Round" = "Encerrar rodada";
 "Keep Playing" = "Continuar jogando";
+"Receive it on any of your regular addresses." = "Receba em qualquer um dos seus endereços comuns.";
+"What kUSDT is, where it lives, and how sending works." = "O que é o kUSDT, onde ele fica e como funcionam os envios.";
+"Not counted here: %@." = "Não contado aqui: %@.";
+"kUSDT isn't counted here." = "O kUSDT não é contado aqui.";
+"Instagram post" = "Post do Instagram";
+"Instagram reel" = "Reel do Instagram";
+"Instagram story" = "Story do Instagram";
+"%@ on Instagram" = "%@ no Instagram";
+"Open in Instagram." = "Abrir no Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Seus outros apps com as mesmas palavras mostram os mesmos kUSDT e podem enviá-los.";

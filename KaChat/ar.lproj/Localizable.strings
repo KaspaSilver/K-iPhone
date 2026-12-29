@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "تعذّر التحقق من هذا المركز على عقدة Kaspa. إن لم يكن موجودًا كما سُجّل، سترفض العقدة السحب ولن يُرسل شيء.";
 "The network fee is more than a tenth of what this moves." = "رسوم الشبكة أكثر من عُشر ما يُنقل.";
 "Swap Stablecoins" = "مبادلة العملات المستقرة";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "استلمه على عنوان جديد، أو اضغط «معاملات» ثم «مبادلة» في تبويب المحفظة.";
 "Swapped %@ for %@" = "تمت مبادلة %@ مقابل %@";
 "Swap sent: %@ for %@" = "أُرسلت المبادلة: %@ مقابل %@";
 "Swap Complete" = "اكتملت المبادلة";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "بُني وفُحص بشيفرة Trestly نفسها داخل K. إن تحرّك المجمع أولًا يُعاد التسعير: يمضي فقط بهذا السعر أو أفضل، ويسألك مجددًا إن قلّ، ولا ينزل أبدًا تحت الحد الأدنى للموقع.";
 "More stablecoins will show here as K adds them." = "ستظهر عملات مستقرة أخرى هنا عندما يضيفها K.";
 "On Trestly, inside K" = "على Trestly، داخل K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "لمبادلة KAS وkUSDT، اضغط «معاملات» ثم «مبادلة» في تبويب المحفظة. للإضافة إلى المجمع، اضغط «فتح Trestly» في صفحة إدارة kUSDT: يُفتح موقع Trestly نفسه داخل K، متصلًا بالعنوان الذي تختاره.";
 "Trestly asks K to" = "يطلب Trestly من K:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "تطبيقاتك الأخرى بنفس الكلمات تعرض نفس kUSDT ويمكنها إرساله. التبديل يتم هنا.";
 "Trestly Site URL" = "رابط موقع Trestly";
 "Trestly Site" = "موقع Trestly";
 "Tip asks whether to send Kaspa or kUSDT each time." = "تسأل الإكرامية في كل مرة: Kaspa أم kUSDT.";
 "Trestly's pool code couldn't start in K." = "تعذّر تشغيل شيفرة مجمع Trestly في K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "عندما يعجب أحد بمنشوراتك أو يرد عليها أو يشاركها، أو تصل Kaspa أو kUSDT إلى محفظتك، يظهر ذلك هنا.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "ما هو kUSDT، وأين يُحفظ، وكيف يعمل الإرسال والمبادلة.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "تقرأ شيفرة Trestly عملات هذا العنوان وترسل الصفقة عبر عُقد Kaspa عامة (kaspa.stream ونسخها)، وليس عبر العقدة المختارة في الإعدادات. ترى تلك العُقد هذا العنوان وعنوان IP الخاص بك.";
 "Powered by Trestly" = "بدعم من Trestly";
 "kUSDT on Kaspa" = "kUSDT على Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "لن تُحفظ نتيجتها.";
 "End Round" = "إنهاء الجولة";
 "Keep Playing" = "متابعة اللعب";
+"Receive it on any of your regular addresses." = "استلمه على أي من عناوينك العادية.";
+"What kUSDT is, where it lives, and how sending works." = "ما هو kUSDT، وأين يُحفظ، وكيف يعمل الإرسال.";
+"Not counted here: %@." = "غير محسوب هنا: %@.";
+"kUSDT isn't counted here." = "الـ kUSDT غير محسوب هنا.";
+"Instagram post" = "منشور على Instagram";
+"Instagram reel" = "ريل على Instagram";
+"Instagram story" = "قصة على Instagram";
+"%@ on Instagram" = "%@ على Instagram";
+"Open in Instagram." = "افتحه في Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "تطبيقاتك الأخرى بنفس الكلمات تعرض نفس kUSDT ويمكنها إرساله.";

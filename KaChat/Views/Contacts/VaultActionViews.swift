@@ -65,9 +65,9 @@ final class VaultRun: ObservableObject {
             if plan.steps.isEmpty { plan.afterFirst?() }
             for (index, step) in plan.steps.enumerated() {
                 states[index] = .working
-                let slow = Task { [weak self] in
+                let slow = Task {
                     try? await Task.sleep(nanoseconds: 8_000_000_000)
-                    if !Task.isCancelled { self?.isSlow = true }
+                    if !Task.isCancelled { self.isSlow = true }
                 }
                 defer {
                     slow.cancel()

@@ -4092,6 +4092,8 @@ struct ChatDetailView: View {
             showToast(AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice."), style: .error)
             return
         }
+        // an edit begun with these steps open: its text is never the memo (audit 2026-12-29)
+        endEditForPayment()
         paymentStaged = true
         paymentNote = String(messageText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxPaymentMemoLength))
         paymentError = nil
@@ -5583,6 +5585,8 @@ struct ChatDetailView: View {
         if chatService.editing(in: contact.address) == nil { TextBeforeEdit.keep(messageText, in: contact.address) }
         chatService.startEditing(message, in: contact.address)
         messageText = MessageReplyCodec.unwrappedText(message.content)
+        // what reopening the chat shows under Editing message, never what was typed before (audit 2026-12-29)
+        chatService.setDraft(messageText, for: contact.address)
         scheduleFeeEstimate(for: messageText, force: true)
     }
 
@@ -7770,10 +7774,37 @@ enum TextBeforeEdit {
 
     static func keep(_ text: String, in chat: String) {
         kept[key(chat)] = text
+        if let account = WalletManager.shared.currentWallet?.publicAddress { save(text, in: chat, account: account) }
     }
 
     static func take(in chat: String) -> String {
-        kept.removeValue(forKey: key(chat)) ?? ""
+        if let account = WalletManager.shared.currentWallet?.publicAddress { save(nil, in: chat, account: account) }
+        return kept.removeValue(forKey: key(chat)) ?? ""
+    }
+
+    // Saved too: K closed during an edit opened again with the edit's text as a new message, ready to send, and what was
+    // typed before it lost (audit 2026-12-29).
+
+    nonisolated static func storageKey(forWallet address: String) -> String { "kachat_text_before_edit_\(address.lowercased())" }
+
+    private static func save(_ text: String?, in chat: String, account: String) {
+        let storage = storageKey(forWallet: account)
+        var saved = UserDefaults.standard.dictionary(forKey: storage) as? [String: String] ?? [:]
+        guard saved[chat] != text else { return }
+        saved[chat] = text
+        if saved.isEmpty { UserDefaults.standard.removeObject(forKey: storage) } else { UserDefaults.standard.set(saved, forKey: storage) }
+    }
+
+    /// The chats whose edit ended with K closing, and what was typed there before it (empty: nothing). Asked once, as the
+    /// account's drafts load.
+    static func takeLeftOver(account: String) -> [String: String] {
+        let storage = storageKey(forWallet: account)
+        guard let saved = UserDefaults.standard.dictionary(forKey: storage) as? [String: String] else { return [:] }
+        // one begun in this run is still going, or its screen ends it
+        let left = saved.filter { chat, _ in !kept.keys.contains { $0.lowercased() == "\(account)|\(chat)".lowercased() } }
+        let going = saved.filter { left[$0.key] == nil }
+        if going.isEmpty { UserDefaults.standard.removeObject(forKey: storage) } else { UserDefaults.standard.set(going, forKey: storage) }
+        return left
     }
 }
 

@@ -58,6 +58,8 @@ struct ExplorerView: View {
     @State private var page: Page = .blocks
     /// The K activity card's window (its cycle button).
     @State private var kPeriod: ExplorerKPeriod = .day
+    /// The Network Activity card's.
+    @State private var networkPeriod: ExplorerKPeriod = .day
     /// On screen with its Hub section showing (`onScreenPresence`).
     @State private var onScreen = false
     @Environment(\.scenePhase) private var scenePhase
@@ -419,8 +421,8 @@ struct ExplorerView: View {
     }
 
     private func lookUpTyped(_ text: String) async {
-        var lower = text.lowercased()
-        if let found = Self.addressIn(lower) { lower = found }
+        let typed = text.lowercased()
+        let lower = Self.addressIn(typed) ?? typed
         guard !lower.isEmpty else { return }
         typedMatch = .lookingUp
         try? await Task.sleep(nanoseconds: 350_000_000)
@@ -663,6 +665,8 @@ struct ExplorerView: View {
             let shown = periods.contains(kPeriod) ? kPeriod : (periods.first ?? .day)
             ExplorerKActivityCard(period: $kPeriod, periods: periods,
                                   activity: kStats.activity[shown] ?? Self.kActivityFallback(shown))
+            // and the whole network's under it (owner, 2026-12-29)
+            ExplorerNetworkActivityCard(period: $networkPeriod, activity: kStats.networkActivity[networkPeriod])
         }
         .padding(.horizontal, 16)
     }
@@ -2111,9 +2115,10 @@ struct ExplorerKActivityCard: View {
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.orange)
                 }
-                totals
+                ExplorerActivityTotal(total: activity.unavailable ? nil : UInt64(activity.total), meaning: "transactions",
+                                      period: activity.period, change: activity.change)
                 // the bars, active addresses and fees once K's indexer serves them
-                if activity.bars != nil { hourlyBars }
+                if let bars = activity.bars { ExplorerActivityBars(bars: bars, period: activity.period) }
                 Divider()
                 kinds
                 if activity.activeAddresses != nil || activity.fees != nil {
@@ -2141,62 +2146,6 @@ struct ExplorerKActivityCard: View {
                 set: { period = $0 }
             ), title: { $0.title }, hint: "Switches the time period")
         }
-    }
-
-    private var totals: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: activity.unavailable ? "–" : ExplorerFormat.grouped(UInt64(activity.total)))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text("transactions")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            Spacer()
-            if let change = activity.change, let comparison = activity.period.comparison {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Label {
-                        Text(verbatim: String(format: "%.1f%%", abs(change)))
-                            .monospacedDigit()
-                    } icon: {
-                        Image(systemName: change >= 0 ? "arrow.up.right" : "arrow.down.right")
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.accentColor)
-                    Text(comparison)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-        }
-    }
-
-    private var hourlyBars: some View {
-        let bars = activity.bars ?? []
-        let peak = max(bars.max() ?? 1, 1)
-        return VStack(spacing: 4) {
-            HStack(alignment: .bottom, spacing: bars.count > 24 ? 2 : 3) {
-                ForEach(Array(bars.enumerated()), id: \.offset) { index, count in
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color.accentColor.opacity(index == bars.count - 1 ? 1 : 0.55))
-                        .frame(height: max(3, 44 * CGFloat(count) / CGFloat(peak)))
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: 44, alignment: .bottom)
-            HStack {
-                Text(activity.period.chartStart)
-                Spacer()
-                Text(activity.period.chartEnd)
-            }
-            .font(.caption2)
-            .foregroundColor(.secondary)
-        }
-        .animation(.easeInOut(duration: 0.25), value: activity.period)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(activity.period.barMeaning))
     }
 
     private var kinds: some View {
@@ -2257,6 +2206,120 @@ struct ExplorerKActivityCard: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A window's transactions, and how they compare with the window before.
+struct ExplorerActivityTotal: View {
+    /// Nil reads "–".
+    let total: UInt64?
+    let meaning: LocalizedStringKey
+    let period: ExplorerKPeriod
+    let change: Double?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: total.map(ExplorerFormat.grouped) ?? "–")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+                Text(meaning)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            Spacer()
+            if let change, let comparison = period.comparison {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Label {
+                        Text(verbatim: String(format: "%.1f%%", abs(change)))
+                            .monospacedDigit()
+                    } icon: {
+                        Image(systemName: change >= 0 ? "arrow.up.right" : "arrow.down.right")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    Text(comparison)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+}
+
+struct ExplorerActivityBars: View {
+    let bars: [Int]
+    let period: ExplorerKPeriod
+    /// What the last bar is, when it isn't the period's own (full days end yesterday).
+    var end: LocalizedStringKey? = nil
+
+    var body: some View {
+        let peak = max(bars.max() ?? 1, 1)
+        VStack(spacing: 4) {
+            HStack(alignment: .bottom, spacing: bars.count > 24 ? 2 : 3) {
+                ForEach(Array(bars.enumerated()), id: \.offset) { index, count in
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(Color.accentColor.opacity(index == bars.count - 1 ? 1 : 0.55))
+                        .frame(height: max(3, 44 * CGFloat(count) / CGFloat(peak)))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 44, alignment: .bottom)
+            HStack {
+                Text(period.chartStart)
+                Spacer()
+                Text(end ?? period.chartEnd)
+            }
+            .font(.caption2)
+            .foregroundColor(.secondary)
+        }
+        .animation(.easeInOut(duration: 0.25), value: period)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(period.barMeaning))
+    }
+}
+
+/// Every transaction on Kaspa, whoever made it: K Activity's look, for the whole network (owner, 2026-12-29).
+struct ExplorerNetworkActivityCard: View {
+    @Binding var period: ExplorerKPeriod
+    /// Nil until it's read: "–".
+    let activity: ExplorerNetworkActivity?
+
+    private var source: LocalizedStringKey {
+        activity?.source == .kaspalytics ? "Full days, block rewards left out. Data: Kaspalytics"
+            : "Block rewards left out. Data: kaspa.stream"
+    }
+
+    var body: some View {
+        ExplorerCard {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image("KaspaLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 22, height: 22)
+                        .clipShape(Circle())
+                    Text("Network Activity")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    CycleCapsuleButton(options: ExplorerKStats.cardPeriods, selection: $period,
+                                       title: { $0.title }, hint: "Switches the time period")
+                }
+                ExplorerActivityTotal(total: activity?.total, meaning: "unique transactions", period: period, change: activity?.change)
+                if let bars = activity?.bars {
+                    ExplorerActivityBars(bars: bars, period: period, end: activity?.source == .kaspalytics ? "yesterday" : nil)
+                }
+                Text(source)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+        }
     }
 }
 

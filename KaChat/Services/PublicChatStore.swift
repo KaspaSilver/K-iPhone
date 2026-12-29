@@ -1,5 +1,5 @@
 import Foundation
-import CoreData
+@preconcurrency import CoreData
 import CryptoKit
 
 /// Plain, in-memory representation of a joined public chat channel (mirrors Android's
@@ -104,6 +104,8 @@ final class PublicChatStore {
             return
         }
 
+        // rows a refused save left behind are this account's: never saved into the next one's file (audit 2026-12-29)
+        container.viewContext.rollback()
         let coordinator = container.persistentStoreCoordinator
         for store in coordinator.persistentStores {
             try? coordinator.remove(store)
@@ -233,7 +235,7 @@ final class PublicChatStore {
             context.assign(object, to: store)
         }
         do {
-            try context.save()
+            try context.guardedSave()
             return true
         } catch {
             context.rollback()
@@ -596,7 +598,7 @@ final class PublicChatStore {
                 for row in fetched {
                     if seen.insert(row.id).inserted { rows.append(row) } else { context.delete(row) }
                 }
-                if context.hasChanges { try? context.save() }
+                if context.hasChanges { try? context.guardedSave() }
                 let result = rows
                     .map { row in
                         PublicChatMessage(
@@ -1322,7 +1324,7 @@ final class PublicChatStore {
     private func save(_ context: NSManagedObjectContext) {
         guard context.hasChanges else { return }
         do {
-            try context.save()
+            try context.guardedSave()
         } catch {
             AppLog.log("[PublicChatStore] Save failed: %@", error.localizedDescription)
         }

@@ -795,7 +795,7 @@ final class MessageStore {
                     context.delete(message)
                 }
                 do {
-                    try context.save()
+                    try context.guardedSave()
                     self.logInfo("[MessageStore] Cleaned up %d stuck reaction-placeholder messages", stuckMessages.count)
                 } catch {
                     self.logInfo("[MessageStore] Failed to clean up stuck reaction placeholders: \(error)")
@@ -991,7 +991,7 @@ final class MessageStore {
                 if context.hasChanges {
                     let saveStart = Date()
                     do {
-                        try context.save()
+                        try context.guardedSave()
                         didWrite = true
                         let saveTime = Date().timeIntervalSince(saveStart) * 1000
                         let totalTime = Date().timeIntervalSince(startTime) * 1000
@@ -1056,7 +1056,7 @@ final class MessageStore {
                     }
                 }
                 guard didChange else { return }
-                try context.save()
+                try context.guardedSave()
             } catch {
                 self.logInfo("[MessageStore] Failed to update conversation unread: \(error)")
             }
@@ -1117,7 +1117,7 @@ final class MessageStore {
                     context.delete(conversation)
                 }
                 if context.hasChanges {
-                    try context.save()
+                    try context.guardedSave()
                 }
                 self.logInfo("[MessageStore] Deleted conversation for %@: %d messages", contactAddress, messages.count)
             } catch {
@@ -1203,7 +1203,7 @@ final class MessageStore {
                               String(contactAddress.suffix(8)), skippedExistingBlockTime ?? 0, lastReadBlockTime)
                         return
                     }
-                    try context.save()
+                    try context.guardedSave()
                     self.logInfo("[MessageStore] Updated read status for %@: blockTime=%lld",
                           String(contactAddress.suffix(8)), lastReadBlockTime)
                 } catch {
@@ -1359,7 +1359,7 @@ final class MessageStore {
             }
 
             do {
-                try context.save()
+                try context.guardedSave()
             } catch {
                 self.logInfo("[MessageStore] Failed to upsert message: \(error)")
             }
@@ -1883,7 +1883,7 @@ final class MessageStore {
                 reaction.emojiEncrypted = encrypted
             }
             do {
-                try context.save()
+                try context.guardedSave()
                 self.noteReactionWrite()
             } catch {
                 self.logInfo("[MessageStore] Failed to upsert reaction: \(error)")
@@ -1940,7 +1940,7 @@ final class MessageStore {
                 edit.textEncrypted = encrypted
             }
             do {
-                try context.save()
+                try context.guardedSave()
             } catch {
                 self.logInfo("[MessageStore] Failed to upsert edit: \(error)")
             }
@@ -2024,7 +2024,7 @@ final class MessageStore {
                 for record in existing {
                     context.delete(record)
                 }
-                try context.save()
+                try context.guardedSave()
                 self.noteReactionWrite()
             } catch {
                 self.logInfo("[MessageStore] Failed to remove reaction: \(error)")
@@ -2538,7 +2538,7 @@ final class MessageStore {
 
         guard deletedCount > 0 else { return false }
         do {
-            try context.save()
+            try context.guardedSave()
             self.logInfo("[MessageStore] Deduped %d records (total=%d, distinct=%d)", deletedCount, counts.total, counts.distinct)
             return true
         } catch {
@@ -2560,7 +2560,10 @@ final class MessageStore {
         // suspended the process mid-wait, and the app resumed still frozen inside that wait
         // (~1min hang + "unsafeForcedSync called from Swift Concurrent context"). Every caller
         // is fire-and-forget; a checkpoint is pure maintenance nobody needs to wait for.
+        let walletAddr = currentWalletAddress
         context.perform {
+            // the account may have changed since: with no store attached, a save stops K (audit 2026-12-29)
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
             do {
                 let startTime = Date()
 
@@ -2568,13 +2571,8 @@ final class MessageStore {
                 // This will checkpoint the WAL if the file size exceeds the threshold
                 // Since we're calling this when idle (no active transactions),
                 // it won't get "Database busy" errors
-                if context.hasChanges {
-                    try context.save()
-                } else {
-                    // No changes, but still trigger a save to force checkpoint
-                    // Core Data will optimize this to a no-op if nothing changed
-                    try context.save()
-                }
+                // With no changes it's still a save: Core Data makes it a no-op and checkpoints
+                try context.guardedSave()
 
                 let duration = Date().timeIntervalSince(startTime) * 1000
                 self.logInfo("[MessageStore] Manual WAL checkpoint triggered in %.0fms", duration)
@@ -2756,5 +2754,19 @@ enum AppActiveGate {
                 for job in jobs { Task { await job() } }
             }
         }
+    }
+}
+
+extension NSManagedObjectContext {
+    /// `save()`, with Core Data's exceptions as errors: with the store just swapped for another account's (Log Out, a switch, a
+    /// wallet deleted, in the middle of a sync) it raises instead of throwing, and Swift can't catch that (audit 2026-12-29).
+    func guardedSave() throws {
+        var failure: Error?
+        if let exception = KCatchObjCException({
+            do { try self.save() } catch { failure = error }
+        }) {
+            throw NSError(domain: "CoreDataSave", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(exception.name.rawValue) \(exception.reason ?? "")"])
+        }
+        if let failure { throw failure }
     }
 }

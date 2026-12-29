@@ -1713,19 +1713,18 @@ actor LinkPreviewService {
         if let scraped, scraped.imageURLString != nil { return scraped }
         let parts = url.pathComponents.filter { $0 != "/" }
         let title: String
-        let description: String
         switch parts.first?.lowercased() {
-        case "p": title = "Instagram post"; description = "Open in Instagram to see the post."
-        case "reel", "reels": title = "Instagram reel"; description = "Open in Instagram to watch the reel."
-        case "stories": title = "Instagram story"; description = "Open in Instagram to see the story."
+        case "p": title = AppLocalization.string("Instagram post")
+        case "reel", "reels": title = AppLocalization.string("Instagram reel")
+        case "stories": title = AppLocalization.string("Instagram story")
         case let handle? where !handle.isEmpty && !["explore", "accounts", "direct"].contains(handle):
-            title = "@\(handle) on Instagram"; description = "Open in Instagram to see the profile."
-        default: title = "Instagram"; description = "Open in Instagram."
+            title = String(format: AppLocalization.string("%@ on Instagram"), "@\(handle)")
+        default: title = "Instagram"
         }
         return LinkPreviewData(
             url: url,
             title: scraped?.title.flatMap { $0 == "Instagram" ? nil : $0 } ?? title,
-            description: scraped?.description ?? description,
+            description: scraped?.description ?? AppLocalization.string("Open in Instagram."),
             imageURLString: nil,
             siteName: "Instagram"
         )
@@ -2068,18 +2067,51 @@ private final class SyncCacheMirror: @unchecked Sendable {
 }
 
 private extension String {
-    /// Handles the small set of entities that actually show up in OG titles/descriptions -
-    /// no need for a full HTML-entity table for this cosmetic use.
+    /// The entities that show up in page titles and descriptions: the named ones below and every numeric one (`&#8217;`,
+    /// `&#x2019;`: shown raw before the audit of 2026-12-29). One pass, so nothing is decoded twice.
     var htmlEntityDecoded: String {
-        self
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&#38;", with: "&")
-            .replacingOccurrences(of: "&#x26;", with: "&")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&apos;", with: "'")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
+        guard contains("&") else { return self }
+        var out = ""
+        out.reserveCapacity(count)
+        var rest = self[...]
+        while let amp = rest.firstIndex(of: "&") {
+            out += rest[..<amp]
+            rest = rest[amp...]
+            if let end = rest.prefix(12).firstIndex(of: ";"), let decoded = Self.htmlEntity(rest[rest.index(after: amp)..<end]) {
+                out.append(decoded)
+                rest = rest[rest.index(after: end)...]
+            } else {
+                out.append("&")
+                rest = rest.dropFirst()
+            }
+        }
+        return out + rest
+    }
+
+    private static func htmlEntity(_ name: Substring) -> Character? {
+        if name.first == "#" {
+            let digits = name.dropFirst()
+            let isHex = digits.first == "x" || digits.first == "X"
+            guard let code = isHex ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits), code >= 32,
+                  let scalar = Unicode.Scalar(code) else { return nil }
+            return Character(scalar)
+        }
+        switch name {
+        case "amp": return "&"
+        case "quot": return "\""
+        case "apos": return "'"
+        case "lt": return "<"
+        case "gt": return ">"
+        case "nbsp": return " "
+        case "ndash": return "\u{2013}"
+        case "mdash": return "\u{2014}"
+        case "lsquo": return "\u{2018}"
+        case "rsquo": return "\u{2019}"
+        case "ldquo": return "\u{201C}"
+        case "rdquo": return "\u{201D}"
+        case "hellip": return "\u{2026}"
+        default: return nil
+        }
     }
 }
 

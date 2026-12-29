@@ -1699,6 +1699,7 @@ extension ChatService {
             draftsOwner = nil
         }
         userDefaults.removeObject(forKey: Self.draftsStorageKey(forWallet: address))
+        userDefaults.removeObject(forKey: TextBeforeEdit.storageKey(forWallet: address))
     }
 
     func loadMessageDrafts() {
@@ -1719,6 +1720,12 @@ extension ChatService {
         }
         // With more than one account the old key's owner is unknown: dropped, never shown.
         userDefaults.removeObject(forKey: draftsKey)
+        // K closed during an edit: what was typed before it is the draft again, never the edit's text (audit 2026-12-29)
+        let leftOver = TextBeforeEdit.takeLeftOver(account: owner)
+        if !leftOver.isEmpty {
+            for (chat, typed) in leftOver { messageDrafts[chat] = typed.isEmpty ? nil : typed }
+            saveMessageDrafts()
+        }
     }
 
     func saveMessageDrafts() {

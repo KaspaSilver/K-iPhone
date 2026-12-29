@@ -1539,7 +1539,9 @@ class NotificationService: UNNotificationServiceExtension {
                sealed.count >= 4, sealed.prefix(3) == NotificationQuantumSafe.magic {
                 let sender = (userInfo["sender"] as? String)?.lowercased() ?? ""
                 let me = getWalletAddress()?.lowercased() ?? ""
-                guard !sender.isEmpty, sender != me,
+                // too short to hold a group's keys and its members: a removal notice or the like, never an invite. Someone taken
+                // out of a group they had deleted was told they were invited (audit 2026-12-29)
+                guard sealed.count >= Self.smallestSealedInviteBytes, !sender.isEmpty, sender != me,
                       !getSharedGroups().contains(where: { $0.adminAddress.lowercased() == sender }),
                       let adminKey = Self.xOnlyKey(ofAddress: sender) else {
                     suppressGroupNotification(content)
@@ -1612,6 +1614,9 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     private static let maxGroupInviteNameLength = 60
+    /// A box's own 1,156 bytes (QUANTUM_SAFE_CHATS.md section 9) and 600 of what's in it: a removal notice is about 430, an
+    /// invite's keys, two members and signature at least 700.
+    private static let smallestSealedInviteBytes = 1_156 + 600
     /// How long one admin's invite banner holds off their next, and how many admins are remembered.
     private static let groupInviteBannerInterval: TimeInterval = 24 * 60 * 60
     private static let groupInviteBannerAdminLimit = 500

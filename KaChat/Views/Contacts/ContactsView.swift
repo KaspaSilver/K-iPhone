@@ -1510,9 +1510,10 @@ struct WithdrawKaspaView: View {
                 let coins = manualUtxos
                 let request = activeRequest
                 let picked = picks
+                let several = isMulti
                 var plan: MultiSendPlan?
                 func estimate(extra: UInt64) async throws -> SendFeeEstimate {
-                    if isMulti {
+                    if several {
                         let made = try await chatService.planMultiSend(from: picked, to: recipient, amountSompi: amountSompi, extraFeeSompi: extra)
                         plan = made
                         return made.estimate
@@ -2614,6 +2615,7 @@ struct WithdrawKaspaView: View {
         let spendingIndex = isCompoundMode ? nil : source.spendingIndex
         let coins = manualUtxos
         let picked = picks
+        let several = isMulti
         let request = UUID()
         maxRequest = request
         // an Any Amount request to a chatting address goes out as a chat payment, from any address: Max is priced as one (audit
@@ -2636,7 +2638,7 @@ struct WithdrawKaspaView: View {
         Task {
             do {
                 func maxSend(extra: UInt64) async throws -> (amountSompi: UInt64, cappedAtInputLimit: Bool) {
-                    if isMulti {
+                    if several {
                         let plan = try await chatService.planMultiSend(from: picked, to: recipient, amountSompi: nil, extraFeeSompi: extra)
                         return (plan.amount, plan.isCapped)
                     }
@@ -2655,10 +2657,10 @@ struct WithdrawKaspaView: View {
                 if customExtra == nil, multiplier > 1 {
                     let provisional = try await maxSend(extra: 0)
                     let base: SendFeeEstimate
-                    if isMulti {
+                    if several {
                         base = try await chatService.planMultiSend(from: picked, to: recipient, amountSompi: provisional.amountSompi).estimate
                     } else if let chatRequest {
-                        let payee = await contactsManager.getContact(byAddress: recipient) ?? Contact(address: recipient)
+                        let payee = contactsManager.getContact(byAddress: recipient) ?? Contact(address: recipient)
                         base = try await chatService.estimatePaymentFee(to: payee, amountSompi: provisional.amountSompi, note: chatRequest.memo, sourceSpendingIndex: spendingIndex, manualUtxos: coins)
                     } else if let index = spendingIndex {
                         base = try await chatService.estimateSpendingAddressWithdrawalFee(index: index, toAddress: recipient, amountSompi: provisional.amountSompi, manualUtxos: coins)
@@ -3150,7 +3152,7 @@ struct HelpGuidesSection: View {
                     TokenGuideView()
                 } label: {
                     helpRowLabel(icon: "dollarsign.circle", title: "kUSDT Guide",
-                                 subtitle: "What kUSDT is, where it lives, and how sending and swapping work.",
+                                 subtitle: "What kUSDT is, where it lives, and how sending works.",
                                  showsChevron: false)
                 }
                 NavigationLink {

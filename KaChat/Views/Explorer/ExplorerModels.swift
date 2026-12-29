@@ -425,6 +425,47 @@ struct ExplorerKActivity: Hashable {
     }
 }
 
+/// Everything put on chain in a window by anyone, not only K: the Network Activity card (owner, 2026-12-29).
+struct ExplorerNetworkActivity: Hashable {
+    enum Source: Hashable { case kaspaStream, kaspalytics }
+
+    let period: ExplorerKPeriod
+    /// Accepted transactions, each counted once; block rewards left out.
+    let total: UInt64
+    /// The window before this one; nil for all time, or when it isn't all there.
+    var previous: UInt64? = nil
+    /// Per hour or per day, oldest first; nil for all time.
+    var bars: [Int]? = nil
+    let source: Source
+
+    /// Percent up (or down) on the window before.
+    var change: Double? {
+        guard let previous, previous > 0 else { return nil }
+        return (Double(total) - Double(previous)) / Double(previous) * 100
+    }
+
+    /// The last `length` of `counts` (an hour or a day each, oldest first) against the `length` before them, in `bars`
+    /// bars. Nil when there aren't that many.
+    static func window(_ period: ExplorerKPeriod, of counts: [UInt64], length: Int, bars: Int, source: Source) -> ExplorerNetworkActivity? {
+        guard length > 0, bars > 0, length % bars == 0, counts.count >= length else { return nil }
+        // a server's numbers never trap
+        func sum(_ some: ArraySlice<UInt64>) -> UInt64 {
+            some.reduce(0) { let (sum, over) = $0.addingReportingOverflow($1); return over ? .max : sum }
+        }
+        let last = counts.suffix(length)
+        let before = counts.dropLast(length).suffix(length)
+        let step = length / bars
+        return ExplorerNetworkActivity(
+            period: period, total: sum(last), previous: before.count == length ? sum(before) : nil,
+            bars: (0..<bars).map { bar in
+                let start = last.startIndex + bar * step
+                return Int(clamping: sum(last[start..<(start + step)]))
+            },
+            source: source
+        )
+    }
+}
+
 /// What the explorer can open: a page each.
 /// The K Explorer setting's links (`KaspaExplorer.k`): `kachat://explorer-tx/<64 hex>` and
 /// `kachat://explorer-address/<kaspa address>`, which K opens from its own "View in Explorer"

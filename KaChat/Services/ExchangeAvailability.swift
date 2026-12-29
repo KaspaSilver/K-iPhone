@@ -74,7 +74,7 @@ final class ExchangeAvailability: ObservableObject {
             if let current = await Storefront.current { self.set(current.countryCode) }
             #if DEBUG
             // the simulator often has no Apple ID: act as the US, where App Review usually tests
-            if self.country == nil { self.country = "USA" }
+            if self.country == nil { self.country = "USA"; DockLayout.shared.accountKindChanged() }
             #endif
             for await update in Storefront.updates { self.set(update.countryCode) }
         }
@@ -85,6 +85,8 @@ final class ExchangeAvailability: ObservableObject {
         guard !code.isEmpty, code != country else { return }
         country = code
         UserDefaults.standard.set(code, forKey: Self.savedKey)
+        // Kaspa Hub may have a section to show now, or none
+        DockLayout.shared.accountKindChanged()
     }
 
     private static var debugOverride: String? {

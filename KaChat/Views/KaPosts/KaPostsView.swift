@@ -609,6 +609,8 @@ struct KaPostsView: View {
     /// The pubkey a profile opened without one was resolved to (02 or 03 + x-only, whichever
     /// the indexer has data for); nil when neither has any - Follow then stays local.
     @State private var posterProfileResolvedPubkey: String?
+    /// The opened profile whose posts, replies and counts are loaded (`PosterProfileTarget.id`, new each time one is opened).
+    @State private var posterProfileLoadedId: UUID?
     @State private var posterProfileFollowers: Int?
     @State private var posterProfileFollowing: Int?
     /// Followers/Following list opened from the OPEN poster profile's counts.
@@ -3241,11 +3243,13 @@ struct KaPostsView: View {
                 KaPostsDeepLink.openProfile(address: address)
                 return
             }
-            let hadSheetUp = detailTarget != nil || quoteComposerTarget != nil
+            // Bookmarks and Search too: the profile is the feed's, which can't show over them (audit 2026-12-29)
+            let hadSheetUp = menuSheet != nil || detailTarget != nil || quoteComposerTarget != nil
                 || threadQuoteComposerTarget != nil || profileQuoteComposerTarget != nil
                 || menuQuoteComposerTarget != nil || replyComposerTarget != nil
                 || threadReplyComposerTarget != nil || profileReplyComposerTarget != nil
                 || menuReplyComposerTarget != nil || showComposer
+            menuSheet = nil
             closeThread()
             quoteComposerTarget = nil
             threadQuoteComposerTarget = nil
@@ -3258,7 +3262,7 @@ struct KaPostsView: View {
             profileReplyComposerTarget = nil
             menuReplyComposerTarget = nil
             newPostComposer = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + (hadSheetUp ? 0.4 : 0)) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (hadSheetUp ? 0.45 : 0)) {
                 kaPostsPresent { profileTarget = PosterProfileTarget(address: address, pubkey: nil) }
             }
         }
@@ -5397,7 +5401,7 @@ struct KaPostsView: View {
                         } else {
                             let triggerId = kaPostsPrefetchTriggerId(replies)
                             ForEach(replies) { reply in
-                                threadCell(reply)
+                                threadCell(reply, truncates: true)
                                     .onAppear {
                                         guard reply.id == triggerId else { return }
                                         Task { await loadThreadReplies(for: comment, reset: false) }
@@ -6135,6 +6139,8 @@ struct KaPostsView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        // no key yet: no list of theirs to show
+                        .disabled(target.pubkey == nil && posterProfileResolvedPubkey == nil)
                         // a size up from small (owner, 2026-11-24)
                         HStack(spacing: 10) {
                             if address != WalletManager.shared.currentWallet?.publicAddress {
@@ -6242,7 +6248,8 @@ struct KaPostsView: View {
                     KaPostsFollowListView(
                         kind: kind,
                         localFollowing: followStore.following,
-                        targetPubkey: target.pubkey,
+                        // the key it was opened with, or the one found for it: none at all is your own list (audit 2026-12-29)
+                        targetPubkey: target.pubkey ?? posterProfileResolvedPubkey,
                         onToggleFollow: { address, pubkey in
                             toggleFollowSubmitting(address: address, pubkey: pubkey)
                         }
@@ -6273,6 +6280,8 @@ struct KaPostsView: View {
                 replyComposerSheet(for: target)
             }
             .task(id: target.id) {
+                // back from a post opened over it: everything as it was, not a reload from the top (audit 2026-12-29)
+                guard posterProfileLoadedId != target.id else { return }
                 // The previous profile's key must not outlive it: Follow falls back to this while
                 // the new profile's key is looked up, and would post a follow for the wrong person.
                 posterProfileResolvedPubkey = nil
@@ -6304,6 +6313,9 @@ struct KaPostsView: View {
                 await loadPosterProfilePosts(pubkey: pubkey, reset: true)
                 await loadPosterProfileReplies(pubkey: pubkey, reset: true)
                 isLoadingPosterProfile = false
+                // a load cut short (a post opened while it ran) starts over when the profile is back
+                // (and one whose counts didn't come)
+                if !Task.isCancelled, posterProfileFollowers != nil { posterProfileLoadedId = target.id }
             }
         }
     }
@@ -6841,7 +6853,8 @@ struct KaPostsView: View {
             // Poster profile is itself a sheet presented by feedLayer, so feedLayer cannot
             // put the composer up on top of it - it presents from the profile instead.
             onRepostAction: { handleRepostAction(post, $0, level: .profile) },
-            onOpenQuoted: { txId in Task { await openSharedPost(txId: txId) } }
+            onOpenQuoted: { txId in Task { await openSharedPost(txId: txId) } },
+            onPollVote: { votePoll(post, option: $0) }
         )
         .equatable()
     }
@@ -7439,7 +7452,7 @@ struct KaPostsView: View {
                             } else {
                                 let triggerId = kaPostsPrefetchTriggerId(comments)
                                 ForEach(comments) { comment in
-                                    threadCell(comment)
+                                    threadCell(comment, truncates: true)
                                         // Scroll anchor for the reply-notification landing.
                                         .id(comment.remoteId ?? comment.id.uuidString)
                                         .onAppear {
@@ -10324,10 +10337,30 @@ struct KaPostTipSheet: View {
         SendFeeEditorScreen(draft: $feeDraft, minimumSompi: normalFeeSompi,
                             onCancel: { go(to: .review) }) { typed in
             // never under the network's minimum
-            guard let normalFeeSompi else { return }
-            customExtraFeeSompi = typed > normalFeeSompi ? typed - normalFeeSompi : 0
-            go(to: .review)
+            guard normalFeeSompi != nil else { return }
+            // past 1 KAS it asks first, as every other send (audit 2026-12-29)
+            if typed > MessageFeeLimit.maxSompi {
+                pendingHighFee = typed
+                return
+            }
+            applyTypedFee(typed)
         }
+        .highFeeQuestion(isPresented: pendingHighFee != nil,
+                         note: AppLocalization.string("This is much more than the network needs."),
+                         onUse: {
+                             if let typed = pendingHighFee { applyTypedFee(typed) }
+                             pendingHighFee = nil
+                         },
+                         onCancel: { pendingHighFee = nil })
+    }
+
+    /// A typed fee past 1 KAS, waiting for "Use a High Fee?".
+    @State private var pendingHighFee: UInt64?
+
+    private func applyTypedFee(_ typed: UInt64) {
+        guard let normalFeeSompi else { return }
+        customExtraFeeSompi = typed > normalFeeSompi ? typed - normalFeeSompi : 0
+        go(to: .review)
     }
 
     private func openFeeEditor() {
@@ -13050,14 +13083,14 @@ struct KaPostsFollowListView: View {
             }
             Spacer()
             // Quick follow controls: Unfollow in the Following list; Follow Back (or Unfollow)
-            // in the Followers list. Rows stay in place after a toggle so it's reversible.
+            // in your own Followers list. Rows stay in place after a toggle so it's reversible.
             if entry.address != WalletManager.shared.currentWallet?.publicAddress {
                 let isFollowing = followStore.isFollowing(entry.address)
                 Button {
                     Haptics.impact(.light)
                     onToggleFollow(entry.address, entry.pubkey)
                 } label: {
-                    Text(isFollowing ? "Unfollow" : (kind == .followers ? "Follow Back" : "Follow"))
+                    Text(isFollowing ? "Unfollow" : (kind == .followers && targetPubkey == nil ? "Follow Back" : "Follow"))
                         .font(.caption.weight(.bold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)

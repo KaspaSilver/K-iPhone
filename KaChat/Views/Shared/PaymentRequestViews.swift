@@ -25,6 +25,8 @@ struct CreatePaymentRequestView: View {
     @State private var freshAddress: String?
     /// The next brand-new address, shown before it's reserved.
     @State private var nextFreshAddress: String?
+    /// It couldn't be checked: said, with Try Again, never a spinner for good (audit 2026-12-29 M6).
+    @State private var freshAddressFailed = false
     @State private var chosenAddress: String?
     @State private var amountInput = ""
     /// Any Amount: no amount in the request, whoever pays picks it (owner, 2026-12-14).
@@ -91,7 +93,7 @@ struct CreatePaymentRequestView: View {
                 // The fresh slot is quantum-safe (KIP-22) now, matching what reserving returns.
                 // Checked on chain (IOS-101), so the preview never shows a slot already used.
                 // Slot and address from the same account (IOS-109).
-                nextFreshAddress = await WalletManager.shared.verifiedFreshQuantumSlot()?.address
+                await findFreshAddress()
             }
             .sheet(item: $shareItem) { item in
                 PaymentRequestShareSheet(url: item.url)
@@ -100,6 +102,12 @@ struct CreatePaymentRequestView: View {
                 PaymentRequestQRSheet(request: request)
             }
         }
+    }
+
+    private func findFreshAddress() async {
+        freshAddressFailed = false
+        nextFreshAddress = await WalletManager.shared.verifiedFreshQuantumSlot()?.address
+        freshAddressFailed = nextFreshAddress == nil
     }
 
     private var stepTransition: AnyTransition {
@@ -141,6 +149,17 @@ struct CreatePaymentRequestView: View {
                             Text("A brand-new address of yours that has never been used or handed out.")
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
+                        } else if freshAddressFailed {
+                            VStack(spacing: 12) {
+                                Text("Couldn't prepare the next address. Try again.")
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.center)
+                                Button("Try Again") { Task { await findFreshAddress() } }
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 18)
                         } else {
                             HStack { Spacer(); ProgressView(); Spacer() }
                                 .padding(.vertical, 18)

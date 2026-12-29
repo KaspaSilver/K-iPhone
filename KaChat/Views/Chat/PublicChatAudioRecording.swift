@@ -77,7 +77,7 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
             if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
             let info = decoded.map { VoiceNoteInfoCache.Info(duration: $0.duration, waveform: $0.waveform) }
             if let info { VoiceNoteInfoCache.store(info, forKey: key) }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self, self.loadedSignature == signature else { return }
                 if let info {
                     self.apply(info)
@@ -119,7 +119,7 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
         Task.detached(priority: .userInitiated) { [weak self] in
             let parts = PublicChatVoiceNoteInput.decodedParts(contents)
             let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: parts)
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self else {
                     if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
                     return
@@ -255,6 +255,7 @@ struct PublicChatVoiceNoteBubble: View {
                 } else {
                     Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.scaled(size: 32))
+                        .accessibilityLabel(player.isPlaying ? Text("Pause") : Text("Play"))
                 }
             }
             .disabled(player.isLoading)

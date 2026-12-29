@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "यह पोज़िशन Kaspa नोड पर जांची नहीं जा सकी। अगर यह रिकॉर्ड के अनुसार नहीं है, तो नोड निकासी अस्वीकार करेगा और कुछ नहीं भेजा जाएगा।";
 "The network fee is more than a tenth of what this moves." = "नेटवर्क शुल्क इस राशि के दसवें हिस्से से ज़्यादा है।";
 "Swap Stablecoins" = "स्टेबलकॉइन स्वैप करें";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "इसे नए पते पर पाएं, या वॉलेट टैब में लेनदेन, फिर स्वैप पर टैप करें।";
 "Swapped %@ for %@" = "%@ को %@ से स्वैप किया";
 "Swap sent: %@ for %@" = "स्वैप भेजा गया: %@ के बदले %@";
 "Swap Complete" = "स्वैप पूरा हुआ";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K के अंदर Trestly के अपने कोड से बना और जांचा गया। अगर पूल पहले बदलता है, तो फिर से भाव लिया जाता है: केवल इसी भाव या बेहतर पर आगे बढ़ता है, कम होने पर फिर पूछता है और साइट के न्यूनतम से नीचे कभी नहीं जाता।";
 "More stablecoins will show here as K adds them." = "K जैसे-जैसे और स्टेबलकॉइन जोड़ेगा, वे यहां दिखेंगे।";
 "On Trestly, inside K" = "Trestly पर, K के अंदर";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KAS और kUSDT की अदला-बदली करने के लिए वॉलेट टैब में लेनदेन, फिर स्वैप पर टैप करें। पूल में जोड़ने के लिए, जहां आप अपना kUSDT संभालते हैं वहां Trestly खोलें पर टैप करें: Trestly की अपनी साइट K के अंदर, आपके चुने पते से जुड़ी हुई खुलती है।";
 "Trestly asks K to" = "Trestly, K से कह रहा है:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "उन्हीं शब्दों वाले आपके दूसरे ऐप वही kUSDT दिखाते हैं और भेज सकते हैं। स्वैप यहीं होता है।";
 "Trestly Site URL" = "Trestly साइट URL";
 "Trestly Site" = "Trestly साइट";
 "Tip asks whether to send Kaspa or kUSDT each time." = "टिप हर बार पूछती है कि Kaspa भेजें या kUSDT।";
 "Trestly's pool code couldn't start in K." = "Trestly का पूल कोड K में शुरू नहीं हो सका।";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "जब कोई आपकी पोस्ट को लाइक करता है, जवाब देता है या शेयर करता है, या आपके वॉलेट में Kaspa या kUSDT आता है, तो वह यहाँ दिखता है।";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT क्या है, कहाँ रहता है, और भेजना व अदला-बदली कैसे काम करते हैं।";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly का कोड इस पते के कॉइन पढ़ता है और ट्रेड को सेटिंग्स में चुने गए नोड के बजाय सार्वजनिक Kaspa नोड (kaspa.stream और उसके मिरर) से भेजता है। ये नोड यह पता और आपका IP पता देखते हैं।";
 "Powered by Trestly" = "Trestly द्वारा संचालित";
 "kUSDT on Kaspa" = "Kaspa पर kUSDT";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "इसका स्कोर नहीं रखा जाएगा।";
 "End Round" = "राउंड खत्म करें";
 "Keep Playing" = "खेलते रहें";
+"Receive it on any of your regular addresses." = "इसे अपने किसी भी सामान्य पते पर पाएँ।";
+"What kUSDT is, where it lives, and how sending works." = "kUSDT क्या है, कहाँ रहता है, और भेजना कैसे काम करता है।";
+"Not counted here: %@." = "यहाँ नहीं गिना गया: %@।";
+"kUSDT isn't counted here." = "kUSDT यहाँ नहीं गिना गया है।";
+"Instagram post" = "Instagram पोस्ट";
+"Instagram reel" = "Instagram रील";
+"Instagram story" = "Instagram स्टोरी";
+"%@ on Instagram" = "Instagram पर %@";
+"Open in Instagram." = "Instagram में खोलें।";
+"Your other apps on the same words show the same kUSDT and can send it." = "उन्हीं शब्दों वाले आपके दूसरे ऐप वही kUSDT दिखाते हैं और भेज सकते हैं।";

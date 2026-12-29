@@ -125,7 +125,7 @@ private enum ShareL10n {
         // the same reading as the app's `AppLanguage.isRTL` (audit 2026-12-10-5 L7): the picked language, else the
         // one iOS shows, else the phone's first
         let shown = languageCode ?? Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
-        return Locale.characterDirection(forLanguage: shown) == .rightToLeft
+        return Locale.Language(identifier: shown).characterDirection == .rightToLeft
             ? .rightToLeft
             : .leftToRight
     }

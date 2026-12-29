@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Posisi ini tidak dapat diperiksa di node Kaspa. Jika tidak ada seperti yang tercatat, node menolak penarikan dan tidak ada yang dikirim.";
 "The network fee is more than a tenth of what this moves." = "Biaya jaringan lebih dari sepersepuluh dari yang dipindahkan.";
 "Swap Stablecoins" = "Tukar Stablecoin";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Terima di alamat baru, atau ketuk Transaksi, lalu Tukar, di tab Dompet.";
 "Swapped %@ for %@" = "Menukar %@ dengan %@";
 "Swap sent: %@ for %@" = "Penukaran dikirim: %@ dengan %@";
 "Swap Complete" = "Penukaran Selesai";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Dibuat dan diperiksa oleh kode Trestly sendiri di dalam K. Jika pool bergerak lebih dulu, harga dihitung ulang: hanya lanjut pada harga ini atau lebih baik, bertanya lagi jika lebih rendah, dan tidak pernah di bawah minimum situs.";
 "More stablecoins will show here as K adds them." = "Stablecoin lain akan muncul di sini saat K menambahkannya.";
 "On Trestly, inside K" = "Di Trestly, di dalam K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Untuk menukar KAS dan kUSDT, ketuk Transaksi, lalu Tukar, di tab Dompet. Untuk menambah ke pool, ketuk Buka Trestly di halaman pengelolaan kUSDT: situs Trestly terbuka di dalam K, terhubung ke alamat yang Anda pilih.";
 "Trestly asks K to" = "Trestly meminta K untuk";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Aplikasi Anda yang lain dengan kata yang sama menampilkan kUSDT yang sama dan bisa mengirimnya. Penukaran dilakukan di sini.";
 "Trestly Site URL" = "URL Situs Trestly";
 "Trestly Site" = "Situs Trestly";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Tip menanyakan setiap kali apakah mengirim Kaspa atau kUSDT.";
 "Trestly's pool code couldn't start in K." = "Kode pool Trestly tidak dapat dimulai di K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Saat seseorang menyukai, membalas, atau membagikan postinganmu, atau Kaspa atau kUSDT masuk ke dompetmu, itu muncul di sini.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "Apa itu kUSDT, di mana disimpan, dan cara kerja kirim dan tukar.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Kode Trestly membaca koin alamat ini dan mengirim perdagangan lewat node Kaspa publik (kaspa.stream dan mirror-nya), bukan node yang dipilih di Pengaturan. Node tersebut melihat alamat ini dan alamat IP kamu.";
 "Powered by Trestly" = "Didukung oleh Trestly";
 "kUSDT on Kaspa" = "kUSDT di Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "Skornya tidak akan disimpan.";
 "End Round" = "Akhiri Ronde";
 "Keep Playing" = "Lanjut Bermain";
+"Receive it on any of your regular addresses." = "Terima di salah satu alamat biasa Anda.";
+"What kUSDT is, where it lives, and how sending works." = "Apa itu kUSDT, di mana disimpan, dan cara kerja pengirimannya.";
+"Not counted here: %@." = "Tidak dihitung di sini: %@.";
+"kUSDT isn't counted here." = "kUSDT tidak dihitung di sini.";
+"Instagram post" = "Postingan Instagram";
+"Instagram reel" = "Reel Instagram";
+"Instagram story" = "Story Instagram";
+"%@ on Instagram" = "%@ di Instagram";
+"Open in Instagram." = "Buka di Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Aplikasi Anda yang lain dengan kata yang sama menampilkan kUSDT yang sama dan bisa mengirimnya.";

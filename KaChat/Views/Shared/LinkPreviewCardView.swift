@@ -568,6 +568,19 @@ private struct NextcloudMediaViewerView: View {
                     // black stage) — one player path for both.
                     VideoPlayer(player: playback.player)
                         .ignoresSafeArea(edges: .bottom)
+                        .overlay {
+                            // refused, or its server not found: said, never a black screen (audit 2026-12-29)
+                            if playback.isRefused {
+                                VStack(spacing: 12) {
+                                    Image(systemName: "exclamationmark.triangle")
+                                        .font(.scaled(size: 32))
+                                    Text("Could not load this file.")
+                                }
+                                .foregroundColor(.secondary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Color.black)
+                            }
+                        }
                         .onAppear { playback.play(target.downloadURL) }
                         .onDisappear { playback.stop() }
                 case .pdf:
@@ -664,6 +677,8 @@ private struct NextcloudMediaViewerView: View {
 /// only, as the coordinator.
 private final class NextcloudMediaPlayback: NSObject, ObservableObject, @unchecked Sendable {
     @Published private(set) var player: AVPlayer?
+    /// The link's server isn't one the player may be sent to.
+    @Published private(set) var isRefused = false
     /// True while the coordinator counts this viewer as the one playing.
     private var ownsSession = false
     private var statusObservation: NSKeyValueObservation?
@@ -687,7 +702,9 @@ private final class NextcloudMediaPlayback: NSObject, ObservableObject, @uncheck
             guard let cleared = clearedURL, cleared.asked == url else {
                 Task { @MainActor [weak self] in
                     let playable = await LinkPreviewService.shared.mediaURLSafeForPlayer(url)
-                    guard let self, let playable else { return }
+                    guard let self else { return }
+                    self.isRefused = playable == nil
+                    guard let playable else { return }
                     self.clearedURL = (url, playable)
                     if self.visible { self.play(url) }
                 }

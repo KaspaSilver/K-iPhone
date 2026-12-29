@@ -397,7 +397,8 @@ final class KachatHubModel: ObservableObject {
     }
 
     func refresh() async {
-        guard isLive else { return }
+        // unreachable at first: pulled down, it's tried again
+        guard isLive else { return await start() }
         await registry.refresh()
         await reload()
     }

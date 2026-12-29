@@ -588,6 +588,42 @@ enum ExplorerAPI {
         return .notFound
     }
 
+    // MARK: Transaction counts
+
+    /// One hour of the whole network. `regular` leaves out block rewards.
+    private struct HourCount: Decodable {
+        let timestamp: Double
+        let regular: UInt64
+    }
+
+    /// Every transaction since Kaspa's launch, each counted once, block rewards left out.
+    static func transactionsEver() async throws -> UInt64 {
+        try await get(HourCount.self, "/transactions/count/").regular
+    }
+
+    /// The network's transactions per hour, oldest first, up to the newest full hour: two weeks of them, as the server
+    /// answers a month at a time. Throws unless every hour is there, so a missing month never reads as a quiet one.
+    static func hourlyTransactions() async throws -> [UInt64] {
+        let now = Date(), hours = 14 * 24
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func month(_ date: Date) -> String {
+            let c = calendar.dateComponents([.year, .month], from: date)
+            return String(format: "%04d-%02d", c.year!, c.month!)
+        }
+        // a few hours more than needed: the newest hour served may be a couple behind
+        let since = now.addingTimeInterval(-Double(hours + 6) * 3600)
+        var byHour: [Double: UInt64] = [:]
+        for name in Set([month(since), month(now)]) {
+            for hour in try await get([HourCount].self, "/transactions/count/\(name)") { byHour[hour.timestamp] = hour.regular }
+        }
+        guard let newest = byHour.keys.max(), now.timeIntervalSince1970 - newest / 1000 < 6 * 3600 else { throw Failure.badAnswer }
+        return try (0..<hours).reversed().map { back in
+            guard let count = byHour[newest - Double(back) * 3_600_000] else { throw Failure.badAnswer }
+            return count
+        }
+    }
+
     // MARK: History for the charts
 
     /// The network's hashrate over `period`, oldest first, in H/s.
@@ -1051,6 +1087,13 @@ final class ExplorerKStats: ObservableObject {
     @Published private(set) var lastDayAverageFee: UInt64?
     private var kaspalyticsAt = Date.distantPast
 
+    /// Every transaction on Kaspa, not only K's (owner, 2026-12-29). 24 Hours and All Time are kaspa.stream's, which counts
+    /// by the hour and from the launch on; 7 Days is Kaspalytics' (owner's pick), whose days are full ones and start in
+    /// October 2023, or kaspa.stream's when it doesn't answer and on testnet, which it doesn't cover.
+    @Published private(set) var networkActivity: [ExplorerKPeriod: ExplorerNetworkActivity] = [:]
+    private var networkActivityAt = Date.distantPast
+    private var kaspalyticsDays: (at: Date, counts: [UInt64])?
+
     /// Where a fee number came from, so the screen can say so.
     enum FeeSource { case indexer, kaspalytics, demo }
 
@@ -1076,11 +1119,12 @@ final class ExplorerKStats: ObservableObject {
         resetIfNetworkChanged()
         guard Date().timeIntervalSince(fetchedAt) > 60 else { return }
         fetchedAt = Date()
+        async let everyone: Void = loadNetworkActivity()
         if AppSettings.activeNetwork == .mainnet, Date().timeIntervalSince(kaspalyticsAt) > 3600 {
             await loadKaspalytics()
         }
-        guard let base = Self.base else { return }
-        await loadActivity(base)
+        if let base = Self.base { await loadActivity(base) }
+        await everyone
     }
 
     /// Forgets everything fetched for another network: mainnet's fees and K Activity must not
@@ -1099,6 +1143,9 @@ final class ExplorerKStats: ObservableObject {
         dailyFees = []
         lastDayAverageFee = nil
         kaspalyticsAt = .distantPast
+        networkActivity = [:]
+        networkActivityAt = .distantPast
+        kaspalyticsDays = nil
     }
 
     // MARK: Kaspalytics
@@ -1147,6 +1194,45 @@ final class ExplorerKStats: ObservableObject {
             lastDayAverageFee = ExplorerAPI.sompi(fromKAS: last)
         }
         kaspalyticsAt = Date()
+    }
+
+    /// The last two weeks' transactions per full day, oldest first; nil unless every day is there.
+    private static func fetchKaspalyticsDays() async -> [UInt64]? {
+        let url = "https://www.kaspalytics.com/api/charts/transactions/accepted/count"
+        guard let answer = await fetch(ChartAnswer.self, url, maxBytes: 4 * 1024 * 1024).value,
+              let counts = answer.datasets.first(where: { $0.label == "Standard" }) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let today = calendar.startOfDay(for: Date())
+        let days = zip(answer.labels, counts.data).compactMap { label, value -> (date: Date, count: UInt64)? in
+            guard let value, value >= 0, value < 1e15, let date = kaspalyticsDate(label), date < today else { return nil }
+            return (date, UInt64(value))
+        }.sorted { $0.date < $1.date }.suffix(14)
+        guard days.count == 14, let first = days.first, let last = days.last,
+              last.date.timeIntervalSince(first.date) == 13 * 86_400, today.timeIntervalSince(last.date) <= 2 * 86_400 else { return nil }
+        return days.map(\.count)
+    }
+
+    /// At most every ten minutes, the days every hour; what can't be read now keeps its last numbers.
+    private func loadNetworkActivity() async {
+        guard Date().timeIntervalSince(networkActivityAt) > 600 else { return }
+        let started = generation
+        async let ever = try? ExplorerAPI.transactionsEver()
+        async let hourly = try? ExplorerAPI.hourlyTransactions()
+        if AppSettings.activeNetwork == .mainnet, Date().timeIntervalSince(kaspalyticsDays?.at ?? .distantPast) > 3600 {
+            let days = await Self.fetchKaspalyticsDays()
+            guard started == generation else { return }
+            kaspalyticsDays = days.map { (Date(), $0) }
+        }
+        let total = await ever, hours = await hourly
+        guard started == generation else { return }
+        if let total { networkActivity[.allTime] = ExplorerNetworkActivity(period: .allTime, total: total, source: .kaspaStream) }
+        if let hours { networkActivity[.day] = .window(.day, of: hours, length: 24, bars: 24, source: .kaspaStream) }
+        if let week = kaspalyticsDays.flatMap({ ExplorerNetworkActivity.window(.week, of: $0.counts, length: 7, bars: 7, source: .kaspalytics) })
+            ?? hours.flatMap({ ExplorerNetworkActivity.window(.week, of: $0, length: 7 * 24, bars: 7, source: .kaspaStream) }) {
+            networkActivity[.week] = week
+        }
+        if total != nil, hours != nil { networkActivityAt = Date() }
     }
 
     /// Daily totals summed into calendar months (UTC), for All Time.

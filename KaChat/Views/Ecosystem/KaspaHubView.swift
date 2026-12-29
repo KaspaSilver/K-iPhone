@@ -41,7 +41,13 @@ final class DockLayout: ObservableObject {
     /// The sections the Hub's page shows. One: a Kaspa Hub tap opens it, no page. None: no Kaspa Hub.
     var visibleHub: [AppTab] {
         // Trestly's site only where Trestly may operate (App Review 3.1.5(iii), owner 2026-12-17)
-        hub.filter { !hidden.contains($0) && ($0 != .trestly || ExchangeAvailability.allows(.trestlySite)) }
+        hub.filter { !hidden.contains($0) && Self.isOffered($0) }
+    }
+
+    /// Trestly's site only in some countries: elsewhere it isn't in Settings' list either, and alone it's no reason for a
+    /// Kaspa Hub on the dock, which opened empty (audit 2026-12-29).
+    static func isOffered(_ tab: AppTab) -> Bool {
+        tab != .trestly || ExchangeAvailability.allows(.trestlySite)
     }
 
     private init() {
@@ -97,10 +103,10 @@ final class DockLayout: ObservableObject {
     /// A wallet-only account has its own three (owner, 2026-12-16).
     private static func dock(_ dock: [AppTab], hub: [AppTab], hidden: Set<AppTab>) -> [AppTab] {
         if WalletOnly.isOn { return AppTab.walletOnlyDock }
-        return dock.filter { $0 != .hub || hub.contains { !hidden.contains($0) } }
+        return dock.filter { $0 != .hub || hub.contains { !hidden.contains($0) && isOffered($0) } }
     }
 
-    /// Another kind of account signed in: its dock.
+    /// Another kind of account signed in, or the App Store's country is known or changed: its dock.
     func accountKindChanged() {
         let newDock = Self.dock(AppTab.defaultDock, hub: hub, hidden: hidden)
         if newDock != dock { dock = newDock }
@@ -760,11 +766,12 @@ struct KaspaHubSettingsView: View {
     @State private var draftOrder: [AppTab]?
 
     private var sections: [AppTab] { draftOrder ?? layout.hub }
+    private var shownSections: [AppTab] { sections.filter(DockLayout.isOffered) }
 
     var body: some View {
         Form {
             Section {
-                ForEach(sections) { tab in
+                ForEach(shownSections) { tab in
                     HStack(spacing: 12) {
                     // hold and drag to reorder (owner, 2026-11-28)
                     Image(systemName: "line.3.horizontal")
@@ -788,9 +795,10 @@ struct KaspaHubSettingsView: View {
                     }
                 }
                 .onMove { from, to in
-                    var order = sections
+                    var order = shownSections
                     order.move(fromOffsets: from, toOffset: to)
-                    draftOrder = order
+                    // one not offered here keeps a place, at the end: the saved order has every section
+                    draftOrder = order + sections.filter { !order.contains($0) }
                 }
             } header: {
                 Text("Hold and drag to reorder.")

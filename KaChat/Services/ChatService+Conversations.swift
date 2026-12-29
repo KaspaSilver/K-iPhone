@@ -6431,7 +6431,7 @@ extension ChatService {
     }
 
     /// How far apart a Failed row's send and a copy read back may be for the copy to be that send.
-    static let failedRowTakeoverWindowMs: Int64 = 5 * 60 * 1000
+    nonisolated static let failedRowTakeoverWindowMs: Int64 = 5 * 60 * 1000
 
     func updateOutgoingPendingMessageIfMatch(
         contactAddress: String,

@@ -2693,6 +2693,64 @@ enum VoiceNoteInfoCache {
     }
 }
 
+/// Whether a received sound file that isn't K's own Opus may go to Apple's player: by its bytes, never by the type its sender
+/// names. M4A, WAV, MP3, AAC and FLAC (what Shortcuts' Send Audio takes) with a header that makes sense; CAF and AU never (audit
+/// 2026-12-29 H2).
+enum ReceivedAudioCheck {
+    /// Lengths that can be shown, in seconds.
+    static let lengths: Range<TimeInterval> = 0..<86_400
+
+    private static let rates = 8_000...192_000
+
+    static func isPlayable(_ data: Data) -> Bool {
+        let head = [UInt8](data.prefix(4_096))
+        guard head.count >= 44 else { return false }
+        func text(_ at: Int) -> String { String(decoding: head[at..<(at + 4)], as: UTF8.self) }
+        // an M4A starts with its first box's size, never another format's name
+        if text(4) == "ftyp" { return head[0] == 0 }
+        if text(0) == "RIFF", text(8) == "WAVE" { return isWave(head, total: data.count) }
+        if text(0) == "fLaC" { return isFlac(head) }
+        if text(0).hasPrefix("ID3") { return true }
+        // an MPEG audio frame's or an ADTS one's first bits
+        return head[0] == 0xFF && head[1] & 0xE0 == 0xE0
+    }
+
+    /// The second look, at the file on disk, before anything reads its sound: Apple's reader finds one or two channels at a rate
+    /// that exists. A header can pass the first look and still say something else further in.
+    static func opens(_ url: URL) -> Bool {
+        guard let file = try? AVAudioFile(forReading: url) else { return false }
+        return [file.fileFormat, file.processingFormat].allSatisfy {
+            (1...2).contains($0.channelCount) && $0.sampleRate >= Double(rates.lowerBound) && $0.sampleRate <= Double(rates.upperBound)
+        }
+    }
+
+    /// Its "fmt " says plain samples, one or two channels, at a rate that exists.
+    private static func isWave(_ head: [UInt8], total: Int) -> Bool {
+        func number(_ at: Int, _ bytes: Int) -> Int { (0..<bytes).reduce(0) { $0 | Int(head[at + $1]) << (8 * $1) } }
+        var at = 12
+        while at + 24 <= head.count {
+            let size = number(at + 4, 4)
+            if head[at..<(at + 4)].elementsEqual("fmt ".utf8) {
+                let kind = number(at + 8, 2), channels = number(at + 10, 2), rate = number(at + 12, 4)
+                let block = number(at + 20, 2), bits = number(at + 22, 2)
+                return size >= 16 && [1, 3, 0xFFFE].contains(kind) && (1...2).contains(channels) && rates.contains(rate)
+                    && [8, 16, 24, 32, 64].contains(bits) && block == channels * bits / 8
+            }
+            guard size <= total else { return false }
+            at += 8 + size + size % 2
+        }
+        return false
+    }
+
+    /// Its STREAMINFO: the first block, 34 bytes, a rate that exists, one or two channels.
+    private static func isFlac(_ head: [UInt8]) -> Bool {
+        guard head[4] & 0x7F == 0, head[5] == 0, head[6] == 0, head[7] == 34 else { return false }
+        let rate = Int(head[18]) << 12 | Int(head[19]) << 4 | Int(head[20]) >> 4
+        let channels = Int(head[20] >> 1 & 0x07) + 1
+        return rates.contains(rate) && (1...2).contains(channels)
+    }
+}
+
 private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlayerDelegate, @unchecked Sendable {
     @Published var isPlaying = false
     @Published var durationText: String = "--:--"
@@ -2750,7 +2808,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         Task.detached(priority: .utility) { [weak self] in
             let info = try? Self.loadAudioInfo(data: data, mimeType: mimeType)
             if let info { VoiceNoteInfoCache.store(info, forKey: key) }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self, self.loadedKey == key else { return }
                 if let info {
                     self.apply(info)
@@ -2770,11 +2828,12 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         isLoading = false
     }
 
-    fileprivate static func loadAudioInfo(data: Data, mimeType: String) throws -> VoiceNoteInfoCache.Info {
+    fileprivate nonisolated static func loadAudioInfo(data: Data, mimeType: String) throws -> VoiceNoteInfoCache.Info {
         let decoded = try decodeForPlayback(data: data, mimeType: mimeType)
         defer { if decoded.isTemporary { try? FileManager.default.removeItem(at: decoded.url) } }
         let samples = extractWaveformSamples(from: decoded.url, sampleCount: 40)
         let duration = try decoded.duration ?? AVAudioPlayer(contentsOf: decoded.url).duration
+        guard ReceivedAudioCheck.lengths.contains(duration) else { throw KasiaError.networkError("Unreadable audio") }
         return VoiceNoteInfoCache.Info(duration: duration, waveform: samples)
     }
 
@@ -2787,7 +2846,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         let fileTypeHint: String?
     }
 
-    private static func decodeForPlayback(data: Data, mimeType: String) throws -> PlayableFile {
+    private nonisolated static func decodeForPlayback(data: Data, mimeType: String) throws -> PlayableFile {
         let lowered = mimeType.lowercased()
         if lowered.contains("webm") {
             let decoded = try WebMOpusDecoder.decodeToPCMFile(data: data)
@@ -2799,19 +2858,28 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
             return PlayableFile(url: decoded.url, duration: decoded.duration, isTemporary: true,
                                 fileTypeHint: AVFileType.caf.rawValue)
         }
-        // Other formats play as they are.
+        // Other formats play as they are, once the file reads as one of those below (audit 2026-12-29 H2).
+        guard ReceivedAudioCheck.isPlayable(data) else { throw KasiaError.networkError("Unreadable audio") }
         let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".audio")
         try data.write(to: tempURL)
+        guard ReceivedAudioCheck.opens(tempURL) else {
+            try? FileManager.default.removeItem(at: tempURL)
+            throw KasiaError.networkError("Unreadable audio")
+        }
         return PlayableFile(url: tempURL, duration: nil, isTemporary: true, fileTypeHint: nil)
     }
 
-    static func waveform(of url: URL) -> [Float] { extractWaveformSamples(from: url, sampleCount: 40) }
+    nonisolated static func waveform(of url: URL) -> [Float] { extractWaveformSamples(from: url, sampleCount: 40) }
 
-    private static func extractWaveformSamples(from url: URL, sampleCount: Int) -> [Float] {
+    private nonisolated static func extractWaveformSamples(from url: URL, sampleCount: Int) -> [Float] {
         guard let file = try? AVAudioFile(forReading: url) else {
             return Array(repeating: 0.3, count: sampleCount)
         }
 
+        // the length is the file's word: bounded before it's a count or a buffer (audit 2026-12-29 H2)
+        guard file.length > 0, file.length <= 48_000 * 60 * 60 else {
+            return Array(repeating: 0.3, count: sampleCount)
+        }
         let frameCount = AVAudioFrameCount(file.length)
         guard frameCount > 0,
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
@@ -2835,6 +2903,11 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         for i in 0..<sampleCount {
             let start = i * framesPerSample
             let end = min(start + framesPerSample, totalFrames)
+            // fewer frames than bars: the last ones have none (audit 2026-12-29 H2)
+            guard start < end else {
+                samples.append(0.1)
+                continue
+            }
             var maxAmp: Float = 0
             for j in start..<end {
                 maxAmp = max(maxAmp, abs(floatData[j]))
@@ -2877,7 +2950,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
                 AppLog.log("[AudioPlayback] Couldn't decode a voice note: %@", error.localizedDescription)
                 file = nil
             }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self, self.playGeneration == generation else {
                     if let file, file.isTemporary { try? FileManager.default.removeItem(at: file.url) }
                     return
@@ -2969,7 +3042,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
     }
 
     private func formattedDuration(_ duration: TimeInterval) -> String {
-        guard duration.isFinite else { return "--:--" }
+        guard ReceivedAudioCheck.lengths.contains(duration) else { return "--:--" }
         let totalSeconds = Int(duration)
         let minutes = totalSeconds / 60
         let seconds = totalSeconds % 60
@@ -3040,6 +3113,7 @@ private struct AudioBubble: View {
                 } else {
                     Image(systemName: helper.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.scaled(size: 32))
+                        .accessibilityLabel(helper.isPlaying ? Text("Pause") : Text("Play"))
                 }
             }
             .disabled(helper.isLoading)
@@ -3298,7 +3372,7 @@ private final class MultipartAudioPlaybackHelper: NSObject, ObservableObject, AV
             if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
             let info = decoded.map { VoiceNoteInfoCache.Info(duration: $0.duration, waveform: $0.waveform) }
             if let info { VoiceNoteInfoCache.store(info, forKey: key) }
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 guard let self, self.loadedSignature == signature else { return }
                 if let info {
                     self.cachedDuration = info.duration
@@ -3338,7 +3412,7 @@ private final class MultipartAudioPlaybackHelper: NSObject, ObservableObject, AV
         let datas = input.parts.map(\.data)
         Task.detached(priority: .userInitiated) { [weak self] in
             let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: datas)
-            await MainActor.run {
+            await MainActor.run { [weak self] in
                 // Stopped meanwhile (the thread closed): don't start playing behind it.
                 guard let self, self.playGeneration == generation else {
                     if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
@@ -3441,7 +3515,7 @@ private final class MultipartAudioPlaybackHelper: NSObject, ObservableObject, AV
     }
 
     private static func formatted(_ duration: TimeInterval) -> String {
-        guard duration.isFinite else { return "--:--" }
+        guard ReceivedAudioCheck.lengths.contains(duration) else { return "--:--" }
         let totalSeconds = Int(duration)
         return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
     }
@@ -3494,6 +3568,7 @@ private struct MultipartAudioBubble: View {
                 } else {
                     Image(systemName: helper.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.scaled(size: 32))
+                        .accessibilityLabel(helper.isPlaying ? Text("Pause") : Text("Play"))
                 }
             }
             .disabled(helper.isLoading)

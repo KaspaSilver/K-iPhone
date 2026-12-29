@@ -780,7 +780,8 @@ struct InheritanceReceiveView: View {
                             // the end date counts from now: worked out at the tap, never when this opened
                             Task {
                                 await workOut()
-                                if deposit != nil { isAdding = true }
+                                // the one just worked out, not the one this button was drawn with
+                                if self.deposit != nil { isAdding = true }
                             }
                         } label: {
                             Label("Add Kaspa", systemImage: "plus")

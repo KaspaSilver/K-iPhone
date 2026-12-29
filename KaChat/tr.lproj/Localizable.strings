@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Bu pozisyon Kaspa düğümünde kontrol edilemedi. Kayıtlı haliyle orada değilse düğüm çekmeyi reddeder ve hiçbir şey gönderilmez.";
 "The network fee is more than a tenth of what this moves." = "Ağ ücreti, taşınan miktarın onda birinden fazla.";
 "Swap Stablecoins" = "Stablecoin Takas Et";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Yeni bir adrese alın ya da Cüzdan sekmesinde İşlem’e, ardından Takas’a dokunun.";
 "Swapped %@ for %@" = "%@, %@ ile takas edildi";
 "Swap sent: %@ for %@" = "Takas gönderildi: %@ → %@";
 "Swap Complete" = "Takas Tamamlandı";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K içinde Trestly'nin kendi koduyla oluşturulup kontrol edildi. Havuz önce değişirse yeniden fiyat verir: yalnızca bu fiyat veya daha iyisiyle devam eder, daha azı için tekrar sorar ve sitenin minimumunun altına asla inmez.";
 "More stablecoins will show here as K adds them." = "K ekledikçe daha fazla stablecoin burada görünecek.";
 "On Trestly, inside K" = "Trestly'de, K içinde";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KAS ile kUSDT takası yapmak için Cüzdan sekmesinde İşlem’e, ardından Takas’a dokunun. Havuza eklemek için kUSDT’nizi yönettiğiniz ekranda Trestly’yi Aç’a dokunun: Trestly’nin kendi sitesi K içinde, seçtiğiniz adrese bağlı olarak açılır.";
 "Trestly asks K to" = "Trestly, K'den şunu istiyor:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Aynı kelimeleri kullanan diğer uygulamalarınız aynı kUSDT'yi gösterir ve gönderebilir. Takas burada yapılır.";
 "Trestly Site URL" = "Trestly Site URL'si";
 "Trestly Site" = "Trestly Sitesi";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Bahşiş her seferinde Kaspa mı kUSDT mi gönderileceğini sorar.";
 "Trestly's pool code couldn't start in K." = "Trestly'nin havuz kodu K'de başlatılamadı.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Biri gönderilerini beğendiğinde, yanıtladığında veya paylaştığında ya da cüzdanına Kaspa veya kUSDT geldiğinde burada görünür.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT nedir, nerede durur, gönderme ve takas nasıl çalışır.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly'nin kodu bu adresin coinlerini okur ve işlemi Ayarlar'da seçilen düğüm yerine herkese açık Kaspa düğümleri (kaspa.stream ve aynaları) üzerinden gönderir. Bu düğümler bu adresi ve IP adresini görür.";
 "Powered by Trestly" = "Trestly altyapısıyla";
 "kUSDT on Kaspa" = "Kaspa'da kUSDT";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "Puanı kaydedilmeyecek.";
 "End Round" = "Turu Bitir";
 "Keep Playing" = "Oynamaya Devam Et";
+"Receive it on any of your regular addresses." = "Normal adreslerinizden herhangi birine alabilirsiniz.";
+"What kUSDT is, where it lives, and how sending works." = "kUSDT nedir, nerede durur, gönderme nasıl çalışır.";
+"Not counted here: %@." = "Burada sayılmayan: %@.";
+"kUSDT isn't counted here." = "kUSDT burada sayılmaz.";
+"Instagram post" = "Instagram gönderisi";
+"Instagram reel" = "Instagram Reels videosu";
+"Instagram story" = "Instagram hikâyesi";
+"%@ on Instagram" = "Instagram'da %@";
+"Open in Instagram." = "Instagram'da aç.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Aynı kelimeleri kullanan diğer uygulamalarınız aynı kUSDT'yi gösterir ve gönderebilir.";

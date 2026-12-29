@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "このポジションをKaspaノードで確認できませんでした。記録どおりに存在しない場合、ノードは引き出しを拒否し、何も送信されません。";
 "The network fee is more than a tenth of what this moves." = "ネットワーク手数料が移動額の10分の1を超えています。";
 "Swap Stablecoins" = "ステーブルコインをスワップ";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "新しいアドレスで受け取るか、ウォレットタブで「取引」、「スワップ」の順にタップしてください。";
 "Swapped %@ for %@" = "%@を%@にスワップしました";
 "Swap sent: %@ for %@" = "スワップを送信しました：%@ → %@";
 "Swap Complete" = "スワップ完了";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K内でTrestly自身のコードが作成・確認します。先にプールが動いた場合は再見積もりし、この見積もり以上でのみ進め、下回るときは再確認し、サイトの最低額を下回ることはありません。";
 "More stablecoins will show here as K adds them." = "Kが追加すると、ほかのステーブルコインもここに表示されます。";
 "On Trestly, inside K" = "K内のTrestlyで";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KASとkUSDTをスワップするには、ウォレットタブで「取引」、「スワップ」の順にタップしてください。プールに追加するには、kUSDTの管理画面で「Trestly を開く」をタップすると、選んだアドレスにつながった状態でTrestly自身のサイトがK内で開きます。";
 "Trestly asks K to" = "TrestlyがKに依頼：";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "同じ単語を使う他のアプリにも同じ kUSDT が表示され、送ることもできます。スワップはここで行います。";
 "Trestly Site URL" = "Trestly サイト URL";
 "Trestly Site" = "Trestly サイト";
 "Tip asks whether to send Kaspa or kUSDT each time." = "チップを押すたびに Kaspa か kUSDT かを確認します。";
 "Trestly's pool code couldn't start in K." = "TrestlyのプールコードをKで起動できませんでした。";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "誰かがあなたの投稿にいいね、返信、共有したとき、またはウォレットに Kaspa や kUSDT が届いたときに、ここに表示されます。";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT とは何か、どこにあるか、送金と交換の仕組み。";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestlyのコードはこのアドレスのコインを読み取り、設定で選んだノードではなく公開Kaspaノード（kaspa.streamとそのミラー）経由で取引を送信します。これらのノードにはこのアドレスとあなたのIPアドレスが見えます。";
 "Powered by Trestly" = "Trestly 提供";
 "kUSDT on Kaspa" = "Kaspa 上の kUSDT";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "スコアは保存されません。";
 "End Round" = "ラウンドを終了";
 "Keep Playing" = "続ける";
+"Receive it on any of your regular addresses." = "通常のアドレスのどれでも受け取れます。";
+"What kUSDT is, where it lives, and how sending works." = "kUSDT とは何か、どこにあるか、送金の仕組み。";
+"Not counted here: %@." = "ここに含まれていないもの：%@。";
+"kUSDT isn't counted here." = "kUSDT はここに含まれていません。";
+"Instagram post" = "Instagram の投稿";
+"Instagram reel" = "Instagram のリール";
+"Instagram story" = "Instagram のストーリー";
+"%@ on Instagram" = "Instagram の %@";
+"Open in Instagram." = "Instagram で開く。";
+"Your other apps on the same words show the same kUSDT and can send it." = "同じ単語を使う他のアプリにも同じ kUSDT が表示され、送ることもできます。";

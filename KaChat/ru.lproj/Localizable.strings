@@ -1871,7 +1871,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Эту позицию не удалось проверить на узле Kaspa. Если её нет в записанном виде, узел отклонит вывод и ничего не будет отправлено.";
 "The network fee is more than a tenth of what this moves." = "Комиссия сети больше десятой части перемещаемой суммы.";
 "Swap Stablecoins" = "Обменять стейблкоины";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Получите его на новый адрес или нажмите «Операции», затем «Обмен» на вкладке «Кошелёк».";
 "Swapped %@ for %@" = "Обменяно %@ на %@";
 "Swap sent: %@ for %@" = "Обмен отправлен: %@ на %@";
 "Swap Complete" = "Обмен завершён";
@@ -3779,15 +3778,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше, котировка пересчитывается: сделка идёт только по этой цене или лучше, при меньшей K спросит снова и никогда не опустится ниже минимума сайта.";
 "More stablecoins will show here as K adds them." = "Другие стейблкоины появятся здесь, когда K их добавит.";
 "On Trestly, inside K" = "На Trestly, внутри K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Чтобы обменять KAS и kUSDT, нажмите «Операции», затем «Обмен» на вкладке «Кошелёк». Чтобы добавить в пул, нажмите «Открыть Trestly» на экране управления kUSDT: сайт Trestly откроется внутри K, подключённый к выбранному адресу.";
 "Trestly asks K to" = "Trestly просит K:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Другие ваши приложения с теми же словами показывают те же kUSDT и могут их отправлять. Обмен — здесь.";
 "Trestly Site URL" = "URL сайта Trestly";
 "Trestly Site" = "Сайт Trestly";
 "Tip asks whether to send Kaspa or kUSDT each time." = "«Чаевые» каждый раз спрашивает, отправить Kaspa или kUSDT.";
 "Trestly's pool code couldn't start in K." = "Код пула Trestly не удалось запустить в K.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Когда кто-то лайкает, отвечает на ваши посты или делится ими, или в ваш кошелёк приходят Kaspa или kUSDT, это появится здесь.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "Что такое kUSDT, где он хранится и как работают отправка и обмен.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Код Trestly читает монеты этого адреса и отправляет сделку через публичные узлы Kaspa (kaspa.stream и его зеркала), а не через узел, выбранный в Настройках. Эти узлы видят этот адрес и ваш IP-адрес.";
 "Powered by Trestly" = "Работает на Trestly";
 "kUSDT on Kaspa" = "kUSDT в Kaspa";
@@ -4495,3 +4491,13 @@
 "Its score won't be kept." = "Счёт не сохранится.";
 "End Round" = "Закончить раунд";
 "Keep Playing" = "Играть дальше";
+"Receive it on any of your regular addresses." = "Получайте его на любой из ваших обычных адресов.";
+"What kUSDT is, where it lives, and how sending works." = "Что такое kUSDT, где он хранится и как работает отправка.";
+"Not counted here: %@." = "Здесь не учтено: %@.";
+"kUSDT isn't counted here." = "kUSDT здесь не учтён.";
+"Instagram post" = "Публикация в Instagram";
+"Instagram reel" = "Reels в Instagram";
+"Instagram story" = "История в Instagram";
+"%@ on Instagram" = "%@ в Instagram";
+"Open in Instagram." = "Открыть в Instagram.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Другие ваши приложения с теми же словами показывают те же kUSDT и могут их отправлять.";

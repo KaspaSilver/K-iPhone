@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// KaChat 2.0 Public Chat feature: public, unencrypted, many-to-many channels.
 /// Swift analog of the Android client's `PublicChatRepository` + `PublicChatScanningService`
@@ -1705,7 +1705,10 @@ final class PublicChatService: ObservableObject {
     func acquire(_ name: String) {
         let normalized = PublicChatChannelName.normalize(name)
         // The composer's targets are one per app: those left over from another room go.
-        if let editing = editingMessage, editing.channelName != normalized { editingMessage = nil }
+        if let editing = editingMessage, editing.channelName != normalized {
+            editingMessage = nil
+            Self.bringBackTextBeforeEdit(in: editing.channelName)
+        }
         if let reply = replyingTo, reply.channelName != normalized { replyingTo = nil }
         ChatService.clearDeliveredNotifications(threadIdentifier: "broadcast:\(normalized)")
         if liveViewRefCounts[normalized] == nil { firstMissRemovesChannels.insert(normalized) }
@@ -2478,7 +2481,15 @@ final class PublicChatService: ObservableObject {
 
     func startEditing(_ message: PublicChatMessage) {
         replyingTo = nil
+        if let other = editingMessage?.channelName, other != message.channelName { Self.bringBackTextBeforeEdit(in: other) }
         editingMessage = message
+    }
+
+    /// An edit left in another room is over: what was typed there before it is its draft again, not the edit's text
+    /// (audit 2026-12-29).
+    private static func bringBackTextBeforeEdit(in channel: String) {
+        let key = "room:\(PublicChatChannelName.normalize(channel))"
+        ChatService.shared.setDraft(TextBeforeEdit.take(in: key), for: key)
     }
 
     func cancelEditing() {
@@ -2802,7 +2813,6 @@ final class PublicChatService: ObservableObject {
         loadMessages(for: first.channelName)
 
         Task {
-            let chatService = ChatService.shared
             for (offset, part) in parts.enumerated() {
                 guard self.isStillSignedIn(as: wallet.publicAddress) else {
                     // Cut short by a log out or switch: these never went, so Failed (in their
@@ -4811,7 +4821,7 @@ private actor RoomAuthorLookups {
         let task = Task<String?, Never> {
             await self.acquireSlot()
             let found = await PublicChatService.restInputAddress(txId: txId, index: index, hrp: hrp)
-            await self.releaseSlot()
+            self.releaseSlot()
             return found
         }
         inFlight[key] = task

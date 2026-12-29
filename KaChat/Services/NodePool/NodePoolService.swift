@@ -1045,7 +1045,7 @@ final class NodePoolService: ObservableObject {
     /// A node may have the transaction and its answer never came, so a resend could pay twice. Asks
     /// the network for longer than `isTransactionKnown` does, for one that's still on its way.
     private func confirmAfterLostAnswer(txId: String) async throws -> (txId: String, endpoint: String) {
-        for attempt in 0..<6 {
+        for _ in 0..<6 {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             if await verifiedMempoolHolders(txId: txId, excluding: []) >= 1 { return (txId: txId, endpoint: "already-known") }
             // only the built-in REST server: a custom one's word alone would turn an unknown outcome into Sent and

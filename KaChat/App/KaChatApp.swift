@@ -1,7 +1,7 @@
 import SwiftUI
 import AVFoundation
 import CoreData
-import UserNotifications
+@preconcurrency import UserNotifications
 import UIKit
 
 @main

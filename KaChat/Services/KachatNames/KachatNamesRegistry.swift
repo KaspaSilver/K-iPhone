@@ -629,7 +629,7 @@ final class KachatNamesRegistry: ObservableObject {
     /// registry then moves to the chain and the caller reads it from there. A single failure is
     /// thrown for the caller's own retry, and a 404 and the like are answers, thrown as they
     /// always were.
-    private func fromIndexer<T: Decodable>(_ type: T.Type, _ base: String, _ path: String) async throws -> T? {
+    private func fromIndexer<T: Decodable & SendableMetatype>(_ type: T.Type, _ base: String, _ path: String) async throws -> T? {
         do {
             let answer: T = try await Self.get(base, path)
             noteIndexerGaveData()
@@ -1840,7 +1840,7 @@ final class KachatNamesRegistry: ObservableObject {
     private nonisolated static let maxResponseBytes = 4_000_000
 
     /// Off the main actor: listings, history and activity answers decode on the shared pool.
-    private nonisolated static func get<T: Decodable>(_ base: String, _ path: String) async throws -> T {
+    private nonisolated static func get<T: Decodable & SendableMetatype>(_ base: String, _ path: String) async throws -> T {
         guard let url = URL(string: base + path) else { throw KachatNames.Failure("bad indexer URL") }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -2533,7 +2533,11 @@ final class KachatNamesNotifier {
         // Names that left this wallet: sold, bought through an offer, or reclaimed by someone.
         // A transfer or release is your own doing and needs no notice.
         for name in old.map({ Array($0.names.keys) }) ?? [] where new.names[name] == nil {
-            let history = (try? await registry.history(name: name)) ?? []
+            // unreadable now: kept, and looked at again at the next check, or its "sold" row was lost (audit 2026-12-29)
+            guard let history = try? await registry.history(name: name) else {
+                new.names[name] = old?.names[name]
+                continue
+            }
             guard let last = history.first(where: { ["sale", "offer_accepted", "offer_accept", "transfer", "release", "reclaim"].contains($0.op) }) else { continue }
             let display = KachatNameLabel.display(name)
             switch last.op {
@@ -2575,7 +2579,10 @@ final class KachatNamesNotifier {
                 post("myoffer-\(id)", name, AppLocalization.string("Offer accepted"), S("%@ is yours now.", display))
                 continue
             }
-            let history = (try? await registry.history(name: name)) ?? []
+            guard let history = try? await registry.history(name: name) else {
+                new.myOffers[id] = name
+                continue
+            }
             switch history.first(where: { ["offer_decline", "offer_refund", "offer_withdraw"].contains($0.op) })?.op {
             case "offer_decline":
                 post("myoffer-\(id)", name, S("Offer on %@ declined", display), AppLocalization.string("The owner declined it. The KAS is back with you."))

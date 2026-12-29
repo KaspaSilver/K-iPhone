@@ -631,9 +631,12 @@ final class InviteManager: ObservableObject {
             InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), inviter: triedInviters[address], isSure: true)
         }
         let landed = spend.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        if !wentBack, !isOurs, made.contains(where: { $0.address == address }) {
+        if !wentBack, !isOurs, let item = made.first(where: { $0.address == address }) {
             // who opened it, in the bell and as a banner, unless its push (`gift_opened`) already said so (owner, 2026-12-05)
-            let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
+            // no time yet is now, but not for an old one found already opened (a reinstall), which rang as news (audit 2026-12-29)
+            let dated = spend.blockTime.map(Double.init) ?? 0
+            let isOld = known == .unknown && item.createdAt.timeIntervalSinceNow < -3 * 86_400
+            let at = dated > 0 ? dated : (isOld ? item.createdAt : Date()).timeIntervalSince1970 * 1000
             let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
             Task { await GiftLinkWatch.announceOpened(kind: "invite", txId: spend.transactionId, opener: opener, sompi: nil, atMs: at, owner: owner) }
         }

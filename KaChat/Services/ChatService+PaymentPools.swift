@@ -232,7 +232,9 @@ extension ChatService {
         guard let wallet = WalletManager.shared.currentWallet else { return }
         let walletAddress = wallet.publicAddress
         let txId = notice.txId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard txId.count == 64, txId.allSatisfy(\.isHexDigit), notice.amountSompi > 0 else { return }
+        // never more than all the Kaspa there is: no payment, and a number nothing here can hold (audit 2026-12-29 H1)
+        guard txId.count == 64, txId.allSatisfy(\.isHexDigit), notice.amountSompi > 0,
+              notice.amountSompi <= KsptCodec.maxSompi else { return }
         let paidAddress = message.isOutgoing ? contactAddress : walletAddress
         guard notice.address.lowercased() == paidAddress.lowercased() else {
             AppLog.log("[ChatService] Dropped payment_notice %@ - not a payment to the chatting address",
@@ -523,14 +525,28 @@ extension ChatService {
         Self.lastNoticeRecheck = now
         let claims = UserDefaults.standard.dictionary(forKey: Self.noticeClaimsKey(wallet: walletAddress)) as? [String: [String: Double]] ?? [:]
         for (txId, claim) in claims {
-            guard let sompiValue = claim["sompi"], sompiValue > 0, isActiveWallet(walletAddress) else { continue }
+            guard isActiveWallet(walletAddress) else { return }
+            guard let sompiValue = claim["sompi"], let claimed = UInt64(exactly: sompiValue.rounded()),
+                  claimed > 0, claimed <= KsptCodec.maxSompi else {
+                // one a build before this check saved. No payment is that large, so its
+                // unverified bubble goes with it (audit 2026-12-29 H1)
+                if let message = await findLocalMessage(txId: txId), !message.isOutgoing, message.messageType == .payment,
+                   message.deliveryStatus == .warning, isActiveWallet(walletAddress), isNoticeBubble(txId) {
+                    unmarkNoticeBubble(txId)
+                    removeMessage(txId: txId)
+                    messageStore.deleteMessage(txId: txId)
+                    saveMessages()
+                }
+                forgetNoticeClaim(txId, wallet: walletAddress)
+                continue
+            }
             guard let message = await findLocalMessage(txId: txId), !message.isOutgoing, message.messageType == .payment,
                   message.deliveryStatus == .warning, isNoticeBubble(txId) else {
                 forgetNoticeClaim(txId, wallet: walletAddress)
                 continue
             }
             let payer = message.senderAddress
-            let check = await checkNoticeOnChain(txId: txId, paidAddress: walletAddress, claimedSompi: UInt64(sompiValue), payer: payer)
+            let check = await checkNoticeOnChain(txId: txId, paidAddress: walletAddress, claimedSompi: claimed, payer: payer)
             guard isActiveWallet(walletAddress),
                   let current = await findLocalMessage(txId: txId), current.deliveryStatus == .warning else { continue }
             switch check {

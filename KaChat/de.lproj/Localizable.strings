@@ -1874,7 +1874,6 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Diese Position konnte auf dem Kaspa-Node nicht geprüft werden. Ist sie nicht wie gespeichert vorhanden, lehnt der Node die Entnahme ab und es wird nichts gesendet.";
 "The network fee is more than a tenth of what this moves." = "Die Netzwerkgebühr beträgt mehr als ein Zehntel dessen, was hier bewegt wird.";
 "Swap Stablecoins" = "Stablecoins tauschen";
-"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Empfange es auf einer neuen Adresse oder tippe im Wallet-Tab auf „Transaktion“ und dann auf „Tauschen“.";
 "Swapped %@ for %@" = "%@ gegen %@ getauscht";
 "Swap sent: %@ for %@" = "Tausch gesendet: %@ gegen %@";
 "Swap Complete" = "Tausch abgeschlossen";
@@ -3782,15 +3781,12 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Von Trestlys eigenem Code in K erstellt und geprüft. Bewegt sich der Pool vorher, wird neu angeboten: Es geht nur zu diesem Kurs oder besser weiter, fragt bei weniger erneut und geht nie unter das Minimum der Seite.";
 "More stablecoins will show here as K adds them." = "Weitere Stablecoins erscheinen hier, sobald K sie hinzufügt.";
 "On Trestly, inside K" = "Auf Trestly, in K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Um KAS und kUSDT zu tauschen, tippe im Wallet-Tab auf „Transaktion“ und dann auf „Tauschen“. Um in den Pool einzuzahlen, tippe dort, wo du dein kUSDT verwaltest, auf „Trestly öffnen“: Trestlys eigene Website öffnet sich in K, verbunden mit der Adresse, die du auswählst.";
 "Trestly asks K to" = "Trestly bittet K:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Deine anderen Apps mit denselben Wörtern zeigen dieselben kUSDT und können sie senden. Getauscht wird hier.";
 "Trestly Site URL" = "Trestly-Website-URL";
 "Trestly Site" = "Trestly-Website";
 "Tip asks whether to send Kaspa or kUSDT each time." = "Trinkgeld fragt jedes Mal, ob Kaspa oder kUSDT gesendet wird.";
 "Trestly's pool code couldn't start in K." = "Trestlys Pool-Code konnte in K nicht starten.";
 "When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Wenn jemand deine Beiträge liked, beantwortet oder teilt oder Kaspa oder kUSDT in deiner Wallet ankommt, erscheint es hier.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "Was kUSDT ist, wo es liegt und wie Senden und Tauschen funktionieren.";
 "Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestlys Code liest die Coins dieser Adresse und sendet den Handel über öffentliche Kaspa-Knoten (kaspa.stream und seine Spiegel), nicht über den in den Einstellungen gewählten Knoten. Diese Knoten sehen diese Adresse und deine IP-Adresse.";
 "Powered by Trestly" = "Bereitgestellt von Trestly";
 "kUSDT on Kaspa" = "kUSDT auf Kaspa";
@@ -4498,3 +4494,13 @@
 "Its score won't be kept." = "Die Punkte werden nicht gespeichert.";
 "End Round" = "Runde beenden";
 "Keep Playing" = "Weiterspielen";
+"Receive it on any of your regular addresses." = "Empfange es auf einer deiner normalen Adressen.";
+"What kUSDT is, where it lives, and how sending works." = "Was kUSDT ist, wo es liegt und wie das Senden funktioniert.";
+"Not counted here: %@." = "Hier nicht mitgezählt: %@.";
+"kUSDT isn't counted here." = "kUSDT ist hier nicht mitgezählt.";
+"Instagram post" = "Instagram-Beitrag";
+"Instagram reel" = "Instagram-Reel";
+"Instagram story" = "Instagram-Story";
+"%@ on Instagram" = "%@ auf Instagram";
+"Open in Instagram." = "In Instagram öffnen.";
+"Your other apps on the same words show the same kUSDT and can send it." = "Deine anderen Apps mit denselben Wörtern zeigen dieselben kUSDT und können sie senden.";
