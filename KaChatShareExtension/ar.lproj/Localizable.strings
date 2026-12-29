@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "لا يوجد ما يُرسل - اكتب رسالة أولًا.";
 "Select a contact first." = "اختر جهة اتصال أولًا.";
 "Could not queue this share. Please try again." = "تعذّرت إضافة هذه المشاركة إلى قائمة الانتظار. حاول مرة أخرى.";
+"Only the first %@ characters fit, so the end was cut off." = "لا يتسع إلا لأول %@ حرف، لذلك قُطعت النهاية.";

@@ -612,6 +612,11 @@ private final class ShareViewModel: ObservableObject {
     @Published var queuedConfirmationText = ""
 
     private let maxPayloadLength = 2_000
+    /// The shared text was longer than K sends from here, so its end is gone: said over the message (audit 2026-12-28).
+    private var wasCut = false
+    private var cutNotice: String {
+        String(format: ShareL10n.string("Only the first %@ characters fit, so the end was cut off."), maxPayloadLength.formatted())
+    }
 
     var selectedContact: ShareContact? {
         guard let selectedContactAddress else { return nil }
@@ -658,6 +663,7 @@ private final class ShareViewModel: ObservableObject {
 
         if extractedText.count > maxPayloadLength {
             payloadText = String(extractedText.prefix(maxPayloadLength))
+            wasCut = true
         } else {
             payloadText = extractedText
         }
@@ -683,7 +689,7 @@ private final class ShareViewModel: ObservableObject {
         if composeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             composeText = payloadText
         }
-        errorMessage = nil
+        errorMessage = wasCut ? cutNotice : nil
         stage = .composing
     }
 
@@ -696,9 +702,12 @@ private final class ShareViewModel: ObservableObject {
     /// Queues the composed message in the App Group. `autoSend: true` means the main app sends
     /// it the moment it next activates, with no further user interaction.
     func queueComposedShare(autoSend: Bool) -> String? {
-        var cleaned = composeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = composeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // typed past it: cut in the field, to be seen before it's sent
         if cleaned.count > maxPayloadLength {
-            cleaned = String(cleaned.prefix(maxPayloadLength))
+            composeText = String(cleaned.prefix(maxPayloadLength))
+            errorMessage = cutNotice
+            return nil
         }
         guard !cleaned.isEmpty || imageAttachment != nil else {
             errorMessage = ShareL10n.string("Nothing to send - type a message first.")

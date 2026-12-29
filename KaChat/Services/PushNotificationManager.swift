@@ -2049,6 +2049,8 @@ final class PushNotificationManager: ObservableObject {
             // message" banner with no way to know which group it was for). Messages still
             // arrive through the block scan and catch-up, as they do for muted members.
             guard !GroupChatService.shared.silentNotifications(for: group.id) else { continue }
+            // taken out by its admin: nothing sent there can be read here (audit 2026-12-28 M10)
+            guard !GroupChatService.shared.isRemoved(from: group.id) else { continue }
             let loadedBag: GroupBag?
             do {
                 loadedBag = try KeychainService.shared.loadGroupBag(groupId: group.id)

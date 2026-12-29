@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "Nothing to send - type a message first.";
 "Select a contact first." = "Select a contact first.";
 "Could not queue this share. Please try again." = "Could not queue this share. Please try again.";
+"Only the first %@ characters fit, so the end was cut off." = "Only the first %@ characters fit, so the end was cut off.";

@@ -702,6 +702,16 @@ class NotificationService: UNNotificationServiceExtension {
                     contentHandler(content)
                     return
                 }
+                // a raised payment's notice: the first try's already rang (audit 2026-12-28)
+                if isRaisedPaymentAlreadyRung(decrypted) {
+                    content.title = ""
+                    content.body = ""
+                    content.sound = nil
+                    content.badge = nil
+                    content.interruptionLevel = .passive
+                    contentHandler(content)
+                    return
+                }
                 voicePartKey = Self.voicePartKey(in: decrypted, sender: senderAddress)
                 if isUncountedReaction(decrypted, isOnMine: true) { shouldIncrementUnread = false }
                 content.body = paymentNoticePreviewText(for: decrypted)
@@ -2602,6 +2612,9 @@ class NotificationService: UNNotificationServiceExtension {
         let address: String?
         /// `token_payment_notice` only: which token ("kusdt").
         let token: String?
+        /// `payment_notice`: the payment, and the earlier try of it this one replaces (Raise the Fee).
+        let txId: String?
+        let replaces: String?
     }
 
     private func parsePoolEnvelope(_ content: String) -> PushPoolEnvelope? {
@@ -2624,6 +2637,19 @@ class NotificationService: UNNotificationServiceExtension {
             return !isNoticeForOurChattingAddress(parsed)
         }
         return true
+    }
+
+    /// Whether this notice is another try of a payment one already rang for. Every payment noticed is noted for a day.
+    private func isRaisedPaymentAlreadyRung(_ content: String) -> Bool {
+        guard let parsed = parsePoolEnvelope(content), parsed.type == "payment_notice", let txId = parsed.txId?.lowercased(),
+              txId.count == 64, let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return false }
+        let key = "push_payment_notices_v1", now = Date().timeIntervalSince1970
+        var rung = ((defaults.dictionary(forKey: key) as? [String: Double]) ?? [:]).filter { now - $0.value < 86_400 }
+        if rung.count > 200 { rung = Dictionary(rung.sorted { $0.value > $1.value }.prefix(200).map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first }) }
+        let already = parsed.replaces.map { rung[$0.lowercased()] != nil } ?? false
+        rung[txId] = now
+        defaults.set(rung, forKey: key)
+        return already
     }
 
     private func isNoticeForOurChattingAddress(_ notice: PushPoolEnvelope) -> Bool {
@@ -2931,7 +2957,7 @@ class NotificationService: UNNotificationServiceExtension {
         // quantum-safe first: an ECIES try on one of its blobs would fail as "not for this account"
         if let sealed = NotificationCipher.sealedBytes(payloadHex), sealed.prefix(3) == NotificationQuantumSafe.magic {
             let account = getWalletAddress() ?? ""
-            switch NotificationQuantumSafe.open(sealed, account: account, chatKeys: loadQuantumSafeChatKeys(account: account)) {
+            switch NotificationQuantumSafe.open(sealed, account: account, sender: sender, chatKeys: loadQuantumSafeChatKeys(account: account)) {
             case .message(let plain):
                 if let text = NotificationCipher.mediaFrameEnvelope(plain) ?? String(data: plain, encoding: .utf8) {
                     storeLastPushDecryptStatus("ok_quantum_safe")

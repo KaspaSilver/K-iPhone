@@ -1040,10 +1040,11 @@ struct ManageAddressesView: View {
             balancesUnavailable = true
         })
         await loadEntries()
-        let lookedAtOthers = await otherLook
+        _ = await otherLook
         isDiscovering = false
         discoveryProgress = nil
-        if balancesUnavailable || !lookedAtOthers {
+        // K's own scan only: the other wallet's look failing isn't the network's word on this one (audit 2026-12-28)
+        if balancesUnavailable {
             showToast(AppLocalization.string("Please check your network connection and try again."), style: .error)
             return
         }

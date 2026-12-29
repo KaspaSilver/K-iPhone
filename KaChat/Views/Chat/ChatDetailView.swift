@@ -666,6 +666,8 @@ struct ChatDetailView: View {
             hasher.combine(message.blockTime)
             hasher.combine(message.deliveryStatus.rawValue)
             hasher.combine(message.isOutgoing)
+            // one read late keeps its id and time: only its text says it's there now (audit 2026-12-28 M7)
+            hasher.combine(message.content.utf8.count)
         }
         return hasher.finalize()
     }
@@ -1501,6 +1503,7 @@ struct ChatDetailView: View {
             chatService.enterConversation(for: contact.address, viewer: viewerId)
             if messageText.isEmpty {
                 messageText = chatService.draft(for: contact.address)
+                scheduleFeeEstimate(for: messageText)
             }
             // a gift link that came while this chat wasn't in view goes in now (audit 2026-12-08-6 M1)
             giftHold.onScreen = true
@@ -1671,7 +1674,7 @@ struct ChatDetailView: View {
             if chatService.editing(in: contact.address) == nil {
                 chatService.setDraft(messageText, for: contact.address)
             } else {
-                chatService.clearDraft(for: contact.address)
+                chatService.setDraft(TextBeforeEdit.take(in: contact.address), for: contact.address)
                 chatService.cancelEditing()
             }
             if let heldGiftLink { ChatGiftLinkHold.appendToDraft(heldGiftLink.url, chat: heldGiftLink.chat) }
@@ -1728,6 +1731,7 @@ struct ChatDetailView: View {
             previousFirstMessageId = messages.first?.id
             chatService.enterConversation(for: newContact.address, viewer: viewerId)
             messageText = chatService.draft(for: newContact.address)
+            scheduleFeeEstimate(for: messageText)
             attachPendingShareImageIfAvailable(for: newContact.address)
             if let conv = chatService.conversations.first(where: { $0.contact.address == newContact.address }) {
                 Task {
@@ -2381,6 +2385,8 @@ struct ChatDetailView: View {
         VStack(spacing: 8) {
             if let editing = chatService.editing(in: contact.address) {
                 editBanner(for: editing)
+                    // clear of the fee's pill, which rides over its bottom
+                    .padding(.bottom, shouldShowComposerHelperRow ? 22 : 0)
             }
             if let composerPaymentRequest {
                 ComposerPaymentRequestPreview(request: composerPaymentRequest, onRemove: removeComposerPaymentRequest)
@@ -3005,6 +3011,8 @@ struct ChatDetailView: View {
                         self.error = displayErrorMessage(error)
                     }
                 }
+                // once it has gone, never with the tap: a second tap would send it
+                bringBackTextBeforeEdit(to: contact.address)
             }
             return
         }
@@ -3703,6 +3711,7 @@ struct ChatDetailView: View {
             return
         }
         if paymentStaged { cancelStagedPayment() }
+        endEditForPayment()
         stagedTokens[contact.address.lowercased()] = StagedTokenSend(chat: contact.address.lowercased(), token: token, prepared: prepared)
     }
 
@@ -3856,6 +3865,14 @@ struct ChatDetailView: View {
         stagedTokens[contact.address.lowercased()]
     }
 
+    private func endEditForPayment() {
+        guard chatService.editing(in: contact.address) != nil else { return }
+        chatService.cancelEditing()
+        messageText = ""
+        // for once the payment is done: never its memo
+        chatService.setDraft(TextBeforeEdit.take(in: contact.address), for: contact.address)
+    }
+
     private func openPaymentSheet() {
         // a payment still going out: the next waits for it, never wiping it as if sent (audit 2026-12-08-2 M8)
         guard !isSendingPayment else { return }
@@ -3865,6 +3882,8 @@ struct ChatDetailView: View {
         // one panel at a time under the composer
         tokenPanel = nil
         closeGiftPanel()
+        // an edit under way gives way: its text is never the payment's memo (audit 2026-12-28)
+        endEditForPayment()
         paymentInFullSheet = isRequest
         acceptAfterFullSheet = nil
         paymentStaged = false
@@ -5553,8 +5572,27 @@ struct ChatDetailView: View {
     /// Long-press > Edit on one of the user's own text bubbles: the composer takes the message's
     /// current text and the banner says what is being edited until Send or the X.
     private func beginEdit(_ message: ChatMessage) {
+        // Send would pay what's staged, the edit as its memo: its card goes first (audit 2026-12-28)
+        guard !isSendingPayment, !isSendingToken else { return }
+        if stagedTokenHere?.outcomeUnknown == true {
+            showToast(AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice."), style: .error)
+            return
+        }
+        if paymentStaged { cancelStagedPayment() }
+        stagedTokens[contact.address.lowercased()] = nil
+        if chatService.editing(in: contact.address) == nil { TextBeforeEdit.keep(messageText, in: contact.address) }
         chatService.startEditing(message, in: contact.address)
         messageText = MessageReplyCodec.unwrappedText(message.content)
+        scheduleFeeEstimate(for: messageText, force: true)
+    }
+
+    private func bringBackTextBeforeEdit(to address: String) {
+        let typed = TextBeforeEdit.take(in: address)
+        guard !typed.isEmpty, chatService.draft(for: address).isEmpty else { return }
+        chatService.setDraft(typed, for: address)
+        guard contact.address == address, messageText.isEmpty, inputMode == .message, !paymentStaged else { return }
+        messageText = typed
+        scheduleFeeEstimate(for: typed, force: true)
     }
 
     private func editBanner(for editing: ChatMessage) -> some View {
@@ -5578,6 +5616,9 @@ struct ChatDetailView: View {
             Button {
                 chatService.cancelEditing()
                 messageText = ""
+                chatService.clearDraft(for: contact.address)
+                scheduleFeeEstimate(for: "")
+                bringBackTextBeforeEdit(to: contact.address)
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
@@ -7715,6 +7756,25 @@ struct ZeroBalanceFundingSheetView: View {
 /// `ChatDetailView.messageText`).
 final class ComposerTextBox {
     var text = ""
+}
+
+/// What was typed when an edit began, back in the field once the edit is cancelled or sent (2026-12-28: it was lost).
+/// Kept here, not by the screen, since an edit outlives leaving the chat.
+@MainActor
+enum TextBeforeEdit {
+    private static var kept: [String: String] = [:]
+
+    private static func key(_ chat: String) -> String {
+        "\(WalletManager.shared.currentWallet?.publicAddress ?? "")|\(chat)"
+    }
+
+    static func keep(_ text: String, in chat: String) {
+        kept[key(chat)] = text
+    }
+
+    static func take(in chat: String) -> String {
+        kept.removeValue(forKey: key(chat)) ?? ""
+    }
 }
 
 /// Saves a group's or room's draft half a second after the last change, so a background kill doesn't lose it (audit

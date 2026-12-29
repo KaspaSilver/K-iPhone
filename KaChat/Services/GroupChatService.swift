@@ -1324,6 +1324,7 @@ final class GroupChatService: ObservableObject {
         groupFormerMembers = loadScoped(groupFormerMembersKey) ?? [:]
         groupSignedRootOutbox = loadScoped(groupSignedRootOutboxKey) ?? [:]
         groupRootOwed = loadScoped(groupRootOwedKey) ?? [:]
+        groupRemovals = loadScoped(groupRemovalsKey) ?? [:]
         loadGroupCatchUpCursors()
         loadGroupLastReadAt()
         loadGroupHiddenMembers()
@@ -1421,6 +1422,7 @@ final class GroupChatService: ObservableObject {
         groupFormerMembers = [:]
         groupSignedRootOutbox = [:]
         groupRootOwed = [:]
+        groupRemovals = [:]
         groups = []
         groupInvites = []
         saveGroupInvites()
@@ -1435,7 +1437,7 @@ final class GroupChatService: ObservableObject {
         groupDeepBackfilled = []
         // The two one-shots go too: left behind, restoring this account would skip marking its
         // groups read and stop their history walk at the first page.
-        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey, groupAwaitingLaterRootKey, groupQuantumSafeCaughtUpKey, groupEpochsBeforeCatchUpKey] {
+        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupRemovalsKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey, groupAwaitingLaterRootKey, groupQuantumSafeCaughtUpKey, groupEpochsBeforeCatchUpKey] {
             if let key = scopedDefaultsKey(baseKey) {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -1827,6 +1829,39 @@ final class GroupChatService: ObservableObject {
         }
     }
 
+    // MARK: - Removed from a group (audit 2026-12-28 M10)
+
+    /// "group:admin" -> the first epoch this account isn't in, from that admin's signed notice. Being added again brings a root of a
+    /// later epoch, which outdates it by itself.
+    @Published private(set) var groupRemovals: [String: UInt64] = [:]
+    private let groupRemovalsKey = "kachat_group_removals"
+
+    /// The admin took this account out: nothing sent there can be read any more.
+    func isRemoved(from groupId: String) -> Bool {
+        guard !groupRemovals.isEmpty, let group = groups.first(where: { $0.id == groupId }),
+              let epoch = groupRemovals[PendingGroupInvite.key(groupId: groupId, adminSigningPub: group.adminXOnlyPubKeyHex)] else { return false }
+        return epoch > group.currentEpoch
+    }
+
+    private func refuseIfRemoved(from groupId: String) throws {
+        if isRemoved(from: groupId) { throw KasiaError.networkError(AppLocalization.string("You were removed from the group chat")) }
+    }
+
+    private func applyRemoval(_ payload: GroupCipher.GroupRemovedPayload, myAddress: String) {
+        guard payload.member.lowercased() == myAddress.lowercased(), GroupCipher.verifyRemovedPayload(payload) else { return }
+        let groupId = payload.groupId.lowercased()
+        let key = PendingGroupInvite.key(groupId: groupId, adminSigningPub: payload.adminSigningPub)
+        // only that group's own admin, or the one whose invite waits here
+        let held = store.group(id: groupId).flatMap { $0.adminXOnlyPubKeyHex.lowercased() == payload.adminSigningPub.lowercased() ? $0 : nil }
+        guard held != nil || groupInvites.contains(where: { $0.id == key }), payload.epoch > groupRemovals[key] ?? 0 else { return }
+        groupRemovals[key] = payload.epoch
+        saveScoped(groupRemovalsKey, groupRemovals)
+        guard let held, payload.epoch > held.currentEpoch else { return }
+        insertGroupSystemLine(groupId, GroupSystemLine.removedLine, stableKey: "removed_\(payload.epoch)")
+        // off the push watch list, as a silenced group
+        hiddenMembersChanged()
+    }
+
     // MARK: - Keys owed to members (audit 2026-12-10-5 M5)
 
     /// Admin only. Group id -> members a membership change still owes the group's current root:
@@ -1975,6 +2010,9 @@ final class GroupChatService: ObservableObject {
             throw KasiaError.walletNotFound
         }
 
+        // never beside a change that's sending keys: some phones would get the old name last (audit 2026-12-28)
+        try beginMemberChange(groupId)
+        defer { memberChangesInFlight.remove(groupId) }
         let previousName = group.name
         group.name = newName
         store.upsertGroup(group)
@@ -2317,6 +2355,8 @@ final class GroupChatService: ObservableObject {
         }
 
         let previousRoster = group.members
+        // whoever never joined isn't told they're out: it rang as an invite (audit 2026-12-28)
+        let joined = Set(previousRoster.map(\.address).filter { inviteStatus(of: $0, in: groupId) == nil })
         var roster = group.members
         try mutateRoster(&roster)
 
@@ -2362,6 +2402,12 @@ final class GroupChatService: ObservableObject {
         let sendErrors = await deliverOwedRoots(groupId: groupId, members: recipients, account: wallet.publicAddress, report: report) { address in
             try await self.sendEpochControlMessage(groupId: gid, epoch: newEpoch, reason: reason, to: address, adminPrivateKey: privateKey)
             try await self.sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
+        }
+        // Whoever this took out is told, last: the keys of those who stay come first.
+        let staying = Set(roster.map(\.address))
+        for gone in previousRoster where !staying.contains(gone.address) && joined.contains(gone.address) && gone.address != wallet.publicAddress {
+            do { try await sendRemovedControlMessage(groupId: gid, epoch: newEpoch, to: gone.address, adminPrivateKey: privateKey, quantumSafe: wasQuantumSafe) }
+            catch { AppLog.log("[GroupChatService] Removal notice not sent: %@", error.localizedDescription) }
         }
         // A newly-added member should also receive the current group photo (root doesn't carry it).
         // Not when every send just failed the same way; a failure is said, not dropped (audit 2026-12-10-5 L5).
@@ -2667,6 +2713,7 @@ final class GroupChatService: ObservableObject {
         guard store.group(id: groupId) != nil else {
             throw KasiaError.networkError("Unknown group.")
         }
+        try refuseIfRemoved(from: groupId)
         guard var bag = try keychain.loadGroupBag(groupId: groupId),
               let gid = Data(hexString: groupId),
               let groupRootEpoch = Data(hexString: bag.groupRootEpoch),
@@ -3001,6 +3048,7 @@ final class GroupChatService: ObservableObject {
         guard store.group(id: groupId) != nil else {
             throw KasiaError.networkError("Unknown group.")
         }
+        try refuseIfRemoved(from: groupId)
         guard var bag = try keychain.loadGroupBag(groupId: groupId),
               let gid = Data(hexString: groupId),
               let groupRootEpoch = Data(hexString: bag.groupRootEpoch),
@@ -3082,6 +3130,7 @@ final class GroupChatService: ObservableObject {
     /// needed.
     func sendGroupReaction(targetTxId: String, groupId: String, emoji: String, action: String) async throws {
         await waitForShownSends()
+        try refuseIfRemoved(from: groupId)
         guard var bag = try keychain.loadGroupBag(groupId: groupId),
               let gid = Data(hexString: groupId),
               let groupRootEpoch = Data(hexString: bag.groupRootEpoch),
@@ -3160,6 +3209,7 @@ final class GroupChatService: ObservableObject {
         await waitForShownSends()
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
+        try refuseIfRemoved(from: groupId)
         guard var bag = try keychain.loadGroupBag(groupId: groupId),
               let gid = Data(hexString: groupId),
               let groupRootEpoch = Data(hexString: bag.groupRootEpoch),
@@ -3365,6 +3415,18 @@ final class GroupChatService: ObservableObject {
         let epochPayload = try GroupCipher.buildSignedEpochPayload(groupId: groupId, epoch: epoch, reason: reason, adminPrivateKey: adminPrivateKey)
         let json = try JSONEncoder().encode(epochPayload)
         try await sendControlPayload(json, to: recipientPublicKey, from: wallet.publicAddress, privateKey: adminPrivateKey)
+    }
+
+    /// Tells a removed member so (`GroupCipher.GroupRemovedPayload`), sealed as the group they were in was (`quantumSafe`): taking out
+    /// the one member with no published key is what turns a group quantum-safe, and a box to them was refused, so they never heard.
+    private func sendRemovedControlMessage(groupId: Data, epoch: UInt64, to address: String, adminPrivateKey: Data, quantumSafe: Bool) async throws {
+        guard let recipientPublicKey = KaspaAddress.publicKey(from: address), let wallet = WalletManager.shared.currentWallet else {
+            throw KasiaError.invalidAddress
+        }
+        let payload = try GroupCipher.buildSignedRemovedPayload(groupId: groupId, epoch: epoch, member: address,
+                                                                adminSigningPub: schnorrXOnlyPublicKey(from: adminPrivateKey), adminPrivateKey: adminPrivateKey)
+        try await sendControlPayload(JSONEncoder().encode(payload), to: recipientPublicKey, from: wallet.publicAddress,
+                                     privateKey: adminPrivateKey, group: quantumSafe ? groupId.hexString : nil)
     }
 
     /// `recipientPublicKey` here is the recipient's x-only pubkey (`KaspaAddress.publicKey(from:)`
@@ -4040,6 +4102,10 @@ final class GroupChatService: ObservableObject {
             }
             return
         }
+        if let removed = try? JSONDecoder().decode(GroupCipher.GroupRemovedPayload.self, from: jsonData), removed.type == "gctl_removed" {
+            applyRemoval(removed, myAddress: wallet.publicAddress)
+            return
+        }
         // An admin-set group photo — apply ONLY if signed by THIS group's known admin.
         if let photo = try? JSONDecoder().decode(GroupCipher.GroupPhotoPayload.self, from: jsonData), photo.type == "gctl_photo" {
             guard let group = store.group(id: photo.groupId) else { return }
@@ -4164,7 +4230,11 @@ final class GroupChatService: ObservableObject {
     /// come to hold (importing a chat archive brings joined groups back on its own).
     var pendingGroupInvites: [PendingGroupInvite] {
         groupInvites
-            .filter { invite in invite.rejected != true && !groups.contains { $0.id == invite.groupId } }
+            .filter { invite in
+                invite.rejected != true && !groups.contains { $0.id == invite.groupId }
+                    // taken out again before answering
+                    && (groupRemovals[invite.id] ?? 0) <= invite.latest.epoch
+            }
             .sorted { $0.invitedAt > $1.invitedAt }
     }
 

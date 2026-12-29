@@ -1878,7 +1878,7 @@
 "Swap Sent" = "Penukaran Terkirim";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Situs yang ditampilkan Tukar Stablecoin di dalam K, terhubung ke alamat yang Anda pilih. Kosongkan untuk bawaan jaringan ini.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Situs yang ditampilkan Trestly di Kaspa Hub, terhubung ke alamat yang Anda pilih. Kosongkan untuk bawaan jaringan ini.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "Follow";
 "Hidden users" = "Pengguna tersembunyi";
 "Hide replies" = "Sembunyikan balasan";
-"Hides their posts and room messages, and stops them interacting with you." = "Menyembunyikan postingan dan pesan ruang mereka, dan menghentikan mereka berinteraksi dengan Anda.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "Menyembunyikan chat, postingan, dan pesan ruang mereka, dan menghentikan mereka berinteraksi dengan Anda.";
 "Hides their posts everywhere. They can still interact with you." = "Menyembunyikan postingan mereka di mana pun. Mereka masih bisa berinteraksi dengan Anda.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "Jika Anda ingin pesan tersimpan dan terlihat oleh siapa pun yang bergabung, Anda perlu menjalankan pengindeks sendiri dan meminta pengguna menambahkannya ke ruang.";
 "Indexer for this room" = "Pengindeks untuk ruang ini";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "Kata-kata ini juga menyimpan %@ di %lld alamat lain, kemungkinan dari dompet yang Anda pakai sebelumnya. Anda bisa memindahkannya ke akun ini setelah mengimpor.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "Kata-kata ini juga menyimpan %@ di alamat ECDSA, jenis yang tidak bisa dipakai K. Untuk membawanya ke sini, kirim dari dompet yang Anda pakai sebelumnya ke alamat di K.";
 "You're moving" = "Anda memindahkan";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "Anda dikeluarkan dari obrolan grup";
+"End This Round?" = "Akhiri ronde ini?";
+"Its score won't be kept." = "Skornya tidak akan disimpan.";
+"End Round" = "Akhiri Ronde";
+"Keep Playing" = "Lanjut Bermain";

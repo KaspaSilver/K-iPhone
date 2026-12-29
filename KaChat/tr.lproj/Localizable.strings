@@ -1878,7 +1878,7 @@
 "Swap Sent" = "Takas Gönderildi";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Stablecoin Takası'nın K içinde gösterdiği site, seçtiğiniz adrese bağlı. Bu ağın varsayılanı için boş bırakın.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trestly'nin Kaspa Hub'da gösterdiği site, seçtiğiniz adrese bağlı. Bu ağın varsayılanı için boş bırakın.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "Takipler";
 "Hidden users" = "Gizli kullanıcılar";
 "Hide replies" = "Yanıtları gizle";
-"Hides their posts and room messages, and stops them interacting with you." = "Gönderilerini ve oda mesajlarını gizler, seninle etkileşime girmesini engeller.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "Sohbetini, gönderilerini ve oda mesajlarını gizler, seninle etkileşime girmesini engeller.";
 "Hides their posts everywhere. They can still interact with you." = "Gönderilerini her yerde gizler. Seninle etkileşime girmeye devam edebilir.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "Mesajların kalıcı olmasını ve katılan herkes tarafından görülmesini istiyorsan kendi dizinleyicini çalıştırmalı ve kullanıcıların onu odaya eklemesini sağlamalısın.";
 "Indexer for this room" = "Bu odanın dizinleyicisi";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "Bu kelimeler %2$lld başka adreste de %1$@ tutuyor; büyük olasılıkla daha önce kullandığınız cüzdandan. İçe aktardıktan sonra bu hesaba taşıyabilirsiniz.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "Bu kelimeler K'nin kullanamadığı bir tür olan ECDSA adreslerinde de %@ tutuyor. Buraya getirmek için daha önce kullandığınız cüzdandan K'deki bir adrese gönderin.";
 "You're moving" = "Taşıyorsunuz";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "Grup sohbetinden çıkarıldın";
+"End This Round?" = "Bu tur bitirilsin mi?";
+"Its score won't be kept." = "Puanı kaydedilmeyecek.";
+"End Round" = "Turu Bitir";
+"Keep Playing" = "Oynamaya Devam Et";

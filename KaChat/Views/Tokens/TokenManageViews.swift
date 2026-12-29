@@ -1245,6 +1245,7 @@ struct TrestlyWebView: UIViewRepresentable {
         view.allowsBackForwardNavigationGestures = true
         reloader?.webView = view
         reloader?.startURL = url
+        context.coordinator.keepOffCardPurchase(view)
         view.load(URLRequest(url: url))
         return view
     }
@@ -1253,6 +1254,7 @@ struct TrestlyWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         @Binding var isLoading: Bool
+        private var addressWatch: NSKeyValueObservation?
         /// The only origin the page may be: the bar above it says this site, and the wallet
         /// provider answers only here.
         let host: String
@@ -1268,6 +1270,29 @@ struct TrestlyWebView: UIViewRepresentable {
             return (url.port ?? 443) == port
         }
 
+        /// Trestly's card purchase, which K shows only where it offers card buying.
+        private func isRefusedCardPurchase(_ url: URL?) -> Bool {
+            // at the top of the site, or under a language ("/de/buy")
+            guard isTrestly(url), let parts = url?.path.lowercased().split(separator: "/"),
+                  let page = parts.first?.count == 2 ? parts.dropFirst().first : parts.first,
+                  page == "buy" || page.hasPrefix("buy-api") else { return false }
+            return !MainActor.assumeIsolated { ExchangeAvailability.allows(.cardBuy) }
+        }
+
+        /// The site moves between its own pages with `history.pushState`, which never asks `decidePolicyFor`: its address is
+        /// watched too, and the page goes back (audit 2026-12-28 M4).
+        func keepOffCardPurchase(_ view: WKWebView) {
+            addressWatch = view.observe(\.url, options: [.new]) { [weak self] view, _ in
+                guard let self, self.isRefusedCardPurchase(view.url) else { return }
+                view.stopLoading()
+                if let back = view.backForwardList.backItem, !self.isRefusedCardPurchase(back.url) {
+                    view.goBack()
+                } else if let home = URL(string: "https://\(self.host):\(self.port)/") {
+                    view.load(URLRequest(url: home))
+                }
+            }
+        }
+
         /// The page stays on Trestly's site (audit, 2026-11-20): a link or redirect anywhere else
         /// would show another site under the "trestly.io" bar, inside the wallet. A link the user
         /// tapped opens in Safari instead; anything else off the site is stopped. Frames inside the
@@ -1278,8 +1303,7 @@ struct TrestlyWebView: UIViewRepresentable {
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
             // Trestly's card purchase only where K offers card buying (nowhere since 3.1.5(iii), audit 2026-12-19): the
             // site linking to it doesn't bring it into K
-            if mainFrame, isTrestly(url), let path = url?.path.lowercased(), path == "/buy" || path.hasPrefix("/buy/") || path.hasPrefix("/buy-api"),
-               !MainActor.assumeIsolated({ ExchangeAvailability.allows(.cardBuy) }) {
+            if mainFrame, isRefusedCardPurchase(url) {
                 decisionHandler(.cancel)
                 return
             }

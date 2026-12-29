@@ -854,20 +854,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             let rawGroupPush = (pushType == "group_message" || pushType == "group_control")
                 && !content.threadIdentifier.hasPrefix("group:")
                 && content.threadIdentifier != "message_requests"
+                && content.threadIdentifier != "group_requests"
                 && UIApplication.shared.applicationState == .active
             if rawGroupPush {
+                // never shown, so it never came: the message's own banner still does (audit 2026-12-28 M11)
+                InAppBanner.forgetPushArrival([InAppBanner.txId(of: notification), notification.request.identifier])
                 completionHandler([])
                 return
             }
-            let fromRequestOrBlocked = contactAddress.map { address in
+            // a group's push goes by the group's switches: its sender's private chat (a request, silenced) says nothing of it
+            // (audit 2026-12-28 M11)
+            let isGroupPush = content.threadIdentifier.hasPrefix("group:")
+            let fromRequestOrBlocked = isGroupPush ? false : contactAddress.map { address in
                 ChatService.shared.isChatBlocked(address)
                     || ChatService.shared.conversations.contains { $0.contact.address == address && ChatService.shared.isMessageRequest($0) }
             } ?? false
-            if emptiedByExtension || (fromRequestOrBlocked && content.threadIdentifier != "message_requests") {
+            if emptiedByExtension || (fromRequestOrBlocked && content.threadIdentifier != "message_requests" && content.threadIdentifier != "group_requests") {
                 completionHandler([])
             } else if sender == ourAddress || ((isActiveConversation || isActiveGroup) && UIApplication.shared.applicationState == .active) {
                 completionHandler([])
-            } else if !settings.shouldDeliverIncomingNotification(for: contact) {
+            } else if !settings.shouldDeliverIncomingNotification(for: isGroupPush ? nil : contact) {
                 completionHandler([])
             } else if (userInfo["kachat_quiet_voice_part"] as? Bool) == true {
                 // A later part of a long voice note: its first part already announced it.
@@ -877,7 +883,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 completionHandler([.list])
             } else {
                 var options: UNNotificationPresentationOptions = [.banner, .badge]
-                if settings.shouldPlayIncomingNotificationSound(for: contact) {
+                if settings.shouldPlayIncomingNotificationSound(for: isGroupPush ? nil : contact) {
                     options.insert(.sound)
                 } else if settings.incomingNotificationVibrationEnabled {
                     Haptics.impact(.light)
@@ -1038,8 +1044,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         value.count == 64 && value.allSatisfy(\.isHexDigit)
     }
 
-    /// A tapped room push opens the room only while it is in the list: a room deleted since (or
-    /// never joined here) is not joined back by a tap. On a cold start the account's rooms are
+    /// A tapped room push opens the room while it is in the list. One deleted since (or never joined
+    /// here) is asked about, never joined back by a tap alone. On a cold start the account's rooms are
     /// still loading, so this waits for them (up to 10 s) before deciding.
     @MainActor
     private static func openRoomFromPush(_ channel: String, attemptsLeft: Int = 20) {
@@ -1053,7 +1059,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
         guard service.channels.contains(where: { $0.channelName == channel }) else {
-            AppLog.log("%@", "[Push] Ignored a tap on a push for a room that isn't joined")
+            // an @mention in a room that isn't in the list: asked first, as its row in the bell does (audit 2026-12-28: a tap did
+            // nothing). Never one of the machinery rooms.
+            guard !PublicChatService.isReservedRoom(channel) else { return }
+            KaChatLinkRouter.askToJoinRoom(channel)
             return
         }
         // Pending for a cold start, and the room's newest rows asked for right away: the
@@ -2540,6 +2549,15 @@ enum InAppBanner {
             ledger = Dictionary(uniqueKeysWithValues: keep.map { ($0.key, $0.value) })
         }
         defaults.set(ledger, forKey: "push_arrivals_v1")
+    }
+
+    /// Takes a push back out of the ledger: it was dropped unshown.
+    nonisolated static func forgetPushArrival(_ keys: [String]) {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier),
+              var ledger = defaults.dictionary(forKey: "push_arrivals_v1") as? [String: Double] else { return }
+        let before = ledger.count
+        for key in keys { ledger[key.lowercased()] = nil }
+        if ledger.count != before { defaults.set(ledger, forKey: "push_arrivals_v1") }
     }
 
     /// Whether a local push banner is a message's own.

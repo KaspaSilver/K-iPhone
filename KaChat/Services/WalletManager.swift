@@ -997,6 +997,7 @@ final class WalletManager: ObservableObject {
                 QuantumSafeGroupEpochs.removeAll(forAccount: variant)
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeKeyPublishedKey(variant))
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeCaughtUpKey(variant))
+                UserDefaults.standard.removeObject(forKey: ChatService.paymentCatchUpKey(variant))
                 // the chats its catch-up had read, the setups it followed, and everyone's keys it looked up (audit 2026-12-21)
                 UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeReadAgainKey(variant))
                 QuantumSafeSetupWatch.removeAll(forAccount: variant)

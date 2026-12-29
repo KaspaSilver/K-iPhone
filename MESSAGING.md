@@ -1227,6 +1227,19 @@ message, so only members can read it, its sender is proven and must be in the ro
 looks like any other group message. A client that doesn't handle this type must hide it: unknown
 group envelopes otherwise show as raw JSON. Any other message from a member also counts as joined.
 
+### Removed from a group (2026-12-28, iOS 5.6.1)
+
+When the admin removes a member who had joined, the new root goes to everyone else and the removed member gets one more `gctl`, addressed
+to them and sealed as any other control message:
+`{"type":"gctl_removed","v":1,"group_id","epoch","member","admin_signing_pub","sig"}`. `epoch` is the new one, which they
+aren't in, `member` their chatting address, and `sig` is Schnorr by the group's admin signing key over
+`v (1 byte) || "gctl_removed" || group_id (raw bytes) || epoch (8 bytes, little-endian) || member (UTF-8, lowercase)`.
+
+It counts only when the signature is good, `member` is this account and `admin_signing_pub` is the held group's admin. The
+group then stays in Chats to read, says "You were removed from the group chat" where the composer was, sends nothing, and is
+left out of the push registration. It's over as soon as a root for `epoch` or later arrives: they were added back. An invite
+from before the removal that was never answered goes too. A client that doesn't know the type ignores it.
+
 ## Transaction Payload Formats
 
 Written prefixes use the `kchat:1:` root; the legacy `ciph_msg:1:` root is accepted on read for

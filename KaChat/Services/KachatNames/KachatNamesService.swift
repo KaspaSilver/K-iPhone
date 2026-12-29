@@ -190,7 +190,7 @@ final class KachatNamesService: ObservableObject {
 
     /// Where the next transaction is judged: the virtual's DAA score and past median time from a
     /// testnet-10 node, the wall clock, the signer's key.
-    func environment(privateKey: Data, feerate: Double = KachatNames.minFeerate) async throws -> KachatNames.Env {
+    func environment(privateKey: Data, feerate: Double = KachatNames.minFeerate, countsStorageMass: Bool = false) async throws -> KachatNames.Env {
         try requireLaunched()
         let dag = try await NodePoolService.shared.currentDagPoint()
         guard dag.networkName.hasSuffix(Self.networkName) else {
@@ -203,7 +203,8 @@ final class KachatNamesService: ObservableObject {
             wallMs: Int64(Date().timeIntervalSince1970 * 1000),
             feerate: max(feerate, KachatNames.minFeerate),
             // the v5 gap is bigger and costs more script units per spend
-            budgets: .recommended(forRegistryVersion: (try? await loadManifest())?.registryVersion ?? 4)
+            budgets: .recommended(forRegistryVersion: (try? await loadManifest())?.registryVersion ?? 4),
+            countsStorageMass: countsStorageMass
         )
     }
 

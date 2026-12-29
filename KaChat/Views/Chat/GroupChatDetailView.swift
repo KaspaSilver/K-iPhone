@@ -43,8 +43,16 @@ struct GroupChatDetailView: View {
         groupChatService.unreadCount(for: group)
     }
 
-    let group: GroupChat
+    /// The group as it was when this opened, and as it is now: a member added or taken out and a new name show at once.
+    private let opened: GroupChat
+    private var group: GroupChat { groupChatService.groups.first { $0.id == opened.id } ?? opened }
     var onDeleted: (() -> Void)? = nil
+
+    init(group: GroupChat, onDeleted: (() -> Void)? = nil) {
+        opened = group
+        self.onDeleted = onDeleted
+    }
+
     @EnvironmentObject var groupChatService: GroupChatService
     @EnvironmentObject var walletManager: WalletManager
     /// The funding card's Buy Kaspa flow is open: the card stays until it closes.
@@ -949,7 +957,10 @@ struct GroupChatDetailView: View {
             draftOwnerAddress = walletManager.currentWallet?.publicAddress.lowercased()
             if draft.isEmpty {
                 let saved = chatService.draft(for: "group:\(group.id)")
-                if !saved.isEmpty { draft = saved }
+                if !saved.isEmpty {
+                    draft = saved
+                    scheduleTextFeeEstimate(for: saved)
+                }
             }
             groupChatService.loadMessages(for: group.id)
             groupChatService.enterGroup(group.id, viewer: viewerId)
@@ -1065,8 +1076,17 @@ struct GroupChatDetailView: View {
     /// Long-press > Edit on one of the user's own text bubbles: the composer takes the message's
     /// current text (mentions shown as names, as when typing) under an "Editing message" banner.
     private func beginEdit(_ message: GroupMessage) {
+        if groupChatService.editing(in: group.id) == nil { TextBeforeEdit.keep(draft, in: "group:\(group.id)") }
         groupChatService.startEditing(message)
         draft = GroupMentionCodec.decodeForDisplay(MessageReplyCodec.unwrappedText(message.content), members: group.members, resolveDisplayName: displayName(for:))
+        scheduleTextFeeEstimate(for: draft, force: true)
+    }
+
+    private func bringBackTextBeforeEdit() {
+        let typed = TextBeforeEdit.take(in: "group:\(group.id)")
+        guard !typed.isEmpty, draft.isEmpty else { return }
+        draft = typed
+        scheduleTextFeeEstimate(for: typed, force: true)
     }
 
     private func editBanner(for editing: GroupMessage) -> some View {
@@ -1089,6 +1109,8 @@ struct GroupChatDetailView: View {
             Button {
                 groupChatService.cancelEditing()
                 draft = ""
+                scheduleTextFeeEstimate(for: "")
+                bringBackTextBeforeEdit()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
@@ -1105,7 +1127,23 @@ struct GroupChatDetailView: View {
     /// compose bar - hosted together in the ScrollView's bottom `safeAreaInset` (see the body) so
     /// keyboard avoidance is driven by SwiftUI's own inset mechanism instead of animating the whole
     /// outer container (the iOS-18 shake fix, matching 1:1 chat).
+    @ViewBuilder
     private var bottomComposeArea: some View {
+        if groupChatService.isRemoved(from: group.id) {
+            // nothing sent here can be read any more (audit 2026-12-28 M10)
+            Text("You were removed from the group chat")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+        } else {
+            liveComposeArea
+        }
+    }
+
+    private var liveComposeArea: some View {
         VStack(spacing: 0) {
             if let errorMessage {
                 Text(verbatim: AppLocalization.string(errorMessage))
@@ -1117,6 +1155,8 @@ struct GroupChatDetailView: View {
                 editBanner(for: editing)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+                    // clear of the fee's pill, which rides over its bottom
+                    .padding(.bottom, shouldShowFeeBubble ? 22 : 0)
             }
             mentionSuggestions
             if let composerPaymentRequest, pendingPhotoImage == nil {
@@ -2116,6 +2156,8 @@ struct GroupChatDetailView: View {
                 } catch {
                     errorMessage = UserFacingError.message(for: error)
                 }
+                // once it has gone, never with the tap: a second tap would send it
+                bringBackTextBeforeEdit()
             }
             return
         }
@@ -3445,7 +3487,15 @@ private struct GroupMessageBubbleRow: View, Equatable {
 /// this is in front of you. No invite-link/join flow - every member is added directly by the
 /// admin (see `GroupChatService`'s file doc for why the invite beacon was removed).
 struct GroupChatInfoView: View {
-    let group: GroupChat
+    /// As it was when this opened, and as it is now (`GroupChatDetailView.group`).
+    private let opened: GroupChat
+    private var group: GroupChat { groupChatService.groups.first { $0.id == opened.id } ?? opened }
+
+    init(group: GroupChat, onDeleted: (() -> Void)? = nil) {
+        opened = group
+        self.onDeleted = onDeleted
+    }
+
     @EnvironmentObject var groupChatService: GroupChatService
     @EnvironmentObject var contactsManager: ContactsManager
     @EnvironmentObject var walletManager: WalletManager
@@ -3638,7 +3688,7 @@ struct GroupChatInfoView: View {
         let afterN = max(0, otherMemberCount - 1)
         let hasPhoto = groupChatService.groupPhotos[group.id] != nil
         return String(format: AppLocalization.string("Remove %@ from the group chat? A fresh group key is issued to everyone who stays.%@"),
-                      memberName(memberToRemove), groupFeeSuffix(controlTx: 2 * afterN + 1, photoTx: hasPhoto ? afterN : 0))
+                      memberName(memberToRemove), groupFeeSuffix(controlTx: 2 * afterN + 2, photoTx: hasPhoto ? afterN : 0))
     }
 
     /// The member captured now: picking a choice clears `memberToRemove` before its action runs.

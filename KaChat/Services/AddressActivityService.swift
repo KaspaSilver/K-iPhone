@@ -99,7 +99,7 @@ enum AddressActivityService {
         // a part at a time, each kept: a refusal halfway doesn't have the first part asked, and counted, again
         for start in stride(from: 0, to: unasked.count, by: batchSize * concurrency) {
             let part = Array(unasked[start..<min(start + batchSize * concurrency, unasked.count)])
-            guard let said = await lastActivity(for: part) else {
+            guard let said = await inTurn(part) else {
                 isComplete = false
                 break
             }
@@ -115,6 +115,21 @@ enum AddressActivityService {
         }
         guard isComplete else { return nil }
         return (Set(addresses.filter { answer($0) == true }), isFromMemory)
+    }
+
+    /// Mainnet's server refuses an address too many at once: two scans side by side (Wallet's and the other wallets') each lost
+    /// part of their answer. One part after another, whoever asks (audit 2026-12-28 M9). Testnet's is only slow.
+    @MainActor private static var lastInLine: Task<Void, Never>?
+
+    @MainActor private static func inTurn(_ part: [String]) async -> [String: Int64]? {
+        guard AppSettings.activeNetwork == .mainnet else { return await lastActivity(for: part) }
+        let before = lastInLine
+        let task = Task { () -> [String: Int64]? in
+            await before?.value
+            return await lastActivity(for: part)
+        }
+        lastInLine = Task { _ = await task.value }
+        return await task.value
     }
 
     // MARK: - Wire

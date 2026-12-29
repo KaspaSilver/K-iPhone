@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "Tidak ada yang dikirim - ketik pesan terlebih dahulu.";
 "Select a contact first." = "Pilih kontak terlebih dahulu.";
 "Could not queue this share. Please try again." = "Tidak dapat mengantrekan bagikan ini. Coba lagi.";
+"Only the first %@ characters fit, so the end was cut off." = "Hanya %@ karakter pertama yang muat, jadi bagian akhirnya dipotong.";

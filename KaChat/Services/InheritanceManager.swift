@@ -469,8 +469,9 @@ final class InheritanceManager: ObservableObject {
         if knownOnly { return complete }
         var asked: [String] = []
         let rest = dayOf.keys.filter { !first.contains($0) }
-        if let active = await AddressActivityService.lastActivity(for: rest) {
-            asked = active.sorted { $0.value > $1.value }.map { $0.key.lowercased() }
+        // remembered between looks: a long limit is thousands of addresses, each counted by the server (audit 2026-12-28)
+        if let active = await AddressActivityService.everUsed(rest, owner: owner) {
+            asked = active.used.map { $0.lowercased() }.sorted { (dayOf[$0] ?? 0) > (dayOf[$1] ?? 0) }
         } else {
             complete = false
         }

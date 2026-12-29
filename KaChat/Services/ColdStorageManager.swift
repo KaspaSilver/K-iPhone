@@ -684,11 +684,22 @@ final class ColdStorageManager: ObservableObject {
             await MainActor.run { onProgress(snapshot) }
         }
 
-        if let activity = await AddressActivityService.lastActivity(for: derivedWindow.map { $0.1 }) {
-            let touched = derivedWindow.filter { activity[$0.1] != nil }
+        // remembered as Wallet's scan is, or two pull downs used up the server's allowance (audit 2026-12-28 M12)
+        let everyone = derivedWindow.map { $0.1 }
+        if let activity = await AddressActivityService.everUsed(everyone, owner: WalletManager.shared.currentWallet?.publicAddress) {
+            var touched = derivedWindow.filter { activity.used.contains($0.1) }
 
             var funded: Set<String> = []
-            if !touched.isEmpty {
+            if activity.isFromMemory {
+                // "never used" remembered from an earlier look: a node says what has landed since
+                if let coins = try? await NodePoolService.shared.getUtxosByAddresses(everyone, allowRestFallback: false) {
+                    funded = Set(UTXOsByAddress.group(coins, asked: everyone).filter { !$0.value.isEmpty }.keys)
+                    touched = derivedWindow.filter { activity.used.contains($0.1) || funded.contains($0.1) }
+                } else {
+                    AppLog.log("%@", "[ColdStorage] Discovery: balances unavailable, stopping")
+                    balancesUnavailable = true
+                }
+            } else if !touched.isEmpty {
                 if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
                     funded = Set(UTXOsByAddress.filled(utxos, asked: touched.map { $0.1 }).map { $0.address })
                 } else {

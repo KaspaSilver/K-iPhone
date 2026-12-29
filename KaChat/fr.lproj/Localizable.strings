@@ -1878,7 +1878,7 @@
 "Swap Sent" = "Échange envoyé";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Le site qu’Échanger des stablecoins affiche dans K, connecté à l’adresse choisie. Laissez vide pour la valeur par défaut de ce réseau.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Le site que Trestly affiche dans Kaspa Hub, connecté à l’adresse choisie. Laissez vide pour la valeur par défaut de ce réseau.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "Abonnements";
 "Hidden users" = "Utilisateurs masqués";
 "Hide replies" = "Masquer les réponses";
-"Hides their posts and room messages, and stops them interacting with you." = "Masque leurs publications et leurs messages de salon, et les empêche d'interagir avec vous.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "Masque leur discussion, leurs publications et leurs messages de salon, et les empêche d'interagir avec vous.";
 "Hides their posts everywhere. They can still interact with you." = "Masque leurs publications partout. Ils peuvent toujours interagir avec vous.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "Si vous voulez que les messages persistent et soient vus par toute personne qui rejoint le salon, vous devez faire tourner votre propre indexeur et demander aux utilisateurs de l'ajouter au salon.";
 "Indexer for this room" = "Indexeur pour ce salon";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "Ces mots contiennent aussi %@ sur %lld autres adresses, sans doute du portefeuille que vous utilisiez avant. Vous pourrez le déplacer vers ce compte après l'importation.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "Ces mots contiennent aussi %@ sur des adresses ECDSA, un type que K ne peut pas utiliser. Pour l'amener ici, envoyez-le depuis votre ancien portefeuille vers une adresse de K.";
 "You're moving" = "Vous déplacez";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "Vous avez été retiré du chat de groupe";
+"End This Round?" = "Terminer cette partie ?";
+"Its score won't be kept." = "Le score ne sera pas conservé.";
+"End Round" = "Terminer la partie";
+"Keep Playing" = "Continuer à jouer";

@@ -1878,7 +1878,7 @@
 "Swap Sent" = "Đã gửi hoán đổi";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Trang mà Hoán đổi stablecoin hiển thị trong K, kết nối với địa chỉ bạn chọn. Để trống để dùng mặc định của mạng này.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trang mà Trestly hiển thị trong Kaspa Hub, kết nối với địa chỉ bạn chọn. Để trống để dùng mặc định của mạng này.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "Lượt theo dõi";
 "Hidden users" = "Người dùng đã ẩn";
 "Hide replies" = "Ẩn các trả lời";
-"Hides their posts and room messages, and stops them interacting with you." = "Ẩn bài đăng và tin nhắn phòng của họ, và ngăn họ tương tác với bạn.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "Ẩn cuộc trò chuyện, bài đăng và tin nhắn phòng của họ, và ngăn họ tương tác với bạn.";
 "Hides their posts everywhere. They can still interact with you." = "Ẩn bài đăng của họ ở mọi nơi. Họ vẫn có thể tương tác với bạn.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "Nếu bạn muốn tin nhắn được lưu lại và ai tham gia cũng xem được, bạn cần chạy bộ lập chỉ mục của riêng mình và nhờ người dùng thêm nó vào phòng.";
 "Indexer for this room" = "Bộ lập chỉ mục cho phòng này";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "Các từ này còn có %@ trên %lld địa chỉ khác, có thể từ ví bạn dùng trước đây. Bạn có thể chuyển vào tài khoản này sau khi nhập.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "Các từ này còn có %@ trên địa chỉ ECDSA, loại mà K không dùng được. Để đưa về đây, hãy gửi từ ví bạn dùng trước đây đến một địa chỉ trong K.";
 "You're moving" = "Bạn đang chuyển";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "Bạn đã bị xóa khỏi trò chuyện nhóm";
+"End This Round?" = "Kết thúc ván này?";
+"Its score won't be kept." = "Điểm sẽ không được lưu.";
+"End Round" = "Kết thúc ván";
+"Keep Playing" = "Chơi tiếp";

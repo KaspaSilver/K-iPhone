@@ -541,6 +541,50 @@ enum GroupCipher {
         return verify(sig, message: signingPayload, xOnlyPublicKey: signingPub)
     }
 
+    // MARK: - gctl_removed (the admin took you out, audit 2026-12-28 M10)
+    // Sent to whoever a removal took out, who otherwise heard nothing: their K kept the group, sending messages nobody could read.
+    // Clients that don't know it ignore it, as any unknown control type. `epoch` is the first one they aren't in: a later root (added
+    // again) outdates it.
+    struct GroupRemovedPayload: Codable {
+        var type = "gctl_removed"
+        var v: UInt8 = 1
+        var groupId: String
+        var epoch: UInt64
+        var member: String
+        var adminSigningPub: String
+        var sig: String
+        enum CodingKeys: String, CodingKey {
+            case type, v
+            case groupId = "group_id"
+            case epoch, member
+            case adminSigningPub = "admin_signing_pub"
+            case sig
+        }
+    }
+
+    static func buildRemovedSigningPayload(v: UInt8, groupId: Data, epoch: UInt64, member: String) -> Data {
+        var payload = Data([v])
+        payload.append(Data("gctl_removed".utf8))
+        payload.append(groupId)
+        payload.append(leBytes(epoch))
+        payload.append(Data(member.lowercased().utf8))
+        return payload
+    }
+
+    static func buildSignedRemovedPayload(groupId: Data, epoch: UInt64, member: String, adminSigningPub: Data, adminPrivateKey: Data) throws -> GroupRemovedPayload {
+        let sig = try sign(buildRemovedSigningPayload(v: 1, groupId: groupId, epoch: epoch, member: member), privateKey: adminPrivateKey)
+        return GroupRemovedPayload(groupId: groupId.hexString, epoch: epoch, member: member.lowercased(),
+                                   adminSigningPub: adminSigningPub.hexString, sig: sig.hexString)
+    }
+
+    /// The caller must also check the admin is the held group's.
+    static func verifyRemovedPayload(_ payload: GroupRemovedPayload) -> Bool {
+        guard let groupId = Data(hexString: payload.groupId), groupId.count == 32,
+              let admin = Data(hexString: payload.adminSigningPub), let sig = Data(hexString: payload.sig) else { return false }
+        return verify(sig, message: buildRemovedSigningPayload(v: payload.v, groupId: groupId, epoch: payload.epoch, member: payload.member),
+                      xOnlyPublicKey: admin)
+    }
+
     // MARK: - On-chain payload codecs
 
     struct ParsedGroupMessage {

@@ -1972,7 +1972,10 @@ struct FloatingActionMenu: View {
     }
 
     private var panel: some View {
-        FloatingActionPanel(items: items, width: width, highlighted: highlighted, warning: warning, onPick: pick)
+        // larger text or a short screen: the rows close up, then scroll, never past the top (audit 2026-12-28 M15)
+        FloatingActionPanel(items: items, width: width, highlighted: highlighted,
+                            maxHeight: containerSize.height > 0 ? max(120, containerSize.height - Self.panelBottom - 8) : nil,
+                            warning: warning, onPick: pick)
             .onPreferenceChange(FloatingActionRowFrames.self) { rowFrames = $0 }
             .background(GeometryReader { geo in
                 Color.clear
@@ -2018,6 +2021,8 @@ struct FloatingActionPanel: View {
     var question: PanelMenu.Question? = nil
     let onPick: (FloatingActionMenu.Item) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private static let space = "floatingActionPanel"
 
     var body: some View {
@@ -2025,6 +2030,10 @@ struct FloatingActionPanel: View {
             if let maxHeight {
                 CappedHeight(limit: maxHeight) {
                     ViewThatFits(in: .vertical) {
+                        // whole names at the accessibility sizes, but never at the cost of a choice below the edge
+                        if typeSize.isAccessibilitySize {
+                            rows(padding: 7, lines: 2)
+                        }
                         rows(padding: 7)
                         rows(padding: 2)
                         ScrollView { rows(padding: 4) }
@@ -2048,7 +2057,7 @@ struct FloatingActionPanel: View {
         )
     }
 
-    private func rows(padding: CGFloat) -> some View {
+    private func rows(padding: CGFloat, lines: Int = 1) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let question {
                 VStack(alignment: .leading, spacing: 4) {
@@ -2079,7 +2088,7 @@ struct FloatingActionPanel: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                 }
-                row(item, padding: padding)
+                row(item, padding: padding, lines: lines)
                     // rows changing in an open panel: the old ones are gone before the new ones show
                     .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.1)),
                                             removal: .opacity.animation(.easeOut(duration: 0.1))))
@@ -2100,7 +2109,7 @@ struct FloatingActionPanel: View {
         .padding(.horizontal, 6)
     }
 
-    private func row(_ item: FloatingActionMenu.Item, padding: CGFloat) -> some View {
+    private func row(_ item: FloatingActionMenu.Item, padding: CGFloat, lines: Int) -> some View {
         let tint: Color = item.isDestructive ? .red : .accentColor
         return Button {
             onPick(item)
@@ -2130,8 +2139,9 @@ struct FloatingActionPanel: View {
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(tint.opacity(0.18)))
                 } else {
+                    // no larger than its circle: at the accessibility sizes it ran into the words (2026-12-28)
                     Image(systemName: item.icon)
-                        .font(.scaled(size: 16, weight: .semibold))
+                        .font(.system(size: min(20, UIFontMetrics.default.scaledValue(for: 16)), weight: .semibold))
                         .foregroundColor(tint)
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(tint.opacity(0.18)))
@@ -2140,7 +2150,8 @@ struct FloatingActionPanel: View {
                     panelText(item.title)
                         .font(.body.weight(.medium))
                         .foregroundColor(item.isDestructive ? .red : .primary)
-                        .lineLimit(1)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(lines)
                         .minimumScaleFactor(0.7)
                     if item.showsHint {
                         panelText(item.hint)
@@ -2601,15 +2612,34 @@ enum StarterTips: String {
     }
 
     /// Nothing over the tabs: no sheet or cover, and no other panel (K's own panels and the accounts menu aren't
-    /// presented controllers, so they're asked for by name, audit 2026-12-10 L1).
+    /// presented controllers, so they're asked for by name, audit 2026-12-10 L1). Nor over an open chat of any kind, or
+    /// while something is being typed (owner, 2026-12-28): the backup's and the other wallet's questions wait until it's
+    /// left, a tip for the next time K opens.
     @MainActor
     static func screenIsFree() -> Bool {
-        guard !PanelPresence.shared.isAnyUp, !AccountMenuState.shared.isPresented else { return false }
+        guard !PanelPresence.shared.isAnyUp, !AccountMenuState.shared.isPresented,
+              ChatService.shared.activeConversationAddress == nil, GroupChatService.shared.activeGroupId == nil,
+              !PublicChatService.shared.isRoomOnScreen, !UIResponder.isTyping else { return false }
         let root = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .first(where: \.isKeyWindow)?.rootViewController
         return root?.presentedViewController == nil
+    }
+}
+
+private extension UIResponder {
+    private static weak var reported: UIResponder?
+
+    /// A text field has the keyboard, wherever it is.
+    @MainActor static var isTyping: Bool {
+        reported = nil
+        UIApplication.shared.sendAction(#selector(kReportFirstResponder), to: nil, from: nil, for: nil)
+        return reported is UITextInput
+    }
+
+    @objc func kReportFirstResponder() {
+        UIResponder.reported = self
     }
 }
 

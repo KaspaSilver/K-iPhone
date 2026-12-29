@@ -493,6 +493,12 @@ final class KachatNamesActions: ObservableObject {
         case customTotal(UInt64)
     }
 
+    /// A fee somebody typed is paid as typed: it doesn't count storage mass on top (`Env.countsStorageMass`).
+    private static func isTyped(_ fee: FeeChoice?) -> Bool {
+        if case .customTotal = fee { return true }
+        return false
+    }
+
     @Published private(set) var feeEstimate: FeeEstimate?
 
     /// Reads the fee estimate (node first) and publishes it; nil when nothing answers.
@@ -539,6 +545,7 @@ final class KachatNamesActions: ObservableObject {
     /// speed's multiplier, the same 1x / 2x / 5x the Send screens use.
     func feerate(for tier: WithdrawFeeTier) async -> Double {
         let estimate = await refreshFeeEstimate()
+        knowsFeerate = estimate != nil
         let base = estimate.map { max(KachatNames.minFeerate, $0.normal) } ?? Self.unknownFeerate
         return KachatNames.safeFeerate(base * Double(tier.multiplier))
     }
@@ -562,23 +569,29 @@ final class KachatNamesActions: ObservableObject {
     /// The rate for a transaction sent without a sheet (nobody saw its fee): the priority rate,
     /// capped at `backgroundMaxFeerate`.
     func feerate() async -> Double {
-        guard let e = await refreshFeeEstimate(), e.priority > 0 else { return Self.unknownFeerate }
+        guard let e = await refreshFeeEstimate(), e.priority > 0 else {
+            knowsFeerate = false
+            return Self.unknownFeerate
+        }
+        knowsFeerate = true
         return min(KachatNames.safeFeerate(e.priority), Self.backgroundMaxFeerate)
     }
 
     /// When the fee estimate can't be read: well above the floor, since the floor is exactly what
     /// a busy network drops (testnet-10 asked 115-894 sompi/gram on 2026-10-07). Still a tiny fee
-    /// on these small transactions.
+    /// on these small transactions, as storage mass isn't counted at a guess (it came to 0.5 KAS, audit 2026-12-28).
     private static let unknownFeerate = KachatNames.minFeerate * 10
+    /// The last rate worked out came from an estimate, not that guess.
+    private var knowsFeerate = true
 
     /// Builder, environment and the wallet's funding UTXOs for one transaction, at `feerate`
     /// (default: the priority rate).
     /// `includingHeld`: the coins a send just spent count too (`resendCommit`).
-    private func context(_ s: Signer, feerate rate: Double? = nil, includingHeld: Bool = false) async throws -> (KachatNames.Builder, KachatNames.Env, [KachatNames.Utxo]) {
+    private func context(_ s: Signer, feerate rate: Double? = nil, typedFee: Bool = false, includingHeld: Bool = false) async throws -> (KachatNames.Builder, KachatNames.Env, [KachatNames.Utxo]) {
         let builder = try await service.builder()
         let chosen: Double
         if let rate { chosen = rate } else { chosen = await feerate() }
-        let env = try await service.environment(privateKey: s.privateKey, feerate: chosen)
+        let env = try await service.environment(privateKey: s.privateKey, feerate: chosen, countsStorageMass: !typedFee && knowsFeerate)
         setVirtualDaa(env.blockDaa)
         // not coins a send still in flight spent
         let fetched = try await NodePoolService.shared.getUtxosByAddresses([s.address])
@@ -657,9 +670,9 @@ final class KachatNamesActions: ObservableObject {
         let s = try signer(for: op)
         let rate = try await feerate(for: fee, op: op, s: s)
         do {
-            return (try await build(op, s, feerate: rate).plan, rate, false)
+            return (try await build(op, s, feerate: rate, typedFee: Self.isTyped(fee)).plan, rate, false)
         } catch let error where Self.isTooManyCoins(error) {
-            return (try await build(op, s, feerate: rate, previewCombined: true).plan, rate, true)
+            return (try await build(op, s, feerate: rate, typedFee: Self.isTyped(fee), previewCombined: true).plan, rate, true)
         }
     }
 
@@ -730,9 +743,9 @@ final class KachatNamesActions: ObservableObject {
         return txId
     }
 
-    private func build(_ op: Operation, _ s: Signer, feerate rate: Double? = nil, previewCombined: Bool = false) async throws -> (plan: KachatNames.Plan, env: KachatNames.Env) {
+    private func build(_ op: Operation, _ s: Signer, feerate rate: Double? = nil, typedFee: Bool = false, previewCombined: Bool = false) async throws -> (plan: KachatNames.Plan, env: KachatNames.Env) {
         let m = try await registry.prepare()
-        let (b, env, live) = try await context(s, feerate: rate)
+        let (b, env, live) = try await context(s, feerate: rate, typedFee: typedFee)
         let wallet = previewCombined ? Self.combinedPreviewWallet(live) : live
         let plan: KachatNames.Plan
         switch op {
@@ -835,7 +848,7 @@ final class KachatNamesActions: ObservableObject {
     /// extend or renew never pays more. Prices can change at any time in the price record.
     @discardableResult
     /// `exactFeerate` (from `planWithRate`) sends at the rate the person saw instead of reading it
-    /// again; `maxNetworkFee` refuses a rebuild whose network fee is above the one shown (the
+    /// again, with `fee` the choice it came from; `maxNetworkFee` refuses a rebuild whose network fee is above the one shown (the
     /// inputs can change between the two builds), like `maxPrice` does for the price.
     func perform(_ op: Operation, maxPrice: UInt64? = nil, fee: FeeChoice? = nil,
                  exactFeerate: Double? = nil, maxNetworkFee: UInt64? = nil) async throws -> String {
@@ -855,7 +868,7 @@ final class KachatNamesActions: ObservableObject {
         default:
             break
         }
-        let (txId, plan) = try await submit(op, s, maxPrice: maxPrice, maxNetworkFee: maxNetworkFee, feerate: rate,
+        let (txId, plan) = try await submit(op, s, maxPrice: maxPrice, maxNetworkFee: maxNetworkFee, feerate: rate, typedFee: Self.isTyped(fee),
                                             onAccepted: onAccepted)
         // An offer you withdrew or refunded yourself isn't news in the Profile bell; the ones
         // this app returns on its own (expired, made to an earlier owner) are.
@@ -873,13 +886,13 @@ final class KachatNamesActions: ObservableObject {
     /// Signs and submits `op`, rebuilt against live UTXOs. It never pays more than `maxPrice`,
     /// the price the person confirmed.
     private func submit(_ op: Operation, _ s: Signer, maxPrice: UInt64?, maxNetworkFee: UInt64? = nil,
-                        feerate rate: Double?, onAccepted: (@MainActor () -> Void)? = nil) async throws -> (String, KachatNames.Plan) {
+                        feerate rate: Double?, typedFee: Bool, onAccepted: (@MainActor () -> Void)? = nil) async throws -> (String, KachatNames.Plan) {
         let built: (plan: KachatNames.Plan, env: KachatNames.Env)
         do {
-            built = try await build(op, s, feerate: rate)
+            built = try await build(op, s, feerate: rate, typedFee: typedFee)
         } catch let error where Self.isTooManyCoins(error) {
             try await combineCoins(s)
-            built = try await build(op, s, feerate: rate)
+            built = try await build(op, s, feerate: rate, typedFee: typedFee)
         }
         let (plan, env) = built
         if let maxPrice, plan.priceFee > maxPrice { throw ActionError.priceChanged(plan.priceFee) }
@@ -1158,16 +1171,19 @@ final class KachatNamesActions: ObservableObject {
         let m = try await registry.prepare()
         try await Self.requireRegistrationOpen(m)
         let rate = await claimFeerate(feeTier, customFeerate)
-        let (b, env, wallet) = try await context(s, feerate: rate)
+        let (b, env, wallet) = try await context(s, feerate: rate, typedFee: customFeerate != nil)
         let salt = try KachatNamesService.newSalt()
         // only shown and compared: saturated, never trapping (audit 2026-12-10 L7)
         let spendable = wallet.reduce(UInt64(0)) { $0.addingSaturated($1.entry.amount) }
         let price = m.params.registerCost(forLength: name.utf8.count, years: years)
         var commitFee: UInt64 = 0
         var registerFee: UInt64 = 0
+        // both at the floor rate by their size alone: what a typed fee is worked out from
+        var floorFee: UInt64 = 0
         var combinesCoins = false
         if let commitPlan = try? b.commit(env: env, wallet: wallet, name: name, salt: salt) {
             commitFee = commitPlan.networkFee
+            floorFee = commitPlan.costs.minFee
             // the registration, with the commit as if it were already mature and the gap as known
             if var commit = commitPlan.newCommit {
                 commit.utxo?.entry.blockDaaScore = env.blockDaa > m.params.tCommit ? env.blockDaa - m.params.tCommit : 0
@@ -1179,16 +1195,20 @@ final class KachatNamesActions: ObservableObject {
                     let reg = try b.register(env: env, wallet: rest, gap: KachatNames.GapRecord(lo: gap.lo, hi: gap.hi, value: m.params.gapValue, utxo: gapUtxo),
                                              commit: commit, years: years, now: KachatNames.Builder.registerNow(env: env))
                     registerFee = reg.networkFee
+                    floorFee += reg.costs.minFee
                 } catch {
                     combinesCoins = Self.isTooManyCoins(error)
                 }
             }
         }
+        let bothBuilt = commitFee > 0 && registerFee > 0
         if registerFee == 0 { registerFee = 400_000 }
         if commitFee == 0 { commitFee = 250_000 }
         let fee = commitFee + registerFee
+        // a typed fee is this one in proportion, by size alone (audit 2026-12-28 M5)
+        let sizeRate = bothBuilt && floorFee > 0 ? KachatNames.minFeerate * Double(fee) / Double(floorFee) : rate
         return Quote(name: name, years: years, price: price, bond: m.params.bond, gapDeposit: m.params.gapValue,
-                     commit: KachatNames.commitValue, networkFee: fee, feerate: rate,
+                     commit: KachatNames.commitValue, networkFee: fee, feerate: sizeRate,
                      total: price + m.params.bond + m.params.gapValue + fee,
                      spendable: spendable, combinesCoins: combinesCoins)
     }
@@ -1219,7 +1239,7 @@ final class KachatNamesActions: ObservableObject {
         // Expired past grace: free to claim. The commit and the reclaim that frees the old
         // record both go out now; the driver registers once the commit has aged.
         let lapsed = try await claimable(name, manifest)
-        let (b, env, wallet) = try await context(s, feerate: await claimFeerate(feeTier, customFeerate))
+        let (b, env, wallet) = try await context(s, feerate: await claimFeerate(feeTier, customFeerate), typedFee: customFeerate != nil)
         // The reads above can outlast a sign-out or account switch: the claim, its salt and its
         // coins are the account that started it, so nothing goes out for it from another.
         guard myAddress == walletAddress else {
@@ -1353,7 +1373,8 @@ final class KachatNamesActions: ObservableObject {
         let wallet = pendingWallet ?? s.address
         guard let salt = try KeychainService.shared.loadKachatCommitSalt(id: p.id, walletAddress: wallet) else { throw ActionError.noSalt }
         let b = try await service.builder()
-        let env = try await service.environment(privateKey: s.privateKey, feerate: await feerate())
+        let rate = await feerate()
+        let env = try await service.environment(privateKey: s.privateKey, feerate: rate, countsStorageMass: knowsFeerate)
         // whichever send of the commit landed; with none found, the node's own answer
         let commitUtxo: KachatNames.Utxo
         if case .live(let u) = await findCommit(p) {
@@ -1362,15 +1383,24 @@ final class KachatNamesActions: ObservableObject {
             commitUtxo = try await service.liveUtxo(script: try KachatNames.unhex(p.commitScript), outpoint: try commitOutpoint(p))
         }
         let plan = try b.cancelCommit(env: env, commit: KachatNames.CommitRecord(name: p.name, owner: s.me, salt: salt, value: commitUtxo.entry.amount, utxo: commitUtxo))
-        let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
-        var q = pending.first { $0.id == p.id } ?? p
-        q.commitTxId = KachatNames.hex(commitUtxo.outpoint.txid)
-        q.cancelTxId = txId
-        q.stage = .cancelling
-        q.updatedAt = KachatNames.nowMs()
-        upsert(q, wallet: wallet)
-        startDriver()
-        return txId
+        func follow(_ txId: String) {
+            var q = pending.first { $0.id == p.id } ?? p
+            q.commitTxId = KachatNames.hex(commitUtxo.outpoint.txid)
+            q.cancelTxId = txId
+            q.stage = .cancelling
+            q.updatedAt = KachatNames.nowMs()
+            upsert(q, wallet: wallet)
+            startDriver()
+        }
+        do {
+            let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
+            follow(txId)
+            return txId
+        } catch let unknown as SendOutcomeUnknownError {
+            // it may have landed: followed as sent, or its card stayed for good with nothing left to cancel (audit 2026-12-28)
+            follow(unknown.txId)
+            throw unknown
+        }
     }
 
     /// Try a failed registration again. Refused (false, the reason in its `lastError`) while another claim of the same
@@ -1600,6 +1630,11 @@ final class KachatNamesActions: ObservableObject {
         return .live(u)
     }
 
+    private func cancelInMempool(_ p: KachatNames.PendingRegistration) async -> Bool {
+        guard let tx = p.cancelTxId else { return false }
+        return await NodePoolService.shared.getMempoolEntry(txId: tx) != nil
+    }
+
     /// The commit UTXO when a node has it (nil when spent, not yet accepted or not answered).
     private func liveCommit(_ p: KachatNames.PendingRegistration) async -> KachatNames.Utxo? {
         if case .live(let u) = await findCommit(p) { return u }
@@ -1746,6 +1781,9 @@ final class KachatNamesActions: ObservableObject {
             } else if sinceUpdate > 120_000, await commitSpent(p) == true {
                 // a node that couldn't be asked says nothing: only a commit seen gone is cancelled
                 finishCancelled(p)
+            } else if sinceUpdate > 120_000, await liveCommit(p) != nil, await !cancelInMempool(p) {
+                // it never landed and the commit is still there: Cancel Commit is offered again
+                set(p) { $0.stage = .failed; $0.cancelTxId = nil }
             }
         case .registered, .taken, .failed, .cancelled:
             break
@@ -1781,7 +1819,7 @@ final class KachatNamesActions: ObservableObject {
             guard let salt = try KeychainService.shared.loadKachatCommitSalt(id: p.id, walletAddress: pendingWallet ?? s.address) else { throw ActionError.noSalt }
             // The dropped commit's own coins, which are still on hold, go back in: the resend then
             // picks them again, so if the first one lands after all only one of the two can.
-            let (b, env, wallet) = try await context(s, feerate: await registrationFeerate(p), includingHeld: true)
+            let (b, env, wallet) = try await context(s, feerate: await registrationFeerate(p), typedFee: p.customFeerate != nil, includingHeld: true)
             let plan = try b.commit(env: env, wallet: wallet, name: p.name, salt: salt)
             guard let script = plan.newCommit?.utxo?.entry.script, KachatNames.hex(script) == p.commitScript else {
                 throw KachatNames.Failure("commit: a different script")
@@ -1811,7 +1849,7 @@ final class KachatNamesActions: ObservableObject {
     private func sendReclaim(of n: KachatNames.NameInfo, for p: KachatNames.PendingRegistration) async throws {
         let gaps = try await registry.exitGaps(for: n)
         // sent with no fee shown, like the register: the chosen speed under the background cap (IOS-061)
-        let txId = try await perform(.reclaim(n), exactFeerate: await registrationFeerate(p))
+        let txId = try await perform(.reclaim(n), fee: p.customFeerate != nil ? .customTotal(0) : nil, exactFeerate: await registrationFeerate(p))
         set(p) {
             $0.reclaimTxId = txId
             $0.reclaimLo = KachatNames.hex(gaps.below.lo)
@@ -1887,7 +1925,7 @@ final class KachatNamesActions: ObservableObject {
                 guard let g else { throw KachatNames.Failure("no gap for \(p.name) yet") }
                 gap = g
             }
-            let (b, env, wallet) = try await context(s, feerate: await registrationFeerate(p))
+            let (b, env, wallet) = try await context(s, feerate: await registrationFeerate(p), typedFee: p.customFeerate != nil)
             let liveGapRecord = try await liveGap(gap, m)
             let plan: KachatNames.Plan
             do {

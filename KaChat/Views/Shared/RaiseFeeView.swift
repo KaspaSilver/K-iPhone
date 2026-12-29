@@ -192,7 +192,8 @@ struct RaiseFeeView: View {
             } catch {
                 // the first one got there by itself
                 if case SlowSends.Failure.landed = error {
-                    sent = SentTransaction(txId: item.txIds.last ?? item.id, amountSompi: item.sompi, recipient: name)
+                    let landed = sends.landedTry(item.id)
+                    sent = SentTransaction(txId: landed?.txId ?? item.txIds.last ?? item.id, amountSompi: landed?.sompi ?? item.sompi, recipient: name)
                 } else {
                     errorMessage = UserFacingError.message(for: error)
                     await load()
@@ -231,7 +232,7 @@ struct RaiseFeeView: View {
                 guard waiting != nil, waitingRound == round else { break }
                 if case .landed(let landed) = now {
                     waiting = nil
-                    sent = SentTransaction(txId: landed, amountSompi: sompi, recipient: name)
+                    sent = SentTransaction(txId: landed, amountSompi: sends.landedSompi(landed) ?? sompi, recipient: name)
                     isSending = false
                 }
             }
@@ -239,7 +240,7 @@ struct RaiseFeeView: View {
         }
         var final = txId
         if case .landed(let landed) = now { final = landed }
-        sent = SentTransaction(txId: final, amountSompi: sompi, recipient: name)
+        sent = SentTransaction(txId: final, amountSompi: sends.landedSompi(final) ?? sompi, recipient: name)
         isSending = false
     }
 }

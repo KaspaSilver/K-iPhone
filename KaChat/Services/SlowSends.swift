@@ -59,6 +59,10 @@ final class SlowSends: ObservableObject {
         var shownId: String { follows ?? txIds.last ?? id }
 
         var sompi: UInt64 { outputs.first?.sompi ?? 0 }
+        /// What one of its tries pays: less when that try's fee came out of it.
+        func sompi(of txId: String) -> UInt64 {
+            txIds.firstIndex(of: txId).flatMap { amounts.indices.contains($0) ? amounts[$0] : nil } ?? sompi
+        }
         var fee: UInt64 {
             let paid = outputs.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) }
             let spent = coins.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) }
@@ -101,6 +105,10 @@ final class SlowSends: ObservableObject {
     private var loop: Task<Void, Never>?
     /// The ones a screen is showing right now: no banner for those.
     private var onScreen: Set<String> = []
+    /// The try that landed and what it paid, by the payment's id, while K runs: Sent says that one's (audit 2026-12-28).
+    private var landedNow: [String: (txId: String, sompi: UInt64)] = [:]
+    func landedTry(_ id: String) -> (txId: String, sompi: UInt64)? { landedNow[id] }
+    func landedSompi(_ txId: String) -> UInt64? { landedNow.values.first { $0.txId == txId }?.sompi }
 
     static func key(_ owner: String) -> String { "kachat_slow_sends_v1_\(owner.lowercased())" }
 
@@ -258,6 +266,7 @@ final class SlowSends: ObservableObject {
 
     private func done(_ id: String, _ landed: String) {
         guard let item = waiting.first(where: { $0.id == id }) else { return }
+        landedNow[id] = (landed, item.sompi(of: landed))
         // an earlier try got there before the last one reached every node: what the others left over never exists
         ChatService.shared.dropOfferedChange(of: item.txIds.filter { $0 != landed })
         if item.shownId != landed { follow(item, from: item.shownId, to: landed) }
@@ -273,9 +282,7 @@ final class SlowSends: ObservableObject {
 
     /// What names this payment by its id goes with the try that counts.
     private func follow(_ item: Pending, from old: String, to new: String) {
-        func amount(_ txId: String) -> UInt64 {
-            item.txIds.firstIndex(of: txId).flatMap { item.amounts.indices.contains($0) ? item.amounts[$0] : nil } ?? item.sompi
-        }
+        let amount = item.sompi(of:)
         if let chat = item.chat { ChatService.shared.movePaymentRow(from: old, to: new, chat: chat, was: amount(old), sompi: amount(new), owner: item.owner) }
         KaspaGiftManager.shared.sendReplaced(old: old, new: new, sompi: amount(new))
         // a gift request's Gifted names the try that counts (audit 2026-12-21 L-Gifts)

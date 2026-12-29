@@ -2449,7 +2449,7 @@ struct ConnectionSettingsView: View {
         } header: {
             Text("Trestly Site")
         } footer: {
-            Text("The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default.")
+            Text("The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default.")
         }
     }
 

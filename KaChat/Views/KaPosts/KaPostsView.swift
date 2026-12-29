@@ -514,6 +514,8 @@ struct KaPostsView: View {
     /// presentation levels would fight over who presents).
     @State private var showReplyFundingSheet = false
     @State private var profileTarget: PosterProfileTarget?
+    /// The one whose cover really came up: iOS can drop one, and nothing opens over a profile that isn't there.
+    @State private var shownProfileId: UUID?
     /// Post whose comment thread is open - the sheet looks the post up live by id, so new
     /// comments/likes appear immediately.
     @State private var detailTarget: PostDetailTarget?
@@ -546,12 +548,17 @@ struct KaPostsView: View {
     /// only appeared after the thread was closed. This one presents from the thread's own
     /// hierarchy instead.
     @State private var threadEngagementTarget: DraftPost?
+    /// And on someone's profile and in Bookmarks, covers themselves: nothing came up there (audit 2026-12-28 M14).
+    @State private var profileEngagementTarget: DraftPost?
+    @State private var menuEngagementTarget: DraftPost?
     /// Set when a reply notification opens the PARENT post's thread: once the thread's
     /// comment list contains this reply txid, the list scrolls it into view.
     @State private var pendingThreadScrollRemoteId: String?
     /// The inline reply box under the post you opened (`KaPostThreadReplyBar`, which holds its
     /// text). Bumped when the thread closes, so the box starts empty next time.
     @State private var replyBarGeneration = 0
+    /// What's half typed under each open post, kept while its thread is left for another.
+    @State private var unsentReplies = KaPostUnsentReplies()
     /// Ancestor chains from `get-thread`, keyed by the post's txid and held root-first. What the
     /// in-memory walk cannot know: for a reply opened from a profile, nothing above it was ever
     /// loaded, so there was no chain to walk at all.
@@ -827,6 +834,10 @@ struct KaPostsView: View {
             .sheet(item: $menuTipTarget) { target in
                 tipSheet(target)
             }
+            .fullScreenCover(item: $menuEngagementTarget) { target in
+                KaPostEngagementView(post: target)
+                    .kaPostsSlideCover { menuEngagementTarget = nil }
+            }
             .kaPostsSlideCover { menuSheet = nil }
         }
         // A tab tapped on the dock copy over one of these screens (`KaPostsDockCopy`).
@@ -862,6 +873,7 @@ struct KaPostsView: View {
         // switched tabs under them and the tap looked dead (audit 2026-12-07-3 M7)
         let anyCoverOpen = menuSheet != nil || profileTarget != nil
             || engagementTarget != nil || threadEngagementTarget != nil
+            || profileEngagementTarget != nil || menuEngagementTarget != nil
             || detailTarget != nil || profileDetailTarget != nil
             || newPostComposer != nil || quoteComposerTarget != nil || replyComposerTarget != nil
             || tipTarget != nil || showComposeFundingSheet
@@ -882,6 +894,8 @@ struct KaPostsView: View {
             profileTarget = nil
             engagementTarget = nil
             threadEngagementTarget = nil
+            profileEngagementTarget = nil
+            menuEngagementTarget = nil
             threadStack = []
             profileThreadStack = []
             detailTarget = nil
@@ -945,6 +959,7 @@ struct KaPostsView: View {
     /// For a link opened from outside: whatever this view has full screen closes. False with nothing open.
     private func closedCoversForLink() -> Bool {
         guard menuSheet != nil || profileTarget != nil || engagementTarget != nil || threadEngagementTarget != nil
+                || profileEngagementTarget != nil || menuEngagementTarget != nil
                 || detailTarget != nil || profileDetailTarget != nil else { return false }
         closeAllCovers()
         return true
@@ -1037,6 +1052,7 @@ struct KaPostsView: View {
         .fullScreenCover(item: $profileTarget) { target in
             posterProfileSheet(for: target)
                 .kaPostsSlideCover { profileTarget = nil }
+                .onAppear { shownProfileId = target.id }
         }
         .fullScreenCover(item: $detailTarget) { target in
             // The TOP of the stack, not the item that triggered presentation - pushing a reply
@@ -2974,10 +2990,18 @@ struct KaPostsView: View {
     /// and an edit of ours not yet confirmed keeps its text. Once per reload, top-level pins
     /// only (Desktop's audit 2026-12-07 M12).
     private func refreshPins(from reloaded: [DraftPost]) {
-        guard !chainResolvedPosts.isEmpty, !reloaded.isEmpty else { return }
+        guard !chainResolvedPosts.isEmpty || !posts.isEmpty, !reloaded.isEmpty else { return }
         let byRemoteId = Dictionary(reloaded.compactMap { post in post.remoteId.map { ($0, post) } },
                                     uniquingKeysWith: { first, _ in first })
-        var pins = chainResolvedPosts
+        if let pins = Self.refreshed(chainResolvedPosts, from: byRemoteId) { chainResolvedPosts = pins }
+        // a post made since K opened keeps its own card: its likes, reposts and replies stood still until K was closed
+        // (audit 2026-12-28 M13)
+        if let own = Self.refreshed(posts, from: byRemoteId) { posts = own }
+    }
+
+    /// `held` with what the reloaded copies say now; nil when nothing changed.
+    private static func refreshed(_ held: [DraftPost], from byRemoteId: [String: DraftPost]) -> [DraftPost]? {
+        var pins = held
         var changed = false
         for index in pins.indices {
             let pin = pins[index]
@@ -3005,7 +3029,7 @@ struct KaPostsView: View {
                 changed = true
             }
         }
-        if changed { chainResolvedPosts = pins }
+        return changed ? pins : nil
     }
 
     /// The pins `pinOpenedPost` added, let go once their post is off both thread stacks, so
@@ -4010,6 +4034,12 @@ struct KaPostsView: View {
                 do {
                     _ = try await KaPostsAPIClient.shared.submitDelete(postId: remoteId, expectedOwner: post.posterAddress)
                     withAnimation(.easeInOut(duration: 0.25)) {
+                        // its post counts one reply less, when the count had this one in it (audit 2026-12-28)
+                        if let parentId = post.parentRemoteId {
+                            mutatePosts(remoteId: parentId) {
+                                if $0.remoteReplyCount >= max($0.comments.count, 1) { $0.remoteReplyCount -= 1 }
+                            }
+                        }
                         removePostEverywhere(id: post.id, remoteId: remoteId)
                     }
                     // Deleted the post the open thread is about: nothing left to read there.
@@ -4635,9 +4665,20 @@ struct KaPostsView: View {
                 }
             },
             onPostThread: postThread,
+            // a poll's draft comes back as a poll (audit 2026-12-28)
+            onPostPoll: draft.pollOptions == nil || hasSource ? nil : { question, options, closesAt in
+                draftStore.delete(draft.id)
+                schedulePoll(question: question, options: options, closesAt: closesAt)
+            },
+            onSchedulePost: draft.pollOptions == nil || hasSource ? nil : { text, date in
+                // the draft goes once it's scheduled: offline, its words would be nowhere
+                scheduleDelayedPost(text: text, at: date, draftId: draft.id)
+            },
             editingDraftId: draft.id,
             initialText: draft.text,
             initialThreadSegments: draft.threadSegments,
+            initialPollOptions: hasSource ? [] : draft.pollOptions ?? [],
+            initialPollHours: draft.pollHours,
             sourceNotice: sourceNotice,
             keptQuotedRemoteId: draft.quotedRemoteId,
             keptReplyRemoteId: draft.replyRemoteId
@@ -5565,6 +5606,7 @@ struct KaPostsView: View {
     /// Out of the thread entirely, however deep it went.
     private func closeThread() {
         replyBarGeneration &+= 1
+        unsentReplies.texts = [:]
         threadStack = []
         profileThreadStack = []
         detailTarget = nil
@@ -5613,6 +5655,10 @@ struct KaPostsView: View {
                 profileThreadStack.append(post.id)
                 KaPostsSlideHandle.topmost?.slideIn()
             }
+        } else if let profile = profileTarget, profile.id == shownProfileId {
+            // the post quoted in one of theirs, tapped on their profile: over it, as any post there (audit 2026-12-28 M14)
+            profileThreadStack = [post.id]
+            kaPostsPresent { profileDetailTarget = PostDetailTarget(id: post.id) }
         } else if detailTarget != nil {
             if threadStack.last != post.id {
                 KaPostsSlideSnapshot.capture()
@@ -6212,6 +6258,10 @@ struct KaPostsView: View {
                 postDetailSheet(postId: profileThreadStack.contains(target.id) ? (profileThreadStack.last ?? target.id) : target.id)
                     .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
             }
+            .fullScreenCover(item: $profileEngagementTarget) { target in
+                KaPostEngagementView(post: target)
+                    .kaPostsSlideCover { profileEngagementTarget = nil }
+            }
             // The feed's toast layer sits behind this cover, Undo included.
             .overlay(alignment: .bottom) { toastOverlay }
             // Quote tapped on a post in this profile - presented from the profile's OWN
@@ -6733,7 +6783,7 @@ struct KaPostsView: View {
             onRetry: { retryPost(post) },
             onViewEngagement: { kaPostsPresent { engagementTarget = post } },
             onFollowToggle: { toggleFollowSubmitting(address: post.posterAddress, pubkey: post.posterPubkey) },
-            onOpenProfile: {},
+            onOpenProfile: { openRepostedAuthor(post) },
             onTip: { tip(post) },
             onLike: { toggleLike(post) },
             onDislike: { toggleDislike(post) },
@@ -6748,6 +6798,18 @@ struct KaPostsView: View {
                             onPollVote: { votePoll(post, option: $0) }
         )
         .equatable()
+    }
+
+    /// The picture or name on a repost shown on a profile: its author, who isn't whose profile this is (audit 2026-12-28: nothing).
+    private func openRepostedAuthor(_ post: DraftPost) {
+        guard post.repostedBy != nil else { return }
+        let author = post.posterAddress.lowercased()
+        if author == WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            if rootMode != .myProfile || profileTarget != nil { KaPostsDeepLink.openProfile(address: post.posterAddress) }
+            return
+        }
+        guard author != profileTarget?.address.lowercased() else { return }
+        kaPostsPresent { profileTarget = PosterProfileTarget(address: post.posterAddress, pubkey: post.posterPubkey) }
     }
 
     /// Cell wiring shared by both of a tapped POSTER profile's pager pages.
@@ -6769,9 +6831,9 @@ struct KaPostsView: View {
             onBlock: { moderationStore.block(post.posterAddress) },
             onBookmark: { toggleBookmark(post) },
             onRetry: nil,
-            onViewEngagement: { kaPostsPresent { engagementTarget = post } },
+            onViewEngagement: { kaPostsPresent { profileEngagementTarget = post } },
             onFollowToggle: { toggleFollowSubmitting(address: post.posterAddress, pubkey: post.posterPubkey) },
-            onOpenProfile: {},
+            onOpenProfile: { openRepostedAuthor(post) },
             onTip: { tip(post, level: .profile) },
             onLike: { toggleLike(post) },
             onDislike: { toggleDislike(post) },
@@ -6875,7 +6937,7 @@ struct KaPostsView: View {
 
     /// Signs the post now and hands it to the indexer for `date` (§5.10); if the indexer
     /// cannot be reached the phone keeps it and sends it itself once the time has passed.
-    private func scheduleDelayedPost(text: String, at date: Date) {
+    private func scheduleDelayedPost(text: String, at date: Date, draftId: UUID? = nil) {
         // The account it's scheduled as: the mention lookup waits on the network, and an account
         // switched meanwhile must not sign it (audit 2026-11-29).
         let owner = WalletManager.shared.currentWallet?.publicAddress
@@ -6889,6 +6951,7 @@ struct KaPostsView: View {
                 guard let entry = await scheduledStore.add(built, text: text, notBefore: date) else {
                     throw KaPostsAPIClient.KaPostsAPIError.postsOff
                 }
+                if let draftId { draftStore.delete(draftId) }
                 let when = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
                 // No explorer link: the transaction is not on chain until its time comes.
                 showActionToast(String(format: AppLocalization.string(entry.onServer ? "Scheduled for %@" : "Scheduled for %@ - sends from this phone"), when), txId: "")
@@ -7196,6 +7259,9 @@ struct KaPostsView: View {
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                                 }
+                                // the whole row opens it, not only its words (2026-12-28)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -7258,7 +7324,7 @@ struct KaPostsView: View {
                                     onBlock: { moderationStore.block(post.posterAddress) },
                                     onBookmark: { toggleBookmark(post) },
                                     onRetry: { retryPost(post) },
-                                    onViewEngagement: { kaPostsPresent { engagementTarget = post } },
+                                    onViewEngagement: { kaPostsPresent { menuEngagementTarget = post } },
                                     onFollowToggle: { toggleFollowSubmitting(address: post.posterAddress, pubkey: post.posterPubkey) },
                                     onOpenProfile: {},
                                     onTip: { tip(post, level: .menu) },
@@ -7267,7 +7333,14 @@ struct KaPostsView: View {
                                     onRepost: { handleRepostTap(post) },
                                     // Bookmarks lives inside the side-menu sheet - same rule.
                                     onRepostAction: { handleRepostAction(post, $0, level: .menu) },
-                                    onOpenQuoted: { txId in Task { await openSharedPost(txId: txId) } },
+                                    // the thread's cover is the feed's: Bookmarks closes first
+                                    onOpenQuoted: { txId in
+                                        menuSheet = nil
+                                        Task {
+                                            try? await Task.sleep(nanoseconds: 450_000_000)
+                                            await openSharedPost(txId: txId)
+                                        }
+                                    },
                                     onEdit: { editPost(post, newText: $0) },
                             onDelete: { deletePost(post) },
                             onPollVote: { votePoll(post, option: $0) }
@@ -7429,10 +7502,13 @@ struct KaPostsView: View {
                     // balance a tap presents the funding card instead of the keyboard. Reading
                     // the thread is untouched by it.
                     KaPostThreadReplyBar(
+                        postId: post.id,
+                        unsent: unsentReplies,
                         onSend: { scheduleReply(to: post, text: $0) },
                         onNeedsFunding: { showReplyFundingSheet = true }
                     )
-                    .id(replyBarGeneration)
+                    // a bar for each post: what was half typed under one never went to the next (audit 2026-12-28)
+                    .id("\(replyBarGeneration)-\(post.id)")
                 }
                 .navigationTitle("Post")
                 .navigationBarTitleDisplayMode(.inline)
@@ -7459,6 +7535,8 @@ struct KaPostsView: View {
                     // the funding card above: feedLayer's $engagementTarget sheet can't
                     // present while this thread sheet is up, so it presents from in here.
                     KaPostEngagementView(post: target)
+                        // its own Back: it took the post's, and closed that too (2026-12-28)
+                        .environment(\.kaPostsBack, { threadEngagementTarget = nil })
                 }
                 .fullScreenCover(item: $threadQuoteComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
                     // Quote on the open post OR on one of its comments. Exactly the same
@@ -7928,7 +8006,7 @@ private struct KaPostCellView: View {
                 onMute()
             })
             items.append(.init(title: String(format: AppLocalization.string("Block %@"), locale: AppLocalization.locale, displayName),
-                               hint: "Hides their posts and room messages, and stops them interacting with you.",
+                               hint: "Hides their chat, posts and room messages, and stops them interacting with you.",
                                icon: "hand.raised", isDestructive: true, showsHint: true) {
                 onBlock()
             })
@@ -10453,7 +10531,14 @@ enum KaPostsMentionToken {
 /// composer, where that reply renders under the editor. Its text lives here, not on KaPostsView:
 /// there every keystroke re-ran the whole Posts screen, the feed under it and the thread
 /// (audit 2026-11-27 P2). The text reaches the thread only on Send.
+/// Half-typed replies by post, for one open of a thread. Not observed: only a bar coming up reads it.
+private final class KaPostUnsentReplies {
+    var texts: [UUID: String] = [:]
+}
+
 private struct KaPostThreadReplyBar: View {
+    let postId: UUID
+    let unsent: KaPostUnsentReplies
     let onSend: (String) -> Void
     /// The zero-balance gate: a reply costs KAS, so with a confirmed 0 balance a tap presents
     /// the funding card instead of the keyboard.
@@ -10468,6 +10553,15 @@ private struct KaPostThreadReplyBar: View {
     /// system cannot drive one.
     @State private var isFocused = false
 
+    /// Kept with the letter itself: `onChange` runs a moment later, and never for the last letters
+    /// before another post opened (2026-12-28).
+    private var typed: Binding<String> {
+        Binding(get: { text }, set: { newValue in
+            text = newValue
+            unsent.texts[postId] = newValue.isEmpty ? nil : newValue
+        })
+    }
+
     var body: some View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(spacing: 0) {
@@ -10476,7 +10570,7 @@ private struct KaPostThreadReplyBar: View {
             }
             HStack(spacing: 10) {
                 MarkdownComposerField(
-                    text: $text,
+                    text: typed,
                     selection: $selection,
                     isFocused: $isFocused,
                     // A UILabel's text: looked up here (audit 2026-11-24 #31).
@@ -10489,6 +10583,10 @@ private struct KaPostThreadReplyBar: View {
                         if KaPostsView.postLength(newValue) > KaPostsView.postCharacterLimit {
                             text = KaPostsView.clampedToPostLimit(newValue)
                         }
+                        unsent.texts[postId] = newValue.isEmpty ? nil : newValue
+                    }
+                    .onAppear {
+                        if text.isEmpty, let kept = unsent.texts[postId] { text = kept }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
@@ -10688,6 +10786,8 @@ private struct KaPostComposerView: View {
     var initialThreadSegments: [String] = []
     /// An undone poll's options: the composer reopens with Poll on and these filled in.
     var initialPollOptions: [String] = []
+    /// How long a draft poll's voting stays open; a day when it doesn't say.
+    var initialPollHours: Int? = nil
     /// A draft's source post hasn't loaded: why, and Post is off until it has.
     var sourceNotice: String? = nil
     /// What a reopened draft points at, for saving it again while its source hasn't loaded.
@@ -10773,7 +10873,9 @@ private struct KaPostComposerView: View {
             text: attachedChallenge == nil ? text : postBody,
             threadSegments: threadSegments,
             quotedRemoteId: quotedPost?.remoteId ?? keptQuotedRemoteId,
-            replyRemoteId: replyTarget?.remoteId ?? keptReplyRemoteId
+            replyRemoteId: replyTarget?.remoteId ?? keptReplyRemoteId,
+            pollOptions: pollEnabled ? pollOptions : nil,
+            pollHours: pollEnabled ? pollDurationHours : nil
         )
         if let saved { routeDraftId = saved.id }
     }
@@ -10987,6 +11089,7 @@ private struct KaPostComposerView: View {
                     pollEnabled = true
                     pollOptions = initialPollOptions.count >= 2 ? Array(initialPollOptions.prefix(4))
                         : initialPollOptions + Array(repeating: "", count: 2 - initialPollOptions.count)
+                    if let initialPollHours { pollDurationHours = initialPollHours }
                 }
             }
             isFocused = true
@@ -12187,7 +12290,11 @@ final class KaPostsModerationStore: ObservableObject {
             guard blocked != oldValue else { return }
             // Next turn of the main queue: this also runs while `shared` is being made.
             let current = blocked
-            Task { @MainActor in PublicChatService.shared.setBlockedSenders(current) }
+            Task { @MainActor in
+                PublicChatService.shared.setBlockedSenders(current)
+                // private messages too: the Chats list and the push extension's lists (audit 2026-12-28 M2)
+                ChatService.shared.chatRequestsRevision &+= 1
+            }
         }
     }
 
@@ -12232,6 +12339,10 @@ final class KaPostsModerationStore: ObservableObject {
         muted.contains(address) || blocked.contains(address)
     }
 
+    func isBlocked(_ address: String) -> Bool {
+        blocked.contains(address)
+    }
+
     func mute(_ address: String) {
         guard !address.isEmpty else { return }
         muted.insert(address)
@@ -12258,7 +12369,9 @@ final class KaPostsModerationStore: ObservableObject {
     }
 
     func unblock(_ address: String) {
-        blocked.remove(address)
+        let kept = blocked.filter { $0.lowercased() != address.lowercased() }
+        guard kept.count != blocked.count else { return }
+        blocked = kept
         persist()
     }
 
@@ -14248,9 +14361,17 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
             // ran the cover's own slide down, off screen, whatever the transaction said, and
             // its transition held every touch until it ended, so a tap right after Back (the
             // dock, the same post again) was lost (release audit T2).
+            // Not a cover over another cover (a post, or Post Activity, opened from a profile): SwiftUI, told by `onBack`, then
+            // dismissed what was left, the profile, so one Back closed both (2026-12-28). There SwiftUI alone takes it
+            // away, its slide down switched off for as long as that takes.
             if self.closes(), let presenter = controller.presentingViewController,
                controller.presentedViewController == nil {
-                UIView.performWithoutAnimation { presenter.dismiss(animated: false) }
+                if presenter.presentingViewController == nil {
+                    UIView.performWithoutAnimation { presenter.dismiss(animated: false) }
+                } else {
+                    UIView.setAnimationsEnabled(false)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { UIView.setAnimationsEnabled(true) }
+                }
             }
             kaPostsDismiss { self.onBack() }
             // A thread popping one level swaps its content in place rather than closing: the

@@ -62,8 +62,15 @@ extension ChatService {
         return try await task.value
     }
 
-    func fetchIncomingPayments(for address: String, blockTime: UInt64) async throws -> [PaymentResponse] {
-        let key = "in|\(address)|\(blockTime)"
+    /// What a read of the payment history got. Not `complete`: the server cut it short, so the window behind it is still to be
+    /// read, and the caller mustn't count it as read (audit 2026-12-28 M1).
+    struct PaymentFetch {
+        let payments: [PaymentResponse]
+        let complete: Bool
+    }
+
+    func fetchIncomingPayments(for address: String, blockTime: UInt64, waitsForLimit: Bool = false) async throws -> PaymentFetch {
+        let key = "in|\(address)|\(blockTime)|\(waitsForLimit)"
         if let existing = paymentFetchTasks[key] {
             AppLog.log("[ChatService] Payment fetch in-flight, reusing task (%@)", String(address.suffix(10)))
             return try await existing.value
@@ -71,8 +78,8 @@ extension ChatService {
         AppLog.log("[ChatService] === FETCH INCOMING PAYMENTS START === address=%@, blockTime=%llu", String(address.suffix(10)), blockTime)
         let task = Task { [self] in
             // Fetch from Kaspa API instead of indexer
-            let result = try await fetchPaymentsFromKaspaAPI(for: address, blockTime: blockTime, incoming: true)
-            AppLog.log("[ChatService] === FETCH INCOMING PAYMENTS DONE === count=%d", result.count)
+            let result = try await fetchPayments(for: address, blockTime: blockTime, incoming: true, waitsForLimit: waitsForLimit)
+            AppLog.log("[ChatService] === FETCH INCOMING PAYMENTS DONE === count=%d, complete=%d", result.payments.count, result.complete ? 1 : 0)
             return result
         }
         paymentFetchTasks[key] = task
@@ -85,8 +92,8 @@ extension ChatService {
         }
     }
 
-    func fetchOutgoingPayments(for address: String, blockTime: UInt64) async throws -> [PaymentResponse] {
-        let key = "out|\(address)|\(blockTime)"
+    func fetchOutgoingPayments(for address: String, blockTime: UInt64, waitsForLimit: Bool = false) async throws -> PaymentFetch {
+        let key = "out|\(address)|\(blockTime)|\(waitsForLimit)"
         if let existing = paymentFetchTasks[key] {
             AppLog.log("[ChatService] Payment fetch in-flight, reusing task (%@)", String(address.suffix(10)))
             return try await existing.value
@@ -94,8 +101,8 @@ extension ChatService {
         AppLog.log("[ChatService] === FETCH OUTGOING PAYMENTS START === address=%@, blockTime=%llu", String(address.suffix(10)), blockTime)
         let task = Task { [self] in
             // Fetch from Kaspa API instead of indexer
-            let result = try await fetchPaymentsFromKaspaAPI(for: address, blockTime: blockTime, incoming: false)
-            AppLog.log("[ChatService] === FETCH OUTGOING PAYMENTS DONE === count=%d", result.count)
+            let result = try await fetchPayments(for: address, blockTime: blockTime, incoming: false, waitsForLimit: waitsForLimit)
+            AppLog.log("[ChatService] === FETCH OUTGOING PAYMENTS DONE === count=%d, complete=%d", result.payments.count, result.complete ? 1 : 0)
             return result
         }
         paymentFetchTasks[key] = task
@@ -106,6 +113,15 @@ extension ChatService {
             AppLog.log("[ChatService] === FETCH OUTGOING PAYMENTS ERROR === %@", error.localizedDescription)
             throw error
         }
+    }
+
+    /// Where a chat's read begins. The once-per-account look for chat keys goes back to its floor whatever Message Retention says:
+    /// a chat's key is in one message, and an import with 30 days kept never read an older one (audit 2026-12-28). What's too old
+    /// to keep goes with the next clean-up; its key stays.
+    func contextualSince(_ start: UInt64, quantumSafeFloor: UInt64?) -> UInt64 {
+        let kept = applyMessageRetention(to: start)
+        guard let quantumSafeFloor else { return kept }
+        return min(kept, max(start, quantumSafeFloor))
     }
 
     func applyMessageRetention(to blockTime: UInt64) -> UInt64 {
@@ -123,17 +139,66 @@ extension ChatService {
 
     /// Fetch payments directly from Kaspa REST API by scanning all transactions
     /// Payments are regular Kaspa transactions - payload is optional for encrypted message
-    /// `requireComplete`: a read that stopped short (a REST timeout, a partial answer) throws instead of returning what it got
-    /// (the quantum-safe catch-up's memos, audit 2026-12-21 M8).
-    func fetchPaymentsFromKaspaAPI(for address: String, blockTime: UInt64, incoming: Bool, requireComplete: Bool = false) async throws -> [PaymentResponse] {
+    /// A read that stopped short (a REST timeout, a partial answer) throws instead of returning what it got (the quantum-safe
+    /// catch-up's memos, audit 2026-12-21 M8).
+    func fetchAllPaymentsFromKaspaAPI(for address: String, blockTime: UInt64, incoming: Bool) async throws -> [PaymentResponse] {
+        let fetch = try await fetchPayments(for: address, blockTime: blockTime, incoming: incoming, waitsForLimit: true)
+        guard fetch.complete else { throw KasiaError.networkError("The payment history couldn't be read in full") }
+        return fetch.payments
+    }
+
+    struct PaymentHistoryRead {
+        let key: String
+        let transactions: [KaspaFullTransactionResponse]
+        let complete: Bool
+        /// Which direction asked for it: only the other one takes it as it is, a try again asks the server.
+        let incoming: Bool
+        let at: Date
+    }
+
+    /// The history both directions are picked from: read once for the two, and one the server cut short goes on from where it
+    /// stopped. From the first page each time, an account with thousands of transactions used up the server's allowance twice a
+    /// try and never got to the end (audit 2026-12-28 M1).
+    private func paymentHistory(for address: String, since: UInt64, incoming: Bool, waitsForLimit: Bool) async -> HistoryFetchResult {
+        let key = "\(AppSettings.activeNetwork)|\(address)|\(since)"
+        let held = paymentHistoryRead?.key == key ? paymentHistoryRead : nil
+        if let held, held.incoming != incoming, Date().timeIntervalSince(held.at) < 60, held.complete || !waitsForLimit {
+            if held.complete { paymentHistoryRead = nil }
+            return HistoryFetchResult(transactions: held.transactions, complete: held.complete)
+        }
+        var result: HistoryFetchResult
+        if let held, !held.complete, let newest = held.transactions.compactMap(\.blockTime).max(), newest > 600_000 {
+            func merged(_ newer: [KaspaFullTransactionResponse], _ older: [KaspaFullTransactionResponse]) -> [KaspaFullTransactionResponse] {
+                var seen = Set<String>()
+                return (newer + older).filter { seen.insert($0.transactionId.lowercased()).inserted }
+            }
+            // what came since, down to what's held
+            let front = await fetchFullTransactionsResult(for: address, stopAtBlockTime: max(since, newest - 600_000), waitsForLimit: waitsForLimit)
+            let known = merged(front.transactions, held.transactions)
+            // cut short there: a gap may be left above what's held, so that stays as it was
+            guard front.complete else { return HistoryFetchResult(transactions: known, complete: false) }
+            // then on from there, a page back in case some left the list
+            let rest = await fetchFullTransactionsResult(for: address, stopAtBlockTime: since, maxTransactions: max(0, 10_000 - known.count),
+                                                         waitsForLimit: waitsForLimit, startOffset: max(0, known.count - 50))
+            result = HistoryFetchResult(transactions: merged(rest.transactions, known), complete: rest.complete, hitCap: rest.hitCap)
+        } else {
+            result = await fetchFullTransactionsResult(for: address, stopAtBlockTime: since, waitsForLimit: waitsForLimit)
+        }
+        guard isActiveWallet(address) else { return result }
+        // one still to be finished isn't lost to another read (the once-per-account one for memos), for an hour
+        if let other = paymentHistoryRead, other.key != key, !other.complete, Date().timeIntervalSince(other.at) < 3_600 { return result }
+        paymentHistoryRead = PaymentHistoryRead(key: key, transactions: result.transactions, complete: result.complete, incoming: incoming, at: Date())
+        return result
+    }
+
+    /// `waitsForLimit`: the sync doesn't wait out a spent allowance, which held its messages up for minutes; what's missing is
+    /// read by the next one (audit 2026-12-28 L3).
+    private func fetchPayments(for address: String, blockTime: UInt64, incoming: Bool, waitsForLimit: Bool) async throws -> PaymentFetch {
         let direction = incoming ? "INCOMING" : "OUTGOING"
         AppLog.log("[ChatService] fetchPaymentsFromKaspaAPI START - direction=%@, address=%@", direction, String(address.suffix(10)))
 
         // Fetch all transactions with pagination
-        let history = await fetchFullTransactionsResult(for: address, stopAtBlockTime: blockTime)
-        if requireComplete, !history.complete {
-            throw KasiaError.networkError("The payment history couldn't be read in full")
-        }
+        let history = await paymentHistory(for: address, since: blockTime, incoming: incoming, waitsForLimit: waitsForLimit)
         var transactions = history.transactions
         // Payments held because their signatures couldn't be checked yet are read again by id
         // (the page above may already be past them).
@@ -414,7 +479,7 @@ extension ChatService {
             skippedDirection,
             skippedSuppressed
         )
-        return payments
+        return PaymentFetch(payments: payments, complete: history.complete)
     }
 
     /// Fetch full transactions with automatic pagination
@@ -734,10 +799,11 @@ extension ChatService {
         stopAtBlockTime: UInt64 = 0,
         pageSize: Int = 50,
         maxTransactions: Int = 10000,
-        waitsForLimit: Bool = true
+        waitsForLimit: Bool = true,
+        startOffset: Int = 0
     ) async -> HistoryFetchResult {
         var allTransactions: [KaspaFullTransactionResponse] = []
-        var offset = 0
+        var offset = startOffset
         var pageCount = 0
 
         while allTransactions.count < maxTransactions {
@@ -2031,7 +2097,7 @@ extension ChatService {
             // a chat whose key came in this run is read again from before it too (`refetchAfterQuantumSafeKey`, audit 2026-12-21 L-QS)
             let keyLearnedAt = quantumSafeKeyLearnedAt[contactAddress.lowercased()]
             let readsAgain = startBlockTime < ownStart || keyLearnedAt != nil
-            let effectiveSince = applyMessageRetention(to: startBlockTime)
+            let effectiveSince = contextualSince(startBlockTime, quantumSafeFloor: quantumSafeFloor)
             let fetchKey = contextualFetchKey(address: contactAddress, alias: alias, limit: 50, since: effectiveSince)
             guard beginContextualFetch(fetchKey) else {
                 AppLog.log("[ChatService] Contextual fetch in-flight, skipping incoming %@",
@@ -2161,7 +2227,7 @@ extension ChatService {
                 syncStartBlockTime(for: syncObjectKey, fallbackBlockTime: fallbackSince, nowMs: nowMs),
                 floor: quantumSafeFloor, objectKey: syncObjectKey, account: myAddress
             )
-            let effectiveSince = applyMessageRetention(to: startBlockTime)
+            let effectiveSince = contextualSince(startBlockTime, quantumSafeFloor: quantumSafeFloor)
             let fetchKey = contextualFetchKey(address: myAddress, alias: ourAlias, limit: 50, since: effectiveSince)
             guard beginContextualFetch(fetchKey) else {
                 AppLog.log("[ChatService] Contextual fetch in-flight, skipping outgoing %@",
@@ -4402,6 +4468,9 @@ extension ChatService {
 
         let nowMs = currentTimeMs()
         let historyStart = applyMessageRetention(to: 0)
+        // the payments were wiped too: owed from now until they're read whole, whatever fails or closes K before (audit 2026-12-28)
+        let owedBefore = paymentCatchUpSince
+        paymentCatchUpSince = historyStart
 
         // PHASE 2 - incoming handshakes (restores wiped handshake rows and re-derives aliases).
         progress(.fetchingHandshakes)
@@ -4427,13 +4496,25 @@ extension ChatService {
         // Handshake txIds are filtered out so a handshake is never re-added as a payment (the
         // same Bug 4 guard the full sync applies).
         progress(.fetchingPayments)
+        var paymentsComplete = true
         if let fetched = await retryUntilSuccess(
             label: "re-sync incoming payments",
             maxAttempts: Self.syncPhaseMaxRetryAttempts,
-            operation: { [self] in try await fetchIncomingPayments(for: myAddress, blockTime: historyStart) }
+            operation: { [self] in try await fetchIncomingPayments(for: myAddress, blockTime: historyStart, waitsForLimit: true) }
         ) {
-            let payments = fetched.filter { !handshakeTxIds.contains($0.txId) }
+            let payments = fetched.payments.filter { !handshakeTxIds.contains($0.txId) }
             await processPayments(payments, isOutgoing: false, myAddress: myAddress, privateKey: privateKey)
+            paymentsComplete = fetched.complete
+            // the rest were wiped: they're read as the server allows (audit 2026-12-28 M1)
+            if isActiveWallet(myAddress) {
+                if fetched.complete {
+                    // what was owed before, for both directions, still is
+                    if let owedBefore { paymentCatchUpAsked = min(paymentCatchUpAsked ?? owedBefore, owedBefore) }
+                    paymentsCaughtUp(from: historyStart, account: myAddress)
+                } else {
+                    owePayments(since: historyStart)
+                }
+            }
         } else {
             throw IncomingResyncError.paymentFetchFailed
         }
@@ -4469,6 +4550,7 @@ extension ChatService {
         saveRoutingStates()
         saveMessages()
 
+        if !paymentsComplete { throw IncomingResyncError.paymentFetchFailed }
         if failedChats > 0 {
             throw IncomingResyncError.chatsFailed(failed: failedChats, total: targets.count)
         }

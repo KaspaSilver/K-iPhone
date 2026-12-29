@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "چیزی برای ارسال نیست - ابتدا پیامی بنویسید.";
 "Select a contact first." = "ابتدا یک مخاطب انتخاب کنید.";
 "Could not queue this share. Please try again." = "افزودن این اشتراک‌گذاری به صف ممکن نشد. دوباره تلاش کنید.";
+"Only the first %@ characters fit, so the end was cut off." = "فقط %@ نویسهٔ اول جا می‌شود، برای همین انتهای متن بریده شد.";

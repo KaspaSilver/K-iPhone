@@ -709,7 +709,12 @@ final class KaPostsScheduledStore: ObservableObject {
                 } catch let rejection as NodePoolService.NodeRejectedTransactionError {
                     // Rejected because it is already on chain (the indexer sent it after all,
                     // and its answer never reached the phone): that's a post that went out.
-                    if await KaPostChainReader.fetch(txId: entry.id) != nil {
+                    // Just sent, it's in a mempool or a coin of its is gone before the chain can show it (audit 2026-12-28:
+                    // marked Failed): not known yet, so it's looked at again, for an hour.
+                    var goneOut = await hasGoneOut(entry, address: wallet ?? "")
+                    if goneOut != true, await KaPostChainReader.fetch(txId: entry.id) != nil { goneOut = true }
+                    if goneOut == nil, now.timeIntervalSince(entry.notBefore) < 3_600 { continue }
+                    if goneOut == true {
                         updated.status = .submitted
                         updated.submittedAt = Date()
                     } else {

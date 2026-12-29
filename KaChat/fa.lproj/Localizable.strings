@@ -1878,7 +1878,7 @@
 "Swap Sent" = "سوآپ ارسال شد";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "سایتی که مبادله استیبل‌کوین در K نشان می‌دهد، متصل به نشانی‌ای که انتخاب می‌کنید. برای پیش‌فرض این شبکه خالی بگذارید.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "سایتی که Trestly در Kaspa Hub نشان می‌دهد، متصل به نشانی‌ای که انتخاب می‌کنید. برای پیش‌فرض این شبکه خالی بگذارید.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "دنبال‌کردن‌ها";
 "Hidden users" = "کاربران پنهان";
 "Hide replies" = "پنهان کردن پاسخ‌ها";
-"Hides their posts and room messages, and stops them interacting with you." = "پست‌ها و پیام‌های اتاق آن‌ها را پنهان می‌کند و جلوی تعامل‌شان با شما را می‌گیرد.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "چت، پست‌ها و پیام‌های اتاق آن‌ها را پنهان می‌کند و جلوی تعامل‌شان با شما را می‌گیرد.";
 "Hides their posts everywhere. They can still interact with you." = "پست‌های آن‌ها را همه‌جا پنهان می‌کند. همچنان می‌توانند با شما تعامل داشته باشند.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "اگر می‌خواهید پیام‌ها بمانند و هر کسی که می‌پیوندد آن‌ها را ببیند، باید ایندکسر خودتان را اجرا کنید و کاربران آن را به اتاق اضافه کنند.";
 "Indexer for this room" = "ایندکسر این اتاق";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "این کلمات %@ هم در %lld آدرس دیگر دارند، احتمالاً از کیف پولی که قبلاً استفاده می‌کردید. پس از وارد کردن می‌توانید آن را به این حساب منتقل کنید.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "این کلمات %@ هم در آدرس‌های ECDSA دارند، نوعی که K نمی‌تواند از آن استفاده کند. برای آوردن آن به اینجا، آن را از کیف پول قبلی خود به آدرسی در K بفرستید.";
 "You're moving" = "در حال انتقال";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "شما از گفتگوی گروهی حذف شدید";
+"End This Round?" = "این دور تمام شود؟";
+"Its score won't be kept." = "امتیاز آن نگه داشته نمی‌شود.";
+"End Round" = "پایان دور";
+"Keep Playing" = "ادامه بازی";

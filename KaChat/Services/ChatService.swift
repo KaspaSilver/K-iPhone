@@ -258,6 +258,8 @@ final class ChatService: ObservableObject {
     let userDefaults = UserDefaults.standard
     let messageStore = MessageStore.shared
     var messageSyncTask: Task<Void, Never>?
+    /// Goes up when a new save takes a waiting one's place (`scheduleMessageStoreSync`).
+    var messageSyncRun = 0
     var messageStoreReloadTask: Task<Void, Never>?
     var lastMessageStoreReloadAt: Date = .distantPast
 #if targetEnvironment(macCatalyst)
@@ -343,7 +345,7 @@ final class ChatService: ObservableObject {
     var owedSpendingNotices: [String: OwedSpendingNotice] = [:]
     var contextualFetchInFlight = Set<String>()
     var handshakeFetchTasks: [String: Task<[HandshakeResponse], Error>] = [:]
-    var paymentFetchTasks: [String: Task<[PaymentResponse], Error>] = [:]
+    var paymentFetchTasks: [String: Task<PaymentFetch, Error>] = [:]
     let messagesKey = "kachat_messages"
     /// The pre-5.3 key that held every account's drafts; read once, then removed.
     let draftsKey = "kachat_message_drafts"
@@ -518,7 +520,30 @@ final class ChatService: ObservableObject {
     var lastPaymentFetchTime: UInt64 = 0
     /// Payments may have been missed from this block time (ms) on: the next full sync fetches
     /// them even while the UTXO subscription is up (`requestPaymentCatchUp`). nil = nothing missed.
-    var paymentCatchUpSince: UInt64?
+    /// Saved per account: the messages' cursors move on without it, so a K closed before that read would never ask again
+    /// (audit 2026-12-28).
+    var paymentCatchUpSince: UInt64? {
+        get {
+            guard let account = WalletManager.shared.currentWallet?.publicAddress else { return nil }
+            return (userDefaults.object(forKey: Self.paymentCatchUpKey(account)) as? NSNumber)?.uint64Value
+        }
+        set {
+            guard let account = WalletManager.shared.currentWallet?.publicAddress else { return }
+            if let newValue {
+                userDefaults.set(NSNumber(value: newValue), forKey: Self.paymentCatchUpKey(account))
+            } else {
+                userDefaults.removeObject(forKey: Self.paymentCatchUpKey(account))
+            }
+        }
+    }
+    static func paymentCatchUpKey(_ account: String) -> String { "kachat_payment_catch_up_since_\(account.lowercased())" }
+    /// The last history the payments were read from, for the other direction, or to go on from where the server cut it short.
+    var paymentHistoryRead: PaymentHistoryRead?
+    var paymentCatchUpRetry: Task<Void, Never>?
+    /// Read whole, up to being written: the window goes once those payments are in the store (`saveOwedCursors`).
+    var paymentsCaughtUpOwed: (account: String, since: UInt64)?
+    /// The earliest catch-up asked for since the last payment read began: it outlives that read.
+    var paymentCatchUpAsked: UInt64?
     var paymentCatchUpInFlight = false
 
     // Track in-flight resolve operations to prevent duplicates from multiple UTXO notifications
@@ -769,7 +794,7 @@ final class ChatService: ObservableObject {
         guard hidden.contains(where: { $0.hasPrefix(prefix) }) else { return }
         let notifiedKey = "chat_request_notified_v2"
         var notified = defaults.stringArray(forKey: notifiedKey) ?? []
-        let blocked = chatRequestState().blocked
+        let blocked = blockedAddresses
         var changed = false
         for entry in hidden where entry.hasPrefix(prefix) {
             let address = String(entry.dropFirst(prefix.count))
@@ -808,7 +833,7 @@ final class ChatService: ObservableObject {
         // every request, hidden ones too: the extension stays silent for all of them
         SharedDataManager.syncChatRequestsForExtension(
             requests: conversations.filter { isMessageRequest($0) }.map(\.contact.address),
-            blocked: Array(chatRequestState().blocked)
+            blocked: Array(blockedAddresses)
         )
     }
 
@@ -942,6 +967,11 @@ final class ChatService: ObservableObject {
     /// Reset chat state for new/imported wallet - clears data but keeps polling active
     /// - Parameter skipStoreClear: If true, skips calling messageStore.clearAll() (use when switching to a fresh wallet store)
     func resetForNewWallet(skipStoreClear: Bool = false) {
+        paymentHistoryRead = nil
+        paymentsCaughtUpOwed = nil
+        paymentCatchUpAsked = nil
+        paymentCatchUpRetry?.cancel()
+        paymentCatchUpRetry = nil
         // Cancel any sync work belonging to the previous wallet before we wipe in-memory state.
         // The initial 4-phase sync task and the debounced message-store writer are otherwise
         // untracked by stopPolling and would keep writing the old wallet's data after the switch.

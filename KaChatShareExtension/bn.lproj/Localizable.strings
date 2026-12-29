@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "পাঠানোর কিছু নেই - আগে একটি বার্তা লিখুন।";
 "Select a contact first." = "আগে একটি পরিচিতি বেছে নিন।";
 "Could not queue this share. Please try again." = "এই শেয়ারটি সারিতে রাখা যায়নি। আবার চেষ্টা করুন।";
+"Only the first %@ characters fit, so the end was cut off." = "শুধু প্রথম %@টি অক্ষর ধরে, তাই শেষের অংশ কেটে দেওয়া হয়েছে।";

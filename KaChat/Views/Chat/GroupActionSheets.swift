@@ -202,8 +202,11 @@ enum GroupSystemLine {
     /// Where a group's messages start being quantum-safe, stored whole (the 1:1 chats' line).
     static let quantumSafeLine = "Messages from here on are quantum-safe"
 
+    /// The admin took you out (audit 2026-12-28 M10), stored whole.
+    static let removedLine = "You were removed from the group chat"
+
     /// Your own changes, stored whole ("You changed the group photo").
-    private static let ownLines: Set<String> = ["You changed the group photo", "You removed the group photo", quantumSafeLine]
+    private static let ownLines: Set<String> = ["You changed the group photo", "You removed the group photo", quantumSafeLine, removedLine]
     private static let ownRenamePrefix = "You changed the group name to \""
     private static let renameInfix = " changed the group name to \""
 

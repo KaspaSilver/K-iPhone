@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "Không có gì để gửi - hãy nhập tin nhắn trước.";
 "Select a contact first." = "Hãy chọn một liên hệ trước.";
 "Could not queue this share. Please try again." = "Không thể đưa nội dung này vào hàng đợi. Vui lòng thử lại.";
+"Only the first %@ characters fit, so the end was cut off." = "Chỉ vừa %@ ký tự đầu tiên nên phần cuối đã bị cắt.";

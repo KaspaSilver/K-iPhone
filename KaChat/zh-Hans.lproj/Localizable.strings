@@ -1878,7 +1878,7 @@
 "Swap Sent" = "兑换已发送";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "“兑换稳定币”在 K 内打开的网站，连接到你选择的地址。留空则使用此网络的默认值。";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trestly 在 Kaspa Hub 中显示的网站，连接到你选择的地址。留空则使用此网络的默认值。";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "关注";
 "Hidden users" = "隐藏的用户";
 "Hide replies" = "隐藏回复";
-"Hides their posts and room messages, and stops them interacting with you." = "隐藏对方的帖子和房间消息，并阻止对方与你互动。";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "隐藏对方的聊天、帖子和房间消息，并阻止对方与你互动。";
 "Hides their posts everywhere. They can still interact with you." = "在所有地方隐藏对方的帖子。对方仍可与你互动。";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "如果希望消息被保留并让任何加入的人都能看到，你需要运行自己的索引器，并让用户把它添加到房间。";
 "Indexer for this room" = "此房间的索引器";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "这组助记词在另外 %2$lld 个地址上还有 %1$@，很可能来自你以前使用的钱包。导入后可以转移到此账户。";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "这组助记词在 ECDSA 地址上还有 %@，K 无法使用这类地址。要转到这里，请从你以前使用的钱包发送到 K 中的地址。";
 "You're moving" = "你正在转移";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "你已被移出群聊";
+"End This Round?" = "结束本局？";
+"Its score won't be kept." = "本局得分不会保留。";
+"End Round" = "结束本局";
+"Keep Playing" = "继续玩";

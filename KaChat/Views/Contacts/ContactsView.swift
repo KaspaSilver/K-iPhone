@@ -2616,8 +2616,9 @@ struct WithdrawKaspaView: View {
         let picked = picks
         let request = UUID()
         maxRequest = request
-        // an Any Amount request to a chatting address goes out as a chat payment: Max is priced as one (audit 2026-12-16 MON-4)
-        let chatRequest = activeRequest.flatMap { $0.toChattingAddress && spendingIndex == nil && !WalletOnly.isOn && $0.address.lowercased() == recipient.lowercased() ? $0 : nil }
+        // an Any Amount request to a chatting address goes out as a chat payment, from any address: Max is priced as one (audit
+        // 2026-12-16 MON-4; from another address it was priced as a plain send and refused at the swipe, audit 2026-12-28)
+        let chatRequest = activeRequest.flatMap { $0.toChattingAddress && !WalletOnly.isOn && $0.address.lowercased() == recipient.lowercased() ? $0 : nil }
         if let rule {
             Task {
                 do {
@@ -2747,7 +2748,7 @@ struct WithdrawKaspaView: View {
             guard stillWaiting != nil, waitingRound == round else { break }
             if case .landed(let landed) = await SlowSends.shared.landing(of: txId, within: 0.5), stillWaiting != nil, waitingRound == round {
                 stillWaiting = nil
-                sentTransaction = SentTransaction(txId: landed, amountSompi: amountSompi, recipient: name)
+                sentTransaction = SentTransaction(txId: landed, amountSompi: SlowSends.shared.landedSompi(landed) ?? amountSompi, recipient: name)
                 isSending = false
             }
         }

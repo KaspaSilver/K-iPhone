@@ -696,6 +696,8 @@ struct AddressBookEntryEditor: View {
             case .some(.none): photo = .removed
             case .some(.some): photo = pendingPhotoData.map { .set($0) } ?? .unchanged
             }
+            // Add Contact with an address already saved: its note stays unless one was typed (audit 2026-12-28)
+            let note = address == nil && self.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? existing?.note ?? "" : self.note
             let saved = try book.save(address: effectiveAddress, name: name, note: note, photo: photo)
             // One name per person: a chat with them goes by the same one - so clearing it here
             // really clears it, and they go by their .kachat name or their address.

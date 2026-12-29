@@ -30,6 +30,13 @@ struct OtherWalletFunds: Codable, Equatable {
     }
 
     var places: [Place]
+    /// The server that knows which addresses were used didn't answer, so there may be more than this: never taken for
+    /// everything there is (audit 2026-12-28 M9). Not saved.
+    var isPartial = false
+    /// Nobody could say about the ECDSA addresses: ones found before stay (audit 2026-12-28). Not saved.
+    var missedECDSA = false
+
+    private enum CodingKeys: String, CodingKey { case places }
 
     /// Less than this isn't worth asking about: anyone can send a speck to an old address.
     static let leastSompi: UInt64 = 5_000_000
@@ -114,9 +121,10 @@ extension WalletManager {
         return KaspaAddress.fromPublicKey(publicKey, network: AppSettings.activeNetwork).address
     }
 
-    /// Which of these were ever used: any the REST API's history knows, and any a node shows coins on. nil when nobody says.
-    private static func otherWalletUsed(_ addresses: [String], owner: String?) async -> Set<String>? {
-        guard !addresses.isEmpty else { return [] }
+    /// Which of these were ever used: any the REST API's history knows, and any a node shows coins on. nil when nobody says;
+    /// not `isWhole` when only a node did, which can't see one that's empty now.
+    private static func otherWalletUsed(_ addresses: [String], owner: String?) async -> (used: Set<String>, isWhole: Bool)? {
+        guard !addresses.isEmpty else { return ([], true) }
         // both, side by side: the server's history can have holes where a node shows the coins (seen on testnet 2026-12-28)
         async let history = AddressActivityService.everUsed(addresses, owner: owner)
         async let coins = try? await NodePoolService.shared.getUtxosByAddressesSourced(addresses)
@@ -127,7 +135,7 @@ extension WalletManager {
         } else if activity == nil {
             return nil
         }
-        return used
+        return (used, activity != nil)
     }
 
     /// Looks along every chain another wallet could have used, each until 30 addresses in a row were never used. Leaves out the
@@ -142,6 +150,8 @@ extension WalletManager {
         struct Walk { var next = 0; var lastUsed = -1; var isOver = false }
         var walks = Dictionary(uniqueKeysWithValues: OtherWalletFunds.Chain.allCases.map { ($0, Walk()) })
         var used: [(chain: OtherWalletFunds.Chain, index: Int, address: String)] = []
+        var isPartial = false
+        var missedECDSA = false
 
         while walks.values.contains(where: { !$0.isOver }) {
             var window: [(chain: OtherWalletFunds.Chain, index: Int, address: String)] = []
@@ -171,8 +181,10 @@ extension WalletManager {
             async let ecdsaUsed = Self.otherWalletUsed(ecdsaOnes, owner: owner)
             let (plain, ecdsa) = await (plainUsed, ecdsaUsed)
             guard let plain, AppSettings.activeNetwork == network, !Task.isCancelled else { return nil }
+            if !plain.isWhole || ecdsa?.isWhole == false { isPartial = true }
+            if ecdsa == nil, !ecdsaOnes.isEmpty { missedECDSA = true }
             if ecdsa == nil { for chain in OtherWalletFunds.Chain.allCases where chain.isECDSA { walks[chain]?.isOver = true } }
-            for one in window where (one.chain.isECDSA ? ecdsa ?? [] : plain).contains(one.address) {
+            for one in window where (one.chain.isECDSA ? ecdsa?.used ?? [] : plain.used).contains(one.address) {
                 used.append(one)
                 // each chain's window is in order: the last one seen is the highest
                 walks[one.chain]?.lastUsed = one.index
@@ -183,16 +195,18 @@ extension WalletManager {
             savedAccounts.contains { Self.isSameAccount($0.publicAddress, one.address) }
                 || currentWallet.map { Self.isSameAccount($0.publicAddress, one.address) } == true
         }
-        guard !used.isEmpty else { return OtherWalletFunds(places: []) }
+        guard !used.isEmpty else { return isPartial ? nil : OtherWalletFunds(places: [], missedECDSA: missedECDSA) }
         let addresses = used.map(\.address)
         guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(addresses),
               !(read.fromRest && read.utxos.isEmpty), AppSettings.activeNetwork == network else { return nil }
         // a coin a covenant holds (kUSDT, a username) isn't Kaspa to move
         let coins = UTXOsByAddress.group(read.utxos.filter { $0.covenantId == nil }, asked: addresses)
-        return OtherWalletFunds(places: used.compactMap { one in
+        let places: [OtherWalletFunds.Place] = used.compactMap { one in
             let sompi = (coins[one.address] ?? []).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             return sompi > 0 ? .init(chain: one.chain, index: one.index, address: one.address, sompi: sompi) : nil
-        })
+        }
+        if isPartial, places.isEmpty { return nil }
+        return OtherWalletFunds(places: places, isPartial: isPartial, missedECDSA: missedECDSA)
     }
 
     enum OtherWalletFailure: LocalizedError {
@@ -306,7 +320,12 @@ extension WalletManager {
         plan.afterFirst = { [weak self] in self?.usedSelfSendAddress(home) }
         plan.onEnd = { [weak self] allSent in
             guard self?.currentWallet?.publicAddress == owner else { return nil }
-            if allSent { OtherWalletFinder.shared.note(OtherWalletFunds(places: found.ecdsa), for: owner) }
+            if allSent {
+                // what was found before and isn't in this move stays on the card
+                let moved = Set(places.map(\.address))
+                let known = OtherWalletFinder.shared.found?.places ?? found.places
+                OtherWalletFinder.shared.note(OtherWalletFunds(places: known.filter { !moved.contains($0.address) }), for: owner)
+            }
             NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
             return AppLocalization.string("It shows in Manage Addresses once it lands.")
         }
@@ -343,7 +362,7 @@ final class OtherWalletFinder: ObservableObject {
     @Published private(set) var shouldAsk = false
 
     private var account: String?
-    private var running: (owner: String, task: Task<Bool, Never>)?
+    private var running: (owner: String, task: Task<OtherWalletFunds?, Never>)?
     private var cancellable: AnyCancellable?
 
     // removed with the account: `removeSpendingData` takes every kachat_spending_ key of it
@@ -363,6 +382,15 @@ final class OtherWalletFinder: ObservableObject {
 
     func note(_ funds: OtherWalletFunds, for owner: String) {
         guard account == owner else { return }
+        var funds = funds
+        if funds.isPartial || funds.missedECDSA {
+            // only part of the answer: what an earlier look found stays
+            let seen = Set(funds.places.map(\.address))
+            let whole = !funds.isPartial
+            funds.places += (found?.places ?? []).filter { !seen.contains($0.address) && (!whole || $0.chain.isECDSA) }
+            funds.isPartial = false
+            funds.missedECDSA = false
+        }
         if funds.places.isEmpty {
             UserDefaults.standard.removeObject(forKey: Self.foundKey(owner))
         } else if let data = try? JSONEncoder().encode(funds) {
@@ -389,24 +417,25 @@ final class OtherWalletFinder: ObservableObject {
     @discardableResult
     func look(asks: Bool) async -> Bool {
         guard let owner = account, owner == WalletManager.shared.currentWallet?.publicAddress else { return false }
-        let task: Task<Bool, Never>
+        let task: Task<OtherWalletFunds?, Never>
         if let running, running.owner == owner {
             task = running.task
         } else {
             task = Task { [weak self] in
                 guard let words = try? WalletManager.shared.getSeedPhrase(),
                       let funds = await WalletManager.shared.findOtherWalletFunds(words),
-                      let self, self.account == owner else { return false }
+                      let self, self.account == owner else { return nil }
                 self.note(funds, for: owner)
-                return true
+                return funds
             }
             running = (owner, task)
         }
         let went = await task.value
         if running?.task == task { running = nil }
-        guard went, account == owner else { return false }
+        guard let went, account == owner else { return false }
         if asks {
-            UserDefaults.standard.removeObject(forKey: Self.owedKey(owner))
+            // part of an answer is still owed the rest
+            if !went.isPartial { UserDefaults.standard.removeObject(forKey: Self.owedKey(owner)) }
             if let found, !found.movable.isEmpty || !found.ecdsa.isEmpty { shouldAsk = true }
         }
         return true

@@ -38,7 +38,9 @@ enum NotificationQuantumSafe {
         ((try? JSONDecoder().decode([Entry].self, from: data)) ?? []).compactMap(\.chatKey)
     }
 
-    static func open(_ sealed: Data, account: String, chatKeys: [ChatKey]) -> Read {
+    /// `sender`: who the push says it's from. The chat's bytes copied off the chain and sent again by somebody else aren't
+    /// theirs (audit 2026-12-28 M8).
+    static func open(_ sealed: Data, account: String, sender: String?, chatKeys: [ChatKey]) -> Read {
         let bytes = Data(sealed)
         guard bytes.count >= 4, bytes.prefix(3) == magic else { return .notQuantumSafe }
         guard bytes[3] == 2, bytes.count >= 4 + 8 + 12 + 16 else { return .unreadable }
@@ -46,6 +48,7 @@ enum NotificationQuantumSafe {
         guard let chat = chatKeys.first(where: { $0.convId == convId }) else { return .unreadable }
         let me = account.lowercased()
         let peer = me == chat.initiator ? chat.responder : chat.initiator
+        if let from = sender?.lowercased(), !from.isEmpty, from != peer, from != me { return .unreadable }
         let aad = magic + Data([2]) + convId
         guard let box = try? ChaChaPoly.SealedBox(combined: bytes[12...]) else { return .unreadable }
         for sender in [peer, me] {

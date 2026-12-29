@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "Niente da inviare: scrivi prima un messaggio.";
 "Select a contact first." = "Scegli prima un contatto.";
 "Could not queue this share. Please try again." = "Impossibile mettere in coda questa condivisione. Riprova.";
+"Only the first %@ characters fit, so the end was cut off." = "Ci stanno solo i primi %@ caratteri, quindi la fine è stata tagliata.";

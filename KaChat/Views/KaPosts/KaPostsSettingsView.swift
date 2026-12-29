@@ -6,6 +6,7 @@ import SwiftUI
 struct PostsSettingsSections: View {
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @ObservedObject private var moderationStore = KaPostsModerationStore.shared
+    @EnvironmentObject private var chatService: ChatService
 
     var body: some View {
         Section {
@@ -27,7 +28,7 @@ struct PostsSettingsSections: View {
         // From Posts' own menu, which is gone (owner, 2026-12-02).
         Section {
             moderationLink(.muted, count: moderationStore.muted.count)
-            moderationLink(.blocked, count: moderationStore.blocked.count)
+            moderationLink(.blocked, count: chatService.blockedAddresses.count)
         }
     }
 
@@ -453,11 +454,13 @@ struct KaPostsModerationList: View {
 
     let kind: Kind
     @ObservedObject private var moderationStore = KaPostsModerationStore.shared
+    /// The rejected and blocked of private chats are the same list (audit 2026-12-28 M2).
+    @EnvironmentObject private var chatService: ChatService
     /// Names and pictures as they land.
     @ObservedObject private var identityTicker = IdentityChangeTicker.shared
 
     var body: some View {
-        let addresses = (kind == .muted ? moderationStore.muted : moderationStore.blocked).sorted()
+        let addresses = (kind == .muted ? moderationStore.muted : chatService.blockedAddresses).sorted()
         Group {
             if addresses.isEmpty {
                 VStack(spacing: 14) {
@@ -488,7 +491,7 @@ struct KaPostsModerationList: View {
                                 if kind == .muted {
                                     moderationStore.unmute(address)
                                 } else {
-                                    moderationStore.unblock(address)
+                                    chatService.unblock(address)
                                 }
                             }
                             .font(.caption.weight(.bold))

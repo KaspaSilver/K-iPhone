@@ -1878,7 +1878,7 @@
 "Swap Sent" = "ההחלפה נשלחה";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "האתר שהחלפת מטבעות יציבים מציגה בתוך K, מחובר לכתובת שבחרת. השאירו ריק לברירת המחדל של הרשת.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "האתר ש-Trestly מציג ב-Kaspa Hub, מחובר לכתובת שבחרת. השאירו ריק לברירת המחדל של הרשת.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "מעקבים";
 "Hidden users" = "משתמשים מוסתרים";
 "Hide replies" = "הסתר תגובות";
-"Hides their posts and room messages, and stops them interacting with you." = "מסתיר את הפוסטים והודעות החדר שלהם, ומונע מהם לתקשר איתך.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "מסתיר את הצ'אט, הפוסטים והודעות החדר שלהם, ומונע מהם לתקשר איתך.";
 "Hides their posts everywhere. They can still interact with you." = "מסתיר את הפוסטים שלהם בכל מקום. הם עדיין יכולים לתקשר איתך.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "אם ברצונך שהודעות יישמרו ויהיו גלויות לכל מי שמצטרף, עליך להריץ אינדקסר משלך ולגרום למשתמשים להוסיף אותו לחדר.";
 "Indexer for this room" = "אינדקסר לחדר הזה";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "למילים האלה יש גם %@ ב-%lld כתובות נוספות, כנראה מהארנק שהשתמשת בו קודם. אפשר להעביר אותו לחשבון הזה אחרי הייבוא.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "למילים האלה יש גם %@ בכתובות ECDSA, סוג ש-K לא יכול להשתמש בו. כדי להביא אותו לכאן, שלחו אותו מהארנק הקודם לכתובת ב-K.";
 "You're moving" = "מועברים";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "הוסרת מהצ׳אט הקבוצתי";
+"End This Round?" = "לסיים את הסיבוב?";
+"Its score won't be kept." = "הניקוד לא יישמר.";
+"End Round" = "סיום הסיבוב";
+"Keep Playing" = "להמשיך לשחק";

@@ -147,7 +147,8 @@ of Nextcloud below describe what was, except received links.
   `GiftsRoute` reach it through `InsideTabRoute`.
 - **Starter tips** (`StarterTipsPresenter`, ActionSheet.swift): when K opens, Get a Username (an account with no username,
   once a read of its names says so) then Find People to Talk To (no public chat joined), each with Don't Show Again (per
-  account), at most once a day, never over a sheet, and never in the launch the Welcome Guide ran in (a gift may be waiting:
+  account), at most once a day, never over a sheet, an open chat or while typing (owner, 2026-12-28: `screenIsFree`, the backup's and other
+  wallet's pop-ups too, which wait until it's left), and never in the launch the Welcome Guide ran in (a gift may be waiting:
   `StarterTips.heldThisLaunch`). Debug: `KACHAT_SHOW_TIPS=1`.
 - **Usernames for sale** (owner, 2026-12-16) are cheapest first, in the row and on See All, which can turn it round (`PriceOrder`); every page of
   the indexer's is read. Prices and amounts there are grouped (`KaspaUnit.groupedAmount`).
@@ -779,6 +780,31 @@ looks for its Kaspa at the places the contract lets it go.
   message already held readable is still opened when it's a setup whose key isn't known (`learnQuantumSafeSetup`).
 - Check any change with `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`, both paths with `KACHAT_PQ_BUNDLED=1`), the vectors and
   `scripts/quantum_safe_check`.
+
+**Rules from the whole-app audit of 2026-12-28 (fixed 2026-12-28, AUDIT_2026-12-28.md; tried in the simulator, not on a phone):**
+- **One block for everything**: `ChatService.isChatBlocked` is Rejects and Posts' and rooms' blocks together, in private chats and the push extension
+  too. User Info has Block / Unblock; Settings' Blocked lists both. A new place that blocks or asks goes through it.
+- **A payment read says whether it's whole** (`PaymentFetch.complete`). One the server cut short isn't a failed sync: its window stays owed, saved per
+  account (`paymentCatchUpSince`), read again 10 minutes on from where it stopped (`paymentHistory`), and goes only once those payments are written
+  (`paymentsCaughtUp`).
+- The backup owed and the six-month check are in the Keychain too (`AccountBackupStatus`): a reinstall keeps them.
+- **A username transaction's fee counts storage mass** (`Env.countsStorageMass`), as vaults and Cold Storage do; one somebody typed is paid as typed.
+- Someone taken out of a group is told: `gctl_removed` (MESSAGING.md, "Removed from a group"). The group stays to read; `isRemoved(from:)` stops every
+  send, reaction, edit and the push registration, until a newer root adds them back. K Desktop and K Android ignore it until they learn it.
+- With K open, group pushes are judged by the group, never by its sender's private chat, and `group_requests` rings. A push K drops takes back its
+  arrival (`InAppBanner.forgetPushArrival`), so K's own banner can say it.
+- Every address scan goes through `everUsed` (Cold Storage's and an Inheritance Vault's history too), one part at a time over the whole app (`inTurn`). A look
+  that couldn't read the history is partial (`OtherWalletFunds.isPartial`): it never says "nothing" and never forgets what was found.
+- A sealed message counts only from the chat key's own other side (`QuantumSafeReader.isFrom`, the push extension's too).
+- A screen over a profile or Bookmarks needs a cover of its own there (`profileEngagementTarget`, `menuEngagementTarget`): the feed's can't show over it.
+- Trestly's page moves with `history.pushState`, which no navigation delegate sees: `keepOffCardPurchase` watches its address.
+- One staged thing at a time: Edit drops a staged payment and a payment drops an edit, or Send pays with the edit as its memo.
+- The once-per-account look for chat keys ignores Message Retention (`contextualSince`): a chat's key is in one message.
+- **An edit keeps what was typed before it** (`TextBeforeEdit`): back once it's cancelled or sent, never with the tap on Send (a second tap would send it).
+  Text K puts in a composer itself (a draft, an edit) asks for its fee: only typing calls `onTextChange`.
+- A cover over a cover is closed by SwiftUI (`onBack`), not UIKit, and a sheet with a Back of its own gets its own `\.kaPostsBack`, or one Back closes two.
+- A panel's choices must all be in view: two-line names (accessibility sizes) only when everything fits, as a must-answer panel's way out is its last row.
+- An arcade game's Done asks in a round with a score; a new game sets `ArcadeRoundScoreKey` and pauses on `\.arcadePaused`.
 
 **Rules from the whole-app audit of 2026-12-26 (fixed 2026-12-26, AUDIT_2026-12-26.md; built, not tried on a phone):**
 - **The push extension can't hide a push**: left empty, iOS shows the server's own text (dropping one needs Apple's filtering entitlement, which K doesn't

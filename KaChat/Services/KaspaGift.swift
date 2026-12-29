@@ -618,6 +618,15 @@ final class KaspaGiftManager: ObservableObject {
         GiftLinkWatch.changed()
     }
 
+    /// When a gift's Kaspa left it, in ms. Accepted, but the server left its time out: not now, or one of weeks ago was a new message
+    /// in Chats and a new row in the bell (owner, 2026-12-28; a gift come home too, audit 2026-12-28); a gift whose time is up was
+    /// opened by then. One this phone just sent is now.
+    private func when(_ spend: KaspaFullTransactionResponse, gift: KaspaGift, address: String) -> Double {
+        let now = Date().timeIntervalSince1970 * 1000
+        if let known = [spend.blockTime, spend.acceptingBlockTime].compactMap({ $0 }).first(where: { $0 > 1_262_304_000_000 }) { return Double(known) }
+        return spend.isAccepted == true && recentlySent(address) == nil ? min(now, Double(gift.expiresAt)) : now
+    }
+
     private func recentlySent(_ address: String) -> State? {
         justSent[address].flatMap { Date().timeIntervalSince($0.at) < 90 ? $0.state : nil }
     }
@@ -771,7 +780,7 @@ final class KaspaGiftManager: ObservableObject {
             // undone by the owner's spec, audit 2026-12-07-3 L1).
             if isOurs, gift.senderAddress != owner.lowercased() {
                 forgetUnnoted(gift, owner: owner)
-                let at = spend.blockTime.map(Double.init).flatMap { $0 > 1_262_304_000_000 ? $0 : nil } ?? Date().timeIntervalSince1970 * 1000
+                let at = when(spend, gift: gift, address: address)
                 // Known Low: the giver is only what the link's script names, so a forged link can name anyone and land
                 // in Chats as them. Proving it needs a signed-funding design (K Desktop and K Android have the same gap);
                 // the sixth pass's funding-address check was undone (audit 2026-12-10-7 G1).
@@ -782,7 +791,7 @@ final class KaspaGiftManager: ObservableObject {
             }
             if wentHome, given.contains(where: { $0.address == address }) {
                 // a spend not yet in a block reads 0: now (audit 2026-12-07-2 L1)
-                let at = spend.blockTime.map(Double.init).flatMap { $0 > 1_262_304_000_000 ? $0 : nil } ?? Date().timeIntervalSince1970 * 1000
+                let at = when(spend, gift: gift, address: address)
                 // its time ran out and it came home (owner, 2026-12-05): in the bell, and as a notification while it's news,
                 // unless its push (`gift_opened`, worded by the extension) already said so. One taken back by hand says it was
                 // returned, never opened (owner, 2026-12-25)
@@ -804,11 +813,7 @@ final class KaspaGiftManager: ObservableObject {
             // push (`gift_opened`) already said so
             // (once: a gift already over never gets here)
             if !wentHome, !isOurs, given.contains(where: { $0.address == address }) {
-                // accepted, but the server left its time out: not now, or an opening of weeks ago was a new message in Chats
-                // (owner, 2026-12-28); a gift whose time is up was opened by then
-                let known = [spend.blockTime, spend.acceptingBlockTime].compactMap { $0 }.first { $0 > 1_262_304_000_000 }.map(Double.init)
-                let now = Date().timeIntervalSince1970 * 1000
-                let at = known ?? (spend.isAccepted == true ? min(now, Double(gift.expiresAt)) : now)
+                let at = when(spend, gift: gift, address: address)
                 let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
                 Task { await GiftLinkWatch.announceOpened(kind: "gift", txId: spend.transactionId, opener: opener, sompi: sompi, atMs: at, owner: owner) }
             }

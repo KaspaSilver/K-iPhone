@@ -883,17 +883,38 @@ extension ChatService {
               let wallet = WalletManager.shared.currentWallet else { return }
         paymentCatchUpInFlight = true
         defer { paymentCatchUpInFlight = false }
+        paymentCatchUpAsked = nil
         do {
             let incoming = try await fetchIncomingPayments(for: wallet.publicAddress, blockTime: since)
             let outgoing = try await fetchOutgoingPayments(for: wallet.publicAddress, blockTime: since)
             guard isActiveWallet(wallet.publicAddress) else { return }
             let privateKey = WalletManager.shared.getPrivateKey()
-            await processPayments(incoming, isOutgoing: false, myAddress: wallet.publicAddress, privateKey: privateKey)
-            await processPayments(outgoing, isOutgoing: true, myAddress: wallet.publicAddress, privateKey: privateKey)
-            if paymentCatchUpSince == since { paymentCatchUpSince = nil }
-            AppLog.log("[ChatService] Payment catch-up: in=%d, out=%d", incoming.count, outgoing.count)
+            await processPayments(incoming.payments, isOutgoing: false, myAddress: wallet.publicAddress, privateKey: privateKey)
+            await processPayments(outgoing.payments, isOutgoing: true, myAddress: wallet.publicAddress, privateKey: privateKey)
+            guard isActiveWallet(wallet.publicAddress) else { return }
+            // cut short: still owed (audit 2026-12-28 M1)
+            if incoming.complete, outgoing.complete {
+                paymentsCaughtUp(from: since, account: wallet.publicAddress)
+            } else {
+                owePayments(since: since)
+            }
+            AppLog.log("[ChatService] Payment catch-up: in=%d, out=%d", incoming.payments.count, outgoing.payments.count)
         } catch {
             AppLog.log("[ChatService] Payment catch-up failed, kept for the next sync: %@", error.localizedDescription)
+        }
+    }
+
+    /// The server cut the payments' history short: what's from `since` on is read again, going on from where it stopped, once
+    /// its allowance has had time to fill up (audit 2026-12-28 M1). A sync or the next opening may come first.
+    func owePayments(since: UInt64) {
+        paymentCatchUpSince = min(paymentCatchUpSince ?? since, since)
+        guard paymentCatchUpRetry == nil else { return }
+        paymentCatchUpRetry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000_000)
+            await AppActiveGate.untilActive()
+            guard !Task.isCancelled, let self else { return }
+            self.paymentCatchUpRetry = nil
+            await self.fetchMissedPaymentsIfNeeded()
         }
     }
 
@@ -903,6 +924,7 @@ extension ChatService {
         let now = UInt64(Date().timeIntervalSince1970 * 1000)
         let since = now > lookBackMs ? now - lookBackMs : 0
         paymentCatchUpSince = min(paymentCatchUpSince ?? since, since)
+        paymentCatchUpAsked = min(paymentCatchUpAsked ?? since, since)
     }
 
     func resumeUtxoSubscriptionForRemotePush() async {

@@ -1878,7 +1878,7 @@
 "Swap Sent" = "스왑 전송됨";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "스테이블코인 스왑이 K 안에서 보여 주는 사이트로, 선택한 주소에 연결됩니다. 이 네트워크의 기본값을 쓰려면 비워 두세요.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trestly가 Kaspa Hub에서 보여 주는 사이트로, 선택한 주소에 연결됩니다. 이 네트워크의 기본값을 쓰려면 비워 두세요.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "팔로우";
 "Hidden users" = "숨겨진 사용자";
 "Hide replies" = "답글 숨기기";
-"Hides their posts and room messages, and stops them interacting with you." = "상대의 게시물과 방 메시지를 숨기고 나와 상호작용하지 못하게 합니다.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "상대의 채팅, 게시물, 방 메시지를 숨기고 나와 상호작용하지 못하게 합니다.";
 "Hides their posts everywhere. They can still interact with you." = "모든 곳에서 상대의 게시물을 숨깁니다. 상대는 나와 계속 상호작용할 수 있습니다.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "메시지를 보존하고 들어온 누구나 볼 수 있게 하려면, 직접 인덱서를 운영하고 사용자가 방에 추가하도록 해야 합니다.";
 "Indexer for this room" = "이 방의 인덱서";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "이 단어의 다른 주소 %2$lld개에도 %1$@가 있습니다. 이전에 쓰던 지갑의 것으로 보입니다. 가져온 뒤 이 계정으로 옮길 수 있습니다.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "이 단어의 ECDSA 주소에도 %@가 있지만 K에서 쓸 수 없는 종류입니다. 여기로 가져오려면 이전에 쓰던 지갑에서 K의 주소로 보내세요.";
 "You're moving" = "옮기는 금액";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "그룹 채팅에서 제외되었습니다";
+"End This Round?" = "이번 라운드를 끝낼까요?";
+"Its score won't be kept." = "점수는 저장되지 않습니다.";
+"End Round" = "라운드 끝내기";
+"Keep Playing" = "계속 플레이";

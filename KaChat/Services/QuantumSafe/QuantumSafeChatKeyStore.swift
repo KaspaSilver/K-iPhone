@@ -202,6 +202,7 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
             UserDefaults.standard.removeObject(forKey: Self.oldWaitingKey(address.lowercased()))
         }
         try? KeychainService.shared.deleteQuantumSafeChatKeys(wallet: address)
+        try? KeychainService.shared.deleteQuantumSafeChatKeys(wallet: address.lowercased() + Self.asideSuffix)
     }
 
     private func loadIfNeeded() {
@@ -224,12 +225,25 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
         guard let data else { return }
         // one entry at a time, so one that can't be read doesn't take the rest with it
         guard let list = try? JSONDecoder().decode([LossyEntry].self, from: data) else {
-            unreadable = true
-            AppLog.log("%@", "[QuantumSafe] saved chat keys aren't a list: left as they are")
+            // a damaged list: kept aside, and every chat read again for its key, as after an import. Left as it was, those chats
+            // read as having none for good, and went today's way (audit 2026-12-28)
+            AppLog.log("%@", "[QuantumSafe] saved chat keys aren't a list: set aside, reading the chats again for theirs")
+            do {
+                try KeychainService.shared.saveQuantumSafeChatKeys(data, wallet: account + Self.asideSuffix)
+            } catch {
+                unreadable = true
+                return
+            }
+            UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeCaughtUpKey(account))
+            UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeReadAgainKey(account))
+            save(Array(entries.values), wallet: account)
             return
         }
         for entry in list.compactMap(\.entry) { entries[entry.chatKey.convId.hexString] = entry }
     }
+
+    /// A list that couldn't be read is kept under this beside the account's own.
+    private static let asideSuffix = "_unreadable"
 
     private struct LossyEntry: Decodable {
         let entry: Entry?

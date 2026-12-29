@@ -54,6 +54,7 @@ enum QuantumSafeReader {
             QuantumSafeChatKeyStore.shared.noteWaiting(convId: convId)
             return .waiting
         }
+        guard isFrom(context.counterpart, chatKey, account: context.account) else { return .notQuantumSafe }
         // from the other side, or one of this account's own sends read back
         for sender in [chatKey.peer(of: context.account), context.account] {
             if let plain = try? QuantumSafeCipher.openMessage(sealed, chatKey: chatKey, sender: sender) { return .opened(plain) }
@@ -61,11 +62,18 @@ enum QuantumSafeReader {
         return .notQuantumSafe
     }
 
+    /// The chat key is this chat's: sealed bytes copied off the chain and sent again by somebody else opened as theirs (audit
+    /// 2026-12-28 M8). With no other side known, the key alone says whose it is.
+    private static func isFrom(_ counterpart: String?, _ chatKey: QuantumSafeCipher.ChatKey, account: String) -> Bool {
+        guard let counterpart, !counterpart.isEmpty else { return true }
+        return chatKey.peer(of: account) == counterpart.lowercased()
+    }
+
     private static func openSetup(_ sealed: Data, context: Context) -> Outcome {
         guard let setup = QuantumSafeCipher.parseSetup(sealed) else { return .notQuantumSafe }
         let account = context.account
         // already learned (an earlier read, the other device's copy): no X-Wing needed
-        if let known = QuantumSafeChatKeyStore.shared.key(convId: setup.convId),
+        if let known = QuantumSafeChatKeyStore.shared.key(convId: setup.convId), isFrom(context.counterpart, known, account: account),
            let plain = try? QuantumSafeCipher.openSetupBody(setup, chatKey: known) {
             return .opened(plain)
         }

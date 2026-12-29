@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "没有可发送的内容 - 请先输入消息。";
 "Select a contact first." = "请先选择联系人。";
 "Could not queue this share. Please try again." = "无法将此分享排队。请重试。";
+"Only the first %@ characters fit, so the end was cut off." = "只能容纳前 %@ 个字符，后面的已被截去。";

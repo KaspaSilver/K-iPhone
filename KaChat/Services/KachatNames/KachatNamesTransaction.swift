@@ -283,6 +283,20 @@ extension KachatNames {
             guard fee.isFinite, fee >= 0, fee < 9.0e18 else { return UInt64(9.0e18) }
             return UInt64(fee)
         }
+
+        /// The most storage mass alone can bring a fee to: 0.5 KAS.
+        static let maxStorageFee: UInt64 = 50_000_000
+
+        /// The same, for a node that ranks by the larger of all the masses (rusty-kaspa `calculated_feerate`): a claim's 0.2 KAS
+        /// commit weighs about 50,000 grams, not 2,000, and waited on a busy network at any speed (audit 2026-12-28 M5). On a
+        /// quiet one, at the least rate, nothing competes and the fee is as before.
+        static func networkFee(_ tx: Tx, entries: [UtxoEntry], feerate: Double) -> UInt64 {
+            let base = networkFee(tx, feerate: feerate)
+            let rate = safeFeerate(feerate)
+            guard rate > minFeerate * 1.001, let storage = storageMass(tx, entries: entries) else { return base }
+            let fee = (Double(storage) * rate).rounded(.up)
+            return max(base, fee < Double(maxStorageFee) ? UInt64(fee) : maxStorageFee)
+        }
     }
 }
 

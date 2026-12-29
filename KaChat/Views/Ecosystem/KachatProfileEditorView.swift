@@ -192,6 +192,8 @@ struct KachatLiveProfileEditor: View {
     /// The read of the saved profile failed: nothing is known, so nothing may be saved over it
     /// (audit 2026-12-10-3 M5).
     @State private var readFailed = false
+    /// The saved profile already shows something.
+    @State private var hadProfile = false
     @State private var isLoading = false
     @State private var showSave = false
     @State private var showClear = false
@@ -234,6 +236,8 @@ struct KachatLiveProfileEditor: View {
     /// Once one field's account is found, the empty fields take the same account where its
     /// platform can fill them - one handle sets up the whole profile, and each stays editable.
     private func fillEmpty(from input: KachatSourceInput) {
+        // a saved profile: what was left out was left out on purpose (audit 2026-12-28: it came back as this opened, and Save wrote it)
+        guard !hadProfile else { return }
         let fits = { (kind: Kind) in KachatNames.SocialSource.Platform.choices(for: kind).contains(input.platform) }
         if avatarIn.isEmpty, fits(.avatar) { avatarIn = input }
         if bannerIn.isEmpty, fits(.banner) { bannerIn = input }
@@ -435,6 +439,7 @@ struct KachatLiveProfileEditor: View {
             }
         }
         if let p {
+            hadProfile = p.avatar != nil || p.banner != nil || p.bio != nil
             avatarIn = KachatSourceInput(stored: p.avatar, .avatar)
             bannerIn = KachatSourceInput(stored: p.banner, .banner)
             bioIn = KachatSourceInput(stored: p.bio, .bio)

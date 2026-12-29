@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "भेजने के लिए कुछ नहीं - पहले एक संदेश लिखें।";
 "Select a contact first." = "पहले एक संपर्क चुनें।";
 "Could not queue this share. Please try again." = "इस शेयर को कतार में नहीं डाला जा सका। कृपया फिर से कोशिश करें।";
+"Only the first %@ characters fit, so the end was cut off." = "सिर्फ़ पहले %@ अक्षर आते हैं, इसलिए आख़िरी हिस्सा काट दिया गया।";

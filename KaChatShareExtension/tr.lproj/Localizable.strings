@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "Gönderilecek bir şey yok - önce bir mesaj yazın.";
 "Select a contact first." = "Önce bir kişi seçin.";
 "Could not queue this share. Please try again." = "Bu paylaşım sıraya alınamadı. Lütfen tekrar deneyin.";
+"Only the first %@ characters fit, so the end was cut off." = "Yalnızca ilk %@ karakter sığıyor, bu yüzden sonu kesildi.";

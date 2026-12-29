@@ -272,6 +272,8 @@ enum PortfolioAddressImporter {
         onProgress: @escaping (String) -> Void
     ) async -> HistoryFetchResult {
         var all: [KaspaFullTransactionResponse] = []
+        // a new transaction landing between two pages moves the last one onto the next (audit 2026-12-28: it went in twice)
+        var seen = Set<String>()
         var offset = 0
 
         while all.count < maxTransactions {
@@ -314,7 +316,7 @@ enum PortfolioAddressImporter {
             if page.isEmpty { break }
             // a block reward the chain never accepted paid nothing: not a ledger row (the page's
             // full count still decides whether there is another page)
-            all.append(contentsOf: page.filter(\.belongsInHistory))
+            all.append(contentsOf: page.filter { $0.belongsInHistory && seen.insert($0.transactionId).inserted })
             onProgress(String(format: AppLocalization.string("Fetching transactions… (%lld)"), locale: AppLocalization.locale, Int64(all.count)))
             if page.count < pageSize { break }
             offset += pageSize

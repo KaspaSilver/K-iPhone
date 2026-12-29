@@ -310,11 +310,13 @@ extension ChatService {
             // Read during the merge: `conv`'s count predates that, and taking the larger of the
             // two would hand the chat its badge back.
             let readDuringMerge = (readCursorByAddress[conv.contact.address] ?? 0) > (readCursorsBeforeMerge[conv.contact.address] ?? 0)
+            // reactions that came in while this load ran aren't in its count (audit 2026-12-28)
+            let reactionsSince = max(0, UnreadReactions.shared.count(.chat(conv.contact.address)) - (unreadReactions[conv.contact.address] ?? 0))
             return Conversation(
                 id: conv.id,
                 contact: conv.contact,
                 messages: finalMessages,
-                unreadCount: readDuringMerge ? latest.unreadCount : max(conv.unreadCount, latest.unreadCount)
+                unreadCount: readDuringMerge ? latest.unreadCount : max(conv.unreadCount + reactionsSince, latest.unreadCount)
             )
         }
         let reconciledAddresses = Set(reconciled.map { $0.contact.address })
@@ -630,6 +632,7 @@ extension ChatService {
     /// working on it. Once per account, after its first full sync has brought in any copy that did
     /// get delivered, what's left is marked failed so Retry appears. A copy delivered later still
     /// with the same text replaces it (`updateOutgoingPendingMessageIfMatch`).
+    /// Not before the payments were read whole: one that went out would say Failed, and be paid again by hand (audit 2026-12-28).
     func failPendingSendsFromBeforeThisRun(walletAddress: String) {
         guard leftoverPendingSendsCheckedWallets.insert(walletAddress).inserted else { return }
         let leftovers = conversations.flatMap { conversation in
@@ -1430,6 +1433,22 @@ extension ChatService {
         }
         saveSyncObjectCursorsIfNeeded()
         saveQuantumSafeCatchUpState()
+        clearCaughtUpPayments()
+    }
+
+    /// The payments from `since` on were read whole and filed. What was owed goes once they're written, never before: K closed in
+    /// between would never read them again (audit 2026-12-28).
+    func paymentsCaughtUp(from since: UInt64, account: String) {
+        guard isActiveWallet(account) else { return }
+        paymentsCaughtUpOwed = (account, since)
+        if nothingOnlyInMemory { clearCaughtUpPayments() }
+    }
+
+    private func clearCaughtUpPayments() {
+        guard let done = paymentsCaughtUpOwed else { return }
+        paymentsCaughtUpOwed = nil
+        guard isActiveWallet(done.account), let owed = paymentCatchUpSince, owed >= done.since else { return }
+        paymentCatchUpSince = paymentCatchUpAsked
     }
 
     func messageEncryptionKey() -> SymmetricKey? {
@@ -1458,7 +1477,11 @@ extension ChatService {
         // the final backstop right at the persistence boundary. See ChatService.isActiveWallet.
         let scheduledOwner = WalletManager.shared.currentWallet?.publicAddress
         // A trailing save leaves a write already on its way alone: cancelling wakes it early.
-        if !isTrailing { messageSyncTask?.cancel() }
+        if !isTrailing {
+            messageSyncTask?.cancel()
+            messageSyncRun += 1
+        }
+        let run = messageSyncRun
         messageStoreSyncTrailingPending = isTrailing
         lastMessageStoreSyncScheduledAt = Date().addingTimeInterval(delay)
         messageSyncTask = Task { [weak self] in
@@ -1466,7 +1489,9 @@ extension ChatService {
             // where in-memory changes (e.g., marking as read) get overwritten by
             // stale Core Data reloads before save completes
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard let self else { return }
+            // A newer save took its place and writes everything this one would: cancelling only woke it early, so a sync filing
+            // hundreds of payments started a whole write for each, all at once, and stalled (audit 2026-12-28).
+            guard let self, run == self.messageSyncRun else { return }
             await SendFlight.shared.rest()
             if isTrailing { self.messageStoreSyncTrailingPending = false }
             // Maintenance (its batch deletes) never on a launch iOS made in the background, phone locked: the store

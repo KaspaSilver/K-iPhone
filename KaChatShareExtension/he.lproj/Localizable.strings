@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "אין מה לשלוח - כתבו הודעה קודם.";
 "Select a contact first." = "בחרו קודם איש קשר.";
 "Could not queue this share. Please try again." = "לא ניתן להוסיף את השיתוף לתור. נסו שוב.";
+"Only the first %@ characters fit, so the end was cut off." = "רק %@ התווים הראשונים נכנסים, ולכן הסוף נחתך.";

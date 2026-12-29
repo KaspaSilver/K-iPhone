@@ -721,6 +721,26 @@ final class PublicChatService: ObservableObject {
                 }
             }
             if editsChanged { loadEdits(for: channel) }
+            // and its reactions, after its messages: a closed room's never counted as unread (audit 2026-12-28 M6)
+            if !Self.serviceChannels.contains(channel) {
+                let reactions: [PublicChatStore.IncomingReaction] = page.messages.compactMap { row in
+                    guard !hidden.contains(row.senderAddress), !wasApplied(row.txId, channel: channel),
+                          let reaction = MessageReactionCodec.parse(row.content) else { return nil }
+                    return .init(targetTxId: reaction.targetTxId, reactorAddress: row.senderAddress,
+                                 emoji: reaction.action == "remove" ? nil : reaction.emoji,
+                                 reactionTxId: row.txId, blockTime: row.blockTime)
+                }
+                if !reactions.isEmpty {
+                    let storeReady = store.isReady
+                    let result = await store.applyIncoming(reactions: reactions, edits: [], channel: channel)
+                    guard isCurrentWallet(generation) else { return true }
+                    if storeReady {
+                        for reaction in reactions { markApplied(reaction.reactionTxId, channel: channel) }
+                        countReactions(reactions, channel: channel)
+                    }
+                    if result.reactionsChanged { loadReactions(for: channel) }
+                }
+            }
             var changed = false
             if Self.serviceChannels.contains(channel) {
                 // Our own arena rows take the chain's block time - see processPublicChatHits.
@@ -1677,6 +1697,9 @@ final class PublicChatService: ObservableObject {
     }
 
     // MARK: - Live viewing (reference counted)
+
+    /// A room someone is reading, never the machinery ones.
+    var isRoomOnScreen: Bool { liveViewRefCounts.keys.contains { !Self.isReservedRoom($0) } }
 
     /// Call when a public chat channel screen appears; pairs with `release`.
     func acquire(_ name: String) {

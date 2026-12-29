@@ -3069,9 +3069,10 @@ struct BuyKaspaFlow: ViewModifier {
         AppSettings.activeNetwork == .mainnet && !SwapCoinChoiceList.everyCoin(includingKaspa: false).isEmpty
     }
 
-    /// Anything to buy Kaspa with here: a funding card's Buy Kaspa shows only then (testnet keeps it, to say why).
+    /// Anything to buy Kaspa with here: a funding card's Buy Kaspa shows only then (testnet keeps it, to say why, while mainnet
+    /// has something: with K's own exchanges off it said "only available on mainnet", where it isn't either, audit 2026-12-28).
     @MainActor static var offersBuying: Bool {
-        AppSettings.activeNetwork != .mainnet || DebitCardBuy.isOffered || offersCrypto
+        (AppSettings.activeNetwork != .mainnet && ExchangeAvailability.nativeExchanges) || DebitCardBuy.isOffered || offersCrypto
     }
 }
 

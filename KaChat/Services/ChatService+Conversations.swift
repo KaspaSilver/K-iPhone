@@ -714,6 +714,7 @@ extension ChatService {
         }
         beginSyncBlockTime()  // Enables batching for Core Data writes
         var syncSucceeded = false
+        var paymentsCutShort = false
         let isFullFetch = activeAddress == nil
         let shouldSuppressNotifications = activeAddress == nil && lastPollTime == 0
         let previousSuppress = suppressNotificationsUntilSynced
@@ -731,7 +732,7 @@ extension ChatService {
             if isLoading { isLoading = false }
             // Check if resubscription was deferred during sync
             executeResubscriptionIfNeeded()
-            if syncSucceeded && isFullFetch { failPendingSendsFromBeforeThisRun(walletAddress: wallet.publicAddress) }
+            if syncSucceeded && isFullFetch && !paymentsCutShort { failPendingSendsFromBeforeThisRun(walletAddress: wallet.publicAddress) }
             // Only a full fetch has read every chat, so only it moves the global fallback.
             endSyncBlockTime(success: syncSucceeded && isFullFetch)  // This handles batched save
         }
@@ -809,13 +810,17 @@ extension ChatService {
         let paymentSince = min(messageSince, catchUpSince ?? messageSince)
         var paymentsPhaseSucceeded = true
         if shouldFetchPayments {
+            paymentCatchUpAsked = nil
             AppLog.log("[ChatService] === FETCHING PAYMENTS (full fetch, utxoSubscribed=%d) ===", isUtxoSubscribed ? 1 : 0)
             if let incomingPayments = await retryUntilSuccess(
                 label: "fetch incoming payments",
                 maxAttempts: Self.syncPhaseMaxRetryAttempts,
                 operation: { [self] in try await fetchIncomingPayments(for: wallet.publicAddress, blockTime: paymentSince) }
             ) {
-                inPayments = incomingPayments
+                inPayments = incomingPayments.payments
+                // cut short by the server: what came goes in, and the window stays owed (`owePayments`). Not a failed sync: that
+                // read everything again every few minutes, from the first page (audit 2026-12-28 M1)
+                if !incomingPayments.complete { paymentsPhaseSucceeded = false; paymentsCutShort = true }
             } else {
                 paymentsPhaseSucceeded = false
                 allPhasesSucceeded = false
@@ -827,7 +832,8 @@ extension ChatService {
                 maxAttempts: Self.syncPhaseMaxRetryAttempts,
                 operation: { [self] in try await fetchOutgoingPayments(for: wallet.publicAddress, blockTime: paymentSince) }
             ) {
-                outPayments = outgoingPayments
+                outPayments = outgoingPayments.payments
+                if !outgoingPayments.complete { paymentsPhaseSucceeded = false; paymentsCutShort = true }
             } else {
                 paymentsPhaseSucceeded = false
                 allPhasesSucceeded = false
@@ -838,9 +844,8 @@ extension ChatService {
             // Update last payment fetch time for UTXO subscription - only when BOTH payment
             // fetches actually succeeded. Advancing this cursor (or setting the initial-sync
             // baseline) off a failed fetch would permanently skip the unfetched window.
-            if paymentsPhaseSucceeded {
-                // caught up: a gap that opened during this fetch would have set a later one
-                if paymentCatchUpSince == catchUpSince { paymentCatchUpSince = nil }
+            if paymentsCutShort, isActiveWallet(wallet.publicAddress) { owePayments(since: paymentSince) }
+            if paymentsPhaseSucceeded, isActiveWallet(wallet.publicAddress) {
                 if !inPayments.isEmpty || !outPayments.isEmpty {
                     let maxInTime = inPayments.compactMap { $0.blockTime }.max() ?? 0
                     let maxOutTime = outPayments.compactMap { $0.blockTime }.max() ?? 0
@@ -891,6 +896,7 @@ extension ChatService {
             }
             await processPayments(inPayments, isOutgoing: false, myAddress: wallet.publicAddress, privateKey: privateKey)
             await processPayments(outPayments, isOutgoing: true, myAddress: wallet.publicAddress, privateKey: privateKey)
+            if paymentsPhaseSucceeded { paymentsCaughtUp(from: paymentSince, account: wallet.publicAddress) }
         }
 
         // Fetch saved handshakes from self-stash to get our aliases for outgoing messages.
@@ -1017,7 +1023,7 @@ extension ChatService {
         }
 
         // marked after its messages are saved: `endSyncBlockTime`, or the write it leaves them to
-        if allPhasesSucceeded, quantumSafeFloor != nil { quantumSafeCaughtUpOwed = wallet.publicAddress }
+        if allPhasesSucceeded, paymentsPhaseSucceeded, quantumSafeFloor != nil { quantumSafeCaughtUpOwed = wallet.publicAddress }
 
         syncSucceeded = allPhasesSucceeded
         AppLog.log("%@", "[ChatService] Fetch complete (allPhases=\(allPhasesSucceeded ? "ok" : "partial")). Total conversations: \(conversations.count), lastPollTime updated to: \(lastPollTime)")
@@ -4302,6 +4308,10 @@ extension ChatService {
             // A send with no change (Max) leaves the fresh slot unrevealed and the primary where
             // it is: no empty quantum address appears (owner, 2026-11-30).
             if let changeAddress, !tx.pays(to: changeAddress) { freshChangeIndex = nil }
+            // and once more after the waits since: nothing goes out for an account that was left (audit 2026-12-28)
+            guard WalletManager.shared.currentWallet?.publicAddress == owner else {
+                throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
+            }
             AppLog.log("[ChatService] Submitting spending-address withdrawal via RPC manager...")
             let txId: String
             let endpoint: String
@@ -5478,8 +5488,22 @@ extension ChatService {
         chatRequestsRevision &+= 1
     }
 
+    /// Blocked, wherever it was done: a rejected request, a post, a room or User Info. One block covers all of it (audit
+    /// 2026-12-28 M2: one made on a post or in a room let their private messages through).
     func isChatBlocked(_ address: String) -> Bool {
-        chatRequestState().blocked.contains(address.lowercased())
+        let key = address.lowercased()
+        return chatRequestState().blocked.contains(key) || KaPostsModerationStore.shared.isBlocked(key)
+    }
+
+    var blockedAddresses: Set<String> {
+        chatRequestState().blocked.union(KaPostsModerationStore.shared.blocked.map { $0.lowercased() })
+    }
+
+    /// Settings' Unblock: whichever list has them.
+    func unblock(_ address: String) {
+        KaPostsModerationStore.shared.unblock(address)
+        let key = address.lowercased()
+        if chatRequestState().blocked.contains(key) { updateChatRequests { $0.blocked.remove(key) } }
     }
 
     func isPrivateChat(_ address: String) -> Bool {
@@ -5493,7 +5517,7 @@ extension ChatService {
         let address = conversation.contact.address.lowercased()
         if address == WalletManager.shared.currentWallet?.publicAddress.lowercased() { return false }
         let state = chatRequestState()
-        if state.accepted.contains(address) || state.privateChats.contains(address) || state.blocked.contains(address) {
+        if state.accepted.contains(address) || state.privateChats.contains(address) || isChatBlocked(address) {
             return false
         }
         let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
@@ -5532,7 +5556,7 @@ extension ChatService {
         let state = chatRequestState()
         let candidates = conversations.filter { conversation in
             let address = conversation.contact.address.lowercased()
-            if state.accepted.contains(address) || state.privateChats.contains(address) || state.blocked.contains(address) { return false }
+            if state.accepted.contains(address) || state.privateChats.contains(address) || isChatBlocked(address) { return false }
             let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
             // a gift request or note is never a chat from before Message Requests (audit 2026-12-07-2 M2)
             return contact.isAutoAdded && !contact.hasSentOutgoingMessage && !GiftRequestChat.isOnlyLocalRows(conversation)
@@ -5613,7 +5637,8 @@ extension ChatService {
         // syncs and the next launch go on skipping it. What was deleted stays deleted (audit 2026-12-26 M2).
         contactsManager.clearDeletionTombstone(address, startingNow: KaChatBot.isBot(address))
         let state = chatRequestState()
-        if state.accepted.contains(key), !state.blocked.contains(key), !declinedContacts.contains(address) { return }
+        if state.accepted.contains(key), !isChatBlocked(key), !declinedContacts.contains(address) { return }
+        KaPostsModerationStore.shared.unblock(address)
         updateChatRequests {
             $0.accepted.insert(key)
             $0.blocked.remove(key)
@@ -5642,6 +5667,7 @@ extension ChatService {
             $0.accepted.remove(key)
             $0.privateChats.remove(key)
         }
+        KaPostsModerationStore.shared.block(key)
         UnreadReactions.shared.read(.chat(contact.address))
         Task { await messageStore.deleteConversation(contactAddress: contact.address) }
         removeConversation(for: contact.address)
@@ -5653,6 +5679,7 @@ extension ChatService {
     /// with this address too (NO_HANDSHAKE_MESSAGING.md §3.1).
     func setPrivateChat(_ address: String, _ isPrivate: Bool) {
         let key = address.lowercased()
+        KaPostsModerationStore.shared.unblock(address)
         updateChatRequests {
             if isPrivate { $0.privateChats.insert(key) } else { $0.privateChats.remove(key) }
             $0.accepted.insert(key)

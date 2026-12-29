@@ -1878,7 +1878,7 @@
 "Swap Sent" = "स्वैप भेजा गया";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "स्टेबलकॉइन स्वैप K के अंदर जो साइट दिखाता है, आपके चुने पते से जुड़ी। इस नेटवर्क के डिफ़ॉल्ट के लिए खाली छोड़ें।";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trestly Kaspa Hub में जो साइट दिखाता है, आपके चुने पते से जुड़ी। इस नेटवर्क के डिफ़ॉल्ट के लिए खाली छोड़ें।";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "फ़ॉलो";
 "Hidden users" = "छिपे हुए उपयोगकर्ता";
 "Hide replies" = "जवाब छिपाएं";
-"Hides their posts and room messages, and stops them interacting with you." = "उनकी पोस्ट और रूम संदेश छिपाता है, और उन्हें आपसे इंटरैक्ट करने से रोकता है।";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "उनकी चैट, पोस्ट और रूम संदेश छिपाता है, और उन्हें आपसे इंटरैक्ट करने से रोकता है।";
 "Hides their posts everywhere. They can still interact with you." = "उनकी पोस्ट हर जगह छिपाता है। वे फिर भी आपसे इंटरैक्ट कर सकते हैं।";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "अगर आप चाहते हैं कि संदेश बने रहें और जुड़ने वाला हर कोई उन्हें देख सके, तो आपको अपना इंडेक्सर चलाना होगा और उपयोगकर्ताओं से उसे रूम में जुड़वाना होगा।";
 "Indexer for this room" = "इस रूम के लिए इंडेक्सर";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "इन शब्दों के %2$lld और पतों पर भी %1$@ है, शायद उस वॉलेट से जो आप पहले इस्तेमाल करते थे। इंपोर्ट करने के बाद आप इसे इस अकाउंट में ले जा सकते हैं।";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "इन शब्दों के ECDSA पतों पर भी %@ है, जिस तरह के पते K इस्तेमाल नहीं कर सकता। इसे यहाँ लाने के लिए, पहले वाले वॉलेट से K के किसी पते पर भेजें।";
 "You're moving" = "आप ले जा रहे हैं";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "आपको समूह चैट से हटा दिया गया";
+"End This Round?" = "यह राउंड खत्म करें?";
+"Its score won't be kept." = "इसका स्कोर नहीं रखा जाएगा।";
+"End Round" = "राउंड खत्म करें";
+"Keep Playing" = "खेलते रहें";

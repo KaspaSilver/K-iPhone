@@ -83,6 +83,8 @@ extension KachatNames {
         var wallMs: Int64
         var feerate: Double = KachatNames.minFeerate
         var budgets: Budgets = .recommended
+        /// The fee counts storage mass too. Not for a fee somebody typed, which is paid as typed.
+        var countsStorageMass = false
     }
 
     struct GapRecord: Equatable {
@@ -337,9 +339,12 @@ extension KachatNames {
                 }
                 let used = d.inputs.map { $0.utxo.outpoint }
                 let slots = max(0, maxInputs - d.inputs.count)
+                typealias Funded = (inputs: [PlannedInput], outputs: [PlannedOutput], change: UInt64, withChange: Bool, est: UInt64, notes: [String])
+                func fund(countsStorage: Bool) throws -> Funded {
                 var est: UInt64 = 0
-                var last: (inputs: [PlannedInput], outputs: [PlannedOutput], change: UInt64, withChange: Bool)?
-                for _ in 0..<5 {
+                var note: [String] = []
+                var last: Funded?
+                for _ in 0..<(countsStorage ? 8 : 5) {
                     let required = fixedOut + d.priceFee + est
                     let need = required > fixedIn ? required - fixedIn : 0
                     var picked = Builder.select(wallet, used: used, target: need + targetChange, slots: slots)
@@ -378,21 +383,28 @@ extension KachatNames {
                     if withChange {
                         outputs.append(changeOutput)
                     }
-                    let (tx, _) = assemble(inputs, outputs, lockTime: d.lockTime, payload: d.payload, env: env)
-                    let feeNow = Mass.networkFee(tx, feerate: env.feerate)
+                    let (tx, entries) = assemble(inputs, outputs, lockTime: d.lockTime, payload: d.payload, env: env)
+                    let feeNow = countsStorage ? Mass.networkFee(tx, entries: entries, feerate: env.feerate) : Mass.networkFee(tx, feerate: env.feerate)
                     if feeNow <= est {
                         if !withChange && change > 0 {
-                            d.notes.append("no change output: the \(kas(change)) left over goes to the miner")
+                            note.append("no change output: the \(kas(change)) left over goes to the miner")
                         }
-                        last = (inputs, outputs, change, withChange)
+                        last = (inputs, outputs, change, withChange, est, note)
                         break
                     }
-                    est = feeNow
+                    // a little over: change that shrinks for the fee weighs a little more in storage
+                    est = countsStorage ? feeNow + feeNow / 50 : feeNow
                 }
-                guard let l = last else { throw Failure("\(d.op): fee did not converge") }
+                guard let last else { throw Failure("\(d.op): fee did not converge") }
+                return last
+                }
+                // never refused for the storage mass's part: without the Kaspa for it, the fee is as it was before
+                let l: Funded
+                if env.countsStorageMass, let counted = try? fund(countsStorage: true) { l = counted } else { l = try fund(countsStorage: false) }
+                d.notes += l.notes
                 d.inputs = l.inputs
                 d.outputs = l.outputs
-                networkFee = l.withChange ? est : est + l.change
+                networkFee = l.withChange ? l.est : l.est + l.change
             case .fromOutput(let index, let cap, let floor):
                 // (audit 2026-12-10 L7)
                 guard let totalIn = checkedSum(d.inputs.map { $0.utxo.entry.amount }),
@@ -403,10 +415,15 @@ extension KachatNames {
                 // provisional value (zero would break the KIP-9 storage-mass formula)
                 let taken = others + d.priceFee
                 d.outputs[index].output.value = max(totalIn > taken ? totalIn - taken : 0, 1)
-                let (tx, _) = assemble(d.inputs, d.outputs, lockTime: d.lockTime, payload: d.payload, env: env)
-                let f = Mass.networkFee(tx, feerate: env.feerate)
+                let (tx, entries) = assemble(d.inputs, d.outputs, lockTime: d.lockTime, payload: d.payload, env: env)
+                var f = Mass.networkFee(tx, feerate: env.feerate)
                 if let cap = cap, f > cap {
                     throw Failure("\(d.op): network fee \(kas(f)) exceeds the contract's maxFee \(kas(cap))")
+                }
+                if env.countsStorageMass {
+                    // within the contract's cap and what this output may be left with
+                    let counted = min(Mass.networkFee(tx, entries: entries, feerate: env.feerate), cap ?? .max)
+                    if counted > f, totalIn >= taken + counted, totalIn - taken - counted >= floor { f = counted }
                 }
                 guard totalIn >= taken + f else { throw Failure("\(d.op): inputs do not cover the outputs and the fee") }
                 let v = totalIn - taken - f
@@ -493,9 +510,11 @@ extension KachatNames {
         }
 
         /// `now` for a registration: wall clock - 3 min (the median time lags ~2.2 min), never at
-        /// or past the virtual's median time.
+        /// or past the virtual's median time, and never far behind it: the year paid for starts here, so a phone whose clock is
+        /// days slow gave a shorter one (audit 2026-12-28).
         static func registerNow(env: Env) -> Int64 {
-            min(env.wallMs - 180_000, Int64(env.blockTimeMs) - 1_000)
+            let median = Int64(env.blockTimeMs)
+            return max(min(env.wallMs - 180_000, median - 1_000), median - 600_000)
         }
 
         /// Register `commit.name` for `years` periods: [gap.register, commit, funding] -> [gap

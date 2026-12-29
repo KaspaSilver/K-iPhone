@@ -180,11 +180,32 @@ struct ArcadeGameHomeView: View {
 
 // MARK: - Playing
 
+/// The score of the round on screen, for its Done to know there's something to lose.
+private struct ArcadeRoundScoreKey: PreferenceKey {
+    static let defaultValue = 0
+    static func reduce(value: inout Int, nextValue: () -> Int) { value = max(value, nextValue()) }
+}
+
+private struct ArcadePausedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    /// Done's question is up: nothing falls or moves behind it.
+    var arcadePaused: Bool {
+        get { self[ArcadePausedKey.self] }
+        set { self[ArcadePausedKey.self] = newValue }
+    }
+}
+
 /// The game full screen, then its game-over sheet.
 struct ArcadePlayView: View {
     let game: ArcadeGame
     @Environment(\.dismiss) private var dismiss
     @State private var round = UUID()
+    /// The round's score so far, and Done tapped with one.
+    @State private var roundScore = 0
+    @State private var asksToEnd = false
     @State private var finished: ArcadeStampJob?
     /// Share to KaPost was tapped: the composer comes up once the game-over sheet has gone.
     @State private var shareJob: ArcadeStampJob?
@@ -217,11 +238,20 @@ struct ArcadePlayView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                    Button("Done") {
+                        // a round under way is asked about first: it ended with no score (audit 2026-12-28)
+                        if roundScore > 0, finished == nil { asksToEnd = true } else { dismiss() }
+                    }
                 }
             }
             .background(Color(.systemBackground))
+            .environment(\.arcadePaused, asksToEnd)
+            .onPreferenceChange(ArcadeRoundScoreKey.self) { roundScore = $0 }
         }
+        .panelQuestion("End This Round?", note: AppLocalization.string("Its score won't be kept."), isPresented: $asksToEnd, choices: [
+            .init(title: "End Round", icon: "flag.checkered", isDestructive: true) { dismiss() },
+            .init(title: "Keep Playing", icon: "play", startsGroup: true),
+        ])
         .sheet(item: $finished, onDismiss: shareIfAsked) { job in
             ArcadeGameOverView(job: job, onPlayAgain: {
                 finished = nil
@@ -308,6 +338,8 @@ struct ArcadePlayView: View {
     }
 
     private func over(score: Int, seed: UInt64, moves: String) {
+        // it ended by itself behind the question
+        asksToEnd = false
         Haptics.error()
         // a game of nothing isn't worth a fee
         guard score > 0 else {
@@ -491,6 +523,7 @@ struct SnakePlayView: View {
     @State private var started = false
     @State private var loop: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.arcadePaused) private var arcadePaused
 
     init(onOver: @escaping (_ score: Int, _ seed: UInt64, _ moves: String) -> Void) {
         self.onOver = onOver
@@ -521,7 +554,10 @@ struct SnakePlayView: View {
             Spacer(minLength: 0)
         }
         .padding(.top, 12)
-        .onDisappear { loop?.cancel() }
+        // stopped, not only cut: back on screen it waits for a swipe, where it stood still for good (audit 2026-12-28)
+        .onDisappear { pause() }
+        .onChange(of: arcadePaused) { if $0 { pause() } }
+        .preference(key: ArcadeRoundScoreKey.self, value: engine.score)
         // Control Center, a call banner or the background pause it: the snake waits for the next
         // swipe or arrow, with the "Swipe ... to start" hint back (audit 2026-11-24 #12).
         .onChange(of: scenePhase) { phase in
@@ -702,6 +738,7 @@ struct Game2048PlayView: View {
             Spacer(minLength: 0)
         }
         .padding(.top, 12)
+        .preference(key: ArcadeRoundScoreKey.self, value: engine.score)
     }
 
     private func scoreBox(_ title: LocalizedStringKey, _ value: Int) -> some View {
@@ -867,6 +904,7 @@ struct BlocksPlayView: View {
     /// Columns this drag has already moved the piece.
     @State private var dragged = 0
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.arcadePaused) private var arcadePaused
 
     init(onOver: @escaping (_ score: Int, _ seed: UInt64, _ moves: String) -> Void) {
         self.onOver = onOver
@@ -902,6 +940,8 @@ struct BlocksPlayView: View {
         .onChange(of: scenePhase) { phase in
             if phase != .active { pause() }
         }
+        .onChange(of: arcadePaused) { if $0 { pause() } }
+        .preference(key: ArcadeRoundScoreKey.self, value: engine.score)
     }
 
     private func box(_ title: LocalizedStringKey, _ value: Int) -> some View {

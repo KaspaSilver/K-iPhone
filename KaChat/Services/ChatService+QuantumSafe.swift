@@ -174,7 +174,7 @@ extension ChatService {
                 maxAttempts: Self.syncPhaseMaxRetryAttempts,
                 // read in full or not at all: a partial answer would mark the catch-up done with memos never filled (audit 2026-12-21 M8)
                 operation: { [self] in
-                    try await fetchPaymentsFromKaspaAPI(for: myAddress, blockTime: since, incoming: !isOutgoing, requireComplete: true)
+                    try await fetchAllPaymentsFromKaspaAPI(for: myAddress, blockTime: since, incoming: !isOutgoing)
                 }
             ) else { return false }
             for payment in payments where payment.messagePayload?.isEmpty == false {

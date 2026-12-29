@@ -235,7 +235,10 @@ struct PublicChatChannelView: View {
             // What was typed here last time, exactly as 1:1 chats do.
             if messageText.isEmpty {
                 let saved = ChatService.shared.draft(for: draftKey)
-                if !saved.isEmpty { messageText = saved }
+                if !saved.isEmpty {
+                    messageText = saved
+                    scheduleFeeEstimate(for: saved)
+                }
             }
         }
         .onDisappear {
@@ -804,14 +807,29 @@ struct PublicChatChannelView: View {
         pendingJumpToTxId = id
     }
 
+    private func goToMention(_ id: String) async {
+        let isLoaded = { publicChatService.messages(forChannel: channelName).contains { $0.id == id } }
+        guard await TakesMessageJump.wait(3, until: { publicChatService.isViewing(channel: channelName) }) else { return }
+        _ = await publicChatService.showHeldMessage(id, inChannel: channelName)
+        guard await TakesMessageJump.wait(4, until: isLoaded) else { return }
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard publicChatService.isViewing(channel: channelName) else { return }
+        jumpLandsAtOnce = true
+        pendingJumpToTxId = id
+    }
+
     /// A mention tapped in Profile's bell for this room (`PublicChatJumpRoute`): to that message,
     /// once the list has laid out. False when there's none for this room.
     private func takeJumpRoute(in messages: [PublicChatMessage]) -> Bool {
         guard let route = PublicChatJumpRoute.pending,
               PublicChatChannelName.normalize(route.channel) == PublicChatChannelName.normalize(channelName) else { return false }
         PublicChatJumpRoute.pending = nil
-        // not in the loaded window (an older message): the room opens as usual
-        guard messages.contains(where: { $0.id == route.txId }) else { return false }
+        // not in the loaded window: the room opens as usual, then goes to it from this phone's own copy, or once it's in (audit
+        // 2026-12-28: it stayed at the bottom)
+        guard messages.contains(where: { $0.id == route.txId }) else {
+            Task { await goToMention(route.txId) }
+            return false
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { pendingJumpToTxId = route.txId }
         return true
     }
@@ -1197,6 +1215,8 @@ struct PublicChatChannelView: View {
             }
             if let editing = publicChatService.editTarget(inChannel: channelName) {
                 editBanner(for: editing)
+                    // clear of the fee's pill, which rides over its bottom
+                    .padding(.bottom, shouldShowFeeBubble ? 22 : 0)
             }
             ZStack(alignment: .topLeading) {
                 if isVoiceNoteActive {
@@ -1666,8 +1686,17 @@ struct PublicChatChannelView: View {
     /// Long-press > Edit on one of the user's own text bubbles: the composer takes the message's
     /// current text under an "Editing message" banner until Send or the X.
     private func beginEdit(_ message: PublicChatMessage) {
+        if publicChatService.editTarget(inChannel: channelName) == nil { TextBeforeEdit.keep(messageText, in: draftKey) }
         publicChatService.startEditing(message)
         messageText = MessageReplyCodec.unwrappedText(message.content)
+        scheduleFeeEstimate(for: messageText, force: true)
+    }
+
+    private func bringBackTextBeforeEdit() {
+        let typed = TextBeforeEdit.take(in: draftKey)
+        guard !typed.isEmpty, messageText.isEmpty else { return }
+        messageText = typed
+        scheduleFeeEstimate(for: typed, force: true)
     }
 
     private func editBanner(for editing: PublicChatMessage) -> some View {
@@ -1690,6 +1719,8 @@ struct PublicChatChannelView: View {
             Button {
                 publicChatService.cancelEditing()
                 messageText = ""
+                scheduleFeeEstimate(for: "")
+                bringBackTextBeforeEdit()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
@@ -1754,6 +1785,8 @@ struct PublicChatChannelView: View {
                     showEditFailure(error)
                 }
                 isSending = false
+                // once it has gone, never with the tap: a second tap would send it
+                bringBackTextBeforeEdit()
             }
             return
         }
@@ -1884,7 +1917,7 @@ struct PublicChatChannelView: View {
                                icon: "flag", isDestructive: true, showsHint: true) { reportMessage(target.message) })
             // A built String isn't a key: formatted from one (audit 2026-11-24 #38).
             items.append(.init(title: String(format: AppLocalization.string("Block %@"), displayName(for: address)),
-                               hint: "Hides their posts and room messages, and stops them interacting with you.",
+                               hint: "Hides their chat, posts and room messages, and stops them interacting with you.",
                                icon: "hand.raised", isDestructive: true, showsHint: true) {
                 KaPostsModerationStore.shared.block(address)
                 showToast("Blocked. Undo it in Settings > Chats & Posts > Blocked.")

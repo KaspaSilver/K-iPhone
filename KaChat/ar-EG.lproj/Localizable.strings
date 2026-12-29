@@ -1878,7 +1878,7 @@
 "Swap Sent" = "المبادلة اتبعتت";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "الموقع اللي بيعرضه تبديل العملات المستقرة جوه K، متوصّل بالعنوان اللي تختاره. سيبه فاضي للافتراضي بتاع الشبكة دي.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "الموقع اللي Trestly بيعرضه في Kaspa Hub، متوصّل بالعنوان اللي تختاره. سيبه فاضي للافتراضي بتاع الشبكة دي.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "المتابعات";
 "Hidden users" = "المستخدمين المخفيين";
 "Hide replies" = "إخفاء الردود";
-"Hides their posts and room messages, and stops them interacting with you." = "بيخفي منشوراتهم ورسايلهم في الأوض، وبيمنعهم يتفاعلوا معاك.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "بيخفي محادثتهم ومنشوراتهم ورسايلهم في الأوض، وبيمنعهم يتفاعلوا معاك.";
 "Hides their posts everywhere. They can still interact with you." = "بيخفي منشوراتهم في كل مكان. لسه يقدروا يتفاعلوا معاك.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "لو عايز الرسايل تفضل ويشوفها أي حد ينضم، لازم تشغّل مفهرس خاص بيك وتخلّي المستخدمين يضيفوه للأوضة.";
 "Indexer for this room" = "مفهرس الأوضة دي";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "الكلمات دي عليها كمان %@ على عناوين تانية (%lld)، غالبًا من المحفظة اللي كنت بتستخدمها قبل كده. تقدر تنقله للحساب ده بعد الاستيراد.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "الكلمات دي عليها كمان %@ على عناوين ECDSA، وده نوع K ميقدرش يستخدمه. عشان تجيبه هنا، ابعته من المحفظة اللي كنت بتستخدمها قبل كده لعنوان في K.";
 "You're moving" = "إنت بتنقل";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "اتشلت من شات المجموعة";
+"End This Round?" = "تنهي الجولة دي؟";
+"Its score won't be kept." = "النتيجة مش هتتحفظ.";
+"End Round" = "إنهاء الجولة";
+"Keep Playing" = "كمّل لعب";

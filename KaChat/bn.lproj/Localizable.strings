@@ -1878,7 +1878,7 @@
 "Swap Sent" = "সোয়াপ পাঠানো হয়েছে";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "স্টেবলকয়েন সোয়াপ K-এর ভেতরে যে সাইট দেখায়, আপনার বেছে নেওয়া ঠিকানার সঙ্গে যুক্ত। এই নেটওয়ার্কের ডিফল্টের জন্য খালি রাখুন।";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trestly কাসপা হাবে যে সাইট দেখায়, আপনার বেছে নেওয়া ঠিকানার সঙ্গে যুক্ত। এই নেটওয়ার্কের ডিফল্টের জন্য খালি রাখুন।";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "ফলো";
 "Hidden users" = "লুকানো ব্যবহারকারী";
 "Hide replies" = "উত্তর লুকান";
-"Hides their posts and room messages, and stops them interacting with you." = "তাদের পোস্ট ও রুমের বার্তা লুকায়, এবং তাদের আপনার সাথে ইন্টারঅ্যাক্ট করা বন্ধ করে।";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "তাদের চ্যাট, পোস্ট ও রুমের বার্তা লুকায়, এবং তাদের আপনার সাথে ইন্টারঅ্যাক্ট করা বন্ধ করে।";
 "Hides their posts everywhere. They can still interact with you." = "তাদের পোস্ট সব জায়গায় লুকায়। তারা তবুও আপনার সাথে ইন্টারঅ্যাক্ট করতে পারে।";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "আপনি যদি চান বার্তাগুলো থেকে যাক এবং যে কেউ যোগ দিলে দেখতে পাক, তাহলে আপনাকে নিজের ইনডেক্সার চালাতে হবে এবং ব্যবহারকারীদের তা রুমে যোগ করাতে হবে।";
 "Indexer for this room" = "এই রুমের জন্য ইনডেক্সার";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "এই শব্দগুলোর আরও %2$lldটি ঠিকানায় %1$@ আছে, সম্ভবত আপনার আগের ওয়ালেট থেকে। ইমপোর্ট করার পর এটি এই অ্যাকাউন্টে সরাতে পারবেন।";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "এই শব্দগুলোর ECDSA ঠিকানাতেও %@ আছে, যে ধরনের ঠিকানা K ব্যবহার করতে পারে না। এখানে আনতে, আগের ওয়ালেট থেকে K-এর কোনো ঠিকানায় পাঠান।";
 "You're moving" = "আপনি সরাচ্ছেন";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "আপনাকে গ্রুপ চ্যাট থেকে সরানো হয়েছে";
+"End This Round?" = "এই রাউন্ড শেষ করবেন?";
+"Its score won't be kept." = "এর স্কোর রাখা হবে না।";
+"End Round" = "রাউন্ড শেষ করুন";
+"Keep Playing" = "খেলা চালিয়ে যান";

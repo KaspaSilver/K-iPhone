@@ -20,3 +20,4 @@
 "Nothing to send - type a message first." = "送信する内容がありません。先にメッセージを入力してください。";
 "Select a contact first." = "先に連絡先を選択してください。";
 "Could not queue this share. Please try again." = "この共有をキューに追加できませんでした。もう一度お試しください。";
+"Only the first %@ characters fit, so the end was cut off." = "最初の%@文字までしか入らないため、末尾は切り取られました。";

@@ -1878,7 +1878,7 @@
 "Swap Sent" = "Обмен отправлен";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Сайт, который «Обмен стейблкоинов» открывает внутри K, подключённый к выбранному адресу. Оставьте пустым для значения по умолчанию этой сети.";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Сайт, который Trestly показывает в Kaspa Hub, подключённый к выбранному адресу. Оставьте пустым для значения по умолчанию этой сети.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "Подписки";
 "Hidden users" = "Скрытые пользователи";
 "Hide replies" = "Скрыть ответы";
-"Hides their posts and room messages, and stops them interacting with you." = "Скрывает их посты и сообщения в комнатах и не даёт им взаимодействовать с вами.";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "Скрывает чат с ними, их посты и сообщения в комнатах и не даёт им взаимодействовать с вами.";
 "Hides their posts everywhere. They can still interact with you." = "Скрывает их посты везде. Они всё ещё могут взаимодействовать с вами.";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "Если вы хотите, чтобы сообщения сохранялись и были видны всем, кто зайдёт, нужно запустить собственный индексатор и попросить пользователей добавить его в комнату.";
 "Indexer for this room" = "Индексатор для этой комнаты";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "С этими словами связаны ещё %@ на других адресах (%lld), скорее всего из вашего прежнего кошелька. После импорта их можно перевести на этот аккаунт.";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "С этими словами связаны ещё %@ на адресах ECDSA, которые K не поддерживает. Чтобы перевести их сюда, отправьте их из прежнего кошелька на адрес в K.";
 "You're moving" = "Вы переводите";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "Вас удалили из группового чата";
+"End This Round?" = "Закончить этот раунд?";
+"Its score won't be kept." = "Счёт не сохранится.";
+"End Round" = "Закончить раунд";
+"Keep Playing" = "Играть дальше";

@@ -19,6 +19,9 @@ struct KaPostSavedDraft: Codable, Identifiable, Equatable {
     /// composer of their own still decode as the quotes they were - and a missing key decodes to
     /// nil, so nothing stored earlier is disturbed.
     var replyRemoteId: String?
+    /// A poll's options and how long its voting stays open (audit 2026-12-28: only its question was kept).
+    var pollOptions: [String]?
+    var pollHours: Int?
     var savedAt: Date
 
     /// One line for the drafts list: the first segment that has anything in it.
@@ -126,7 +129,9 @@ final class KaPostsDraftStore: ObservableObject {
         text: String,
         threadSegments: [String],
         quotedRemoteId: String?,
-        replyRemoteId: String? = nil
+        replyRemoteId: String? = nil,
+        pollOptions: [String]? = nil,
+        pollHours: Int? = nil
     ) -> KaPostSavedDraft? {
         let hasContent = !([text] + threadSegments)
             .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -138,6 +143,8 @@ final class KaPostsDraftStore: ObservableObject {
             threadSegments: threadSegments,
             quotedRemoteId: quotedRemoteId,
             replyRemoteId: replyRemoteId,
+            pollOptions: pollOptions,
+            pollHours: pollHours,
             savedAt: Date()
         )
         drafts.removeAll { $0.id == draft.id }

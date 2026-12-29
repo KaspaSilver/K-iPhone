@@ -38,6 +38,11 @@ struct ChatInfoView: View {
     @State private var saveRefusal: String?
     /// The same, when the Notifications choice couldn't be kept.
     @State private var notificationRefusal: String?
+    @State private var asksToBlock = false
+    private var isBlocked: Bool { chatService.isChatBlocked(contact.address) }
+    private var blockTitle: String {
+        String(format: AppLocalization.string("Block %@"), locale: AppLocalization.locale, contactsManager.displayName(for: contact))
+    }
     /// Which section's half sheet is up.
     @State private var activeSheet: InfoSheet?
 
@@ -192,6 +197,16 @@ struct ChatInfoView: View {
                                     .onAppear { notificationsCardFrame = geo.frame(in: .global) }
                                     .onChange(of: geo.frame(in: .global)) { notificationsCardFrame = $0 }
                             })
+
+                            // the one block: private messages, posts and rooms (audit 2026-12-28 M2)
+                            infoCard(isBlocked ? "Unblock" : blockTitle, systemImage: "hand.raised", opensMore: false) {
+                                if isBlocked {
+                                    Haptics.impact(.light)
+                                    chatService.unblock(contact.address)
+                                } else {
+                                    asksToBlock = true
+                                }
+                            }
                         }
                     }
 
@@ -293,6 +308,14 @@ struct ChatInfoView: View {
                 shownNotificationMode = notificationModeOverride
             }
             // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelQuestion(blockTitle, note: "Hides their chat, posts and room messages, and stops them interacting with you.",
+                           isPresented: $asksToBlock, choices: [
+                .init(title: blockTitle, icon: "hand.raised", isDestructive: true) {
+                    KaPostsModerationStore.shared.block(contact.address.lowercased())
+                    showToast(localized("Blocked. Undo it in Settings > Chats & Posts > Blocked."))
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
             .panelNotice("Not Saved", $saveRefusal)
             .panelNotice("Not Saved", $notificationRefusal)
             .task {

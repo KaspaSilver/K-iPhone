@@ -1878,7 +1878,7 @@
 "Swap Sent" = "スワップ送信済み";
 
 /* Trestly site setting (2026-11-21) */
-"The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "「ステーブルコインをスワップ」が K 内に表示するサイト。選んだアドレスに接続されます。このネットワークの既定値にするには空欄のままにします。";
+"The site Trestly shows in Kaspa Hub, connected to the address you choose. Leave it blank for this network's default." = "Trestly が Kaspa Hub で表示するサイト。選んだアドレスに接続されます。このネットワークの既定値にするには空欄のままにします。";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
@@ -2066,7 +2066,7 @@
 "Follows" = "フォロー";
 "Hidden users" = "非表示のユーザー";
 "Hide replies" = "返信を非表示";
-"Hides their posts and room messages, and stops them interacting with you." = "相手の投稿とルームのメッセージを非表示にし、あなたとのやり取りもできなくします。";
+"Hides their chat, posts and room messages, and stops them interacting with you." = "相手とのチャット、投稿、ルームのメッセージを非表示にし、あなたとのやり取りもできなくします。";
 "Hides their posts everywhere. They can still interact with you." = "あらゆる場所で相手の投稿を非表示にします。あなたとはやり取りできます。";
 "If you want messages to persist and be seen by anyone who joins, you need to run your own indexer and have users add it to the room." = "メッセージを残して、参加した人全員に見えるようにしたい場合は、自分のインデクサーを運用し、ユーザーにルームへ追加してもらう必要があります。";
 "Indexer for this room" = "このルームのインデクサー";
@@ -4489,3 +4489,9 @@
 "These words also hold %@ on %lld other addresses, likely from the wallet you used before. You can move it to this account after you import." = "このフレーズのほかの %2$lld 件のアドレスにも %1$@ があります。以前使っていたウォレットのものと思われます。インポート後にこのアカウントへ移動できます。";
 "These words also hold %@ on ECDSA addresses, a kind K can't use. To bring it here, send it from the wallet you used before to an address in K." = "このフレーズの ECDSA アドレスにも %@ がありますが、K では使えない種類です。ここに移すには、以前使っていたウォレットから K のアドレスへ送信してください。";
 "You're moving" = "移動する金額";
+/* audit 2026-12-28 fixes */
+"You were removed from the group chat" = "グループチャットから削除されました";
+"End This Round?" = "このラウンドを終了しますか？";
+"Its score won't be kept." = "スコアは保存されません。";
+"End Round" = "ラウンドを終了";
+"Keep Playing" = "続ける";
