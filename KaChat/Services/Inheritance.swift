@@ -27,8 +27,11 @@ enum InheritanceClock: Hashable {
 struct InheritanceID: Hashable, Codable, Comparable {
     static let slots = 32
     static let nonces = 16
-    /// Years and months, up to ten years.
+    /// The longest that's read, ten years: testnet has vaults made with one.
     static let maximumMonths = 120
+    /// The longest a new one gets, two years (owner, 2026-12-30): a check-in starts it again whenever its owner likes, and whoever
+    /// it's left to never waits longer. It can go up later; a vault keeps the limit it was made with.
+    static let longestNewMonths = 24
     /// In place of the months: one day, to try a claim out (owner, 2026-12-16). Offered on testnet only.
     static let testDay = 127
     /// And five minutes, to go through everything (owner, 2026-12-16). Testnet only too.

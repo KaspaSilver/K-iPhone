@@ -34,8 +34,6 @@
 "Choose Avatar" = "Choose Avatar";
 "Choose Banner" = "Choose Banner";
 "Choose Photo" = "Choose Photo";
-"Choose Your Currency" = "Choose Your Currency";
-"Choose Your Language" = "Choose Your Language";
 "Choose a conversation on the left" = "Choose a conversation on the left";
 "Clear" = "Clear";
 "Clear Connection Pool" = "Clear Connection Pool";
@@ -85,7 +83,6 @@
 "Failed to Send" = "Failed to Send";
 "Failed to export diagnostics." = "Failed to export diagnostics.";
 "Fee" = "Fee";
-"Finish" = "Finish";
 "From" = "From";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "Generate one below to start sending payments from a separate address than the one you chat from.";
 "Group Info" = "Group Info";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 or 24 Words";
 "Words copied. Clipboard will clear in 30s." = "Words copied. Clipboard will clear in 30s.";
 "Select a chat" = "Select a chat";
-"Select the currency you'd like prices displayed in." = "Select the currency you'd like prices displayed in.";
-"Select the language you'd like to use in K." = "Select the language you'd like to use in K.";
 "Send" = "Send";
 "Send Handshake" = "Send Handshake";
 "Send KAS" = "Send KAS";
@@ -212,7 +207,6 @@
 "Settings" = "Settings";
 "Show More" = "Show More";
 "Sign In Failed" = "Sign In Failed";
-"Skip" = "Skip";
 "Something Went Wrong" = "Something Went Wrong";
 "Sound" = "Sound";
 "Sound & Vibration" = "Sound & Vibration";
@@ -240,7 +234,6 @@
 "View in Explorer" = "View in Explorer";
 "Voice message" = "Voice message";
 "Website" = "Website";
-"Welcome Guide" = "Welcome Guide";
 "Wipe and re-sync incoming messages" = "Wipe and re-sync incoming messages";
 "X handle" = "X handle";
 "fee: -- KAS" = "fee: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "Choose your language and currency.";
 "Previous" = "Previous";
 "Email" = "Email";
 "Help" = "Help";
@@ -4163,7 +4155,7 @@
 "End Early" = "End Early";
 "Remove This Inheritance?" = "Remove This Inheritance?";
 "Leave Your Kaspa to Someone" = "Leave Your Kaspa to Someone";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent.";
 "Check in any time to start the limit again." = "Check in any time to start the limit again.";
 "Changed your mind? End early sends it to your Reset Address." = "Changed your mind? End early sends it to your Reset Address.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "It has ended and can go to your Trusted Address now. Check in to keep it.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here.";
 "How long without a check-in?" = "How long without a check-in?";
 "A limit is at least 1 month." = "A limit is at least 1 month.";
-"A limit is at most 10 years." = "A limit is at most 10 years.";
+"A limit is at most 2 years." = "A limit is at most 2 years.";
 "Made today, it would end on %@. Every check-in starts it again." = "Made today, it would end on %@. Every check-in starts it again.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address.";
 "This address changes after every check-in. Don't save it for later." = "This address changes after every check-in. Don't save it for later.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "This post has already gone out, so it can't be cancelled.";
 "This name has expired, so it can't be bought." = "This name has expired, so it can't be bought.";
 "Trestly's kUSDT website." = "Trestly's kUSDT website.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Quantum-Safe";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "%@ on Instagram";
 "Open in Instagram." = "Open in Instagram.";
 "Your other apps on the same words show the same kUSDT and can send it." = "Your other apps on the same words show the same kUSDT and can send it.";
+"Beat five bots, level 1 to 5." = "Beat five bots, level 1 to 5.";
+"Eat, grow, don't hit the walls." = "Eat, grow, don't hit the walls.";
+"Merge tiles to reach 2048." = "Merge tiles to reach 2048.";
+"Fill rows to clear them." = "Fill rows to clear them.";

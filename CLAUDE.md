@@ -50,6 +50,16 @@ forgotten with every `kachat_nextcloud…` setting (`NextcloudRetirement`, at la
 later launches, forgotten after the fifth). The encrypted chat archive export / import stays (`BackupEnvelope.swift`). Mentions
 of Nextcloud below describe what was, except received links.
 
+**5.7 (owner, 2026-12-30), read these over anything older below:**
+- **Arcade is Kaspa Hub's page**: its games are Kaspa Hub's own cards (`HubCard`), two across, each with a short `blurb`; the longer text is on the game's screen.
+- **Trestly opens straight on which address to connect** (`TrestlyConnectSheet(isSection:)`), no page before it. Cancel and the site's Done go back to Kaspa Hub.
+- **An Inheritance Vault runs 2 years at most** (`InheritanceID.longestNewMonths`).
+- **There is no Welcome Guide** (whatever is said of it below; `WelcomeGuideView` is deleted, its replay in Help & About too): Create New Account
+  and Import go straight into K. Language starts as System and currency as USD, both changed in Settings > Appearance. A gift, invite or gift
+  request link the account came from pops up as it opens (`KaspaGiftLinkPresenter`), then the backup is asked for; the starter tips wait for
+  the next launch (`StarterTips.heldThisLaunch`).
+- **Your own picture and banner open full screen** from the Profile tab too (`myPhotoPreview`), and User Info's banner as its picture does.
+
 **5.6.1 (owner, 2026-12-25), read these over anything older below:**
 - **No KaPost wording anywhere people see**: the section is Posts, the button Share as a Post, the search field Search Posts, push and
   banner titles "Posts", errors just "the indexer". Code names stay.
@@ -101,9 +111,8 @@ of Nextcloud below describe what was, except received links.
 - **The backup is asked for in a pop-up only** (`BackupReminderPresenter`): Back Up Now or Do Later (the six-month check: Check Now), each time K
   is opened, from closed or the background, until it's done. No strip on Profile, no yellow dot, no card on Wallet: they're gone, whatever
   is said of them below. It waits for the guide, sheets and panels; starter tips wait for it. Settings > Account still has Complete Your Backup.
-- **The Welcome Guide is Language, Currency, and the gift** for an account made from a gift or invite link, then straight into K. Its other
-  steps are deleted, and so is choosing another Chatting Address in it (`ChattingAddressPickerView`, `setChattingAddress`): import still finds
-  the address the words were used at, and an account an older build moved keeps its own.
+- **Nobody chooses another Chatting Address** when making an account (`ChattingAddressPickerView`, `setChattingAddress` are deleted): import still
+  finds the address the words were used at, and an account an older build moved keeps its own.
 - **Network Activity** (owner, 2026-12-29), under the Explorer's K Activity: every transaction on Kaspa, each once, block rewards left out. 24 Hours and
   All Time are kaspa.stream's (`/transactions/count/`; Kaspalytics has only full days, from October 2023), 7 Days is Kaspalytics', kaspa.stream's when it
   doesn't answer and on testnet. The card says which.
@@ -157,7 +166,6 @@ of Nextcloud below describe what was, except received links.
   `StarterTips.heldThisLaunch`). Debug: `KACHAT_SHOW_TIPS=1`.
 - **Usernames for sale** (owner, 2026-12-16) are cheapest first, in the row and on See All, which can turn it round (`PriceOrder`); every page of
   the indexer's is read. Prices and amounts there are grouped (`KaspaUnit.groupedAmount`).
-- **Welcome Guide** restyled (glow, progress dots, `GuideHero`). It opens on Choose Your Language; its steps are in the 5.6.1 rules above.
 - **Bots share**: a held bot row and the bot's info screen have Share, which copies its profile link alone
   (`KaChatBot.shareURL`); a profile link to a bot draws as the bot's card in chats and posts and opens its chat
   (`KaChatInternalLinkCardView.bot`, `openProfile`).
@@ -1506,7 +1514,7 @@ also run by `DockBadgeSync`). Both set it through `AppTabBadge.applyIconCount`, 
 number this run already put there and forgets it whenever the app comes to the foreground; room
 and KaPost pushes number the icon from the same shared count as chat pushes (2026-11-26: a read
 room left "1" on the icon until the next open). Settings > Help & About has the Usernames Guide
-(`KachatSetupGuideView`) and kUSDT Guide beside the Welcome Guide. The product was called KaPost
+(`KachatSetupGuideView`) and kUSDT Guide. The product was called KaPost
 (singular; owner, 2026-11-21); since 2026-11-26 its screen, Hub tile and Settings row say Posts
 (see Section names), and no string says KaPost since 5.6.1; code names (`.kaposts`, `KaPostsView`, `[KaPosts]` log
 tags, the `kaposts` push thread) stay as they are.
@@ -2422,16 +2430,13 @@ Change these pieces rather than one screen, so the screens stay matched.
   `KaspaGift` (the script, byte for byte what silverc makes of `contracts/kaspa_gift.sil`), `KaspaGiftLink` (a one-time key made from the words; its code is after the `#`, so
   the site never sees it), `KaspaGiftManager` (gifts are saved before their Kaspa moves: `kachat_gifts_given_<wallet>`; `run()` on every activation finds the ones only the words know of and sends the note that brings one back
   from the words, finds sends whose answer was lost and takes expired ones back), Views/Contacts/KaspaGiftViews.swift, MESSAGING.md "Kaspa Gifts". What's shown is only what the node says.
-  A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`).
+  A tapped link waits for sign-in (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`).
   **A gift or invite makes a chat on both sides** (owner, 2026-12-07; `GiftRequestChat.postNote`, a `.note` card): whoever opens it
   gets the giver's chat in Chats, accepted (read: they did it), with "Sent you a gift: 5 KAS" / "Invited you to K." (the giver is in the gift's script,
   the inviter in the link); the giver gets the opener's chat in Message & Gift Requests with "Opened your gift: 5 KAS" / "Joined K
   with your invite." (`GiftLinkWatch.announceOpened`); the push comes before the REST history has the spend, so K reads again over 5 minutes (`GiftLinkWatch.followOpened`, also when a funded link's Kaspa is seen gone with no spend in the history yet), moved to Chats by a reply or Accept. Rows are this phone's only; a deleted or
   blocked chat never comes back for one. They're drawn as a payment card with a 🎁 (🎉 for an invite) and the amount large (`giftNoteCard`); a spend's 0 block time is now, never 1969 (`redateEpochRows` fixes older rows).
-  A new account made from a gift or invite link gets it as a Welcome Guide step (owner, 2026-12-05), after Choose Your Currency and
-  the guide's last step (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
-  after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). `KaspaGiftLinkPresenter` leaves the link alone while
-  `justCreatedNewWallet` or the guide's pending mark is set: it ran first and took it, and the guide skipped its step (2026-12-06). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
+  A new account made from a gift or invite link has it pop up as the account opens (owner, 2026-12-30), before the backup is asked for. It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
   **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).
   **Opened notices** (owner, 2026-12-05, the indexer's only part in gifts and invites: "for this alone we can introduce the indexer to have
   notifications when closed"): the waiting gift and invite link addresses go to the push service as `gift_addresses` (`GiftLinkWatch`, at most 100),
@@ -2440,7 +2445,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   opened (`GiftLinkWatch.announceOpened`), naming the opener by your name for them or a username confirmed on chain. Nothing else may use the indexer.
 
 - **Gift Requests** (owner, 2026-12-05): a permanent "request a gift" link for a bio (`https://share.kdigitalfreedom.app/ask/<chatting address>`,
-  `kachat://ask/`, `GiftAskLink`). Someone new taps it, makes an account and asks (`GiftAskView`, also the Welcome Guide's gift step); the owner
+  `kachat://ask/`, `GiftAskLink`). Someone new taps it, makes an account and asks (`GiftAskView`); the owner
   sees each request with what K knows (New Account, Username, Asked Before) and gifts with Send Kaspa (any address, any amount) or ignores it
   (`GiftRequestsView`: Profile's **Referral Link** button, at the right under the banner, owner 2026-12-06; a Wallet square for a day before). **Its request pot is a covenant** (`contracts/gift_request_pot.sil`, and since 2026-12-19 a quantum-safe version 2 beside it: see "Quantum-safe private chats";
   `GiftRequestPot` in Services/GiftRequestPot.swift): its address comes from the owner's chatting key alone (a deliberate exception to the
@@ -2451,7 +2456,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   every 2 minutes; `GiftRequestManager.keepCoins`, `GiftRequestPot.coinCount`: fewer when the pot is too small for the split's storage mass,
   remade only when a coin is unusable or the count is off by two, so it doesn't churn). Spam can burn at most about 1.8 KAS a day; the owner's
   answer to spam is Take Out, which closes the link (audit 2026-12-05-2 H1 asked for one coin, 0.36 KAS a day). The link takes requests while the pot can pay for one. A request that comes during a wait doesn't hold the screen (owner, 2026-12-06):
-  Ask closes it (the Welcome Guide goes on), the link's owner joins the asker's chat list at once, accepted, as New Chat adds someone,
+  Ask closes it, the link's owner joins the asker's chat list at once, accepted, as New Chat adds someone,
   and what they asked is their own message there ("You asked for a gift", row id `GiftRequestChat.askId`, since its transaction isn't
   known yet), which counts down to its turn ("Request your gift in 1:42", owner 2026-12-06: no toast; `GiftRequestCountdown` holds the
   state the row reads), then sends it; one that can't go says why on that message. **A request is a chat** (owner,
@@ -2476,8 +2481,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   `GiftRequestManager.follow`, 3 s to 2 minutes; a tap waits up to 25 s, `waitForRequest`), never once and then two minutes later. A gift or invite opened
   (thread `gifts`, and its bell row) opens Kaspa Gifts (`GiftsRoute`); every Wallet route clears what's pushed (`clearPushed`). An invite
   paid back to the shared pot is never announced as opened (`shared_invite_pot_v1`). The sign-in screen shows a waiting gift, invite or
-  gift request link as a solid teal card (`LinkWaitingCard`, owner 2026-12-05: the tinted line could be missed). An account made in the
-  Welcome Guide counts as new without asking; otherwise REST, then the node. K Desktop reads them since 5.5 (51) (`https://desktop.kachat.app/#ask/<address>`, the share page's Open K Desktop on a computer) and K Android since 5.5 build 6 (`kachat://ask/` and the `/ask/` App Link).
+  gift request link as a solid teal card (`LinkWaitingCard`, owner 2026-12-05: the tinted line could be missed). Whether an account is
+  new is asked of REST, then the node; with no answer, one made since K opened counts as new (`createdThisLaunch`). K Desktop reads them since 5.5 (51) (`https://desktop.kachat.app/#ask/<address>`, the share page's Open K Desktop on a computer) and K Android since 5.5 build 6 (`kachat://ask/` and the `/ask/` App Link).
 
 - **Invites** (owner, 2026-12-04, INVITES.md; on chain in MESSAGING.md, "Invites"): whoever owns a username gives someone new 0.2 KAS out of a shared pot anyone can add to and nobody can take from: one a week, up to 5 saved.
   Chats' **Invite**, under Select, for username owners and nowhere else (owner, 2026-12-04, `InviteChatsButton`, `KachatExpiredNamesModel.ownsAny`; `InvitesView`: Invites Ready, Shared Pot with Add, Your Invites, Invite Someone, then its QR code and Copy Link). A link is a gift's link with another code
@@ -2596,7 +2601,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   nothing and never stop a plan: anyone can send one. An empty read never forgets a vault that held Kaspa. A setup is saved before its first payment
   and finished or given back; vaults other phones made are added from their markers. Never give back a backup that can't be read.
 - **Inheritance Vaults** (owner, 2026-12-16, the name too; Wallet > Covenants; **testnet only** until the owner says mainnet, `InheritanceManager.isComingSoon`): a vault that
-  goes to a **Trusted Address** if its owner stops checking in. No second key: Check In starts the limit again (1 month to 10 years), End Early
+  goes to a **Trusted Address** if its owner stops checking in. No second key: Check In starts the limit again (1 month to 2 years since 2026-12-30,
+  `longestNewMonths`; testnet's older ones of up to 10 years are still read), End Early
   sends everything to the **Reset Address**, and nothing else can ever move it. `Inheritance.swift` (the contract, its seal, backup and beacon),
   `InheritanceManager.swift`, `InheritanceViews.swift`; `contracts/inheritance*.sil`; MESSAGING.md "Covenants: Inheritance Vaults". **No server and no
   history may have a part in it**: everything is found on any full node. **Check any change** with `InheritanceSelfTest`
@@ -2636,7 +2642,7 @@ Change these pieces rather than one screen, so the screens stay matched.
     its way to it (`WaitingPeriodManager.isExpected`): it would arrive where K no longer looks.
   - Ends show as local date and time (`InheritanceText.day`): 00:00 UTC is the evening before in America. The testnet limits are never believed on
     mainnet (`isValid(on:)`), and the owner's reminders never wait for what others left (a stranger could flood that look).
-  - A late check-in still works until somebody claims: the owner's K never claims by itself. Reminders (30, 7 and 1 days before, and the day)
+  - A late check-in still works until somebody claims: the owner's K never claims by itself. Reminders (90 days before with a limit of 6 months or more, 30, 7 and 1, and the day)
     stay through Log Out.
   - **Every vault has its own Trusted Address; one Reset Address works for all** (owner, 2026-12-16; one of each for all before that day): and its own
     keys and seal (`InheritanceID.place`), so whoever one is left to sees nothing of the others. Making one asks who pays, who it's for, the Reset

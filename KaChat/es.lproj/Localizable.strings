@@ -34,8 +34,6 @@
 "Choose Avatar" = "Elige Avatar";
 "Choose Banner" = "Elija banner";
 "Choose Photo" = "Elegir foto";
-"Choose Your Currency" = "Elige tu moneda";
-"Choose Your Language" = "Elige tu idioma";
 "Choose a conversation on the left" = "Elige una conversación a la izquierda";
 "Clear" = "Borrar";
 "Clear Connection Pool" = "Vaciar pool de conexiones";
@@ -85,7 +83,6 @@
 "Failed to Send" = "Error al enviar";
 "Failed to export diagnostics." = "Error al exportar diagnosticos.";
 "Fee" = "Tarifa";
-"Finish" = "Finalizar";
 "From" = "Desde";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "Genera una abajo para empezar a enviar pagos desde una dirección distinta a la que usas para chatear.";
 "Group Info" = "Informacion del grupo";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 o 24 palabras";
 "Words copied. Clipboard will clear in 30s." = "Palabras copiadas. El portapapeles se borrará en 30 s.";
 "Select a chat" = "Selecciona un chat";
-"Select the currency you'd like prices displayed in." = "Selecciona la moneda en la que te gustaria ver los precios.";
-"Select the language you'd like to use in K." = "Selecciona el idioma que te gustaria usar en K.";
 "Send" = "Enviar";
 "Send Handshake" = "Enviar solicitud de comunicacion";
 "Send KAS" = "Enviar KAS";
@@ -212,7 +207,6 @@
 "Settings" = "Ajustes";
 "Show More" = "Mostrar mas";
 "Sign In Failed" = "Error al iniciar sesion";
-"Skip" = "Omitir";
 "Something Went Wrong" = "Algo salio mal";
 "Sound" = "Sonido";
 "Sound & Vibration" = "Sonido y vibración";
@@ -240,7 +234,6 @@
 "View in Explorer" = "Ver en el explorador";
 "Voice message" = "Mensaje de voz";
 "Website" = "Sitio web";
-"Welcome Guide" = "Guia de bienvenida";
 "Wipe and re-sync incoming messages" = "Borrar y re-sincronizar mensajes entrantes";
 "X handle" = "mango en X";
 "fee: -- KAS" = "comision: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "Elige tu idioma y tu moneda.";
 "Previous" = "Anterior";
 "Email" = "Correo electrónico";
 "Help" = "Ayuda";
@@ -4163,7 +4155,7 @@
 "End Early" = "Terminar antes";
 "Remove This Inheritance?" = "¿Quitar esta herencia?";
 "Leave Your Kaspa to Someone" = "Deja tu Kaspa a alguien";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "Elige un plazo, de 1 mes a 10 años. Hasta que termine, el Kaspa no se puede gastar.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "Elige un plazo, de 1 mes a 2 años. Hasta que termine, el Kaspa no se puede gastar.";
 "Check in any time to start the limit again." = "Confirma cuando quieras para empezar el plazo de nuevo.";
 "Changed your mind? End early sends it to your Reset Address." = "¿Cambiaste de idea? Terminar antes lo envía a tu dirección de restablecimiento.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "Ha terminado y ahora puede ir a tu dirección de confianza. Confirma para conservarlo.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "Esta dirección es de esta cuenta. Cualquiera con las palabras de tu cuenta podría terminar la bóveda antes y llevarse el Kaspa desde aquí.";
 "How long without a check-in?" = "¿Cuánto tiempo sin confirmar?";
 "A limit is at least 1 month." = "El plazo es de al menos 1 mes.";
-"A limit is at most 10 years." = "El plazo es de 10 años como máximo.";
+"A limit is at most 2 years." = "El plazo es de 2 años como máximo.";
 "Made today, it would end on %@. Every check-in starts it again." = "Creada hoy, terminaría el %@. Cada confirmación lo empieza de nuevo.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "Lo que llegue aquí termina el %@ salvo que confirmes. Antes solo puede ir a tu dirección de restablecimiento.";
 "This address changes after every check-in. Don't save it for later." = "Esta dirección cambia tras cada confirmación. No la guardes para más tarde.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "Esta publicación ya se envió, así que no se puede cancelar.";
 "This name has expired, so it can't be bought." = "Este nombre ha vencido, así que no se puede comprar.";
 "Trestly's kUSDT website." = "El sitio web de kUSDT de Trestly.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "El propio sitio web de Trestly, para kUSDT en Kaspa. Elige cuál de tus direcciones conectar: el sitio solo ve esa, y K te pregunta antes de enviar algo desde ella.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Seguro ante cuánticos";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "%@ en Instagram";
 "Open in Instagram." = "Abrir en Instagram.";
 "Your other apps on the same words show the same kUSDT and can send it." = "Tus otras apps con las mismas palabras muestran los mismos kUSDT y pueden enviarlos.";
+"Beat five bots, level 1 to 5." = "Vence a cinco bots, del nivel 1 al 5.";
+"Eat, grow, don't hit the walls." = "Come, crece y no choques con las paredes.";
+"Merge tiles to reach 2048." = "Une fichas hasta llegar a 2048.";
+"Fill rows to clear them." = "Llena filas para borrarlas.";

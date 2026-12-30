@@ -152,18 +152,9 @@ final class WalletManager: ObservableObject {
     func clearSignInFailure() { signInFailureMessage = nil }
     @Published private(set) var isLoggedOut = false
     @Published private(set) var savedAccounts: [SavedAccountSummary] = []
-    /// Set by `CreateWalletView` once the user has reviewed their seed phrase and checked "I have
-    /// written down my seed phrase...", and by `ImportWalletView` when importing an existing
-    /// account - lets the main app show the Welcome Guide automatically after onboarding, whether
-    /// the account was freshly created or imported. Deliberately NOT set by
-    /// wallet creation itself, which returns well before the seed phrase has actually
-    /// been shown/acknowledged - setting it there would let the guide launch before the user has
-    /// had a chance to write anything down. The onboarding views set it *before* the commit call
-    /// (see `CreateWalletView`/`ImportWalletView`) so it's already true when `MainTabView` first
-    /// appears. Transient/in-memory only (not persisted): the first view to notice it
-    /// (`MainTabView`) is expected to flip it back to `false` immediately after presenting the
-    /// guide, so this is a one-shot signal, not a flag.
-    @Published var justCreatedNewWallet = false
+    /// The account made on this phone since K opened, never an imported one: Ask for a Gift takes it as new when the
+    /// network can't say. In memory only.
+    private(set) var createdThisLaunch: String?
 
     /// True from the moment creation starts generating a brand-new wallet until
     /// `CreateWalletView`'s "Continue to App" button clears it (after the user confirms they've
@@ -172,15 +163,8 @@ final class WalletManager: ObservableObject {
     /// `currentWallet` (set inside `importWallet`, well before the seed-phrase screen is shown or
     /// confirmed) would otherwise let top-level routing jump straight to `MainTabView` and tear
     /// down the seed-phrase screen before the user ever saw it. Never set for `importWallet`
-    /// (typing in an existing phrase needs no review step). Transient/in-memory only, like
-    /// `justCreatedNewWallet`.
+    /// (typing in an existing phrase needs no review step). Transient/in-memory only.
     @Published var isAwaitingSeedPhraseConfirmation = false
-
-    /// True only when the current session began with a seed IMPORT (`ImportWalletView`), never a
-    /// brand-new create - unlike `justCreatedNewWallet`, which both flows set. The Welcome Guide
-    /// tells an imported account from a new one by it (its Gift Requests step). Set by `ImportWalletView` right before the
-    /// import commits, cleared when the guide finishes (or the import fails). Transient/in-memory only.
-    @Published var justImportedWallet = false
 
     private let keychainService = KeychainService.shared
     private let bip39 = BIP39.shared
@@ -415,12 +399,6 @@ final class WalletManager: ObservableObject {
         }
     }
 
-    /// Does NOT set `justCreatedNewWallet` - that fires later, once the caller (`CreateWalletView`)
-    /// confirms the user has actually reviewed and acknowledged their seed phrase, not the instant
-    /// the wallet is generated (which happens before the seed-phrase screen is even shown). Sets
-    /// `isAwaitingSeedPhraseConfirmation` *before* `importWallet` runs (rather than after it
-    /// returns) so there's no window where `currentWallet` is already non-nil but the routing
-    /// guard isn't up yet - see that property's doc comment.
     /// Generates a fresh mnemonic for the create-account flow WITHOUT deriving keys or persisting
     /// anything. The wallet is only committed later via `commitCreatedWallet(...)`, once the user
     /// has backed up the phrase and chosen whether to add a BIP39 passphrase. Deferring derivation
@@ -453,19 +431,12 @@ final class WalletManager: ObservableObject {
         return wallet
     }
 
-    /// A new account from the sign-in screen, under the next free name. The Welcome Guide is armed
-    /// before committing: `importWallet` sets `currentWallet` and suspends at an await, which can
-    /// mount MainTabView - whose onAppear consumes this one-shot flag - before control returns
-    /// here. The sync isn't held for the guide (owner, 2026-11-26): a new address has nothing on
-    /// chain, so its first sync is quick, and it sets up live updates and push from the start.
+    /// A new account from the sign-in screen, under the next free name: straight into K, with no guide (owner,
+    /// 2026-12-30). The starter tips wait for the next launch, set before the import as that brings up the tabs.
     func commitCreatedWalletForOnboarding(seedPhrase: SeedPhrase, passphrase: String, kind: AccountKind = .social) async throws {
-        justCreatedNewWallet = true
-        do {
-            _ = try await commitCreatedWallet(seedPhrase: seedPhrase, passphrase: passphrase, alias: nextDefaultAccountName(), kind: kind)
-        } catch {
-            justCreatedNewWallet = false
-            throw error
-        }
+        StarterTips.heldThisLaunch = true
+        let wallet = try await commitCreatedWallet(seedPhrase: seedPhrase, passphrase: passphrase, alias: nextDefaultAccountName(), kind: kind)
+        createdThisLaunch = wallet.publicAddress
     }
 
     /// The name a new account gets, renameable later: "My Account", then "My Account 2" and on,

@@ -58,6 +58,7 @@ struct ChatInfoView: View {
     /// Add to Contacts, or the Contacts entry, full screen.
     @State private var showAddressBookEditor = false
     @State private var showAvatarPreview = false
+    @State private var showBannerPreview = false
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
@@ -269,6 +270,9 @@ struct ChatInfoView: View {
             .task(id: contact.address) { await loadFollowCounts() }
             .navigationTitle("User Info")
             .navigationBarTitleDisplayMode(.inline)
+            .fullScreenCover(isPresented: $showBannerPreview) {
+                KNSBannerFullscreenView(bannerURLString: kachatBanner, title: contactsManager.displayName(for: contact))
+            }
             .fullScreenCover(isPresented: $showAvatarPreview) {
                 KNSAvatarFullscreenView(
                     avatarURLString: kachatAvatar,
@@ -577,7 +581,14 @@ struct ChatInfoView: View {
     private var profileHeader: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let kachatBanner {
-                KNSBannerImageView(bannerURLString: kachatBanner, height: 140, cornerRadius: 14, fitsWidth: true)
+                // full screen, as the avatar (owner, 2026-12-30)
+                Button {
+                    showBannerPreview = true
+                } label: {
+                    KNSBannerImageView(bannerURLString: kachatBanner, height: 140, cornerRadius: 14, fitsWidth: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Banner"))
             } else {
                 LinearGradient(
                     colors: [Color.accentColor.opacity(0.55), Color.accentColor.opacity(0.15)],

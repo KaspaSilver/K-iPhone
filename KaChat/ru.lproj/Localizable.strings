@@ -34,8 +34,6 @@
 "Choose Avatar" = "Выбрать аватар";
 "Choose Banner" = "Выбрать баннер";
 "Choose Photo" = "Выбрать фото";
-"Choose Your Currency" = "Выберите валюту";
-"Choose Your Language" = "Выберите язык";
 "Choose a conversation on the left" = "Выберите разговор слева";
 "Clear" = "Очистить";
 "Clear Connection Pool" = "Очистить пул соединений";
@@ -85,7 +83,6 @@
 "Failed to Send" = "Не удалось отправить";
 "Failed to export diagnostics." = "Не удалось экспортировать диагностику.";
 "Fee" = "Платеж";
-"Finish" = "Готово";
 "From" = "От";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "Создайте его ниже, чтобы отправлять платежи с адреса, отдельного от того, с которого вы общаетесь.";
 "Group Info" = "Информация о группе";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 или 24 слова";
 "Words copied. Clipboard will clear in 30s." = "Слова скопированы. Буфер обмена очистится через 30 с.";
 "Select a chat" = "Выберите чат";
-"Select the currency you'd like prices displayed in." = "Выберите валюту, в которой хотите видеть цены.";
-"Select the language you'd like to use in K." = "Выберите язык, который вы хотите использовать в K.";
 "Send" = "Отправить";
 "Send Handshake" = "Отправить запрос на общение";
 "Send KAS" = "Отправить KAS";
@@ -212,7 +207,6 @@
 "Settings" = "Настройки";
 "Show More" = "Показать больше";
 "Sign In Failed" = "Ошибка входа";
-"Skip" = "Пропустить";
 "Something Went Wrong" = "Что-то пошло не так";
 "Sound" = "Звук";
 "Sound & Vibration" = "Звук и вибрация";
@@ -240,7 +234,6 @@
 "View in Explorer" = "Открыть в обозревателе";
 "Voice message" = "Голосовое сообщение";
 "Website" = "Веб-сайт";
-"Welcome Guide" = "Приветственное руководство";
 "Wipe and re-sync incoming messages" = "Очистить и повторно синхронизировать входящие сообщения";
 "X handle" = "Х-образная ручка";
 "fee: -- KAS" = "комиссия: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "Выберите язык и валюту.";
 "Previous" = "Назад";
 "Email" = "Эл. почта";
 "Help" = "Помощь";
@@ -4163,7 +4155,7 @@
 "End Early" = "Завершить досрочно";
 "Remove This Inheritance?" = "Убрать это наследство?";
 "Leave Your Kaspa to Someone" = "Оставьте свои Kaspa кому-то";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "Выберите срок от 1 месяца до 10 лет. Пока он не закончится, Kaspa нельзя потратить.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "Выберите срок от 1 месяца до 2 лет. Пока он не закончится, Kaspa нельзя потратить.";
 "Check in any time to start the limit again." = "Отмечайтесь в любое время, чтобы срок начался заново.";
 "Changed your mind? End early sends it to your Reset Address." = "Передумали? «Завершить досрочно» отправит всё на ваш адрес сброса.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "Срок закончился, и теперь всё может уйти на ваш доверенный адрес. Отметьтесь, чтобы оставить себе.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "Этот адрес принадлежит этому аккаунту. Любой, у кого есть слова аккаунта, сможет завершить хранилище досрочно и забрать Kaspa отсюда.";
 "How long without a check-in?" = "Сколько времени без отметки?";
 "A limit is at least 1 month." = "Срок не меньше 1 месяца.";
-"A limit is at most 10 years." = "Срок не больше 10 лет.";
+"A limit is at most 2 years." = "Срок не больше 2 лет.";
 "Made today, it would end on %@. Every check-in starts it again." = "Если создать сегодня, закончится %@. Каждая отметка начинает срок заново.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "Что придёт сюда, закончится %@, если вы не отметитесь. До этого оно может уйти только на ваш адрес сброса.";
 "This address changes after every check-in. Don't save it for later." = "Этот адрес меняется после каждой отметки. Не сохраняйте его на потом.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "Этот пост уже опубликован, поэтому его нельзя отменить.";
 "This name has expired, so it can't be bought." = "Срок действия этого имени истёк, поэтому его нельзя купить.";
 "Trestly's kUSDT website." = "Сайт kUSDT от Trestly.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Собственный сайт Trestly для kUSDT в Kaspa. Выберите, какой из ваших адресов подключить: сайт видит только его, а K спрашивает вас, прежде чем что-либо будет отправлено с него.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Квантово-устойчиво";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "%@ в Instagram";
 "Open in Instagram." = "Открыть в Instagram.";
 "Your other apps on the same words show the same kUSDT and can send it." = "Другие ваши приложения с теми же словами показывают те же kUSDT и могут их отправлять.";
+"Beat five bots, level 1 to 5." = "Обыграйте пять ботов, уровни 1–5.";
+"Eat, grow, don't hit the walls." = "Ешьте, растите, не врезайтесь в стены.";
+"Merge tiles to reach 2048." = "Соединяйте плитки до 2048.";
+"Fill rows to clear them." = "Заполняйте ряды, чтобы убирать их.";

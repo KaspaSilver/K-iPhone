@@ -505,9 +505,6 @@ struct KaspaGiftLinkView: View {
     /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
     @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
     let link: KaspaGiftLink
-    /// Inside the Welcome Guide (owner, 2026-12-05): its buttons go on with the guide instead of closing it. True when
-    /// it was left without being opened.
-    var onDone: ((_ leftUnopened: Bool) -> Void)? = nil
     @ObservedObject private var manager = KaspaGiftManager.shared
     @Environment(\.dismiss) private var dismiss
     @State private var problem: String?
@@ -576,10 +573,10 @@ struct KaspaGiftLinkView: View {
         .safeAreaInset(edge: .bottom) {
             if case .waiting = state {
                 // your own gift asks first, as the Kaspa Gifts detail does (audit 2026-12-10-4 M4)
-                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) },
+                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { dismiss() },
                                    action: { if isOwn { asksTakeBack = true } else { open() } })
             } else {
-                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { close(leftUnopened: !state.isOver) }
+                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { dismiss() }
             }
         }
         .panelQuestion("Take This Gift Back?", note: AppLocalization.string("Its link and QR code stop working, and the Kaspa goes to your Chatting Address."),
@@ -614,10 +611,6 @@ struct KaspaGiftLinkView: View {
                 }
             }
         }
-    }
-
-    private func close(leftUnopened: Bool) {
-        if let onDone { onDone(leftUnopened) } else { dismiss() }
     }
 
     private func amount(_ state: KaspaGiftManager.State) -> String? {
@@ -962,21 +955,19 @@ struct KaPostGiftAskCard: View {
 /// What a scanned or tapped link opens.
 struct GiftOrInviteView: View {
     let link: KaspaGiftLinkRouter.Link
-    /// In the Welcome Guide: see `KaspaGiftLinkView.onDone`.
-    var onDone: ((_ leftUnopened: Bool) -> Void)? = nil
 
     var body: some View {
         switch link {
-        case .gift(let link): KaspaGiftLinkView(link: link, onDone: onDone)
-        case .invite(let link): InviteOpenView(link: link, onDone: onDone)
-        case .ask(let link): GiftAskView(link: link, onDone: onDone)
+        case .gift(let link): KaspaGiftLinkView(link: link)
+        case .invite(let link): InviteOpenView(link: link)
+        case .ask(let link): GiftAskView(link: link)
         }
     }
 }
 
-/// Over whatever is on screen, once nothing else is in the way (the Welcome Guide of a new account).
+/// Over whatever is on screen. A link someone made their account from comes up by itself as the account opens (owner,
+/// 2026-12-30), before the backup is asked for (`BackupReminderPresenter` waits for it to close).
 struct KaspaGiftLinkPresenter: ViewModifier {
-    let isHeld: Bool
     @ObservedObject private var router = KaspaGiftLinkRouter.shared
     @State private var shown: KaspaGiftLinkRouter.Link?
 
@@ -987,18 +978,12 @@ struct KaspaGiftLinkPresenter: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
                 if TabSheets.canClose { shown = nil }
             }
-            .onAppear { take(held: isHeld) }
-            .onChange(of: router.pending) { _ in take(held: isHeld) }
-            // the new value, passed in: `self` here is the view as it was, so the guide still read as up when it closed and
-            // a gift left unopened there never came back (2026-12-25)
-            .onChange(of: isHeld) { held in take(held: held) }
+            .onAppear { take() }
+            .onChange(of: router.pending) { _ in take() }
     }
 
-    private func take(held: Bool) {
-        // read live, not only from `isHeld`: this can run before MainTabView puts the guide up, and the guide of a new
-        // account made from the link is where it opens (it took it from the guide, which then skipped its step)
-        guard !held, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
-              let link = router.pending else { return }
+    private func take() {
+        guard let link = router.pending else { return }
         // asking for a gift is a chat with whoever it's asked of
         if WalletOnly.isOn, case .ask = link {
             router.pending = nil

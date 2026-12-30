@@ -3120,23 +3120,14 @@ enum ProfileQRCodeCache {
 
 // MARK: - Profile Help screen
 
-/// All the app's guides in one place, reached from Settings > Help & About: the first-run Welcome
-/// Guide, replayed through the Settings screen's own cover (callback), and KaPay's .kachat Names and kUSDT
-/// guides (back 2026-11-21).
+/// All the app's guides in one place, reached from Settings > Help & About. There is no Welcome Guide any more (owner,
+/// 2026-12-30): a new account opens straight away, and language and currency are in Settings > Appearance.
 struct HelpGuidesSection: View {
-    let onWelcomeGuide: () -> Void
     /// The Usernames Guide, KaPay's (back 2026-11-21 with the .kachat market), full screen.
     @State private var showKachatSetupGuide = false
 
     var body: some View {
             Section("Help") {
-                helpRow(
-                    icon: "sparkles",
-                    title: "Welcome Guide",
-                    subtitle: "Choose your language and currency."
-                ) {
-                    onWelcomeGuide()
-                }
                 // KaPay's two guides (2026-11-21, all-in-one)
                 helpRow(
                     icon: "person.text.rectangle",

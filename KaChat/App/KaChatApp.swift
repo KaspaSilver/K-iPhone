@@ -2022,10 +2022,8 @@ enum KasshiRoute {
     @discardableResult
     static func open(_ url: URL) -> Bool {
         guard let page = pageURL(for: url) else { return false }
-        // nothing staged with no account signed in or while the Welcome Guide is to come: it would open later, out of
-        // nowhere (audit 2026-12-10-7 Links)
-        guard WalletManager.shared.currentWallet != nil, !WalletManager.shared.justCreatedNewWallet,
-              !WelcomeGuideView.isOnboardingRunPending else {
+        // nothing staged with no account signed in: it would open later, out of nowhere (audit 2026-12-10-7 Links)
+        guard WalletManager.shared.currentWallet != nil else {
             AppLog.log("[Links] a Kasshi link with no account ready: not opened")
             return true
         }

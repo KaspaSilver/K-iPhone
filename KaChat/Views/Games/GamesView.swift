@@ -17,36 +17,40 @@ struct GamesView: View {
         func hash(into hasher: inout Hasher) { hasher.combine(id) }
     }
 
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    gameCard(
-                        title: "Chess",
-                        detail: ChessOnline.isOn
-                            ? "1v1, tournaments and five bots. Online moves and bot results go on Kaspa."
-                            : "Five bots, level 1 to 5. Beat one to unlock the next."
-                    ) {
-                        Image(uiImage: ChessTabIcon.image(side: 30))
-                            .renderingMode(.template)
-                            // black on the accent, in Light and Dark (audit 2026-12-10-6 UI3)
-                            .foregroundColor(.black)
-                    } open: {
-                        openChess = true
-                    }
-                    ForEach(ArcadeGame.allCases) { game in
-                        gameCard(title: LocalizedStringKey(game.title), detail: LocalizedStringKey(game.detail)) {
-                            ArcadeGameIcon(game: game, size: 26)
-                                .foregroundColor(.black)
+            // Kaspa Hub's page: its title, its cards, two across (owner, 2026-12-30)
+            VStack(spacing: 0) {
+                PinnedListHeader(title: "Arcade")
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        gameCard(
+                            title: "Chess",
+                            blurb: ChessOnline.isOn
+                                ? "1v1, tournaments and five bots. Online moves and bot results go on Kaspa."
+                                : "Beat five bots, level 1 to 5."
+                        ) { isCorner in
+                            Image(uiImage: ChessTabIcon.image(side: isCorner ? 66 : 19))
+                                .renderingMode(.template)
                         } open: {
-                            openArcade = ArcadeOpen(game: game)
+                            openChess = true
+                        }
+                        ForEach(ArcadeGame.allCases) { game in
+                            gameCard(title: LocalizedStringKey(game.title), blurb: LocalizedStringKey(game.blurb)) { isCorner in
+                                ArcadeGameIcon(game: game, size: isCorner ? 76 : 17)
+                            } open: {
+                                openArcade = ArcadeOpen(game: game)
+                            }
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
                 }
-                .padding(.vertical, 16)
             }
-            .fixedScreenTitle(Text("Arcade"))
-            .background(Color(.systemGroupedBackground))
+            .background(Color(.systemBackground).ignoresSafeArea())
             .navigationTitle(Text("Arcade"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -104,35 +108,16 @@ struct GamesView: View {
 
     private func gameCard<Icon: View>(
         title: LocalizedStringKey,
-        detail: LocalizedStringKey,
-        @ViewBuilder icon: () -> Icon,
+        blurb: LocalizedStringKey,
+        @ViewBuilder icon: @escaping (_ isCorner: Bool) -> Icon,
         open: @escaping () -> Void
     ) -> some View {
         Button {
-            Haptics.selection()
+            Haptics.impact(.light)
             open()
         } label: {
-            HStack(spacing: 16) {
-                icon()
-                    .frame(width: 60, height: 60)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.accentColor))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.title3.weight(.bold))
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.forward")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.secondary)
-            }
-            .padding(16)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color(.secondarySystemGroupedBackground)))
-            .contentShape(Rectangle())
+            HubCard(title: title, blurb: blurb, icon: icon)
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
+        .buttonStyle(WalletSquarePressStyle())
     }
 }

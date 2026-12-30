@@ -125,31 +125,24 @@ struct NFCCardRestoreView: View {
         }
     }
 
-    /// The same arming as `ImportWalletView.commitImport`, so the Welcome Guide and the sync
+    /// The same arming as `ImportWalletView.commitImport`, so the starter tips and the sync
     /// behave exactly like a typed import.
     @MainActor
     private func commitImport(_ payload: NFCCardBackupPayload, passphrase: String, family: WalletSourceFamily) async throws {
-        walletManager.justCreatedNewWallet = true
-        walletManager.justImportedWallet = true
+        StarterTips.heldThisLaunch = true
         // An account already saved here keeps the name it has, not the one on the card.
         let savedName = walletManager.savedAccounts
             .first { WalletManager.isSameAccount($0.publicAddress, payload.chattingAddress) }?
             .alias.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            let wallet = try await walletManager.importWallet(
-                from: SeedPhrase(words: payload.words, passphrase: passphrase),
-                alias: savedName.flatMap { $0.isEmpty ? nil : $0 } ?? payload.alias,
-                chattingAddressIndex: payload.chattingAddressIndex,
-                family: family
-            )
-            // Same as typing the words: whoever restored it has the seed.
-            AccountBackupStatus.shared.markConfirmed(wallet.publicAddress)
-            Task { await walletManager.discoverSpendingAddresses() }
-        } catch {
-            walletManager.justCreatedNewWallet = false
-            walletManager.justImportedWallet = false
-            throw error
-        }
+        let wallet = try await walletManager.importWallet(
+            from: SeedPhrase(words: payload.words, passphrase: passphrase),
+            alias: savedName.flatMap { $0.isEmpty ? nil : $0 } ?? payload.alias,
+            chattingAddressIndex: payload.chattingAddressIndex,
+            family: family
+        )
+        // Same as typing the words: whoever restored it has the seed.
+        AccountBackupStatus.shared.markConfirmed(wallet.publicAddress)
+        Task { await walletManager.discoverSpendingAddresses() }
     }
 }
 #endif

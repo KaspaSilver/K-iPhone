@@ -268,7 +268,10 @@ struct AppTabContent: View {
             KasshiSection(onClose: onClose)
                 .toolbar(.hidden, for: .tabBar)
         case .trestly:
-            TrestlySection()
+            // Trestly's own website (owner, 2026-12-17): K offers no exchange of its own any more (App Review 3.1.5(iii)),
+            // only this. It opens straight on which address to connect (owner, 2026-12-30: no page before it), and every
+            // trade the site asks for is approved in K first (`TrestlyApprovalSheet`).
+            TrestlyConnectSheet(token: .kusdt, isSection: true, onClose: onClose)
         case .apps:
             NavigationStack {
                 // ProfileAppsView sets its own title; only the shared header items are added.
@@ -280,53 +283,6 @@ struct AppTabContent: View {
                     }
             }
         }
-    }
-}
-
-/// Trestly's own website (owner, 2026-12-17): K offers no exchange of its own any more (App Review 3.1.5(iii)), only
-/// this. One of your addresses is connected to the site (`TrestlyConnectSheet`), and every trade it asks for is
-/// approved in K first (`TrestlyApprovalSheet`).
-private struct TrestlySection: View {
-    @State private var connecting = false
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 18) {
-                Spacer()
-                Image(systemName: AppTab.trestly.icon)
-                    .font(.system(size: 54, weight: .regular))
-                    .foregroundColor(.accentColor)
-                Text(verbatim: "Trestly")
-                    .font(.title2.weight(.bold))
-                Text("Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 28)
-                Spacer()
-                Button {
-                    Haptics.impact(.light)
-                    connecting = true
-                } label: {
-                    Text("Open Trestly")
-                        .font(.headline)
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 56)
-                        .background(Capsule().fill(Color.accentColor))
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 24)
-            }
-            .toolbar {
-                ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .sheet(isPresented: $connecting) { TrestlyConnectSheet(token: .kusdt) }
-        .closesOnRoute { connecting = false }
     }
 }
 
@@ -910,6 +866,21 @@ struct KaspaHubHomePage: View {
 /// the section holds under them, the icon faint in the corner, K's green wash and edge. Its badge, if any, top right.
 struct HubSquare: View {
     let tab: AppTab
+
+    var body: some View {
+        HubCard(title: LocalizedStringKey(tab.label), blurb: LocalizedStringKey(tab.hubBlurb)) { isCorner in
+            Image(systemName: tab.icon)
+                .font(isCorner ? .system(size: 84, weight: .bold) : .scaled(size: 16, weight: .bold))
+        }
+    }
+}
+
+/// The card itself: Kaspa Hub's sections, and Arcade's games (owner, 2026-12-30), so the two screens stay matched. `icon` is
+/// asked for twice: in the circle, and big in the corner (true).
+struct HubCard<Icon: View>: View {
+    let title: LocalizedStringKey
+    let blurb: LocalizedStringKey
+    @ViewBuilder let icon: (_ isCorner: Bool) -> Icon
     private let tint = Color.accentColor
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
@@ -917,15 +888,14 @@ struct HubSquare: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 6) {
-                Image(systemName: tab.icon)
-                    .font(.scaled(size: 16, weight: .bold))
+                icon(false)
                     .foregroundColor(.black)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
                                                              startPoint: .topLeading, endPoint: .bottomTrailing)))
                     .shadow(color: tint.opacity(0.55), radius: 8, x: 0, y: 3)
                 // one line, shrinking to fit: two broke "Usernames" as "User-names"
-                Text(LocalizedStringKey(tab.label))
+                Text(title)
                     .font(.headline)
                     .foregroundColor(.primary)
                     .lineLimit(1)
@@ -939,7 +909,7 @@ struct HubSquare: View {
                     .foregroundColor(tint.opacity(0.85))
                     .accessibilityHidden(true)
             }
-            Text(LocalizedStringKey(tab.hubBlurb))
+            Text(blurb)
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .lineLimit(3)
@@ -954,8 +924,7 @@ struct HubSquare: View {
                 shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
                                           startPoint: .topLeading, endPoint: .bottomTrailing))
                 // the icon again, big and faint in the corner
-                Image(systemName: tab.icon)
-                    .font(.system(size: 84, weight: .bold))
+                icon(true)
                     .foregroundColor(tint.opacity(0.10))
                     .rotationEffect(.degrees(-12))
                     .offset(x: 18, y: 18)

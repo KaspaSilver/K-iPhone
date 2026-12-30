@@ -21,7 +21,16 @@ enum ArcadeGame: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    /// One line on its KaPlay card.
+    /// On its card in Arcade, short enough for three lines in every language.
+    var blurb: String {
+        switch self {
+        case .snake: return "Eat, grow, don't hit the walls."
+        case .g2048: return "Merge tiles to reach 2048."
+        case .blocks: return "Fill rows to clear them."
+        }
+    }
+
+    /// On its own screen.
     var detail: String {
         switch self {
         case .snake: return "Eat, grow, don't hit the walls or yourself. Scores go on Kaspa."

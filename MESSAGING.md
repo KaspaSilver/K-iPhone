@@ -966,7 +966,7 @@ Address, both from any full node's UTXO set alone: no server, no history, nothin
      so anyone can push it through beside coins of their own.
    - *End*: what's shown, the owner's signature, tag `1980f71c`, one output: the Reset Address. Any time.
 2. **Keys and places**, all HKDF-SHA256 of `root` (Covenants: Vault), 32 bytes, infos starting `inherit:3:`. A setup `g` (0 to 31) is one Reset
-   Address for all of its vaults. A vault is its setup, its slot `s` (0 to 31), its own Trusted Address and `which`: the limit in months `m` (7 bits,
+   Address for all of its vaults. A vault is its setup, its slot `s` (0 to 31), its own Trusted Address and `which`: the limit in months `m` (7 bits; K makes at most 24 since 2026-12-30,
    1 to 120), the day it was made `d` minus 20,788 (13) and a random number (4), big-endian. Its place is `p = 32g + s`: its owner key is
    `<p>:owner`, its backup key `<p>:backup`, so every vault has a seal of its own. `limitDays` is `m` times 30.436875 rounded up, and one more.
    Testnet has two to try it out with: `m` 126 counts in minutes (`unit` 60,000, every day here a minute, `limitDays` 8), and `m` 127 is one day

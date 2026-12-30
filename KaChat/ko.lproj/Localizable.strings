@@ -34,8 +34,6 @@
 "Choose Avatar" = "아바타를 선택하세요";
 "Choose Banner" = "배너 선택";
 "Choose Photo" = "사진 선택";
-"Choose Your Currency" = "통화를 선택하세요";
-"Choose Your Language" = "언어를 선택하세요";
 "Choose a conversation on the left" = "왼쪽에서 대화를 선택하세요";
 "Clear" = "지우기";
 "Clear Connection Pool" = "연결 풀 초기화";
@@ -85,7 +83,6 @@
 "Failed to Send" = "전송 실패";
 "Failed to export diagnostics." = "진단 내보내기에 실패했습니다.";
 "Fee" = "요금";
-"Finish" = "완료";
 "From" = "보낸 사람";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "채팅하는 주소와 별도의 주소에서 결제를 보내려면 아래에서 하나를 생성하세요.";
 "Group Info" = "그룹 정보";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12개 또는 24개 단어";
 "Words copied. Clipboard will clear in 30s." = "단어를 복사했습니다. 30초 후 클립보드가 지워집니다.";
 "Select a chat" = "채팅을 선택하세요";
-"Select the currency you'd like prices displayed in." = "가격을 표시할 통화를 선택하세요.";
-"Select the language you'd like to use in K." = "K에서 사용하고 싶은 언어를 선택하세요.";
 "Send" = "보내기";
 "Send Handshake" = "통신 요청 보내기";
 "Send KAS" = "KAS 보내기";
@@ -212,7 +207,6 @@
 "Settings" = "설정";
 "Show More" = "더 보기";
 "Sign In Failed" = "로그인 실패";
-"Skip" = "건너뛰기";
 "Something Went Wrong" = "문제가 발생했습니다";
 "Sound" = "소리";
 "Sound & Vibration" = "소리 및 진동";
@@ -240,7 +234,6 @@
 "View in Explorer" = "탐색기에서 보기";
 "Voice message" = "음성 메시지";
 "Website" = "웹사이트";
-"Welcome Guide" = "환영 가이드";
 "Wipe and re-sync incoming messages" = "수신 메시지 삭제 후 재동기화";
 "X handle" = "X 핸들";
 "fee: -- KAS" = "수수료: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "언어와 통화를 선택하세요.";
 "Previous" = "이전";
 "Email" = "이메일";
 "Help" = "도움말";
@@ -4163,7 +4155,7 @@
 "End Early" = "일찍 끝내기";
 "Remove This Inheritance?" = "이 상속을 제거할까요?";
 "Leave Your Kaspa to Someone" = "누군가에게 Kaspa 남기기";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "1개월에서 10년 사이의 기한을 고르세요. 끝날 때까지 Kaspa를 쓸 수 없습니다.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "1개월에서 2년 사이의 기한을 고르세요. 끝날 때까지 Kaspa를 쓸 수 없습니다.";
 "Check in any time to start the limit again." = "언제든 체크인하면 기한이 다시 시작됩니다.";
 "Changed your mind? End early sends it to your Reset Address." = "마음이 바뀌었나요? 일찍 끝내면 초기화 주소로 보냅니다.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "기한이 끝나 이제 신뢰 주소로 갈 수 있습니다. 유지하려면 체크인하세요.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "이 주소는 이 계정의 주소입니다. 계정 단어를 가진 사람은 누구나 금고를 일찍 끝내고 여기서 Kaspa를 가져갈 수 있습니다.";
 "How long without a check-in?" = "체크인 없이 얼마나 둘까요?";
 "A limit is at least 1 month." = "기한은 최소 1개월입니다.";
-"A limit is at most 10 years." = "기한은 최대 10년입니다.";
+"A limit is at most 2 years." = "기한은 최대 2년입니다.";
 "Made today, it would end on %@. Every check-in starts it again." = "오늘 만들면 %@에 끝납니다. 체크인할 때마다 다시 시작됩니다.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "여기 도착한 것은 체크인하지 않으면 %@에 끝납니다. 그 전에는 초기화 주소로만 갈 수 있습니다.";
 "This address changes after every check-in. Don't save it for later." = "이 주소는 체크인할 때마다 바뀝니다. 나중에 쓰려고 저장하지 마세요.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "이 게시물은 이미 게시되어 취소할 수 없습니다.";
 "This name has expired, so it can't be bought." = "이 이름은 만료되어 구매할 수 없습니다.";
 "Trestly's kUSDT website." = "Trestly의 kUSDT 웹사이트.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa의 kUSDT를 위한 Trestly 자체 웹사이트입니다. 연결할 주소를 고르세요. 사이트는 그 주소만 보며, 그 주소에서 무엇이든 보내기 전에 K가 먼저 묻습니다.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "양자 내성";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "Instagram의 %@";
 "Open in Instagram." = "Instagram에서 열기.";
 "Your other apps on the same words show the same kUSDT and can send it." = "같은 단어를 쓰는 다른 앱에도 같은 kUSDT가 보이고 보낼 수 있습니다.";
+"Beat five bots, level 1 to 5." = "레벨 1~5의 봇 다섯을 이겨 보세요.";
+"Eat, grow, don't hit the walls." = "먹고 자라며 벽을 피하세요.";
+"Merge tiles to reach 2048." = "타일을 합쳐 2048을 만드세요.";
+"Fill rows to clear them." = "줄을 채워 없애세요.";

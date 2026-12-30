@@ -4,10 +4,8 @@ import UIKit
 /// Asks for the backup, in a panel with two choices (owner, 2026-12-25; a strip on Profile, a yellow dot on the dock and
 /// Wallet's Backup Hygiene card before): an account made here whose words were never backed up, and the check six months after a
 /// finished backup. Do Later puts it off only until K is opened again, from closed or from the background; nothing turns it off
-/// but doing it. It waits for the Welcome Guide, a sheet or another panel to be out of the way, and the starter tips wait for it.
+/// but doing it. It waits for a gift someone new came with, a sheet or another panel to be out of the way, and the starter tips wait for it.
 struct BackupReminderPresenter: ViewModifier {
-    let isHeld: Bool
-
     /// Being asked, or about to be: the starter tips wait (`StarterTipsPresenter`).
     @MainActor static var isAsking = false
 
@@ -43,7 +41,6 @@ struct BackupReminderPresenter: ViewModifier {
             .sheet(isPresented: $showCheck) { BackupHygieneView().environmentObject(walletManager) }
             .closesOnRoute { showBackup = false; showCheck = false }
             .onAppear { ask() }
-            .onChange(of: isHeld) { held in if !held { ask() } }
             .onChange(of: scenePhase) { phase in
                 if phase == .background { cameBackFromBackground = true }
                 guard phase == .active, cameBackFromBackground else { return }
@@ -71,7 +68,7 @@ struct BackupReminderPresenter: ViewModifier {
             while !Task.isCancelled, !answered {
                 let wallet = WalletManager.shared.currentWallet?.publicAddress
                 guard Self.isOwed(wallet) else { return }
-                if !askBackup, !askCheck, !WelcomeGuideView.isOnboardingRunPending, !WalletManager.shared.justCreatedNewWallet,
+                if !askBackup, !askCheck,
                    UIApplication.shared.applicationState == .active, StarterTips.screenIsFree() {
                     // refused when another panel came first: the binding goes back, and the next look asks again
                     if AccountBackupStatus.shared.isPending(wallet) { askBackup = true } else { askCheck = true }

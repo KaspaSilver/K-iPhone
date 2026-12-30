@@ -240,7 +240,7 @@ struct InheritanceView: View {
                 .font(isTight ? .title3.weight(.bold) : .title2.weight(.bold))
                 .multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: size > 70 ? 14 : isTight ? 5 : 10) {
-                point("hourglass", "Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent.")
+                point("hourglass", "Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent.")
                 point("checkmark.circle.fill", "Check in any time to start the limit again.")
                 point("person.badge.shield.checkmark.fill", "If you stop checking in, it can go to the Trusted Address you chose for that vault, and nowhere else.")
                 point("arrow.uturn.backward", "Changed your mind? End early sends it to your Reset Address.")
@@ -486,7 +486,7 @@ struct InheritanceCreateView: View {
 
     private var account: String { WalletManager.shared.currentWallet?.publicAddress ?? "" }
     private var limit: Int { isTest ? InheritanceID.testMinutes : years * 12 + months }
-    private var isLimitValid: Bool { isTest || (1...InheritanceID.maximumMonths).contains(limit) }
+    private var isLimitValid: Bool { isTest || (1...InheritanceID.longestNewMonths).contains(limit) }
     private var trusted: (script: Data?, problem: String?) {
         guard !trustedText.isEmpty else { return (nil, nil) }
         let typed = VaultRecovery.trustedScript(for: trustedText, account: account)
@@ -617,7 +617,7 @@ struct InheritanceCreateView: View {
         frame("Inheritance Vaults", onBack: { go(isFirst ? .reset : .trusted) }, continueTitle: "Review", isEnabled: isLimitValid, next: { go(.review) }) {
             SendStepQuestion(text: "How long without a check-in?")
             HStack(spacing: 0) {
-                wheel($years, 0...10, year: true)
+                wheel($years, 0...(InheritanceID.longestNewMonths / 12), year: true)
                 wheel($months, 0...11, year: false)
             }
             .frame(height: 200)
@@ -634,7 +634,7 @@ struct InheritanceCreateView: View {
                 if limit < 1 {
                     Text("A limit is at least 1 month.").font(.subheadline).foregroundColor(.red)
                 } else if !isLimitValid {
-                    Text("A limit is at most 10 years.").font(.subheadline).foregroundColor(.red)
+                    Text("A limit is at most 2 years.").font(.subheadline).foregroundColor(.red)
                 } else {
                     Text(verbatim: InheritanceText.length(months: limit)).font(.headline)
                     Text(verbatim: String(format: AppLocalization.string("Made today, it would end on %@. Every check-in starts it again."),

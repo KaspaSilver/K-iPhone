@@ -105,8 +105,6 @@ struct OtherWalletMoveView: View {
 
 /// Asked once after an import, when nothing else is on screen: move it, or leave it for Manage Addresses.
 struct OtherWalletPresenter: ViewModifier {
-    let isHeld: Bool
-
     @ObservedObject private var finder = OtherWalletFinder.shared
     @State private var asksToMove = false
     @State private var ecdsaNote: String?
@@ -129,20 +127,19 @@ struct OtherWalletPresenter: ViewModifier {
             .closesOnRoute { showMove = false }
             .onAppear {
                 finder.resumeOwedLook()
-                ask(held: isHeld, wanted: finder.shouldAsk)
+                ask(wanted: finder.shouldAsk)
             }
-            // the new values, passed on: `self` in these closures is the view as it was before the change
-            .onChange(of: isHeld) { held in ask(held: held, wanted: finder.shouldAsk) }
-            .onChange(of: finder.shouldAsk) { wanted in ask(held: isHeld, wanted: wanted) }
+            // the new value, passed on: `self` in this closure is the view as it was before the change
+            .onChange(of: finder.shouldAsk) { wanted in ask(wanted: wanted) }
             .onDisappear { task?.cancel(); task = nil }
     }
 
-    private func ask(held: Bool, wanted: Bool) {
-        guard wanted, !held else { return }
+    private func ask(wanted: Bool) {
+        guard wanted else { return }
         task?.cancel()
         task = Task { @MainActor in
             while !Task.isCancelled, finder.shouldAsk {
-                if !WelcomeGuideView.isOnboardingRunPending, !WalletManager.shared.justCreatedNewWallet, !BackupReminderPresenter.isAsking,
+                if !BackupReminderPresenter.isAsking,
                    !asksToMove, ecdsaNote == nil, !showMove,
                    UIApplication.shared.applicationState == .active, StarterTips.screenIsFree(), let found = finder.found {
                     if found.movable.isEmpty {

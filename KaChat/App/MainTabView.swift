@@ -14,7 +14,6 @@ struct MainTabView: View {
     }
     /// Debounces the off-chat-tab discovery pause/resume so rapid tab-flipping can't thrash it.
     @State private var tabWorkTask: Task<Void, Never>?
-    @State private var showWelcomeGuide = false
     /// A Hub section opened (a link, Wallet's Your Usernames) while Kaspa Hub is off the dock
     /// (every section switched off): it shows full screen, closed with its X.
     @State private var sectionWithoutHub: AppTab?
@@ -139,41 +138,8 @@ struct MainTabView: View {
             // A notification tapped from a cold start routed before this view existed - replay
             // its tab switch now that there's something to switch.
             consumePendingNotificationRoute()
-            if walletManager.justCreatedNewWallet {
-                walletManager.justCreatedNewWallet = false
-                // Persisted BEFORE presenting: justCreatedNewWallet is in-memory only, so an
-                // app kill mid-wizard would otherwise never bring the guide back - the pending
-                // marker makes the next launch re-present it, for a create or an import alike.
-                WelcomeGuideView.markOnboardingRunPending()
-                showWelcomeGuide = true
-                StarterTips.heldThisLaunch = true
-            } else if WelcomeGuideView.isOnboardingRunPending {
-                // Onboarding run interrupted: re-present the full guide from the top, still as
-                // an unskippable onboarding run.
-                showWelcomeGuide = true
-                StarterTips.heldThisLaunch = true
-            }
-        }
-        .onChange(of: showWelcomeGuide) { up in
-            // a Received notification tapped during the guide (audit 2026-12-08-2 L26)
-            if !up { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { takeOwnAddressRoute() } }
-            if !up { askForNotificationsWhenWalletOnly() }
         }
         .task { askForNotificationsWhenWalletOnly() }
-        .fullScreenCover(isPresented: $showWelcomeGuide) {
-            WelcomeGuideView(
-                onFinished: {
-                    showWelcomeGuide = false
-                    // Everything the account owns starts syncing now, in the background: no
-                    // progress screen and no "You're all set" (owner, 2026-11-26). The app is
-                    // usable at once and chats and history fill in as they sync.
-                },
-                // MainTabView only ever presents the guide for account onboarding (fresh
-                // create/import or a kill/relaunch re-present) - Help replays live in
-                // ContactsView, which leaves this false. Onboarding runs are fully unskippable.
-                isOnboardingRun: true
-            )
-        }
         // The one thing here that reacts to the wallet: a switch of address. Subscribed to that
         // alone, rather than observing all of WalletManager for it. Uses the address the
         // publisher delivers: @Published emits before the property changes, so reading
@@ -208,15 +174,15 @@ struct MainTabView: View {
         // checker can solve in reasonable time.
         .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
-        .modifier(PaymentRequestSheetPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
-        // A gift link, from anywhere: a new account's waits for its Welcome Guide.
-        .modifier(KaspaGiftLinkPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
+        .modifier(PaymentRequestSheetPresenter())
+        // A gift link, from anywhere: a new account's comes up as soon as it's in (owner, 2026-12-30).
+        .modifier(KaspaGiftLinkPresenter())
         // Get a Username, then Find People to Talk To, when K opens (owner, 2026-12-10)
         // the backup owed, asked each time K opens until it's done (owner, 2026-12-25)
-        .modifier(BackupReminderPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
+        .modifier(BackupReminderPresenter())
         // Kaspa an import found on another wallet's addresses, offered once (2026-12-28)
-        .modifier(OtherWalletPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
-        .modifier(StarterTipsPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
+        .modifier(OtherWalletPresenter())
+        .modifier(StarterTipsPresenter())
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in
             PendingTabRoute.pending = nil
@@ -312,9 +278,9 @@ struct MainTabView: View {
 
     private func show(_ tab: AppTab) { show(tab, asTap: true) }
 
-    /// Once the Welcome Guide is done; Chats asks on a social account.
+    /// Chats asks on a social account.
     private func askForNotificationsWhenWalletOnly() {
-        guard WalletOnly.isOn, !showWelcomeGuide, !WelcomeGuideView.isOnboardingRunPending, !walletManager.justCreatedNewWallet else { return }
+        guard WalletOnly.isOn else { return }
         NotificationPermissionPrompt.askIfNeeded(settingsViewModel)
     }
 
@@ -534,9 +500,7 @@ struct MainTabView: View {
     /// consume the target itself; this only puts the user on the tab that mounts them.
     /// Opens the address a tapped "Received" notification named, over whatever tab is showing.
     private func takeOwnAddressRoute() {
-        // the Welcome Guide first: it waits for the guide, as payment and gift links do (audit 2026-12-08-2 L26)
-        guard !showWelcomeGuide, !walletManager.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
-              let address = OwnAddressRoute.pending else { return }
+        guard let address = OwnAddressRoute.pending else { return }
         OwnAddressRoute.pending = nil
         closePostsScreens()
         // once anything that was over the tabs has gone (as long as the payment and gift presenters wait)

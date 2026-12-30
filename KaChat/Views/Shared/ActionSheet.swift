@@ -2441,13 +2441,11 @@ struct ChatHeaderChipButtonStyle: ButtonStyle {
 
 /// Two tips in the app's panel when K opens (owner, 2026-12-10): first, to an account with no username, that one makes
 /// it easier for people to recognize you; then that public chats are where to find other people to talk to. Each has
-/// Don't Show Again (per account) and shows at most once a day. Never over the Welcome Guide, a sheet or another panel,
-/// and never in the launch the Welcome Guide ran in: someone new may have come with a gift to open, and the tips would
+/// Don't Show Again (per account) and shows at most once a day. Never over a sheet or another panel,
+/// and never in the launch an account was made or imported in: someone new may have come with a gift to open, and the tips would
 /// get in its way. They first come once K has been closed and opened again (`heldThisLaunch`).
 /// Debug builds launched with `KACHAT_SHOW_TIPS=1` show both every launch, owning a username or not.
 struct StarterTipsPresenter: ViewModifier {
-    let isHeld: Bool
-
     @State private var showUsername = false
     @State private var showPublicChats = false
     @State private var task: Task<Void, Never>?
@@ -2473,15 +2471,12 @@ struct StarterTipsPresenter: ViewModifier {
                 .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.publicChats.neverAgain() },
                 .init(title: "Not Now", icon: "xmark") { StarterTips.publicChats.markShown() },
             ])
-            .onAppear { schedule(held: isHeld) }
-            // the new value, passed in: `self` in this closure is the view as it was before the change, so reading
-            // `isHeld` there still saw the Welcome Guide up when it closed, and nothing came
-            .onChange(of: isHeld) { held in schedule(held: held) }
+            .onAppear { schedule() }
             .onChange(of: scenePhase) { phase in
                 if phase == .background { cameBackFromBackground = true }
                 guard phase == .active, cameBackFromBackground else { return }
                 cameBackFromBackground = false
-                schedule(held: isHeld)
+                schedule()
             }
             .onDisappear { task?.cancel() }
     }
@@ -2508,8 +2503,8 @@ struct StarterTipsPresenter: ViewModifier {
         }
     }
 
-    private func schedule(held: Bool) {
-        guard !held, !StarterTips.heldThisLaunch, !WalletOnly.isOn, task == nil else { return }
+    private func schedule() {
+        guard !StarterTips.heldThisLaunch, !WalletOnly.isOn, task == nil else { return }
         // neither tip can come (shown today, turned off or settled): no task at all (B4). With no account loaded yet the
         // task looks again once it is.
         if WalletManager.shared.currentWallet != nil, !StarterTips.username.isDue(), !StarterTips.publicChats.isDue() { return }
@@ -2519,9 +2514,7 @@ struct StarterTipsPresenter: ViewModifier {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             // the backup is asked first; Back Up Now's sheet keeps the tips away, Do Later doesn't
             while !Task.isCancelled, BackupReminderPresenter.isAsking { try? await Task.sleep(nanoseconds: 700_000_000) }
-            // read live, never `isHeld`: a task outlives the view value it started from (the guide is a cover, which
-            // `screenIsFree` sees)
-            guard !Task.isCancelled, !StarterTips.heldThisLaunch, !WelcomeGuideView.isOnboardingRunPending,
+            guard !Task.isCancelled, !StarterTips.heldThisLaunch,
                   UIApplication.shared.applicationState == .active,
                   let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
             let usernameDue = StarterTips.username.isDue()
@@ -2555,8 +2548,7 @@ enum StarterTips: String {
     case username
     case publicChats = "public_chats"
 
-    /// The Welcome Guide ran in this launch (a new account, or one whose guide was cut short): no tips until K is
-    /// closed and opened again.
+    /// An account was made or imported in this launch: no tips until K is closed and opened again.
     @MainActor static var heldThisLaunch = false
 
     #if DEBUG
@@ -2728,7 +2720,7 @@ extension View {
 /// Colors that follow the theme (owner, 2026-12-10: Light is back beside Dark). Code written while K was dark only
 /// used near-black and faint white for these; on a white screen those vanished.
 enum KPalette {
-    /// A card's base, under its tint (Wallet's squares, Kaspa Hub's cards, the Welcome Guide's cards).
+    /// A card's base, under its tint (Wallet's squares, Kaspa Hub's cards).
     static let cardBase = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.08, alpha: 1) : .white })
     /// A faint line around a card, field or button.
     static let hairline = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.10) })

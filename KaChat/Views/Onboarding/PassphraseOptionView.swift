@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The optional BIP39 passphrase ("25th word") step, shown after the seed-phrase backup (create)
-/// or seed-phrase entry (import) and before the Welcome Guide.
+/// or seed-phrase entry (import).
 ///
 /// Three screens rather than one. The old version was a single page of explainer cards with the
 /// fields already on it and two buttons at the bottom, which asked someone to decide before it had

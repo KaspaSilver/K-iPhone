@@ -34,8 +34,6 @@
 "Choose Avatar" = "アバターの選択";
 "Choose Banner" = "バナーを選択してください";
 "Choose Photo" = "写真を選択";
-"Choose Your Currency" = "通貨を選択してください";
-"Choose Your Language" = "言語を選択してください";
 "Choose a conversation on the left" = "左側で会話を選択してください";
 "Clear" = "クリア";
 "Clear Connection Pool" = "接続プールをクリア";
@@ -85,7 +83,6 @@
 "Failed to Send" = "送信に失敗しました";
 "Failed to export diagnostics." = "診断のエクスポートに失敗しました。";
 "Fee" = "手数料";
-"Finish" = "完了";
 "From" = "送信元";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "チャットに使用しているアドレスとは別のアドレスから支払いを送信するには、以下で1つ生成してください。";
 "Group Info" = "グループ情報";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12語または24語";
 "Words copied. Clipboard will clear in 30s." = "単語をコピーしました。クリップボードは30秒後に消去されます。";
 "Select a chat" = "チャットを選択してください";
-"Select the currency you'd like prices displayed in." = "価格を表示する通貨を選択してください。";
-"Select the language you'd like to use in K." = "Kで使用したい言語を選択してください。";
 "Send" = "送信";
 "Send Handshake" = "通信リクエストを送信";
 "Send KAS" = "KASを送信";
@@ -212,7 +207,6 @@
 "Settings" = "設定";
 "Show More" = "もっと見る";
 "Sign In Failed" = "サインインに失敗しました";
-"Skip" = "スキップ";
 "Something Went Wrong" = "問題が発生しました";
 "Sound" = "サウンド";
 "Sound & Vibration" = "サウンドとバイブレーション";
@@ -240,7 +234,6 @@
 "View in Explorer" = "エクスプローラーで表示";
 "Voice message" = "音声メッセージ";
 "Website" = "ウェブサイト";
-"Welcome Guide" = "ようこそガイド";
 "Wipe and re-sync incoming messages" = "受信メッセージを消去して再同期";
 "X handle" = "Xハンドル";
 "fee: -- KAS" = "手数料: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "言語と通貨を選びます。";
 "Previous" = "戻る";
 "Email" = "メール";
 "Help" = "ヘルプ";
@@ -4163,7 +4155,7 @@
 "End Early" = "早く終了";
 "Remove This Inheritance?" = "この相続を削除しますか？";
 "Leave Your Kaspa to Someone" = "Kaspa を誰かに残す";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "期限を1か月から10年の間で選びます。終わるまで、その Kaspa は使えません。";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "期限を1か月から2年の間で選びます。終わるまで、その Kaspa は使えません。";
 "Check in any time to start the limit again." = "いつでもチェックインして、期限を最初からやり直せます。";
 "Changed your mind? End early sends it to your Reset Address." = "気が変わったら、早く終了してリセットアドレスへ送れます。";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "期限が終わり、信頼できるアドレスへ送れる状態です。残すにはチェックインしてください。";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "このアドレスはこのアカウントのものです。アカウントの単語を持つ人は誰でも、金庫を早く終了して、ここから Kaspa を持ち去れます。";
 "How long without a check-in?" = "チェックインなしでどのくらい？";
 "A limit is at least 1 month." = "期限は1か月以上です。";
-"A limit is at most 10 years." = "期限は10年までです。";
+"A limit is at most 2 years." = "期限は2年までです。";
 "Made today, it would end on %@. Every check-in starts it again." = "今日作ると %@ に終わります。チェックインのたびに最初からになります。";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "ここに届いたものは、チェックインしなければ %@ に終わります。それまではリセットアドレスにしか送れません。";
 "This address changes after every check-in. Don't save it for later." = "このアドレスはチェックインのたびに変わります。あとで使うために保存しないでください。";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "この投稿はすでに送信されたため、キャンセルできません。";
 "This name has expired, so it can't be bought." = "この名前は期限切れのため、購入できません。";
 "Trestly's kUSDT website." = "TrestlyのkUSDTサイト。";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa上のkUSDTのためのTrestly自身のサイトです。接続するアドレスを選んでください。サイトに見えるのはそのアドレスだけで、そこから何かを送る前にKが必ず確認します。";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "耐量子";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "Instagram の %@";
 "Open in Instagram." = "Instagram で開く。";
 "Your other apps on the same words show the same kUSDT and can send it." = "同じ単語を使う他のアプリにも同じ kUSDT が表示され、送ることもできます。";
+"Beat five bots, level 1 to 5." = "レベル1〜5の5体のボットに挑戦。";
+"Eat, grow, don't hit the walls." = "食べて伸びて、壁にぶつからないように。";
+"Merge tiles to reach 2048." = "タイルを合わせて2048を目指そう。";
+"Fill rows to clear them." = "列をそろえて消そう。";

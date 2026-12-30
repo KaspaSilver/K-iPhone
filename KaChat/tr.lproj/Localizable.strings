@@ -34,8 +34,6 @@
 "Choose Avatar" = "Avatar'ı seçin";
 "Choose Banner" = "Banner'ı seçin";
 "Choose Photo" = "Fotograf Sec";
-"Choose Your Currency" = "Para Biriminizi Secin";
-"Choose Your Language" = "Dilinizi Secin";
 "Choose a conversation on the left" = "Soldan bir görüşme seçin";
 "Clear" = "Temizle";
 "Clear Connection Pool" = "Bağlantı Havuzunu Temizle";
@@ -85,7 +83,6 @@
 "Failed to Send" = "Gönderilemedi";
 "Failed to export diagnostics." = "Tanılama dışa aktarılamadı.";
 "Fee" = "Ücret";
-"Finish" = "Bitir";
 "From" = "Gonderen";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "Sohbet ettiginizden farkli bir adresten odeme gondermeye baslamak icin asagida bir tane olusturun.";
 "Group Info" = "Grup Bilgisi";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 veya 24 Kelime";
 "Words copied. Clipboard will clear in 30s." = "Kelimeler kopyalandı. Pano 30 sn içinde temizlenecek.";
 "Select a chat" = "Bir sohbet seçin";
-"Select the currency you'd like prices displayed in." = "Fiyatlarin hangi para biriminde gosterilmesini istediginizi secin.";
-"Select the language you'd like to use in K." = "K'te kullanmak istediginiz dili secin.";
 "Send" = "Gonder";
 "Send Handshake" = "Iletisim Istegi Gonder";
 "Send KAS" = "KAS gönder";
@@ -212,7 +207,6 @@
 "Settings" = "Ayarlar";
 "Show More" = "Daha Fazla Goster";
 "Sign In Failed" = "Giriş Başarısız";
-"Skip" = "Atla";
 "Something Went Wrong" = "Bir Seyler Ters Gitti";
 "Sound" = "Ses";
 "Sound & Vibration" = "Ses ve Titreşim";
@@ -240,7 +234,6 @@
 "View in Explorer" = "Kesif Motorunda Goruntule";
 "Voice message" = "Sesli mesaj";
 "Website" = "Web Sitesi";
-"Welcome Guide" = "Hos Geldiniz Rehberi";
 "Wipe and re-sync incoming messages" = "Gelen mesajları sil ve yeniden senkronize et";
 "X handle" = "X kolu";
 "fee: -- KAS" = "ucret: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "Dilini ve para birimini seç.";
 "Previous" = "Geri";
 "Email" = "E-posta";
 "Help" = "Yardım";
@@ -4163,7 +4155,7 @@
 "End Early" = "Erken Bitir";
 "Remove This Inheritance?" = "Bu Miras Kaldırılsın mı?";
 "Leave Your Kaspa to Someone" = "Kaspa'nı Birine Bırak";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "1 aydan 10 yıla kadar bir süre seç. Bitene kadar Kaspa harcanamaz.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "1 aydan 2 yıla kadar bir süre seç. Bitene kadar Kaspa harcanamaz.";
 "Check in any time to start the limit again." = "Süreyi yeniden başlatmak için istediğin zaman yokla.";
 "Changed your mind? End early sends it to your Reset Address." = "Fikrini mi değiştirdin? Erken bitirmek onu Sıfırlama Adresine gönderir.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "Süresi bitti ve artık Güvenilir Adresine gidebilir. Sende kalması için yokla.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "Bu adres bu hesaba ait. Hesabının kelimelerine sahip olan herkes kasayı erken bitirip Kaspa'yı buradan alabilir.";
 "How long without a check-in?" = "Yoklama olmadan ne kadar sürsün?";
 "A limit is at least 1 month." = "Süre en az 1 aydır.";
-"A limit is at most 10 years." = "Süre en fazla 10 yıldır.";
+"A limit is at most 2 years." = "Süre en fazla 2 yıldır.";
 "Made today, it would end on %@. Every check-in starts it again." = "Bugün oluşturulursa %@ tarihinde biter. Her yoklama süreyi yeniden başlatır.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "Buraya gelen, yoklamazsan %@ tarihinde biter. O zamana kadar yalnızca Sıfırlama Adresine gidebilir.";
 "This address changes after every check-in. Don't save it for later." = "Bu adres her yoklamadan sonra değişir. Sonrası için kaydetme.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "Bu gönderi zaten yayınlandı, bu yüzden iptal edilemez.";
 "This name has expired, so it can't be bought." = "Bu adın süresi doldu, bu yüzden satın alınamaz.";
 "Trestly's kUSDT website." = "Trestly'nin kUSDT sitesi.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Trestly'nin Kaspa üzerindeki kUSDT için kendi sitesi. Hangi adresinizin bağlanacağını seçin: site yalnızca onu görür ve ondan bir şey gönderilmeden önce K size sorar.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Kuantuma Dayanıklı";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "Instagram'da %@";
 "Open in Instagram." = "Instagram'da aç.";
 "Your other apps on the same words show the same kUSDT and can send it." = "Aynı kelimeleri kullanan diğer uygulamalarınız aynı kUSDT'yi gösterir ve gönderebilir.";
+"Beat five bots, level 1 to 5." = "Beş botu yen, seviye 1’den 5’e.";
+"Eat, grow, don't hit the walls." = "Ye, büyü, duvarlara çarpma.";
+"Merge tiles to reach 2048." = "Taşları birleştir, 2048’e ulaş.";
+"Fill rows to clear them." = "Satırları doldurup temizle.";

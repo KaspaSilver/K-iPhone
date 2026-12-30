@@ -481,7 +481,6 @@ struct KaPostsView: View {
     /// Text handed back by Undo, for the quote or reply composer about to open. Cleared as soon
     /// as it has been consumed, so a later ordinary Reply or Quote opens empty.
     @State private var restoredComposerText: String?
-    /// Profile > Help > Welcome Guide (a replay, with Skip).
     /// Edit Profile on your KaPosts profile: KaChat's profile editor.
     @State private var showProfileEditor = false
     /// Share Profile on your profile: your Chatting Address's QR and Copy Share Link.
@@ -503,6 +502,8 @@ struct KaPostsView: View {
     @State private var profileQRAddress: String?
     /// A Posts profile's avatar or banner, tapped to see it full screen (owner, 2026-12-01).
     @State private var profilePhotoPreview: ProfilePhotoPreview?
+    /// Your own, opened from the Profile tab: a state of its own, as someone's profile can be up over it.
+    @State private var myPhotoPreview: ProfilePhotoPreview?
     /// Zero-balance interception for the new-post entry point: with a CONFIRMED 0 KAS chatting
     /// balance (never on unknown/still-loading - see
     /// `WalletManager.hasConfirmedZeroChattingBalance`) the pencil button presents the shared
@@ -5745,6 +5746,21 @@ struct KaPostsView: View {
 
     // MARK: - My profile (side menu, X-style)
 
+    /// A profile's picture or banner, full screen: yours and anyone's.
+    @ViewBuilder
+    private func photoFullScreen(_ preview: ProfilePhotoPreview) -> some View {
+        if preview.isBanner {
+            KNSBannerFullscreenView(bannerURLString: preview.link, title: posterDisplayName(preview.address))
+        } else {
+            KNSAvatarFullscreenView(
+                avatarURLString: preview.link,
+                fallbackText: posterDisplayName(preview.address),
+                title: posterDisplayName(preview.address),
+                contactAddress: preview.address
+            )
+        }
+    }
+
     /// X-style profile: KNS banner across the top, avatar overlapping it, name, following/followers
     /// counts, then the feed of your own posts. Followers is a placeholder 0 until follows are
     /// wired on-chain; Following is the live local follow count.
@@ -5805,7 +5821,14 @@ struct KaPostsView: View {
                     // The whole banner at the full width (its own proportions, no crop); the
                     // gradient only when there is no banner.
                     if let banner = KachatLive.profileBanner(myAddress) {
-                        KNSBannerImageView(bannerURLString: banner, height: 140, cornerRadius: 0, fitsWidth: true)
+                        // tap for the whole banner, full screen, as on anyone's profile (owner, 2026-12-30)
+                        Button {
+                            myPhotoPreview = ProfilePhotoPreview(address: myAddress, isBanner: true, link: banner)
+                        } label: {
+                            KNSBannerImageView(bannerURLString: banner, height: 140, cornerRadius: 0, fitsWidth: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Banner"))
                     } else {
                         bannerFallback
                             .frame(height: 140)
@@ -5815,13 +5838,21 @@ struct KaPostsView: View {
                     // Avatar overlapping the banner, X-style. Everyone's posts are the dock's
                     // Posts (See All Posts was beside the avatar until it came to the dock).
                     HStack(alignment: .bottom) {
-                        KNSAvatarView(
-                            avatarURLString: nil,
-                            fallbackText: posterDisplayName(myAddress),
-                            size: 76,
-                            contactAddress: myAddress
-                        )
-                        .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
+                        Button {
+                            let link = KachatNamesRegistry.shared.cachedIdentity(for: myAddress)?.profile?.avatar
+                            let avatar = KachatSocialImageResolver.shared.openedProfile(for: link, address: myAddress)?.avatar
+                            myPhotoPreview = ProfilePhotoPreview(address: myAddress, isBanner: false, link: avatar)
+                        } label: {
+                            KNSAvatarView(
+                                avatarURLString: nil,
+                                fallbackText: posterDisplayName(myAddress),
+                                size: 76,
+                                contactAddress: myAddress
+                            )
+                            .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Avatar"))
                         .padding(.top, -38)
                         Spacer(minLength: 0)
                         // your referral link, its pot and the gifts you've given (owner, 2026-12-06: a Wallet square before)
@@ -5948,6 +5979,7 @@ struct KaPostsView: View {
             .sheet(isPresented: $showProfileEditor) {
                 KaChatProfileEditorSheet()
             }
+            .fullScreenCover(item: $myPhotoPreview) { photoFullScreen($0) }
             .sheet(isPresented: $showShareProfile) {
                 if let address = WalletManager.shared.currentWallet?.publicAddress,
                    let url = KaChatInternalLink.profileShareURL(for: address) {
@@ -6223,18 +6255,7 @@ struct KaPostsView: View {
             )) { item in
                 posterAddressQRSheet(item.address)
             }
-            .fullScreenCover(item: $profilePhotoPreview) { preview in
-                if preview.isBanner {
-                    KNSBannerFullscreenView(bannerURLString: preview.link, title: posterDisplayName(preview.address))
-                } else {
-                    KNSAvatarFullscreenView(
-                        avatarURLString: preview.link,
-                        fallbackText: posterDisplayName(preview.address),
-                        title: posterDisplayName(preview.address),
-                        contactAddress: preview.address
-                    )
-                }
-            }
+            .fullScreenCover(item: $profilePhotoPreview) { photoFullScreen($0) }
             // The profile's Tip and a tip on one of its posts (audit 2026-12-01-3 P1): the
             // feed's sheet can't present over this cover.
             .sheet(item: $profileTipTarget) { target in

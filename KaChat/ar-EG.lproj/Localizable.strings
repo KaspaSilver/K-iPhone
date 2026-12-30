@@ -34,8 +34,6 @@
 "Choose Avatar" = "اختر الصورة الرمزية";
 "Choose Banner" = "اختر لافتة";
 "Choose Photo" = "اختيار صورة";
-"Choose Your Currency" = "اختر عملتك";
-"Choose Your Language" = "اختر لغتك";
 "Choose a conversation on the left" = "اختر محادثة على اليسار";
 "Clear" = "مسح";
 "Clear Connection Pool" = "مسح مجموعة الاتصالات";
@@ -85,7 +83,6 @@
 "Failed to Send" = "فشل الإرسال";
 "Failed to export diagnostics." = "فشل تصدير التشخيصات.";
 "Fee" = "مصاريف";
-"Finish" = "إنهاء";
 "From" = "من";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "أنشئ واحدًا أدناه لبدء إرسال المدفوعات من عنوان منفصل عن الذي تتحدث منه.";
 "Group Info" = "معلومات المجموعة";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 أو 24 كلمة";
 "Words copied. Clipboard will clear in 30s." = "تم نسخ الكلمات. سيتم مسح الحافظة خلال 30 ثانية.";
 "Select a chat" = "حدد دردشة";
-"Select the currency you'd like prices displayed in." = "اختر العملة التي تريد عرض الأسعار بها.";
-"Select the language you'd like to use in K." = "اختر اللغة التي ترغب في استخدامها في K.";
 "Send" = "إرسال";
 "Send Handshake" = "إرسال طلب تواصل";
 "Send KAS" = "إرسال KAS";
@@ -212,7 +207,6 @@
 "Settings" = "الإعدادات";
 "Show More" = "عرض المزيد";
 "Sign In Failed" = "فشل تسجيل الدخول";
-"Skip" = "تخطي";
 "Something Went Wrong" = "حدث خطأ ما";
 "Sound" = "صوت";
 "Sound & Vibration" = "الصوت والاهتزاز";
@@ -240,7 +234,6 @@
 "View in Explorer" = "عرض في المستكشف";
 "Voice message" = "رسالة صوتية";
 "Website" = "الموقع الإلكتروني";
-"Welcome Guide" = "دليل الترحيب";
 "Wipe and re-sync incoming messages" = "مسح وإعادة مزامنة الرسائل الواردة";
 "X handle" = "مقبض X";
 "fee: -- KAS" = "الرسوم: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "اختار لغتك وعملتك.";
 "Previous" = "السابق";
 "Email" = "البريد الإلكتروني";
 "Help" = "المساعدة";
@@ -4163,7 +4155,7 @@
 "End Early" = "إنهاء بدري";
 "Remove This Inheritance?" = "تشيل الميراث ده؟";
 "Leave Your Kaspa to Someone" = "سيب الـ Kaspa بتاعك لحد";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "اختار مدة من شهر لـ 10 سنين. لحد ما تخلص، الـ Kaspa ماينفعش يتصرف.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "اختار مدة من شهر لسنتين. لحد ما تخلص، الـ Kaspa ماينفعش يتصرف.";
 "Check in any time to start the limit again." = "أكّد وجودك في أي وقت عشان المدة تبدأ من الأول.";
 "Changed your mind? End early sends it to your Reset Address." = "غيرت رأيك؟ الإنهاء بدري بيبعته لعنوان إعادة الضبط.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "المدة خلصت وممكن يروح دلوقتي لعنوانك الموثوق. أكّد وجودك عشان تحتفظ بيه.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "العنوان ده تابع للحساب ده. أي حد معاه كلمات حسابك يقدر ينهي الخزنة بدري وياخد الـ Kaspa من هنا.";
 "How long without a check-in?" = "قد إيه من غير تأكيد وجود؟";
 "A limit is at least 1 month." = "المدة شهر على الأقل.";
-"A limit is at most 10 years." = "المدة 10 سنين بالكتير.";
+"A limit is at most 2 years." = "المدة سنتين بالكتير.";
 "Made today, it would end on %@. Every check-in starts it again." = "لو اتعملت النهارده هتخلص يوم %@. كل تأكيد وجود بيبدأها من الأول.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "اللي بيوصل هنا بيخلص يوم %@ إلا لو أكدت وجودك. قبل كده ممكن يروح لعنوان إعادة الضبط بس.";
 "This address changes after every check-in. Don't save it for later." = "العنوان ده بيتغير بعد كل تأكيد وجود. ماتحفظوش لبعدين.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "البوست ده اتنشر خلاص، فمش هينفع يتلغي.";
 "This name has expired, so it can't be bought." = "الاسم ده انتهت صلاحيته، فمش هينفع يتشترى.";
 "Trestly's kUSDT website." = "موقع Trestly بتاع kUSDT.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "موقع Trestly نفسه، لـ kUSDT على Kaspa. اختار عنوان من عناوينك تربطه: الموقع مش هيشوف غيره، وK هيسألك قبل ما يتبعت أي حاجة منه.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "مقاوم للكم";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "%@ على Instagram";
 "Open in Instagram." = "افتحه في Instagram.";
 "Your other apps on the same words show the same kUSDT and can send it." = "تطبيقاتك التانية بنفس الكلمات بتظهر نفس kUSDT وتقدر تبعته.";
+"Beat five bots, level 1 to 5." = "اكسب خمس بوتات، من مستوى 1 لـ 5.";
+"Eat, grow, don't hit the walls." = "كُل واكبر وماتخبطش في الحيطان.";
+"Merge tiles to reach 2048." = "ادمج المربعات لحد ما توصل 2048.";
+"Fill rows to clear them." = "املا الصفوف عشان تختفي.";

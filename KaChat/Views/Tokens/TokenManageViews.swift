@@ -946,6 +946,10 @@ struct TrestlyTarget: Identifiable, Equatable {
 /// or a fresh one), then the site itself inside K.
 struct TrestlyConnectSheet: View {
     let token: WalletToken
+    /// Kaspa Hub's Trestly itself, not a sheet (owner, 2026-12-30): Cancel, and Done on the site, go back to Kaspa Hub.
+    var isSection = false
+    /// The no-Hub cover's close (`MainTabView.sectionWithoutHub`), which has a Close of its own; nil in Kaspa Hub.
+    var onClose: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var walletManager: WalletManager
     @ObservedObject private var tokens = TokenWallet.shared
@@ -994,6 +998,10 @@ struct TrestlyConnectSheet: View {
 
     private var picked: TrestlyTarget? { choices.first(where: { $0.id == pickedID }) }
 
+    private func close() {
+        if let onClose { onClose() } else if isSection { HubRouter.shared.close() } else { dismiss() }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -1014,8 +1022,13 @@ struct TrestlyConnectSheet: View {
             .navigationTitle("Open Trestly")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                if onClose == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { close() }
+                    }
+                }
+                if isSection {
+                    ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -1066,7 +1079,9 @@ struct TrestlyConnectSheet: View {
         .fullScreenCover(item: $openTarget) { target in
             TrestlyBrowserView(target: target)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .trestlyDone)) { _ in dismiss() }
+        .onReceive(NotificationCenter.default.publisher(for: .trestlyDone)) { _ in close() }
+        // a sheet goes with the screen that opened it
+        .closesOnRoute { if isSection { openTarget = nil } }
     }
 
     private func choiceRow(_ choice: TrestlyTarget) -> some View {

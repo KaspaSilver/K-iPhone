@@ -1895,7 +1895,7 @@ final class InheritanceManager: ObservableObject {
     }
     static let threadId = "inheritance"
 
-    /// A month, a week and a day before a vault ends, and the day it does; for one left to someone here, the day it ends. The
+    /// Three months (with a limit of six or more; owner, 2026-12-30), a month, a week and a day before a vault ends, and the day it does; for one left to someone here, the day it ends. The
     /// nearest few: iOS keeps 64 for all of K. They stay through Log Out: forgetting to check in is what this is about.
     func remind() {
         guard let account else { return }
@@ -1911,7 +1911,7 @@ final class InheritanceManager: ObservableObject {
             guard let main = endDay(id), !id.clock.isOver(main), let sompi = now[main] else { continue }
             func add(_ day: Int, _ sompi: UInt64, _ name: String) {
                 let amount = WaitingPeriodText.amount(sompi)
-                for before in [30, 7, 1] where before < id.limitDays {
+                for before in [90, 30, 7, 1] where before < id.limitDays && (before < 90 || id.limitDays >= 180) {
                     all.append(.init(id: "\(id.raw)-\(name)\(before)", at: id.clock.date(day - before), title: AppLocalization.string("Check In to Your Inheritance Vault"),
                                      body: String(format: AppLocalization.string("%1$@ goes to your Trusted Address after %2$@ unless you check in."), amount, InheritanceText.day(day, id.clock))))
                 }

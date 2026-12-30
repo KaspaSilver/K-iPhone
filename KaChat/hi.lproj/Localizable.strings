@@ -34,8 +34,6 @@
 "Choose Avatar" = "अवतार चुनें";
 "Choose Banner" = "बैनर चुनें";
 "Choose Photo" = "फ़ोटो चुनें";
-"Choose Your Currency" = "अपनी मुद्रा चुनें";
-"Choose Your Language" = "अपनी भाषा चुनें";
 "Choose a conversation on the left" = "बाईं ओर कोई वार्तालाप चुनें";
 "Clear" = "साफ़ करें";
 "Clear Connection Pool" = "कनेक्शन पूल साफ़ करें";
@@ -85,7 +83,6 @@
 "Failed to Send" = "भेजने में विफल";
 "Failed to export diagnostics." = "डायग्नोस्टिक्स निर्यात करने में विफल।";
 "Fee" = "शुल्क";
-"Finish" = "समाप्त करें";
 "From" = "से";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "जिस पते से आप चैट करते हैं उससे अलग पते से भुगतान भेजना शुरू करने के लिए नीचे एक जनरेट करें।";
 "Group Info" = "समूह जानकारी";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 या 24 शब्द";
 "Words copied. Clipboard will clear in 30s." = "शब्द कॉपी हो गए। क्लिपबोर्ड 30 सेकंड में साफ़ हो जाएगा।";
 "Select a chat" = "एक चैट चुनें";
-"Select the currency you'd like prices displayed in." = "वह मुद्रा चुनें जिसमें आप कीमतें देखना चाहते हैं।";
-"Select the language you'd like to use in K." = "वह भाषा चुनें जिसे आप K में उपयोग करना चाहते हैं।";
 "Send" = "भेजें";
 "Send Handshake" = "संचार अनुरोध भेजें";
 "Send KAS" = "KAS भेजें";
@@ -212,7 +207,6 @@
 "Settings" = "सेटिंग्स";
 "Show More" = "अधिक दिखाएं";
 "Sign In Failed" = "साइन इन विफल";
-"Skip" = "छोड़ें";
 "Something Went Wrong" = "कुछ गलत हो गया";
 "Sound" = "ध्वनि";
 "Sound & Vibration" = "ध्वनि और कंपन";
@@ -240,7 +234,6 @@
 "View in Explorer" = "एक्सप्लोरर में देखें";
 "Voice message" = "वॉइस संदेश";
 "Website" = "वेबसाइट";
-"Welcome Guide" = "स्वागत गाइड";
 "Wipe and re-sync incoming messages" = "आने वाले संदेश मिटाएं और पुनः सिंक करें";
 "X handle" = "एक्स हैंडल";
 "fee: -- KAS" = "शुल्क: -- KAS";
@@ -270,7 +263,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "अपनी भाषा और मुद्रा चुनें।";
 "Previous" = "पिछला";
 "Email" = "ईमेल";
 "Help" = "सहायता";
@@ -4163,7 +4155,7 @@
 "End Early" = "जल्दी समाप्त करें";
 "Remove This Inheritance?" = "यह विरासत हटाएँ?";
 "Leave Your Kaspa to Someone" = "अपना Kaspa किसी के लिए छोड़ें";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "1 महीने से 10 साल तक की अवधि चुनें। इसके खत्म होने तक Kaspa खर्च नहीं हो सकता।";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "1 महीने से 2 साल तक की अवधि चुनें। इसके खत्म होने तक Kaspa खर्च नहीं हो सकता।";
 "Check in any time to start the limit again." = "अवधि फिर से शुरू करने के लिए कभी भी हाज़िरी लगाएँ।";
 "Changed your mind? End early sends it to your Reset Address." = "मन बदल गया? जल्दी समाप्त करने पर यह आपके रीसेट पते पर जाता है।";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "अवधि खत्म हो गई है और अब यह आपके भरोसेमंद पते पर जा सकता है। इसे रखने के लिए हाज़िरी लगाएँ।";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "यह पता इसी खाते का है। जिसके पास आपके खाते के शब्द हों, वह तिजोरी जल्दी समाप्त करके यहाँ से Kaspa ले सकता है।";
 "How long without a check-in?" = "बिना हाज़िरी कितना समय?";
 "A limit is at least 1 month." = "अवधि कम से कम 1 महीना है।";
-"A limit is at most 10 years." = "अवधि ज़्यादा से ज़्यादा 10 साल है।";
+"A limit is at most 2 years." = "अवधि ज़्यादा से ज़्यादा 2 साल है।";
 "Made today, it would end on %@. Every check-in starts it again." = "आज बनाने पर यह %@ को समाप्त होगी। हर हाज़िरी इसे फिर से शुरू करती है।";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "यहाँ आने वाला Kaspa %@ को समाप्त होता है, जब तक आप हाज़िरी न लगाएँ। उससे पहले यह केवल आपके रीसेट पते पर जा सकता है।";
 "This address changes after every check-in. Don't save it for later." = "यह पता हर हाज़िरी के बाद बदलता है। इसे बाद के लिए सेव न करें।";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "यह पोस्ट पहले ही भेजी जा चुकी है, इसलिए इसे रद्द नहीं किया जा सकता।";
 "This name has expired, so it can't be bought." = "इस नाम की अवधि समाप्त हो चुकी है, इसलिए इसे खरीदा नहीं जा सकता।";
 "Trestly's kUSDT website." = "Trestly की kUSDT वेबसाइट।";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "Kaspa पर kUSDT के लिए Trestly की अपनी वेबसाइट। चुनें कि कौन-सा पता जोड़ना है: साइट केवल उसी को देखती है, और उससे कुछ भी भेजे जाने से पहले K आपसे पूछता है।";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "क्वांटम-सुरक्षित";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "Instagram पर %@";
 "Open in Instagram." = "Instagram में खोलें।";
 "Your other apps on the same words show the same kUSDT and can send it." = "उन्हीं शब्दों वाले आपके दूसरे ऐप वही kUSDT दिखाते हैं और भेज सकते हैं।";
+"Beat five bots, level 1 to 5." = "पाँच बॉट हराएँ, स्तर 1 से 5।";
+"Eat, grow, don't hit the walls." = "खाएँ, बढ़ें, दीवारों से न टकराएँ।";
+"Merge tiles to reach 2048." = "टाइलें मिलाकर 2048 तक पहुँचें।";
+"Fill rows to clear them." = "पंक्तियाँ भरकर उन्हें हटाएँ।";

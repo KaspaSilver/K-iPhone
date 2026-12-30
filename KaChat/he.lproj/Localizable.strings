@@ -34,8 +34,6 @@
 "Choose Avatar" = "בחר אווטאר";
 "Choose Banner" = "בחר באנר";
 "Choose Photo" = "בחר תמונה";
-"Choose Your Currency" = "בחר את המטבע שלך";
-"Choose Your Language" = "בחר את שפתך";
 "Choose a conversation on the left" = "בחר שיחה משמאל";
 "Clear" = "נקה";
 "Clear Connection Pool" = "נקה מאגר חיבורים";
@@ -85,7 +83,6 @@
 "Failed to Send" = "השליחה נכשלה";
 "Failed to export diagnostics." = "ייצוא האבחון נכשל.";
 "Fee" = "תַשְׁלוּם";
-"Finish" = "סיום";
 "From" = "מאת";
 "Generate one below to start sending payments from a separate address than the one you chat from." = "צור אחת למטה כדי להתחיל לשלוח תשלומים מכתובת נפרדת מזו שאיתה אתה משוחח.";
 "Group Info" = "מידע על הקבוצה";
@@ -196,8 +193,6 @@
 "12 or 24 Words" = "12 או 24 מילים";
 "Words copied. Clipboard will clear in 30s." = "המילים הועתקו. הלוח יימחק בעוד 30 שניות.";
 "Select a chat" = "בחר צ'אט";
-"Select the currency you'd like prices displayed in." = "בחר את המטבע שבו תרצה שהמחירים יוצגו.";
-"Select the language you'd like to use in K." = "בחר את השפה שבה תרצה להשתמש ב-K.";
 "Send" = "שלח";
 "Send Handshake" = "שלח בקשת תקשורת";
 "Send KAS" = "שלח KAS";
@@ -212,7 +207,6 @@
 "Settings" = "הגדרות";
 "Show More" = "הצג עוד";
 "Sign In Failed" = "הכניסה נכשלה";
-"Skip" = "דלג";
 "Something Went Wrong" = "משהו השתבש";
 "Sound" = "צליל";
 "Sound & Vibration" = "צליל ורטט";
@@ -238,7 +232,6 @@
 "View in Explorer" = "צפה בסייר";
 "Voice message" = "הודעה קולית";
 "Website" = "אתר";
-"Welcome Guide" = "מדריך ברוכים הבאים";
 "Wipe and re-sync incoming messages" = "מחק וסנכרן מחדש הודעות נכנסות";
 "X handle" = "ידית X";
 "fee: -- KAS" = "עמלה: -- KAS";
@@ -268,7 +261,6 @@
 /* 5.2: range and section labels */
 
 /* 5.2: .kachat setup guide */
-"Choose your language and currency." = "בחרו את השפה והמטבע שלכם.";
 "Previous" = "הקודם";
 "Email" = "אימייל";
 "Help" = "עזרה";
@@ -4163,7 +4155,7 @@
 "End Early" = "סיום מוקדם";
 "Remove This Inheritance?" = "להסיר את הירושה הזו?";
 "Leave Your Kaspa to Someone" = "להשאיר את ה-Kaspa שלך למישהו";
-"Pick a limit, from 1 month to 10 years. Until it ends, the Kaspa can't be spent." = "בוחרים תקופה, מחודש אחד עד 10 שנים. עד שהיא מסתיימת אי אפשר להוציא את ה-Kaspa.";
+"Pick a limit, from 1 month to 2 years. Until it ends, the Kaspa can't be spent." = "בוחרים תקופה, מחודש אחד עד שנתיים. עד שהיא מסתיימת אי אפשר להוציא את ה-Kaspa.";
 "Check in any time to start the limit again." = "אפשר לאשר נוכחות בכל זמן כדי להתחיל את התקופה מחדש.";
 "Changed your mind? End early sends it to your Reset Address." = "שינית את דעתך? סיום מוקדם שולח את זה לכתובת האיפוס שלך.";
 "It has ended and can go to your Trusted Address now. Check in to keep it." = "התקופה הסתיימה ועכשיו זה יכול לעבור לכתובת המהימנה שלך. יש לאשר נוכחות כדי לשמור על זה.";
@@ -4181,7 +4173,7 @@
 "This address is on this account. Anyone with your account's words could end the vault early and take the Kaspa from here." = "הכתובת הזו שייכת לחשבון הזה. כל מי שיש לו את מילות החשבון שלך יכול לסיים את הכספת מוקדם ולקחת מכאן את ה-Kaspa.";
 "How long without a check-in?" = "כמה זמן בלי אישור נוכחות?";
 "A limit is at least 1 month." = "התקופה היא חודש אחד לפחות.";
-"A limit is at most 10 years." = "התקופה היא 10 שנים לכל היותר.";
+"A limit is at most 2 years." = "התקופה היא שנתיים לכל היותר.";
 "Made today, it would end on %@. Every check-in starts it again." = "אם תיווצר היום, תסתיים ב-%@. כל אישור נוכחות מתחיל אותה מחדש.";
 "What arrives here ends on %@ unless you check in. Before that it can only go to your Reset Address." = "מה שמגיע לכאן מסתיים ב-%@ אלא אם תאשר נוכחות. לפני כן זה יכול לעבור רק לכתובת האיפוס שלך.";
 "This address changes after every check-in. Don't save it for later." = "הכתובת הזו משתנה אחרי כל אישור נוכחות. אין לשמור אותה לאחר כך.";
@@ -4385,7 +4377,6 @@
 "This post has already gone out, so it can't be cancelled." = "הפוסט הזה כבר נשלח, ולכן אי אפשר לבטל אותו.";
 "This name has expired, so it can't be bought." = "תוקף השם הזה פג, ולכן אי אפשר לקנות אותו.";
 "Trestly's kUSDT website." = "אתר ה-kUSDT של Trestly.";
-"Trestly's own website, for kUSDT on Kaspa. Pick which of your addresses to connect: the site sees only that one, and K asks you before anything is sent from it." = "האתר של Trestly עצמו, ל-kUSDT ב-Kaspa. בחרו איזו כתובת לחבר: האתר רואה רק אותה, ו-K שואל אתכם לפני שנשלח ממנה משהו.";
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "עמיד לקוונטים";
@@ -4501,3 +4492,7 @@
 "%@ on Instagram" = "%@ ב-Instagram";
 "Open in Instagram." = "פתיחה ב-Instagram.";
 "Your other apps on the same words show the same kUSDT and can send it." = "האפליקציות האחרות שלך עם אותן מילים מציגות את אותם kUSDT ויכולות לשלוח אותם.";
+"Beat five bots, level 1 to 5." = "נצחו חמישה בוטים, רמה 1 עד 5.";
+"Eat, grow, don't hit the walls." = "אכלו, גדלו ואל תתנגשו בקירות.";
+"Merge tiles to reach 2048." = "מזגו אריחים עד 2048.";
+"Fill rows to clear them." = "מלאו שורות כדי לנקות אותן.";

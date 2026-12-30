@@ -475,8 +475,6 @@ struct InviteOpenView: View {
     let link: InviteLink
     @ObservedObject private var manager = InviteManager.shared
     @ObservedObject private var registry = KachatNamesRegistry.shared
-    /// Inside the Welcome Guide (owner, 2026-12-05): see `KaspaGiftLinkView.onDone`.
-    var onDone: ((_ leftUnopened: Bool) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var problem: String?
     @State private var justOpened = false
@@ -544,23 +542,16 @@ struct InviteOpenView: View {
         .safeAreaInset(edge: .bottom) {
             if case .waiting = state, !isOwn, !manager.isNotNew {
                 let isBusy = isBusy || isOpening
-                SendContinueButton(title: isBusy ? "Opening…" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) }, action: open)
+                SendContinueButton(title: isBusy ? "Opening…" : "Open", isEnabled: !isBusy, onCancel: { dismiss() }, action: open)
             } else if isOurs {
                 if WalletOnly.isOn {
                     // no chats to say it in
-                    SendContinueButton(title: "Done", isEnabled: true) { onDone != nil ? close(leftUnopened: false) : dismiss() }
-                } else if onDone != nil {
-                    // in the guide: a chat can't open over it, so Say Hi opens it once the guide is done (audit 2026-12-05-2 M14)
-                    SendContinueButton(title: "Done", isEnabled: true, secondaryTitle: "Say Hi", secondaryIcon: "bubble.left.fill",
-                                       onSecondary: {
-                                           InviteSayHi.pending = link.inviterAddress
-                                           close(leftUnopened: false)
-                                       }) { close(leftUnopened: false) }
+                    SendContinueButton(title: "Done", isEnabled: true) { dismiss() }
                 } else {
                     SendContinueButton(title: "Done", isEnabled: true, secondaryTitle: "Say Hi", secondaryIcon: "bubble.left.fill", onSecondary: sayHi) { dismiss() }
                 }
             } else {
-                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { close(leftUnopened: !state.isOver) }
+                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { dismiss() }
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
@@ -630,18 +621,8 @@ struct InviteOpenView: View {
         }
     }
 
-    private func close(leftUnopened: Bool) {
-        if let onDone { onDone(leftUnopened) } else { dismiss() }
-    }
-
     private func sayHi() {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { KaChatLinkRouter.openChat(address: link.inviterAddress) }
     }
-}
-
-/// An invite opened in the Welcome Guide whose Say Hi was tapped: the inviter's chat opens once the guide is done.
-@MainActor
-enum InviteSayHi {
-    static var pending: String?
 }

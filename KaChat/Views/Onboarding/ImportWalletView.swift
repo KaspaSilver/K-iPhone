@@ -319,29 +319,16 @@ struct ImportWalletView: View {
     /// Performs the import with the chosen passphrase ("" = none). Called from the passphrase step.
     /// Throwing surfaces the error on that screen and lets the user retry.
     private func commitImport(passphrase: String) async throws {
-        // Arm the Welcome Guide before importing (see ImportWalletView history): importWallet sets
-        // `currentWallet` and suspends at an await, which can mount MainTabView - whose onAppear
-        // consumes this one-shot flag - before control returns here.
-        walletManager.justCreatedNewWallet = true
-        // The first sync runs during the Welcome Guide (owner, 2026-11-26): no hold. The guide has
-        // no text field to slow down any more.
-        // Import-only marker (create never sets it): an imported account isn't new. Cleared by the guide on Finish, or
-        // here on failure.
-        walletManager.justImportedWallet = true
-        do {
-            _ = try await walletManager.importWallet(
-                from: seedPhraseText,
-                alias: alias,
-                passphrase: passphrase,
-                chattingAddressIndex: importChoice.index,
-                family: importChoice.family,
-                kind: kind
-            )
-        } catch {
-            walletManager.justCreatedNewWallet = false
-            walletManager.justImportedWallet = false
-            throw error
-        }
+        // the starter tips wait for the next launch; set first, as the import brings up the tabs
+        StarterTips.heldThisLaunch = true
+        _ = try await walletManager.importWallet(
+            from: seedPhraseText,
+            alias: alias,
+            passphrase: passphrase,
+            chattingAddressIndex: importChoice.index,
+            family: importChoice.family,
+            kind: kind
+        )
     }
 }
 

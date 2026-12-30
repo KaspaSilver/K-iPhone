@@ -356,12 +356,10 @@ private struct GiftRequestsHelpView: View {
 
 // MARK: - The newcomer's side: the link tapped
 
-/// A gift request link tapped or scanned: whose it is, a message, and Ask for a Gift. In the Welcome Guide of a new
-/// account it's one of the guide's steps (`onDone`), as a gift's is. The pot takes one request every ten minutes: one
+/// A gift request link tapped or scanned: whose it is, a message, and Ask for a Gift. The pot takes one request every ten minutes: one
 /// that comes during a wait counts down to its turn, and goes out the next time K opens if K is closed before then.
 struct GiftAskView: View {
     let link: GiftAskLink
-    var onDone: ((_ leftUnopened: Bool) -> Void)? = nil
     @EnvironmentObject private var walletManager: WalletManager
     @Environment(\.dismiss) private var dismiss
     @State private var username: String?
@@ -434,16 +432,14 @@ struct GiftAskView: View {
     }
 
     /// Whose link it is, whether its pot is open (and when its next turn is), and whether this account is brand new:
-    /// asked of the network every time, in the Welcome Guide too, since an import runs the guide as well.
+    /// asked of the network every time. With no answer, one made on this phone a moment ago is new all the same.
     private func check() async {
         couldntCheck = false
         async let name = KachatNamesRegistry.shared.verifiedUsername(address: link.address)
         async let state = GiftRequestAsker.status(of: link)
-        if onDone != nil, !walletManager.justImportedWallet {
-            // made a moment ago in this Welcome Guide: nothing to ask the network
-            isNew = true
-        } else if let me = walletManager.currentWallet?.publicAddress {
-            let unused = await GiftRequestAsker.isUnused(me)
+        if let me = walletManager.currentWallet?.publicAddress {
+            var unused = await GiftRequestAsker.isUnused(me)
+            if unused == nil, walletManager.createdThisLaunch == me { unused = true }
             isNew = unused
             couldntCheck = unused == nil
         }
@@ -540,19 +536,13 @@ struct GiftAskView: View {
     @ViewBuilder
     private var bottomBar: some View {
         if couldntCheck, phase != .sent, !isOwn {
-            SendContinueButton(title: "Try Again", isEnabled: true, onCancel: { close(leftUnopened: true) }) { checks += 1 }
+            SendContinueButton(title: "Try Again", isEnabled: true, onCancel: { dismiss() }) { checks += 1 }
         } else if canAsk, phase != .sent {
             SendContinueButton(title: phase == .sending ? (turnAt == nil ? "Asking…" : "Waiting for Its Turn…") : "Ask for a Gift",
-                               isEnabled: phase == .ready, onCancel: { close(leftUnopened: true) }, action: ask)
+                               isEnabled: phase == .ready, onCancel: { dismiss() }, action: ask)
         } else {
-            // In the Welcome Guide a link that could still be used comes up again after it (audit 2026-12-10-4 L5)
-            SendContinueButton(title: "Done", isEnabled: true) { close(leftUnopened: !linkIsSpent) }
+            SendContinueButton(title: "Done", isEnabled: true) { dismiss() }
         }
-    }
-
-    /// Nothing more this link can do for this account: asked, its own, closed, asked before, or the account is used.
-    private var linkIsSpent: Bool {
-        phase == .sent || isOwn || status == .closed || askedBefore || isNew == false
     }
 
     private func line(_ text: String) -> some View {
@@ -579,13 +569,13 @@ struct GiftAskView: View {
         }
         Haptics.impact(.medium)
         // The pot's turn is a while off: nobody sits on this screen for it (owner, 2026-12-06). It waits by itself,
-        // counted down in the link owner's chat (`GiftRequestCountdown`), and the Welcome Guide goes on.
+        // counted down in the link owner's chat (`GiftRequestCountdown`).
         if let turnAt, turnAt.timeIntervalSinceNow > 5 {
             guard GiftRequestCountdown.shared.start(request, turnAt: turnAt) else {
                 problem = UserFacingError.message(for: GiftRequestAsker.Failure.anotherWaiting)
                 return
             }
-            close(leftUnopened: false)
+            dismiss()
             return
         }
         // A wait found only after the tap goes to the countdown in the chat too, and the screen closes: nobody sits
@@ -597,7 +587,7 @@ struct GiftAskView: View {
             guard let next, next.timeIntervalSinceNow > 5, let task = handOver.task else { return }
             handOver.done = true
             GiftRequestCountdown.shared.adopt(request, sending: task, turnAt: next)
-            close(leftUnopened: false)
+            dismiss()
         }) else {
             problem = UserFacingError.message(for: GiftRequestAsker.Failure.anotherWaiting)
             return
@@ -656,10 +646,6 @@ struct GiftAskView: View {
             nextRead = nextBeat()
             turnAt = await GiftRequestAsker.status(of: link).readyAt
         }
-    }
-
-    private func close(leftUnopened: Bool) {
-        if let onDone { onDone(leftUnopened) } else { dismiss() }
     }
 }
 

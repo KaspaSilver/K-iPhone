@@ -56,8 +56,6 @@ struct SettingsView: View {
     @State private var isPreparingChatHistoryExport = false
 
     @AppStorage(MessageStore.syncTroubleKey) private var syncTroubleActive = false
-    /// Help's Welcome Guide, replayed over Settings.
-    @State private var showWelcomeGuideReplay = false
     /// A wallet-only account has no Profile: its bell and Log Out are here.
     @State private var showLogOutConfirm = false
 
@@ -74,10 +72,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 PinnedListHeader(title: "Settings")
                     // a route elsewhere closes these (audit 2026-12-08-5 L13)
-                    .closesOnRoute { showWelcomeGuideReplay = false; showSeedPhrase = false; showAccountKpub = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false }
-                    .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
-                        WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
-                    }
+                    .closesOnRoute { showSeedPhrase = false; showAccountKpub = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false }
                 Form {
                     // Seven, most used first (owner, 2026-12-02; fourteen in alphabetical order before).
                     // An option goes in one of these, not in a row of its own here.
@@ -102,7 +97,7 @@ struct SettingsView: View {
                         AdvancedSettingsPage()
                     }
                     settingsCategoryRow("Help & About", icon: "questionmark.circle", tint: .accentColor) {
-                        HelpAndAboutPage(onWelcomeGuide: { showWelcomeGuideReplay = true })
+                        HelpAndAboutPage()
                     }
                     if WalletOnly.isOn {
                         Section {
@@ -785,11 +780,9 @@ private struct AccountNameSection: View {
 
 /// Settings > Help & About: the guides, then About.
 private struct HelpAndAboutPage: View {
-    let onWelcomeGuide: () -> Void
-
     var body: some View {
         Form {
-            HelpGuidesSection(onWelcomeGuide: onWelcomeGuide)
+            HelpGuidesSection()
             AboutSection()
         }
         .navigationTitle("Help & About")

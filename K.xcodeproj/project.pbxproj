@@ -205,7 +205,6 @@
 		KPQ000000010001000100 /* KPostQuantum in Frameworks */ = {isa = PBXBuildFile; productRef = KPQ000000010001000200 /* KPostQuantum */; };
 		SPMP256K000100010002 /* P256K in Frameworks */ = {isa = PBXBuildFile; productRef = SPMP256K000100010003 /* P256K */; };
 		SPMPB000100010001 /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = SPMPB000100010002 /* SwiftProtobuf */; };
-		WLCM0000000000000001 /* WelcomeGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = WLCM0000000000000002 /* WelcomeGuideView.swift */; };
 		ABVW0000000000000001 /* AccountBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABVW0000000000000002 /* AccountBackupView.swift */; };
 		WMSA00010001000100000001 /* WalletManager+SpendingAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = WMSA00010001000000000001 /* WalletManager+SpendingAddresses.swift */; };
 		638CC204FB580F4F1E4318E4 /* WalletManager+AccountKpub.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECFC4400ABF64230CDEA2A48 /* WalletManager+AccountKpub.swift */; };
@@ -617,7 +616,6 @@
 		SHRT000100010000000001 /* KaChatContactEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaChatContactEntity.swift; sourceTree = "<group>"; };
 		SHRT000100010000000002 /* KaChatShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaChatShortcuts.swift; sourceTree = "<group>"; };
 		SHSH00010001000000000001 /* SharedOutboundShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedOutboundShare.swift; sourceTree = "<group>"; };
-		WLCM0000000000000002 /* WelcomeGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeGuideView.swift; sourceTree = "<group>"; };
 		ABVW0000000000000002 /* AccountBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountBackupView.swift; sourceTree = "<group>"; };
 		NFCT0000000000000006 /* NFCCardRestoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCCardRestoreView.swift; sourceTree = "<group>"; };
 		WMSA00010001000000000001 /* WalletManager+SpendingAddresses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletManager+SpendingAddresses.swift"; sourceTree = "<group>"; };
@@ -1153,7 +1151,6 @@
 				WRV0001A000000000000001 /* WalletRecoveryView.swift */,
 				E810FA112D4C00010000000B /* PassphraseOptionView.swift */,
 				E810FB112D4C00010000000B /* SeedPhraseKeyboardView.swift */,
-				WLCM0000000000000002 /* WelcomeGuideView.swift */,
 				ABVW0000000000000002 /* AccountBackupView.swift */,
 				NFCT0000000000000006 /* NFCCardRestoreView.swift */,
 			);
@@ -1867,7 +1864,6 @@
 				WRV0001B000000000000001 /* WalletRecoveryView.swift in Sources */,
 				E810FA122D4C00010000000B /* PassphraseOptionView.swift in Sources */,
 				E810FB122D4C00010000000B /* SeedPhraseKeyboardView.swift in Sources */,
-				WLCM0000000000000001 /* WelcomeGuideView.swift in Sources */,
 				ABVW0000000000000001 /* AccountBackupView.swift in Sources */,
 				E81000172D4C00010000000C /* ChatListView.swift in Sources */,
 				GRPCHATLV000100010000002 /* GroupChatListView.swift in Sources */,
