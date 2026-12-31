@@ -68,7 +68,10 @@ contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, by
         require(tx.outputs.length == 1);
         require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
         require(blake2b(byte[](secret) + tx.outputs[0].scriptPubKey) == trusted);
-        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_EXIT_FEE);
+        // a hundredth of it at most, as in the rule (owner, 2026-12-31)
+        int share = tx.inputs[0].value / 100;
+        int most = share < MAX_FEE ? MAX_FEE : (share > MAX_EXIT_FEE ? MAX_EXIT_FEE : share);
+        require(tx.outputs[0].value >= tx.inputs[0].value - most);
     }
 
     entry back(int place, byte[] path, sig ownerSig) {

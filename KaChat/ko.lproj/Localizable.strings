@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "먹고 자라며 벽을 피하세요.";
 "Merge tiles to reach 2048." = "타일을 합쳐 2048을 만드세요.";
 "Fill rows to clear them." = "줄을 채워 없애세요.";
+"1 UTXO selected" = "UTXO 1개 선택됨";
+"%lld UTXOs selected" = "UTXO %lld개 선택됨";
+"Healthy" = "양호";
+"Critical" = "심각";
+"Candidate" = "후보";
+"Suspect" = "의심";
+"Quarantined" = "격리됨";
+"Seed" = "시드";
+"Discovered" = "발견됨";
+"Manual" = "수동";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "게시물은 두 시간 동안 수정할 수 있으며, 이 게시물은 시간이 지났습니다. 작성한 내용은 임시 저장에 있습니다.";
+"Some Timed Vaults Couldn't Be Read" = "일부 시간 잠금 금고: 읽을 수 없음";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K가 복원한 것보다 더 많은 시간 잠금 금고 백업을 찾았습니다. 네트워크에 일부가 없습니다. 다른 휴대전화에 아직 있다면 그곳에서 사용하세요.";

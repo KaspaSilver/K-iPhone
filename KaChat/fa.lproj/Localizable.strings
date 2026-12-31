@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "بخورید، بزرگ شوید، به دیوار نخورید.";
 "Merge tiles to reach 2048." = "کاشی‌ها را ادغام کنید تا به ۲۰۴۸ برسید.";
 "Fill rows to clear them." = "ردیف‌ها را پر کنید تا پاک شوند.";
+"1 UTXO selected" = "۱ UTXO انتخاب شد";
+"%lld UTXOs selected" = "%lld UTXO انتخاب شد";
+"Healthy" = "سالم";
+"Critical" = "بحرانی";
+"Candidate" = "نامزد";
+"Suspect" = "مشکوک";
+"Quarantined" = "قرنطینه‌شده";
+"Seed" = "پایه";
+"Discovered" = "کشف‌شده";
+"Manual" = "دستی";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "هر پست تا دو ساعت قابل ویرایش است و مهلت این پست تمام شده است. متن شما در پیش‌نویس‌هاست.";
+"Some Timed Vaults Couldn't Be Read" = "برخی از گاوصندوق‌های زمان‌دار خوانده نشدند";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K نسخهٔ پشتیبان تعداد بیشتری از گاوصندوق‌های زمان‌دار را پیدا کرد تا آنچه توانست بازگرداند: بخشی از آن در شبکه نیست. اگر گوشی دیگری هنوز آن‌ها را دارد، از همان گوشی استفاده کنید.";

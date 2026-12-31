@@ -461,7 +461,8 @@ final class MessageStore {
                 let editRequest = NSFetchRequest<CDMessageEdit>(entityName: CDMessageEdit.entityName)
                 editRequest.predicate = own
                 for record in (try? context.fetch(editRequest)) ?? [] {
-                    guard let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
+                    guard record.deliveryStatus != "failed",
+                          let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
                     edits[record.targetTxId] = text
                 }
 
@@ -1116,6 +1117,13 @@ final class MessageStore {
                 for conversation in conversations {
                     context.delete(conversation)
                 }
+                // its edited texts and reactions too: they stayed in the file (audit 2026-12-31)
+                for entityName in [CDMessageEdit.entityName, CDReaction.entityName] {
+                    let sideFetch = NSFetchRequest<NSManagedObject>(entityName: entityName)
+                    sideFetch.includesPropertyValues = false
+                    sideFetch.predicate = messageFetch.predicate
+                    for row in try context.fetch(sideFetch) { context.delete(row) }
+                }
                 if context.hasChanges {
                     try context.guardedSave()
                 }
@@ -1382,7 +1390,8 @@ final class MessageStore {
 
     /// Deletes a specific message by txId for the CURRENT wallet only.
     /// `leftoverOf`: the message's own id, to take along the row it had while it was going out (`pending_…`).
-    func deleteMessage(txId: String, leftoverOf messageId: UUID? = nil) {
+    /// `withItsEditsAndReactions`: for a message the person deletes, whose edited text stayed in the file (audit 2026-12-31).
+    func deleteMessage(txId: String, leftoverOf messageId: UUID? = nil, withItsEditsAndReactions: Bool = false) {
         guard ensureStoreLoaded() else { return }
         let walletAddr = currentWalletAddress
         let context = container.newBackgroundContext()
@@ -1408,7 +1417,25 @@ final class MessageStore {
             } catch {
                 self.logInfo("[MessageStore] Failed to delete message \(txId): \(error)")
             }
+            if withItsEditsAndReactions {
+                self.deleteEditsAndReactions(where: NSPredicate(format: "targetTxId == %@", txId), of: walletAddr, in: context)
+            }
         }
+    }
+
+    /// The edits and reactions that `condition` picks.
+    private func deleteEditsAndReactions(where condition: NSPredicate, of walletAddr: String?, in context: NSManagedObjectContext) {
+        for entityName in [CDMessageEdit.entityName, CDReaction.entityName] {
+            let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
+            let mine = walletAddr.map { NSPredicate(format: "walletAddress == %@ OR walletAddress == nil", $0) }
+            fetch.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [condition] + (mine.map { [$0] } ?? []))
+            let request = NSBatchDeleteRequest(fetchRequest: fetch)
+            request.resultType = .resultTypeObjectIDs
+            guard let result = try? Self.guardedBatchDelete(request, in: context),
+                  let objectIds = result.result as? [NSManagedObjectID], !objectIds.isEmpty else { continue }
+            NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])
+        }
+        noteReactionWrite()
     }
 
     /// Clears all messages and conversations for the CURRENT wallet only.
@@ -1565,6 +1592,9 @@ final class MessageStore {
                 self.logInfo("[MessageStore] Failed to apply retention: \(failure)")
                 return
             }
+            // edits and reactions as old, as groups do: an edited text outlived its message (audit 2026-12-31)
+            self.deleteEditsAndReactions(where: NSPredicate(format: "blockTime > 0 AND blockTime < %lld", Int64(cutoff.timeIntervalSince1970 * 1000)),
+                                         of: walletAddr, in: context)
             let objectIds = result?.result as? [NSManagedObjectID] ?? []
             didDelete = !objectIds.isEmpty
             if !objectIds.isEmpty {
@@ -1947,6 +1977,50 @@ final class MessageStore {
         }
     }
 
+    /// Puts a message's edit back to `previous` (nil: none) after the user's own, made at `time`, failed to send. Leaves it
+    /// alone when another edit took its place meanwhile.
+    func restoreEdit(targetTxId: String, madeAt time: Int64, to previous: MessageEditSnapshot?, encryptionKey: SymmetricKey,
+                     triesLeft: Int = 3) {
+        guard ensureStoreLoaded() else { return }
+        let walletAddr = currentWalletAddress
+        let context = container.newBackgroundContext()
+        context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
+        context.perform {
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
+            let request = NSFetchRequest<CDMessageEdit>(entityName: CDMessageEdit.entityName)
+            if let walletAddr {
+                request.predicate = NSPredicate(format: "targetTxId == %@ AND (walletAddress == %@ OR walletAddress == nil)", targetTxId, walletAddr)
+            } else {
+                request.predicate = NSPredicate(format: "targetTxId == %@", targetTxId)
+            }
+            let rows = ((try? context.fetch(request)) ?? []).filter { $0.deliveryStatus == "pending" && $0.blockTime == time }
+            if rows.isEmpty, triesLeft > 0 {
+                // a quick refusal can get here before the row itself is written
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    guard self.currentWalletAddress == walletAddr else { return }
+                    self.restoreEdit(targetTxId: targetTxId, madeAt: time, to: previous, encryptionKey: encryptionKey, triesLeft: triesLeft - 1)
+                }
+                return
+            }
+            for row in rows {
+                if let previous, let encrypted = self.encryptContent(previous.text, key: encryptionKey) {
+                    row.textEncrypted = encrypted
+                    row.editTxId = previous.editTxId
+                    row.blockTime = previous.blockTime
+                    row.deliveryStatus = previous.deliveryStatus == .warning ? "warning" : nil
+                    row.updatedAt = Date()
+                } else {
+                    context.delete(row)
+                }
+            }
+            do {
+                try context.guardedSave()
+            } catch {
+                self.logInfo("[MessageStore] Failed to put an edit back: \(error)")
+            }
+        }
+    }
+
     /// The edits of the given messages (the chat list's last messages), keyed by the message.
     func fetchEdits(targetTxIds: [String], decryptionKey: SymmetricKey) async -> [String: MessageEditSnapshot] {
         guard ensureStoreLoaded(), !targetTxIds.isEmpty else { return [:] }
@@ -1961,10 +2035,12 @@ final class MessageStore {
                 }
                 var edits: [String: MessageEditSnapshot] = [:]
                 for record in (try? context.fetch(request)) ?? [] {
-                    guard let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
+                    // one an older build left as failed never reached the other person (audit 2026-12-31 M1)
+                    guard record.deliveryStatus != "failed",
+                          let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
                     let status: ChatMessage.DeliveryStatus
                     switch record.deliveryStatus {
-                    case "failed": status = .failed
+                    case "warning": status = .warning
                     case "pending": status = .pending
                     default: status = .sent
                     }
@@ -1990,10 +2066,12 @@ final class MessageStore {
                 var edits: [String: MessageEditSnapshot] = [:]
                 if let results = try? context.fetch(request) {
                     for record in results {
-                        guard let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
+                        // one an older build left as failed never reached the other person (audit 2026-12-31 M1)
+                        guard record.deliveryStatus != "failed",
+                              let data = record.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
                         let status: ChatMessage.DeliveryStatus
                         switch record.deliveryStatus {
-                        case "failed": status = .failed
+                        case "warning": status = .warning
                         case "pending": status = .pending
                         default: status = .sent
                         }

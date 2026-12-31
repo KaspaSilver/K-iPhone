@@ -540,6 +540,29 @@ struct KaPostsView: View {
     /// NavigationStack and drew a fixed id, so every deeper tap inside a profile thread - a
     /// comment, an ancestor, Show more - mutated state the view never read, and nothing happened.
     @State private var profileThreadStack: [UUID] = []
+    /// The profiles under the one on screen, lowest first (`ProfileLevel`).
+    @State private var profilesBelow: [ProfileLevel] = []
+    /// Posts deleted while a profile was open over them: they close once it does.
+    @State private var deletedUnderneath: Set<UUID> = []
+
+    /// A profile with a post of its feed open, and another profile opened from that post over it: kept as it was, so Back goes
+    /// to the post, then to the profile. With one profile for all, the new one took the old one's place under the post, which
+    /// came straight back over it (audit 2026-12-31 M2). `target` nil: your own, at the bottom of the Profile tab.
+    private struct ProfileLevel {
+        let target: PosterProfileTarget?
+        var detail: PostDetailTarget?
+        var stack: [UUID]
+        var posts: [DraftPost]
+        var replies: [DraftPost]
+        let tab: ProfileFeedTab
+        let postsPage: KaPostsPageState
+        let repliesPage: KaPostsPageState
+        let pubkey: String?
+        let resolvedPubkey: String?
+        let loadedId: UUID?
+        let followers: Int?
+        let following: Int?
+    }
     /// "Post Activity" tapped from a feed/profile/bookmark cell: engagement screen first
     /// (likes/dislikes/reposts/quotes).
     @State private var engagementTarget: DraftPost?
@@ -820,7 +843,7 @@ struct KaPostsView: View {
                         onOpenProfile: { address, pubkey in
                             // the pubkey from the author's posts: without it the profile can't
                             // load their posts, replies or counts, nor follow on chain
-                            kaPostsPresent { profileTarget = PosterProfileTarget(address: address, pubkey: pubkey) }
+                            openPosterProfile(address: address, pubkey: pubkey)
                         }
                     )
                 }
@@ -877,7 +900,7 @@ struct KaPostsView: View {
         let anyCoverOpen = menuSheet != nil || profileTarget != nil
             || engagementTarget != nil || threadEngagementTarget != nil
             || profileEngagementTarget != nil || menuEngagementTarget != nil
-            || detailTarget != nil || profileDetailTarget != nil
+            || detailTarget != nil || profileDetailTarget != nil || myPhotoPreview != nil
             || newPostComposer != nil || quoteComposerTarget != nil || replyComposerTarget != nil
             || tipTarget != nil || showComposeFundingSheet
             // and those over Profile and a thread or menu screen (audit 2026-12-07-4 M4)
@@ -895,14 +918,21 @@ struct KaPostsView: View {
         withTransaction(transaction) {
             menuSheet = nil
             profileTarget = nil
+            profileQRAddress = nil
+            posterProfileFollowListKind = nil
+            isLoadingPosterProfile = false
             engagementTarget = nil
             threadEngagementTarget = nil
             profileEngagementTarget = nil
             menuEngagementTarget = nil
             threadStack = []
             profileThreadStack = []
+            profilesBelow = []
+            deletedUnderneath = []
             detailTarget = nil
             profileDetailTarget = nil
+            myPhotoPreview = nil
+            profilePhotoPreview = nil
             newPostComposer = nil
             quoteComposerTarget = nil
             replyComposerTarget = nil
@@ -935,7 +965,8 @@ struct KaPostsView: View {
         }
         NotificationsRoute.pending = false
         // Share or Edit Profile up: SwiftUI shows no second sheet, and the bell was lost (audit 2026-12-07 L16)
-        let covered = showSettings || profileFollowListKind != nil || showShareProfile || showProfileEditor
+        let covered = showSettings || profileFollowListKind != nil || showShareProfile || showProfileEditor || myPhotoPreview != nil
+        myPhotoPreview = nil
         showSettings = false
         profileFollowListKind = nil
         showShareProfile = false
@@ -963,7 +994,7 @@ struct KaPostsView: View {
     private func closedCoversForLink() -> Bool {
         guard menuSheet != nil || profileTarget != nil || engagementTarget != nil || threadEngagementTarget != nil
                 || profileEngagementTarget != nil || menuEngagementTarget != nil
-                || detailTarget != nil || profileDetailTarget != nil else { return false }
+                || detailTarget != nil || profileDetailTarget != nil || myPhotoPreview != nil else { return false }
         closeAllCovers()
         return true
     }
@@ -984,13 +1015,137 @@ struct KaPostsView: View {
     /// put the post away for it and brought it back once the profile closed: the feed flashed and the post slid up again
     /// (2026-12-30).
     private func profileOver(post: Bool) -> Binding<PosterProfileTarget?> {
-        Binding(get: { (detailTarget != nil) == post ? profileTarget : nil }, set: { profileTarget = $0 })
+        Binding(get: { (detailTarget != nil) == post ? profileTarget(at: 0) : nil }, set: { if $0 == nil { closeProfile(at: 0) } })
     }
 
-    private func posterProfileCover(_ target: PosterProfileTarget) -> some View {
-        posterProfileSheet(for: target)
-            .kaPostsSlideCover { profileTarget = nil }
-            .onAppear { shownProfileId = target.id }
+    private func profileTarget(at level: Int) -> PosterProfileTarget? {
+        level < profilesBelow.count ? profilesBelow[level].target : (level == profilesBelow.count ? profileTarget : nil)
+    }
+
+    private func profileDetail(at level: Int) -> PostDetailTarget? {
+        level < profilesBelow.count ? profilesBelow[level].detail : (level == profilesBelow.count ? profileDetailTarget : nil)
+    }
+
+    private func profileThread(at level: Int) -> [UUID] {
+        level < profilesBelow.count ? profilesBelow[level].stack : (level == profilesBelow.count ? profileThreadStack : [])
+    }
+
+    /// Someone's profile, over whatever is on screen. From a post opened from a profile, that profile and its post stay under it.
+    private func openPosterProfile(address: String, pubkey: String?) {
+        kaPostsPresent {
+            if profileDetailTarget != nil {
+                // what's still loading for the one below is dropped (the epochs), and may start over once it's back
+                posterPostsPage.isLoading = false
+                posterRepliesPage.isLoading = false
+                profilesBelow.append(ProfileLevel(
+                    target: profileTarget, detail: profileDetailTarget, stack: profileThreadStack,
+                    posts: posterProfilePosts, replies: posterProfileReplies, tab: posterProfileFeedTab,
+                    postsPage: posterPostsPage, repliesPage: posterRepliesPage,
+                    pubkey: posterProfilePubkey, resolvedPubkey: posterProfileResolvedPubkey, loadedId: posterProfileLoadedId,
+                    followers: posterProfileFollowers, following: posterProfileFollowing
+                ))
+                profileDetailTarget = nil
+                profileThreadStack = []
+                posterProfilePosts = []
+                posterProfileReplies = []
+                posterProfileFeedTab = .posts
+                posterProfileFollowers = nil
+                posterProfileFollowing = nil
+                posterProfileResolvedPubkey = nil
+                posterProfilePubkey = nil
+                posterProfileLoadedId = nil
+                isLoadingPosterProfile = true
+                posterPostsPage.reset()
+                posterRepliesPage.reset()
+            }
+            profileTarget = PosterProfileTarget(address: address, pubkey: pubkey)
+        }
+    }
+
+    /// Closes the profile at `level` and what's over it: what's under it comes back as it was.
+    private func closeProfile(at level: Int) {
+        guard profileTarget(at: level) != nil else { return }
+        // its QR code and list of follows go with it, never onto the next one
+        profileQRAddress = nil
+        posterProfileFollowListKind = nil
+        isLoadingPosterProfile = false
+        profileDetailTarget = nil
+        profileThreadStack = []
+        if level > 0 {
+            let below = profilesBelow[level - 1]
+            profilesBelow.removeLast(profilesBelow.count - (level - 1))
+            // past the epochs of the one that closed, so nothing of its late answers lands here
+            let epochs = (posterPostsPage.epoch + 1, posterRepliesPage.epoch + 1)
+            profileTarget = below.target
+            profileDetailTarget = below.detail
+            profileThreadStack = below.stack
+            posterProfilePosts = below.posts
+            posterProfileReplies = below.replies
+            posterProfileFeedTab = below.tab
+            posterPostsPage = below.postsPage
+            posterRepliesPage = below.repliesPage
+            posterPostsPage.epoch = epochs.0
+            posterRepliesPage.epoch = epochs.1
+            posterProfilePubkey = below.pubkey
+            posterProfileResolvedPubkey = below.resolvedPubkey
+            posterProfileLoadedId = below.loadedId
+            posterProfileFollowers = below.followers
+            posterProfileFollowing = below.following
+            shownProfileId = below.target?.id
+        } else {
+            profilesBelow = []
+            profileTarget = nil
+        }
+        // the post under it was deleted meanwhile: nothing left to read there
+        if let shown = visibleThreadStack.last, deletedUnderneath.contains(shown) { closeThread() }
+        releaseClosedPins()
+    }
+
+    /// The post opened from the profile at `level` (`mine`: from your own, at the bottom of the Profile tab).
+    private func threadOver(level: Int, mine: Bool) -> Binding<PostDetailTarget?> {
+        Binding(get: { (profileTarget(at: level) == nil) == mine ? profileDetail(at: level) : nil }, set: { new in
+            guard new == nil, profileDetail(at: level) != nil else { return }
+            if level < profilesBelow.count { closeProfile(at: level + 1) }
+            profileDetailTarget = nil
+            profileThreadStack = []
+        })
+    }
+
+    /// Its cover, with the next profile over it.
+    private func profileThreadCover(_ target: PostDetailTarget, level: Int) -> some View {
+        // The TOP of this surface's stack, not the item that presented it - pushing a
+        // comment or jumping to an ancestor swaps what is drawn without re-presenting.
+        let stack = profileThread(at: level)
+        return postDetailSheet(postId: stack.contains(target.id) ? (stack.last ?? target.id) : target.id, level: level)
+            .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
+            .fullScreenCover(item: Binding(get: { profileTarget(at: level + 1) },
+                                           set: { if $0 == nil { closeProfile(at: level + 1) } })) {
+                posterProfileCover($0, level: level + 1)
+            }
+    }
+
+    private func posterProfileCover(_ target: PosterProfileTarget, level: Int = 0) -> AnyView {
+        AnyView(
+            posterProfileSheet(for: target, level: level)
+                .kaPostsSlideCover { closeProfile(at: level) }
+                .onAppear { if profileTarget?.id == target.id { shownProfileId = target.id } }
+        )
+    }
+
+    /// `state` for the screen on top alone: the same one under it, presenting already, would try to show it too.
+    private func onlyOnTop<Value>(_ isTop: @escaping () -> Bool, _ state: Binding<Value?>) -> Binding<Value?> {
+        Binding(get: { isTop() ? state.wrappedValue : nil }, set: { if isTop() { state.wrappedValue = $0 } })
+    }
+
+    /// Whether the profile at `level` (your own: `mine`) is the one its actions are for.
+    private func isTopProfile(_ level: Int, mine: Bool = false) -> Bool {
+        level == profilesBelow.count && (profileTarget == nil) == mine
+    }
+
+    /// Whether the open post at `level` (nil: over the feed) is.
+    private func isTopThread(_ level: Int?) -> Bool {
+        if let level { return level == profilesBelow.count && profileDetailTarget != nil }
+        return profilesBelow.isEmpty && profileTarget == nil && profileDetailTarget == nil
     }
 
     private var feedLayer: some View {
@@ -1297,6 +1452,10 @@ struct KaPostsView: View {
             myProfileRemoteReplies = []
             posterProfilePosts = []
             posterProfileReplies = []
+            for level in profilesBelow.indices {
+                profilesBelow[level].posts = []
+                profilesBelow[level].replies = []
+            }
             loadedFeedSource = nil
             if rootMode == .feed {
                 Task { await loadFeed() }
@@ -1454,6 +1613,7 @@ struct KaPostsView: View {
         for stashed in stashedFeeds.values { walk(stashed.posts) }
         walk(posterProfilePosts)
         walk(posterProfileReplies)
+        for below in profilesBelow { walk(below.posts); walk(below.replies) }
         walk(myProfileRemotePosts)
         walk(myProfileRemoteReplies)
         walk(chainResolvedPosts)
@@ -1554,7 +1714,7 @@ struct KaPostsView: View {
                             truncatesLongText: true,
                             repostLine: repostLine(for: post),
                             onOpenReposter: post.repostedBy.map { by in
-                                { kaPostsPresent { profileTarget = PosterProfileTarget(address: by.address, pubkey: by.pubkey) } }
+                                { openPosterProfile(address: by.address, pubkey: by.pubkey) }
                             },
                             quotedDisplayName: post.quoted.map { posterDisplayName($0.posterAddress) },
                             quotedAvatarURLString: quotedAvatarURL(post),
@@ -1566,7 +1726,7 @@ struct KaPostsView: View {
                             onRetry: { retryPost(post) },
                             onViewEngagement: { kaPostsPresent { engagementTarget = post } },
                             onFollowToggle: { toggleFollowSubmitting(address: post.posterAddress, pubkey: post.posterPubkey) },
-                            onOpenProfile: { kaPostsPresent { profileTarget = PosterProfileTarget(address: post.posterAddress, pubkey: post.posterPubkey) } },
+                            onOpenProfile: { openPosterProfile(address: post.posterAddress, pubkey: post.posterPubkey) },
                             onTip: { tip(post) },
                             onLike: { toggleLike(post) },
                             onDislike: { toggleDislike(post) },
@@ -3052,7 +3212,7 @@ struct KaPostsView: View {
     private func releaseClosedPins() {
         guard !pinnedOpenedIds.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            let shown = Set(threadStack).union(profileThreadStack)
+            let shown = Set(threadStack).union(profileThreadStack).union(profilesBelow.flatMap(\.stack))
             // A bookmarked one may be all the Bookmarks screen has of it.
             let bookmarked = Set(chainResolvedPosts.filter(\.bookmarkedByMe).map(\.id))
             let released = pinnedOpenedIds.subtracting(shown).subtracting(bookmarked)
@@ -3090,6 +3250,10 @@ struct KaPostsView: View {
         }
         mutate(&posterProfilePosts)
         mutate(&posterProfileReplies)
+        for level in profilesBelow.indices {
+            mutate(&profilesBelow[level].posts)
+            mutate(&profilesBelow[level].replies)
+        }
         mutate(&myProfileRemotePosts)
         mutate(&myProfileRemoteReplies)
         mutate(&chainResolvedPosts)
@@ -3113,6 +3277,11 @@ struct KaPostsView: View {
         }
     }
 
+    /// Whether this post is open, on screen or under what is.
+    private func isOpenThread(_ id: UUID) -> Bool {
+        threadStack.contains(id) || profileThreadStack.contains(id) || profilesBelow.contains { $0.stack.contains(id) }
+    }
+
     /// Recursive lookup mirroring mutatePost's coverage (mutatePost updates every twin, so any
     /// match renders the same state). Thread-chain copies are searched LAST: segments beyond
     /// the first live only in `threadChains`, and without that fallback opening one of them
@@ -3128,12 +3297,13 @@ struct KaPostsView: View {
         // A post on screen in a thread is read from its pinned copy, which holds the replies
         // fetched for it: a feed reload puts a copy with none in front of it in `remotePosts`,
         // and the notified reply and its scroll target went with it (audit 2026-12-06 M15).
-        if threadStack.contains(id) || profileThreadStack.contains(id),
+        if isOpenThread(id),
            let pinned = chainResolvedPosts.first(where: { $0.id == id }) {
             return pinned
         }
         if let hit = search(posts) ?? search(remotePosts) ?? search(posterProfilePosts)
-            ?? search(posterProfileReplies) ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
+            ?? search(posterProfileReplies) ?? search(profilesBelow.flatMap { $0.posts + $0.replies })
+            ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
             ?? search(chainResolvedPosts) ?? search(Array(repostOriginals.values)) {
             return hit
         }
@@ -3153,7 +3323,8 @@ struct KaPostsView: View {
             return nil
         }
         if let hit = search(posts) ?? search(remotePosts) ?? search(posterProfilePosts)
-            ?? search(posterProfileReplies) ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
+            ?? search(posterProfileReplies) ?? search(profilesBelow.flatMap { $0.posts + $0.replies })
+            ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
             ?? search(chainResolvedPosts) ?? search(Array(repostOriginals.values)) {
             return hit
         }
@@ -3254,6 +3425,13 @@ struct KaPostsView: View {
                 KaPostsDeepLink.openProfile(address: address)
                 return
             }
+            // from the feed, a post or a profile: straight over it, so Back returns there (audit 2026-12-31)
+            if menuSheet == nil, quoteComposerTarget == nil, threadQuoteComposerTarget == nil, profileQuoteComposerTarget == nil,
+               replyComposerTarget == nil, threadReplyComposerTarget == nil, profileReplyComposerTarget == nil, !showComposer {
+                guard profileDetailTarget != nil || profileTarget?.address.lowercased() != address.lowercased() else { return }
+                openPosterProfile(address: address, pubkey: nil)
+                return
+            }
             // Bookmarks and Search too: the profile is the feed's, which can't show over them (audit 2026-12-29)
             let hadSheetUp = menuSheet != nil || detailTarget != nil || quoteComposerTarget != nil
                 || threadQuoteComposerTarget != nil || profileQuoteComposerTarget != nil
@@ -3274,7 +3452,7 @@ struct KaPostsView: View {
             menuReplyComposerTarget = nil
             newPostComposer = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + (hadSheetUp ? 0.45 : 0)) {
-                kaPostsPresent { profileTarget = PosterProfileTarget(address: address, pubkey: nil) }
+                openPosterProfile(address: address, pubkey: nil)
             }
         }
     }
@@ -3973,8 +4151,7 @@ struct KaPostsView: View {
         // Answering a reply inside an open thread (someone's reply to your post): open its
         // replies, so yours shows right under it instead of behind "View 1 reply". The reload
         // that comes with it keeps this session's reply (see loadThreadReplies).
-        let openThreadId = profileDetailTarget != nil ? profileThreadStack.last
-            : (detailTarget != nil ? threadStack.last : nil)
+        let openThreadId = visibleThreadStack.last
         if let openThreadId, openThreadId != post.id, !expandedCommentIds.contains(post.id) {
             expandReplies(for: post)
         }
@@ -4058,8 +4235,11 @@ struct KaPostsView: View {
                         removePostEverywhere(id: post.id, remoteId: remoteId)
                     }
                     // Deleted the post the open thread is about: nothing left to read there.
-                    if threadStack.last == post.id || profileThreadStack.last == post.id {
+                    if visibleThreadStack.last == post.id {
                         closeThread()
+                    } else if isOpenThread(post.id) {
+                        // under someone's profile: it closes when that does, never that instead (audit 2026-12-31)
+                        deletedUnderneath.insert(post.id)
                     }
                 } catch is SendOutcomeUnknownError {
                     // It may have landed: the card stays dimmed, with no second Delete on offer.
@@ -4094,6 +4274,10 @@ struct KaPostsView: View {
         }
         strip(&posterProfilePosts)
         strip(&posterProfileReplies)
+        for level in profilesBelow.indices {
+            strip(&profilesBelow[level].posts)
+            strip(&profilesBelow[level].replies)
+        }
         strip(&myProfileRemotePosts)
         strip(&myProfileRemoteReplies)
         strip(&chainResolvedPosts)
@@ -4110,6 +4294,12 @@ struct KaPostsView: View {
     /// failed transaction does the same.
     private func editPost(_ post: DraftPost, newText: String) {
         let trimmed = newText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // the two hours ended while it was being written: said, and its words kept (audit 2026-12-31)
+        if !trimmed.isEmpty, trimmed != post.text, post.editTimeRemaining == nil {
+            _ = KaPostsDraftStore.shared.saveRescued(text: trimmed, forWallet: post.posterAddress)
+            actionError = AppLocalization.string("A post can be edited for two hours, and they're over for this one. Your text is in Drafts.")
+            return
+        }
         guard !trimmed.isEmpty, trimmed != post.text, post.isStillEditable, let remoteId = post.remoteId,
               post.posterAddress == WalletManager.shared.currentWallet?.publicAddress else { return }
         let key = "edit:\(post.id)"
@@ -4339,7 +4529,7 @@ struct KaPostsView: View {
         guard let address = KaPostsDeepLink.pendingProfileAddress else { return }
         KaPostsDeepLink.pendingProfileAddress = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            kaPostsPresent { profileTarget = PosterProfileTarget(address: address) }
+            openPosterProfile(address: address, pubkey: nil)
         }
     }
 
@@ -4401,7 +4591,9 @@ struct KaPostsView: View {
     /// The screen on top, which is the only one that can present a composer: where an action was
     /// taken, unless the person has since moved on in its five seconds.
     private var composerLevelOnScreen: QuoteComposerLevel {
-        if detailTarget != nil || profileDetailTarget != nil { return .thread }
+        if profileDetailTarget != nil { return .thread }
+        // a profile opened from a post is over it (audit 2026-12-31)
+        if detailTarget != nil { return profileTarget == nil ? .thread : .profile }
         if menuSheet != nil { return .menu }
         if profileTarget != nil || rootMode == .myProfile { return .profile }
         return .feed
@@ -4863,7 +5055,8 @@ struct KaPostsView: View {
             return nil
         }
         if let hit = search(posts) ?? search(remotePosts) ?? search(posterProfilePosts)
-            ?? search(posterProfileReplies) ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
+            ?? search(posterProfileReplies) ?? search(profilesBelow.flatMap { $0.posts + $0.replies })
+            ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
             ?? search(chainResolvedPosts) {
             return hit
         }
@@ -5043,6 +5236,7 @@ struct KaPostsView: View {
         walk(remotePosts)
         walk(posterProfilePosts)
         walk(posterProfileReplies)
+        for below in profilesBelow { walk(below.posts); walk(below.replies) }
         walk(myProfileRemotePosts)
         walk(myProfileRemoteReplies)
         walk(chainResolvedPosts)
@@ -5345,7 +5539,7 @@ struct KaPostsView: View {
             // $engagementTarget sheet can't present while the thread sheet is up.
             onViewEngagement: { threadEngagementTarget = item },
             onFollowToggle: { toggleFollowSubmitting(address: item.posterAddress, pubkey: item.posterPubkey) },
-            onOpenProfile: { kaPostsPresent { profileTarget = PosterProfileTarget(address: item.posterAddress, pubkey: item.posterPubkey) } },
+            onOpenProfile: { openPosterProfile(address: item.posterAddress, pubkey: item.posterPubkey) },
             onTip: { tip(item, level: .thread) },
             onLike: { toggleLike(item) },
             onDislike: { toggleDislike(item) },
@@ -5469,7 +5663,8 @@ struct KaPostsView: View {
     /// Exact when `get-thread` has answered for this post (see `loadAncestors`), and the
     /// in-memory walk below otherwise - which is all a local session post has, and all there is
     /// for the moment before the fetch lands.
-    private func ancestorChain(for post: DraftPost) -> [DraftPost] {
+    /// `level`: as `postDetailSheet`'s. A post under a profile keeps the chain it's drawn with, whatever opens over it.
+    private func ancestorChain(for post: DraftPost, level: Int?) -> [DraftPost] {
         // The fetched chain is every level the indexer knows, root first, so there is nothing
         // left to infer. The walk that follows stops at the first ancestor not in memory, which
         // for a reply opened from a profile was immediately.
@@ -5479,18 +5674,18 @@ struct KaPostsView: View {
         // Memoised per focused post (see `AncestorChainMemo`): the walk below runs `findPost` /
         // `findParent` - each a recursive search of every loaded collection - several times, and
         // the thread sheet asked for it on every body pass.
-        let memo = ancestorChainMemo
+        let memo = ancestorChainMemos.memo(for: level ?? -1)
         let searched = [posts, remotePosts, posterProfilePosts, posterProfileReplies,
                         myProfileRemotePosts, myProfileRemoteReplies, chainResolvedPosts]
         // The stack of the surface on screen: a profile's thread keeps its own (audit 2026-12-06 L27).
-        let stack = visibleThreadStack
+        let stack = level.map { profileThread(at: $0) } ?? threadStack
         if memo.post == post,
            memo.threadStack == stack,
            memo.searched == searched,
            memo.threadChains == threadChains {
             return memo.result
         }
-        let result = walkAncestorChain(for: post)
+        let result = walkAncestorChain(for: post, stack: stack)
         memo.post = post
         memo.threadStack = stack
         memo.searched = searched
@@ -5509,15 +5704,26 @@ struct KaPostsView: View {
         var threadChains: [UUID: [DraftPost]] = [:]
         var result: [DraftPost] = []
     }
-    @State private var ancestorChainMemo = AncestorChainMemo()
+    /// One for each open post's screen.
+    private final class AncestorChainMemos {
+        private var memos: [Int: AncestorChainMemo] = [:]
+        func memo(for level: Int) -> AncestorChainMemo {
+            if let memo = memos[level] { return memo }
+            let memo = AncestorChainMemo()
+            memos[level] = memo
+            return memo
+        }
+    }
+    @State private var ancestorChainMemos = AncestorChainMemos()
 
     /// The thread stack the visible cover reads (same surface rule as `openDetail`).
     private var visibleThreadStack: [UUID] {
-        profileDetailTarget != nil ? profileThreadStack : threadStack
+        // none with a profile over the post it was opened from
+        profileDetailTarget != nil ? profileThreadStack : (profileTarget == nil && detailTarget != nil ? threadStack : [])
     }
 
-    private func walkAncestorChain(for post: DraftPost) -> [DraftPost] {
-        var walked = visibleThreadStack.dropLast().compactMap { findPost(id: $0) }
+    private func walkAncestorChain(for post: DraftPost, stack: [UUID]) -> [DraftPost] {
+        var walked = stack.dropLast().compactMap { findPost(id: $0) }
         // Guard against a stack that has drifted from the post actually on screen (a deep link
         // landing mid-thread): only trust it when its tail really is this post's ancestor.
         if let last = walked.last, findParent(ofCommentId: post.id)?.id != last.id,
@@ -5623,7 +5829,8 @@ struct KaPostsView: View {
         replyBarGeneration &+= 1
         unsentReplies.texts = [:]
         // A post opened from a profile closes alone: the post that profile was opened from is still under it.
-        if profileDetailTarget == nil || profileTarget == nil {
+        // (nor what your own profile's post is over: nothing)
+        if profileDetailTarget == nil {
             threadStack = []
             detailTarget = nil
         }
@@ -6010,16 +6217,11 @@ struct KaPostsView: View {
             // Comment thread for a post tapped here - presented from this profile's OWN
             // NavigationStack so it stacks above the profile sheet, exactly as the poster
             // profile does it (the top-level $detailTarget cannot present from inside a sheet).
-            .fullScreenCover(item: $profileDetailTarget) { target in
-                // The TOP of this surface's stack, not the item that presented it - pushing a
-                // comment or jumping to an ancestor swaps what is drawn without re-presenting.
-                postDetailSheet(postId: profileThreadStack.contains(target.id) ? (profileThreadStack.last ?? target.id) : target.id)
-                    .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
-            }
-            .fullScreenCover(item: $profileQuoteComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
+            .fullScreenCover(item: threadOver(level: 0, mine: true)) { profileThreadCover($0, level: 0) }
+            .fullScreenCover(item: onlyOnTop({ isTopProfile(0, mine: true) }, $profileQuoteComposerTarget), onDismiss: { clearRestoredComposerDraft() }) { target in
                 quoteComposerSheet(for: target)
             }
-            .fullScreenCover(item: $profileReplyComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
+            .fullScreenCover(item: onlyOnTop({ isTopProfile(0, mine: true) }, $profileReplyComposerTarget), onDismiss: { clearRestoredComposerDraft() }) { target in
                 replyComposerSheet(for: target)
             }
             .task {
@@ -6078,18 +6280,23 @@ struct KaPostsView: View {
     /// Full X-style profile for a tapped poster - banner, avatar, name, Follow +
     /// Chat, live follower/following counts, bio, then their on-chain feed. Mirrors
     /// myProfileSheet; engagement runs through the same handlers (mutatePost covers this feed).
-    private func posterProfileSheet(for target: PosterProfileTarget) -> some View {
+    private func posterProfileSheet(for target: PosterProfileTarget, level: Int) -> some View {
         let address = target.address
+        // under another one, it's drawn from what it held
+        let below = level < profilesBelow.count ? profilesBelow[level] : nil
+        let tab = below?.tab ?? posterProfileFeedTab
+        let resolvedPubkey = below.map(\.resolvedPubkey) ?? posterProfileResolvedPubkey
+        let isTop = { isTopProfile(level) }
         return NavigationStack {
             // One scroll for the whole page - see myProfileSheet's note.
             profileFeedPage(
-                items: posterProfileFeedTab == .posts ? presentedProfilePosts("poster", posterProfilePosts) : posterProfileReplies,
-                isLoading: isLoadingPosterProfile,
-                emptyIcon: posterProfileFeedTab == .posts ? "square.and.pencil" : "bubble.left",
-                emptyTitle: posterProfileFeedTab == .posts ? "No posts yet" : "No replies yet",
+                items: tab == .posts ? presentedProfilePosts("poster\(level)", below?.posts ?? posterProfilePosts) : (below?.replies ?? posterProfileReplies),
+                isLoading: below == nil && isLoadingPosterProfile,
+                emptyIcon: tab == .posts ? "square.and.pencil" : "bubble.left",
+                emptyTitle: tab == .posts ? "No posts yet" : "No replies yet",
                 emptyBody: nil,
-                pageState: posterProfileFeedTab == .posts ? posterPostsPage : posterRepliesPage,
-                onLoadMore: { loadMorePosterProfile(posterProfileFeedTab == .posts ? .posts : .replies) },
+                pageState: tab == .posts ? (below?.postsPage ?? posterPostsPage) : (below?.repliesPage ?? posterRepliesPage),
+                onLoadMore: { if isTop() { loadMorePosterProfile(posterProfileFeedTab == .posts ? .posts : .replies) } },
                 onRetryLoadMore: {
                     if posterProfileFeedTab == .posts {
                         posterPostsPage.prepareManualRetry()
@@ -6161,7 +6368,7 @@ struct KaPostsView: View {
                                 posterProfileFollowListKind = .following
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text("\(posterProfileFollowing ?? 0)")
+                                    Text("\((below == nil ? posterProfileFollowing : below?.following) ?? 0)")
                                         .font(.subheadline.weight(.bold))
                                         .foregroundColor(.primary)
                                     Text("Following")
@@ -6174,7 +6381,7 @@ struct KaPostsView: View {
                                 posterProfileFollowListKind = .followers
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text("\(posterProfileFollowers ?? 0)")
+                                    Text("\((below == nil ? posterProfileFollowers : below?.followers) ?? 0)")
                                         .font(.subheadline.weight(.bold))
                                         .foregroundColor(.primary)
                                     Text("Followers")
@@ -6185,14 +6392,14 @@ struct KaPostsView: View {
                             .buttonStyle(.plain)
                         }
                         // no key yet: no list of theirs to show
-                        .disabled(target.pubkey == nil && posterProfileResolvedPubkey == nil)
+                        .disabled(target.pubkey == nil && resolvedPubkey == nil)
                         // a size up from small (owner, 2026-11-24)
                         HStack(spacing: 10) {
                             if address != WalletManager.shared.currentWallet?.publicAddress {
                                 Button {
                                     Haptics.impact(.light)
                                     // a handed pubkey, or one the indexer showed data for - never a guess
-                                    toggleFollowSubmitting(address: address, pubkey: target.pubkey ?? posterProfileResolvedPubkey)
+                                    toggleFollowSubmitting(address: address, pubkey: target.pubkey ?? resolvedPubkey)
                                 } label: {
                                     Text(followStore.isFollowing(address) ? "Following" : "Follow")
                                         .font(.subheadline.weight(.bold))
@@ -6238,7 +6445,7 @@ struct KaPostsView: View {
 
                     Divider()
 
-                    profileFeedTabBar(selection: $posterProfileFeedTab)
+                    profileFeedTabBar(selection: below == nil ? $posterProfileFeedTab : .constant(tab))
                         .padding(.top, 10)
                 }
                 },
@@ -6263,27 +6470,27 @@ struct KaPostsView: View {
                 }
             }
             .sheet(item: Binding(
-                get: { profileQRAddress.map { PosterAddressQR(address: $0) } },
-                set: { profileQRAddress = $0?.address }
+                get: { !isTop() ? nil : profileQRAddress.map { PosterAddressQR(address: $0) } },
+                set: { if isTop() { profileQRAddress = $0?.address } }
             )) { item in
                 posterAddressQRSheet(item.address)
             }
-            .fullScreenCover(item: $profilePhotoPreview) { photoFullScreen($0) }
+            .fullScreenCover(item: onlyOnTop(isTop, $profilePhotoPreview)) { photoFullScreen($0) }
             // The profile's Tip and a tip on one of its posts (audit 2026-12-01-3 P1): the
             // feed's sheet can't present over this cover.
-            .sheet(item: $profileTipTarget) { target in
+            .sheet(item: onlyOnTop(isTop, $profileTipTarget)) { target in
                 tipSheet(target)
             }
             .navigationDestination(isPresented: Binding(
-                get: { posterProfileFollowListKind != nil },
-                set: { if !$0 { posterProfileFollowListKind = nil } }
+                get: { isTop() && posterProfileFollowListKind != nil },
+                set: { if !$0, isTop() { posterProfileFollowListKind = nil } }
             )) {
                 if let kind = posterProfileFollowListKind {
                     KaPostsFollowListView(
                         kind: kind,
                         localFollowing: followStore.following,
                         // the key it was opened with, or the one found for it: none at all is your own list (audit 2026-12-29)
-                        targetPubkey: target.pubkey ?? posterProfileResolvedPubkey,
+                        targetPubkey: target.pubkey ?? resolvedPubkey,
                         onToggleFollow: { address, pubkey in
                             toggleFollowSubmitting(address: address, pubkey: pubkey)
                         }
@@ -6294,12 +6501,8 @@ struct KaPostsView: View {
             }
             // Comment thread for a post tapped on this profile — presented from the profile's OWN
             // NavigationStack so it stacks above the profile sheet (top-level $detailTarget can't).
-            .fullScreenCover(item: $profileDetailTarget) { target in
-                // The TOP of this surface's stack - see the matching note on the own-profile sheet.
-                postDetailSheet(postId: profileThreadStack.contains(target.id) ? (profileThreadStack.last ?? target.id) : target.id)
-                    .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
-            }
-            .fullScreenCover(item: $profileEngagementTarget) { target in
+            .fullScreenCover(item: threadOver(level: level, mine: false)) { profileThreadCover($0, level: level) }
+            .fullScreenCover(item: onlyOnTop(isTop, $profileEngagementTarget)) { target in
                 KaPostEngagementView(post: target)
                     .kaPostsSlideCover { profileEngagementTarget = nil }
             }
@@ -6307,15 +6510,15 @@ struct KaPostsView: View {
             .overlay(alignment: .bottom) { toastOverlay }
             // Quote tapped on a post in this profile - presented from the profile's OWN
             // NavigationStack for the same reason as the thread sheet above it.
-            .fullScreenCover(item: $profileQuoteComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
+            .fullScreenCover(item: onlyOnTop(isTop, $profileQuoteComposerTarget), onDismiss: { clearRestoredComposerDraft() }) { target in
                 quoteComposerSheet(for: target)
             }
-            .fullScreenCover(item: $profileReplyComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
+            .fullScreenCover(item: onlyOnTop(isTop, $profileReplyComposerTarget), onDismiss: { clearRestoredComposerDraft() }) { target in
                 replyComposerSheet(for: target)
             }
             .task(id: target.id) {
                 // back from a post opened over it: everything as it was, not a reload from the top (audit 2026-12-29)
-                guard posterProfileLoadedId != target.id else { return }
+                guard profileTarget?.id == target.id, posterProfileLoadedId != target.id else { return }
                 // The previous profile's key must not outlive it: Follow falls back to this while
                 // the new profile's key is looked up, and would post a follow for the wrong person.
                 posterProfileResolvedPubkey = nil
@@ -6334,18 +6537,24 @@ struct KaPostsView: View {
                 var resolvedPubkey = target.pubkey
                 if resolvedPubkey == nil {
                     resolvedPubkey = await Self.resolveKaPostsPubkey(address: address)
+                    // another profile opened over this one meanwhile: what comes next is that one's
+                    guard profileTarget?.id == target.id else { return }
                     posterProfileResolvedPubkey = resolvedPubkey
                 }
                 posterProfilePubkey = resolvedPubkey
-                guard let pubkey = resolvedPubkey else { return }
+                // nobody Posts knows: "No posts yet", never a spinner that stays
+                guard let pubkey = resolvedPubkey else { isLoadingPosterProfile = false; return }
                 isLoadingPosterProfile = true
                 async let detailsFetch = try? KaPostsAPIClient.shared.fetchUserDetails(pubkey: pubkey)
-                if let details = await detailsFetch {
+                if let details = await detailsFetch, profileTarget?.id == target.id {
                     posterProfileFollowers = details.followersCount
                     posterProfileFollowing = details.followingCount
                 }
+                guard profileTarget?.id == target.id else { return }
                 await loadPosterProfilePosts(pubkey: pubkey, reset: true)
+                guard profileTarget?.id == target.id else { return }
                 await loadPosterProfileReplies(pubkey: pubkey, reset: true)
+                guard profileTarget?.id == target.id else { return }
                 isLoadingPosterProfile = false
                 // a load cut short (a post opened while it ran) starts over when the profile is back
                 // (and one whose counts didn't come)
@@ -6598,6 +6807,8 @@ struct KaPostsView: View {
         let sourceIndex = source.spendingIndex
         let countsOnPost = sourceIndex == nil
         let holds = KaPostsTipHolds.shared
+        // paid by the account that tapped, never one switched to while it's looked up (audit 2026-12-31)
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         holds.beginSending(postId)
         let startedAt = Date()
         Task {
@@ -6618,7 +6829,7 @@ struct KaPostsView: View {
                 }
                 let txId = try await ChatService.shared.sendPayment(
                     to: recipient, amountSompi: amountSompi, extraFeeSompi: 0,
-                    sourceSpendingIndex: sourceIndex, tip: countsOnPost ? tip : nil
+                    sourceSpendingIndex: sourceIndex, tip: countsOnPost ? tip : nil, owner: owner
                 )
                 guard let txId else {
                     // Put off until the coins confirm: the retry timer sends it. Not sent yet, so
@@ -6855,7 +7066,7 @@ struct KaPostsView: View {
             return
         }
         guard author != profileTarget?.address.lowercased() else { return }
-        kaPostsPresent { profileTarget = PosterProfileTarget(address: post.posterAddress, pubkey: post.posterPubkey) }
+        openPosterProfile(address: post.posterAddress, pubkey: post.posterPubkey)
     }
 
     /// Cell wiring shared by both of a tapped POSTER profile's pager pages.
@@ -7409,7 +7620,8 @@ struct KaPostsView: View {
     // MARK: - Post detail (X-style thread: post on top, comments below, reply bar at bottom)
 
     @ViewBuilder
-    private func postDetailSheet(postId: UUID) -> some View {
+    /// `level`: the profile it was opened from (`profilesBelow`); nil over the feed.
+    private func postDetailSheet(postId: UUID, level: Int? = nil) -> some View {
         NavigationStack {
             if let post = findPost(id: postId) {
                 VStack(spacing: 0) {
@@ -7429,7 +7641,7 @@ struct KaPostsView: View {
                             // owns the screen.
                             // Not a muted or blocked person's posts: the reply lists already
                             // leave them out, and the chain above put them back.
-                            ForEach(ancestorChain(for: post).filter { !moderationStore.isHidden($0.posterAddress) }) { ancestor in
+                            ForEach(ancestorChain(for: post, level: level).filter { !moderationStore.isHidden($0.posterAddress) }) { ancestor in
                                 threadCell(ancestor, truncates: true, onOpen: { jumpToAncestor(ancestor) })
                                     // X's thread line, and no divider: a rule between two posts
                                     // separates them, while the line running down the avatar
@@ -7567,17 +7779,18 @@ struct KaPostsView: View {
                     toastOverlay
                         .padding(.bottom, 70)
                 }
-                .sheet(isPresented: $showReplyFundingSheet) {
+                .sheet(isPresented: Binding(get: { showReplyFundingSheet && isTopThread(level) },
+                                            set: { if isTopThread(level) { showReplyFundingSheet = $0 } })) {
                     // Nested sheet on the thread sheet's own content, so the funding card
                     // presents from in here rather than from MainTabView.
                     ZeroBalanceFundingSheetView()
                 }
                 // Tip on the open post or a comment in it, from in here for the same reason
                 // (audit 2026-12-01-3 P1).
-                .sheet(item: $threadTipTarget) { target in
+                .sheet(item: onlyOnTop({ isTopThread(level) }, $threadTipTarget)) { target in
                     tipSheet(target)
                 }
-                .sheet(item: $threadEngagementTarget) { target in
+                .sheet(item: onlyOnTop({ isTopThread(level) }, $threadEngagementTarget)) { target in
                     // Post Activity from INSIDE the open thread - same nested-sheet rule as
                     // the funding card above: feedLayer's $engagementTarget sheet can't
                     // present while this thread sheet is up, so it presents from in here.
@@ -7585,14 +7798,14 @@ struct KaPostsView: View {
                         // its own Back: it took the post's, and closed that too (2026-12-28)
                         .environment(\.kaPostsBack, { threadEngagementTarget = nil })
                 }
-                .fullScreenCover(item: $threadQuoteComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
+                .fullScreenCover(item: onlyOnTop({ isTopThread(level) }, $threadQuoteComposerTarget), onDismiss: { clearRestoredComposerDraft() }) { target in
                     // Quote on the open post OR on one of its comments. Exactly the same
                     // nested-sheet rule: feedLayer's $quoteComposerTarget sheet cannot come
                     // up while this thread sheet is, which is why the composer used to appear
                     // only after the post was dismissed.
                     quoteComposerSheet(for: target)
                 }
-                .fullScreenCover(item: $threadReplyComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
+                .fullScreenCover(item: onlyOnTop({ isTopThread(level) }, $threadReplyComposerTarget), onDismiss: { clearRestoredComposerDraft() }) { target in
                     // Reply from inside the open thread - the Reply button on this post, or on
                     // any comment in it. Same nested-sheet rule as the quote composer above.
                     replyComposerSheet(for: target)
@@ -8788,13 +9001,7 @@ private struct KaPostCellView: View {
         // numbers materialised), and the linkifier's offsets have to be into that string, not the
         // source. Its spans are then layered on top.
         let rendered = KaPostsMarkdown.render(text)
-        var built = buildLinkified(rendered.text)
-        applyMarkdownSpans(
-            rendered.spans,
-            to: &built,
-            protecting: Self.mentionCharacterRanges(in: rendered.text)
-        )
-        dropKachatEndings(in: &built)
+        let built = Self.styled(rendered.text, spans: rendered.spans, isTappable: true)
         linkifiedCache.setObject(LinkifiedBox(built), forKey: key)
         return built
     }
@@ -8812,42 +9019,127 @@ private struct KaPostCellView: View {
         return post.mentionedPubkeys.first { KaPostsChainPosts.xOnly($0) == own.first }
     }
 
-    /// "@alice.kachat" drawn as "@alice": the ending is never shown (owner, 2026-11-26). Only the
-    /// mention's text; its link still names the whole token.
-    private static func dropKachatEndings(in attributed: inout AttributedString) {
-        var cuts: [Range<AttributedString.Index>] = []
-        for run in attributed.runs {
-            guard let url = run.link, url.scheme == "kachat-mention" else { continue }
-            let token = String(attributed[run.range].characters)
-            guard token.lowercased().hasSuffix(".kachat") else { continue }
-            let start = attributed.index(run.range.upperBound, offsetByCharacters: -7)
-            cuts.append(start..<run.range.upperBound)
-        }
-        for cut in cuts.reversed() { attributed.removeSubrange(cut) }
+    /// How one character is drawn.
+    private struct Look: Equatable {
+        /// 0: as the text around it, else 1 + bold (2), italic (4), small (8).
+        var font: UInt8 = 0
+        var color: UInt8 = 0
+        var underlined = false
+        var struck = false
+        /// Its place in the links found, or -1.
+        var link = -1
+        var mention = -1
+
+        static let accent: UInt8 = 1
+        static let secondary: UInt8 = 2
     }
 
-    /// Character ranges of the @mention tokens in already-rendered text.
+    /// `text` with its links, @mentions and markdown, built in one pass from its start: each link, mention and style used to be
+    /// counted out from the start of the text again, and a long reply full of them held the thread up (audit 2026-12-31).
     ///
-    /// A mention is an identity, not prose: it always looks the same so it stays recognisable at a
-    /// glance, and formatting never applies to it. `**@alice.kas** ships it` bolds "ships it" and
-    /// leaves the mention alone.
-    static func mentionCharacterRanges(in text: String) -> [Range<Int>] {
-        guard let mentionRegex else { return [] }
-        let ns = text as NSString
-        var out: [Range<Int>] = []
-        for match in mentionRegex.matches(in: text, options: [], range: NSRange(location: 0, length: ns.length)) {
-            let domainRange = match.range(at: 2)
-            let tokenStart = domainRange.location - 1 // include the '@'
-            guard tokenStart >= 0,
-                  let stringRange = Range(
-                      NSRange(location: tokenStart, length: domainRange.length + 1),
-                      in: text
-                  ) else { continue }
-            let start = text.distance(from: text.startIndex, to: stringRange.lowerBound)
-            let end = text.distance(from: text.startIndex, to: stringRange.upperBound)
-            out.append(start..<end)
+    /// A mention is an identity, not prose: it always looks the same so it stays recognisable at a glance, and formatting never
+    /// applies to it. `**@alice.kas** ships it` bolds "ships it" and leaves the mention alone. Tappable, it carries a
+    /// kachat-mention:// link that KaPostsView's OpenURLAction resolves to that user's profile, and "@alice.kachat" is drawn as
+    /// "@alice": the ending is never shown (owner, 2026-11-26), though its link names the whole token.
+    /// An explicit `[label](url)` link wins over whatever the URL detector made of the same characters.
+    private static func styled(_ text: String, spans: [KaPostsMarkdown.Span], isTappable: Bool) -> AttributedString {
+        let indices = Array(text.indices) + [text.endIndex]
+        let total = indices.count - 1
+        guard total > 0 else { return AttributedString(text) }
+        let whole = NSRange(location: 0, length: (text as NSString).length)
+        /// The character this place in the text is in.
+        func offset(of index: String.Index) -> Int {
+            var low = 0, high = total
+            while low < high {
+                let middle = (low + high) / 2
+                if indices[middle] < index { low = middle + 1 } else { high = middle }
+            }
+            return low
         }
-        return out
+        func characters(_ range: NSRange) -> Range<Int>? {
+            guard let found = Range(range, in: text) else { return nil }
+            let start = offset(of: found.lowerBound), end = offset(of: found.upperBound)
+            return start < end ? start..<end : nil
+        }
+
+        var looks = [Look](repeating: Look(), count: total)
+        var links: [URL] = []
+        if isTappable, let linkDetector {
+            for match in linkDetector.matches(in: text, options: [], range: whole) {
+                guard let url = match.url, let range = characters(match.range) else { continue }
+                links.append(url)
+                for at in range {
+                    looks[at].link = links.count - 1
+                    looks[at].underlined = true
+                }
+            }
+        }
+        var mentions: [Range<Int>] = []
+        for match in mentionRegex?.matches(in: text, options: [], range: whole) ?? [] {
+            let name = match.range(at: 2)
+            // the '@' too
+            guard name.location > 0,
+                  let range = characters(NSRange(location: name.location - 1, length: name.length + 1)) else { continue }
+            mentions.append(range)
+            var link: Int?
+            if isTappable, MentionsFeature.enabled {
+                // the whole token, ending included: "@bob.kas" stays a .kas mention, "@bob" and
+                // "@bob.kachat" resolve .kachat first (KaPostsView.mentionAddress)
+                let domain = (text as NSString).substring(with: name).lowercased()
+                if let url = URL(string: "kachat-mention://\(domain)") {
+                    links.append(url)
+                    link = links.count - 1
+                }
+            }
+            for at in range {
+                looks[at].mention = mentions.count - 1
+                if isTappable, MentionsFeature.enabled { looks[at].color = Look.accent }
+                if let link { looks[at].link = link }
+            }
+        }
+        for span in spans where span.start < span.end && span.end <= total && span.start >= 0 {
+            let style = span.style
+            var linked: Int?
+            if isTappable, let link = style.link {
+                links.append(link)
+                linked = links.count - 1
+            }
+            for at in span.start..<span.end where looks[at].mention < 0 {
+                looks[at].font = 1 | (style.bold ? 2 : 0) | (style.italic ? 4 : 0) | (style.subtext ? 8 : 0)
+                if style.subtext { looks[at].color = Look.secondary }
+                if style.underline || style.link != nil { looks[at].underlined = true }
+                if style.strikethrough { looks[at].struck = true }
+                if style.link != nil { looks[at].color = Look.accent }
+                if let linked { looks[at].link = linked }
+            }
+        }
+
+        var built = AttributedString()
+        var start = 0
+        while start < total {
+            let look = looks[start]
+            var end = start + 1
+            while end < total, looks[end] == look { end += 1 }
+            var piece = String(text[indices[start]..<indices[end]])
+            if look.mention >= 0, look.link >= 0, links[look.link].scheme == "kachat-mention",
+               mentions[look.mention] == start..<end, piece.lowercased().hasSuffix(".kachat") {
+                piece.removeLast(7)
+            }
+            var part = AttributedString(piece)
+            if look.font != 0 {
+                var font: Font = look.font & 8 != 0 ? .footnote : .body
+                if look.font & 2 != 0 { font = font.bold() }
+                if look.font & 4 != 0 { font = font.italic() }
+                part.font = font
+            }
+            if look.color != 0 { part.foregroundColor = look.color == Look.accent ? .accentColor : .secondary }
+            if look.underlined { part.underlineStyle = .single }
+            if look.struck { part.strikethroughStyle = .single }
+            if look.link >= 0 { part.link = links[look.link] }
+            built.append(part)
+            start = end
+        }
+        return built
     }
 
     /// A quoted post's text for a preview card: markdown styling applied, but nothing tappable.
@@ -8862,15 +9154,8 @@ private struct KaPostCellView: View {
         let key = source as NSString
         if let cached = markdownPreviewCache.object(forKey: key) { return cached.value }
         let rendered = KaPostsMarkdown.render(source)
-        var attributed = AttributedString(rendered.text)
-        if rendered.hasFormatting {
-            applyMarkdownSpans(
-                rendered.spans,
-                to: &attributed,
-                includeLinks: false,
-                protecting: Self.mentionCharacterRanges(in: rendered.text)
-            )
-        }
+        let attributed = rendered.hasFormatting
+            ? Self.styled(rendered.text, spans: rendered.spans, isTappable: false) : AttributedString(rendered.text)
         markdownPreviewCache.setObject(LinkifiedBox(attributed), forKey: key)
         return attributed
     }
@@ -8885,120 +9170,6 @@ private struct KaPostCellView: View {
         cache.countLimit = 400
         return cache
     }()
-
-    /// Layers markdown styling over the already-linkified string.
-    ///
-    /// An explicit `[label](url)` link wins over whatever the URL detector made of the same
-    /// characters, since the author named that target deliberately.
-    private static func applyMarkdownSpans(
-        _ spans: [KaPostsMarkdown.Span],
-        to attributed: inout AttributedString,
-        includeLinks: Bool = true,
-        protecting protectedRanges: [Range<Int>] = []
-    ) {
-        let total = attributed.characters.count
-        for span in spans {
-            guard span.start < span.end, span.end <= total else { continue }
-            // A span crossing a mention is applied to the pieces either side of it, never over it.
-            for piece in Self.subtract(protectedRanges, from: span.start..<span.end) {
-                applyStyle(span.style, over: piece, to: &attributed, includeLinks: includeLinks)
-            }
-        }
-    }
-
-    /// `range` minus every protected range, in order. Returns `[range]` when nothing overlaps,
-    /// which is the case for the overwhelming majority of posts.
-    private static func subtract(_ protectedRanges: [Range<Int>], from range: Range<Int>) -> [Range<Int>] {
-        let overlapping = protectedRanges
-            .filter { $0.lowerBound < range.upperBound && $0.upperBound > range.lowerBound }
-            .sorted { $0.lowerBound < $1.lowerBound }
-        guard !overlapping.isEmpty else { return [range] }
-        var out: [Range<Int>] = []
-        var cursor = range.lowerBound
-        for blocked in overlapping {
-            if blocked.lowerBound > cursor {
-                out.append(cursor..<blocked.lowerBound)
-            }
-            cursor = max(cursor, blocked.upperBound)
-        }
-        if cursor < range.upperBound {
-            out.append(cursor..<range.upperBound)
-        }
-        return out
-    }
-
-    private static func applyStyle(
-        _ style: KaPostsMarkdown.Style,
-        over range: Range<Int>,
-        to attributed: inout AttributedString,
-        includeLinks: Bool
-    ) {
-        let total = attributed.characters.count
-        guard range.lowerBound < range.upperBound, range.upperBound <= total else { return }
-        let start = attributed.index(attributed.startIndex, offsetByCharacters: range.lowerBound)
-        let end = attributed.index(start, offsetByCharacters: range.count)
-
-        var font: Font = style.subtext ? .footnote : .body
-        if style.bold { font = font.bold() }
-        if style.italic { font = font.italic() }
-        attributed[start..<end].font = font
-
-        if style.subtext {
-            attributed[start..<end].foregroundColor = .secondary
-        }
-        if style.underline {
-            attributed[start..<end].underlineStyle = .single
-        }
-        if style.strikethrough {
-            attributed[start..<end].strikethroughStyle = .single
-        }
-        if let link = style.link {
-            if includeLinks { attributed[start..<end].link = link }
-            attributed[start..<end].foregroundColor = .accentColor
-            attributed[start..<end].underlineStyle = .single
-        }
-    }
-
-    private static func buildLinkified(_ text: String) -> AttributedString {
-        var attributed = AttributedString(text)
-        guard let detector = linkDetector else { return attributed }
-        let nsText = text as NSString
-        for match in detector.matches(in: text, options: [], range: NSRange(location: 0, length: nsText.length)) {
-            guard let url = match.url,
-                  let stringRange = Range(match.range, in: text) else { continue }
-            // Offset-mapped (not range(of:)) so repeated identical URLs each get linked.
-            let startOffset = text.distance(from: text.startIndex, to: stringRange.lowerBound)
-            let length = text.distance(from: stringRange.lowerBound, to: stringRange.upperBound)
-            let start = attributed.index(attributed.startIndex, offsetByCharacters: startOffset)
-            let end = attributed.index(start, offsetByCharacters: length)
-            attributed[start..<end].link = url
-            attributed[start..<end].underlineStyle = .single
-        }
-        // Highlight @mentions (accent-coloured) and make them TAPPABLE: each carries a
-        // kachat-mention:// link that KaPostsView's OpenURLAction resolves to the mentioned
-        // user's profile (any KNS domain, contact or not).
-        if MentionsFeature.enabled, let mentionRegex {
-            for match in mentionRegex.matches(in: text, options: [], range: NSRange(location: 0, length: nsText.length)) {
-                let domainRange = match.range(at: 2)
-                let tokenStart = domainRange.location - 1 // include the '@'
-                let tokenLength = domainRange.length + 1
-                guard tokenStart >= 0,
-                      let stringRange = Range(NSRange(location: tokenStart, length: tokenLength), in: text) else { continue }
-                // the whole token, ending included: "@bob.kas" stays a .kas mention, "@bob" and
-                // "@bob.kachat" resolve .kachat first (KaPostsView.mentionAddress)
-                let domain = nsText.substring(with: domainRange).lowercased()
-                let startOffset = text.distance(from: text.startIndex, to: stringRange.lowerBound)
-                let length = text.distance(from: stringRange.lowerBound, to: stringRange.upperBound)
-                let start = attributed.index(attributed.startIndex, offsetByCharacters: startOffset)
-                let end = attributed.index(start, offsetByCharacters: length)
-                attributed[start..<end].foregroundColor = .accentColor
-                if let url = URL(string: "kachat-mention://\(domain)") {
-                    attributed[start..<end].link = url
-                }
-            }
-        }
-        return attributed
-    }
 
     /// Takes the icon's place while the action is held: it hasn't gone to the network yet, so
     /// tapping cancels it.
@@ -13562,9 +13733,10 @@ struct KaPostsNotificationsView: View {
         }
         walletCenter.remove(ids: shownWalletIds)
         items = []
-        // a page still loading is dropped, so it can't put cleared rows back
+        // a page still loading is dropped, so it can't put cleared rows back (nor end the spinner: done here, audit 2026-12-31)
         page.reset()
         page.hasMore = false
+        isLoading = false
         Haptics.success()
     }
 
@@ -14433,8 +14605,10 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
         if window == nil, let handle {
             KaPostsSlideHandle.didDetach(handle)
         }
-        guard window != nil, !attached else { return }
+        guard window != nil else { return }
+        // back in the window too, once what was over it closed: the next post opened there had no slide (audit 2026-12-31)
         if let handle { KaPostsSlideHandle.didAttach(handle) }
+        guard !attached else { return }
         // The nearest view controller up the responder chain is the cover's own host.
         var responder: UIResponder? = self
         var found: UIViewController?

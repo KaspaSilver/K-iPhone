@@ -554,6 +554,8 @@ final class AddressActivityNotifier: ObservableObject {
         let storedFloor = catchUpFloor(address: address, wallet: walletAddress)
         let floor = storedFloor ?? 0
         let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
+        // a server's time over a day ahead is no time: nothing newer would ever count (audit 2026-12-31)
+        recentTxs = recentTxs.filter { ($0.blockTime ?? 0) <= nowMs + 86_400_000 }
         // The floor never moves past a transaction this look skipped (audit 2026-11-25 C1):
         // a block reward not accepted yet, from the last 10 minutes, may still be, so the
         // next look sees it again. An empty answer (the read failed) moves it only on the
@@ -1120,11 +1122,16 @@ final class AddressActivityNotifier: ObservableObject {
     private func catchUpFloor(address: String, wallet: String) -> UInt64? {
         if address == wallet {
             let stored = UserDefaults.standard.double(forKey: chattingCatchUpFloorKey(wallet))
-            return stored > 0 ? UInt64(stored) : nil
+            return Self.floorValue(stored)
         }
         let floors = UserDefaults.standard.dictionary(forKey: addressFloorsKey(wallet)) as? [String: Double] ?? [:]
-        guard let stored = floors[address], stored > 0 else { return nil }
-        return UInt64(stored)
+        return floors[address].flatMap(Self.floorValue)
+    }
+
+    /// One further ahead than a day was no time at all, from before such times were left out: as if never set, so it starts again.
+    private static func floorValue(_ stored: Double) -> UInt64? {
+        guard stored > 0, stored <= Date().timeIntervalSince1970 * 1000 + 86_400_000 else { return nil }
+        return UInt64(exactly: stored.rounded(.down))
     }
 
     private func setCatchUpFloor(_ ms: UInt64, address: String, wallet: String) {

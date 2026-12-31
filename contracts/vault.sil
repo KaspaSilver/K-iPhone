@@ -11,7 +11,8 @@
 //
 // `escape` (owner, 2026-12-15) is for a lost Recovery Phrase: the owner's key takes everything to `trusted`, the Trusted
 // Address picked when the vault was made, at once, and nowhere else. Someone with the account's words can press it too,
-// and only ever sends the Kaspa to the owner's own Trusted Address. `trusted` is only a hash of it and a secret of the words'
+// and only ever sends the Kaspa to the owner's own Trusted Address, less a fee that can't be more than a hundredth of it (0.1 KAS
+// when that's less, never over 1 KAS: owner, 2026-12-31). `trusted` is only a hash of it and a secret of the words'
 // (owner, 2026-12-16): a spend shows nothing anyone could match to an address; `escape` shows both.
 //
 // The last rule of a chain has its own Safe Address as `next`: someone with the account's words could otherwise move the Kaspa
@@ -83,6 +84,9 @@ contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, b
         for (i, 0, tx.inputs.length, MAX_COINS) {
             total = total + tx.inputs[i].value;
         }
-        require(tx.outputs[0].value >= total - MAX_EXIT_FEE);
+        // the account's words alone get here, so what goes to the miners depends on what moves
+        int share = total / 100;
+        int most = share < MAX_FEE ? MAX_FEE : (share > MAX_EXIT_FEE ? MAX_EXIT_FEE : share);
+        require(tx.outputs[0].value >= total - most);
     }
 }

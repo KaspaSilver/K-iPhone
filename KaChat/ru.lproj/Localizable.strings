@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "Ешьте, растите, не врезайтесь в стены.";
 "Merge tiles to reach 2048." = "Соединяйте плитки до 2048.";
 "Fill rows to clear them." = "Заполняйте ряды, чтобы убирать их.";
+"1 UTXO selected" = "Выбран 1 UTXO";
+"%lld UTXOs selected" = "Выбрано UTXO: %lld";
+"Healthy" = "Хорошее";
+"Critical" = "Критическое";
+"Candidate" = "Кандидат";
+"Suspect" = "Под подозрением";
+"Quarantined" = "В карантине";
+"Seed" = "Начальный";
+"Discovered" = "Обнаружен";
+"Manual" = "Вручную";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Пост можно изменить в течение двух часов, и для этого они прошли. Ваш текст в черновиках.";
+"Some Timed Vaults Couldn't Be Read" = "Некоторые Хранилища с задержкой не удалось прочитать";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K нашёл резервную копию большего числа хранилищ с задержкой, чем смог восстановить: части нет в сети. Если они ещё есть на другом телефоне, пользуйтесь ими там.";

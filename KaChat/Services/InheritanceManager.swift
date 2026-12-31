@@ -1693,6 +1693,22 @@ final class InheritanceManager: ObservableObject {
             guard owner == account else { return }
         }
         for setup in saved.owedSetups where isDone(setup) {
+            // another phone finished one with the same words and Reset Address: the coins that say it are its backup too, and this
+            // setup is one with a vault in it (audit 2026-12-31). No answer: nothing is taken back, and it's asked again
+            if let reset = saved.tried["\(setup)"] {
+                guard let hasOther = try? await hasAnotherVault(setup), owner == account else { continue }
+                if hasOther {
+                    saved.owedSetups.removeAll { $0 == setup }
+                    saved.setups["\(setup)"] = reset
+                    saved.tried["\(setup)"] = nil
+                    saved.generation = max(saved.generation, setup)
+                    save()
+                    AppLog.log("[Inheritance] setup %d has a vault made on another phone, kept", setup)
+                    _ = try? await restore()
+                    guard owner == account else { return }
+                    continue
+                }
+            }
             guard let all = try? await setupOnChain(setup), owner == account else { continue }
             if all.isEmpty {
                 saved.owedSetups.removeAll { $0 == setup }
@@ -1701,6 +1717,26 @@ final class InheritanceManager: ObservableObject {
             } else { await send(all) }
             guard owner == account else { return }
         }
+    }
+
+    /// Whether a setup holds a vault this phone didn't make: a marker at one of its places, with that vault's own coins there, scrambled
+    /// with these words (anyone it's left to can send a marker).
+    private func hasAnotherVault(_ setup: Int) async throws -> Bool {
+        guard let root = CovenantKeys.root(), let reset = resetScript(setup) else { return false }
+        var slotOf: [String: Int] = [:]
+        for slot in 0..<InheritanceID.slots {
+            if let seal = InheritanceSeal(root: root, place: setup * InheritanceID.slots + slot, reset: reset), let address = InheritanceMarker.address(seal.bytes) { slotOf[address.lowercased()] = slot }
+        }
+        let own = Set(saved.owedVaults + saved.unfinished.keys.compactMap { Int($0) } + (saved.goneAt ?? [:]).keys.compactMap { Int($0) })
+        let named = try await plain(Array(slotOf.keys)).flatMap { address, coins in
+            slotOf[address].map { InheritanceMarker.ids(coins, generation: setup, slot: $0, most: 16) } ?? []
+        }.filter { !own.contains($0.raw) }
+        for id in named {
+            let data = try await readData(root, .trusted(id))
+            // all of it: one nobody can finish or read would bring a setup the owner reset back, every time
+            if said(data, root, .trusted(id)) != nil { return true }
+        }
+        return false
     }
 
     /// Everything of the backup that isn't on chain: the Reset Address's part, then each vault's, every one paid from an address of

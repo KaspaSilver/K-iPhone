@@ -314,9 +314,9 @@ enum PortfolioAddressImporter {
                 return HistoryFetchResult(transactions: all, complete: false)
             }
             if page.isEmpty { break }
-            // a block reward the chain never accepted paid nothing: not a ledger row (the page's
-            // full count still decides whether there is another page)
-            all.append(contentsOf: page.filter { $0.belongsInHistory && seen.insert($0.transactionId).inserted })
+            // a block reward the chain never accepted paid nothing, nor did a payment it didn't accept (audit 2026-12-31):
+            // not a ledger row (the page's full count still decides whether there is another page)
+            all.append(contentsOf: page.filter { $0.belongsInHistory && $0.isAccepted != false && seen.insert($0.transactionId).inserted })
             onProgress(String(format: AppLocalization.string("Fetching transactions… (%lld)"), locale: AppLocalization.locale, Int64(all.count)))
             if page.count < pageSize { break }
             offset += pageSize

@@ -45,8 +45,9 @@ enum CovenantKeys {
     static func name(_ info: String, mainnet: Bool = AppSettings.activeNetwork == .mainnet) -> String {
         guard info.hasPrefix("vault:") || info.hasPrefix("inherit:") else { return info }
         if mainnet { return "mainnet:" + info }
-        // Timed Vaults' contracts changed on 2026-12-21 (Put Back straight to the vault's address now); Inheritance Vaults' didn't
-        return (info.hasPrefix("vault:") ? "testnet3:" : "testnet2:") + info
+        // Timed Vaults' contracts changed on 2026-12-21 (Put Back straight to the vault's address now) and 2026-12-31 (what an escape may
+        // pay the network); Inheritance Vaults' didn't
+        return (info.hasPrefix("vault:") ? "testnet4:" : "testnet2:") + info
     }
 }
 
@@ -218,6 +219,9 @@ struct WaitingPeriod: Equatable {
     /// The same for what leaves the vault for good (a sweep, a cancel, an escape): however far the network's fees rise, the way out
     /// stays open (owner, 2026-12-16).
     static let maxExitFeeSompi: UInt64 = 100_000_000
+    /// An escape's, which the account's words alone can send: a hundredth of what moves, never under `maxFeeSompi` nor over
+    /// `maxExitFeeSompi` (owner, 2026-12-31).
+    static func maxEscapeFeeSompi(moving total: UInt64) -> UInt64 { min(maxExitFeeSompi, max(maxFeeSompi, total / 100)) }
     /// The least that can be sent, or left behind: a smaller coin costs too much to keep on the network.
     static let minimumSompi: UInt64 = 20_000_000
     /// The least put in one: enough to send some and leave some.
@@ -415,7 +419,7 @@ struct WaitingPeriod: Equatable {
         static let holdCancel = hex("8769765279ac69b3519c69b4519c6900") + free + hex("6900c3")
         static let holdEscape = hex("876900c200be0400e1f50594a269757551677604") + escapeTag + hex("876375788201209d75768201419d757620")
         static let holdEscapeMiddle = hex("ac69b3519c69b4519c6900") + free + hex("697800c37eaa20")
-        static let holdBack = hex("876900c200be0400e1f50594a269757551677604") + backTag + hex("876375527982599f697578825197009d75768201419d757620")
+        static let holdBack = hex("876900be") + escapeMost + hex("7600c200be527994a269757575757551677604") + backTag + hex("876375527982599f697578825197009d75768201419d757620")
         /// The output's script, hashed, climbs the ten siblings `path` holds to `ahead` (the loop, unrolled ten times).
         static let holdBackMiddle = hex("ac69b2009c69b3519c69b4519c6900c200be048096980094a269527900a253790200049f9a6978827c7551960240019c6900c3aa5379")
             + (0..<10).reduce(into: Data()) { made, level in
@@ -437,11 +441,15 @@ struct WaitingPeriod: Equatable {
         static let recoverEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c254790400e1f50594a2697575757575755167")
             + hex("7604") + escapeTag + hex("876375788201209d75768201419d757620")
         static let escapeMiddle = hex("ac69b4519c6900") + free + hex("697800c37eaa20")
-        static let ruleEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c254790400e1f50594a26975757575757551676a686868")
+        static let ruleEnd = hex("876900b358a16900b3787853799458a169") + loop + escapePays + hex("686868")
         static let safeStart = hex("7604") + safeSpendTag + hex("876375768201419d757620")
         static let safeMiddle = hex("ac697551677604") + escapeTag + hex("876375788201209d75768201419d757620")
         static let safeEscape = hex("ac69b4519c6900") + free + hex("697800c37eaa20")
-        static let safeEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c254790400e1f50594a26975757575757551676a6868")
+        static let safeEnd = hex("876900b358a16900b3787853799458a169") + loop + escapePays + hex("6868")
+        /// The most an escape may pay the network (`maxEscapeFeeSompi`), worked out from the total on top of the stack.
+        static let escapeMost = hex("016496007804809698009f63048096980077670052790400e1f505a0630400e1f505776752797768767b757768")
+        /// The end of the rule's escape and the Safe Address's: its one output is all of it but that.
+        static let escapePays = hex("5379") + escapeMost + hex("7600c25779527994a26975757575757575757551676a")
     }
 
     /// What every withdrawal this rule starts waits in, whoever it's for (owner, 2026-12-16): known from the account's words
@@ -708,7 +716,7 @@ struct WaitingPeriod: Equatable {
             coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Self.pushed(trustedSecret), tag: Self.escapeTag, sigOps: 1,
             lockTime: 0, sequence: 0, payload: Data(), privateKey: Self.spendKey(root: root, vault: vault, index: index)
         ) { [trusted] least in
-            let fee = Self.priced(least, feeRate: feeRate, moving: total)
+            let fee = Self.priced(least, feeRate: feeRate, moving: total, cap: Self.maxEscapeFeeSompi(moving: total))
             return fee < total ? [(total - fee, trusted)] : nil
         }
     }
@@ -716,7 +724,7 @@ struct WaitingPeriod: Equatable {
     /// A withdrawal on hold to the Trusted Address instead, before it leaves: the key of the rule that started it.
     func escapeHold(_ coin: UTXO, root: Data, feeRate: Double = 0) throws -> KaspaRpcTransaction {
         try spendHold(coin, tag: Self.escapeTag, arguments: Self.pushed(trustedSecret), privateKey: Self.spendKey(root: root, vault: vault, index: index), to: trusted,
-                      feeRate: feeRate, cap: Self.maxExitFeeSompi)
+                      feeRate: feeRate, cap: Self.maxEscapeFeeSompi(moving: coin.amount))
     }
 
     /// Up to eight of one Safe Address's coins to the Trusted Address: the account's escape key. `safeKey` is the phrase's public
@@ -732,7 +740,7 @@ struct WaitingPeriod: Equatable {
             coins: coins, redeem: redeem, lockingScript: KachatNames.Codec.p2shScript(redeem), arguments: pushed(secret), tag: escapeTag, sigOps: 1,
             lockTime: 0, sequence: 0, payload: Data(), privateKey: escapeKey
         ) { least in
-            let fee = priced(least, feeRate: feeRate, moving: total)
+            let fee = priced(least, feeRate: feeRate, moving: total, cap: maxEscapeFeeSompi(moving: total))
             return fee < total ? [(total - fee, trusted)] : nil
         }
     }

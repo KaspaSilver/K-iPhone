@@ -46,7 +46,8 @@ struct SeedPhraseKeyboardView: View {
         VStack(spacing: 10) {
             grid
             suggestionBar
-            keyboard
+            // English words on English keys: never mirrored (audit 2026-12-31)
+            keyboard.environment(\.layoutDirection, .leftToRight)
         }
         .onChange(of: wordCount) { _ in
             if activeSlot >= wordCount { activeSlot = max(0, wordCount - 1) }

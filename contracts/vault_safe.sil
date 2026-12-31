@@ -10,6 +10,7 @@
 pragma silverscript ^0.1.0;
 
 contract VaultSafe(pubkey safeKey, pubkey escapeKey, byte[32] trusted) {
+    int constant MAX_FEE = 10000000;
     int constant MAX_EXIT_FEE = 100000000;
     int constant MAX_COINS = 8;
 
@@ -30,6 +31,9 @@ contract VaultSafe(pubkey safeKey, pubkey escapeKey, byte[32] trusted) {
         for (i, 0, tx.inputs.length, MAX_COINS) {
             total = total + tx.inputs[i].value;
         }
-        require(tx.outputs[0].value >= total - MAX_EXIT_FEE);
+        // a hundredth of it at most, as in the rule (owner, 2026-12-31)
+        int share = total / 100;
+        int most = share < MAX_FEE ? MAX_FEE : (share > MAX_EXIT_FEE ? MAX_EXIT_FEE : share);
+        require(tx.outputs[0].value >= total - most);
     }
 }

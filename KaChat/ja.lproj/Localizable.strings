@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "食べて伸びて、壁にぶつからないように。";
 "Merge tiles to reach 2048." = "タイルを合わせて2048を目指そう。";
 "Fill rows to clear them." = "列をそろえて消そう。";
+"1 UTXO selected" = "1件のUTXOを選択中";
+"%lld UTXOs selected" = "%lld件のUTXOを選択中";
+"Healthy" = "良好";
+"Critical" = "重大";
+"Candidate" = "候補";
+"Suspect" = "要注意";
+"Quarantined" = "隔離中";
+"Seed" = "シード";
+"Discovered" = "検出済み";
+"Manual" = "手動";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "投稿を編集できるのは2時間以内で、この投稿はもう過ぎています。入力した文章は下書きにあります。";
+"Some Timed Vaults Couldn't Be Read" = "一部の時限金庫を読み取れませんでした";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "Kは、復元できた数より多い時限金庫のバックアップを見つけました。ネットワーク上で一部が見つかりません。別のスマートフォンにまだある場合は、そちらで使ってください。";

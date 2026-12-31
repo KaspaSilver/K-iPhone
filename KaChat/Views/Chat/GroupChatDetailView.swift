@@ -2572,6 +2572,19 @@ struct GroupChatDetailView: View {
     /// Resends the failed message in place (the same row; text, photo and audio alike). The
     /// service re-reads the live rows, marks them Sending at once, and ignores a second tap while
     /// a retry runs, so a double tap can't pay twice.
+    /// Sends a failed edit again: never the message itself, which went out long ago.
+    private func retryEdit(of message: GroupMessage, text: String) {
+        errorMessage = nil
+        let groupId = group.id
+        Task {
+            do {
+                try await groupChatService.sendGroupEdit(targetTxId: message.txId, groupId: groupId, text: text)
+            } catch {
+                errorMessage = UserFacingError.message(for: error)
+            }
+        }
+    }
+
     private func retry(_ message: GroupMessage) {
         errorMessage = nil
         // A long voice note's Retry resends only its failed parts, in order.
@@ -2695,8 +2708,11 @@ struct GroupChatDetailView: View {
     private func groupMessageRow(_ message: GroupMessage) -> some View {
         // An edited message reads with its newest text; the row itself is untouched.
         let edit = groupChatService.editsByGroupId[group.id]?[message.txId]
-        let message = edit.map { message.replacingContent(MessageEditCodec.apply($0.text, to: message.content)) } ?? message
-        let canEdit = message.isOutgoing && message.deliveryStatus == .sent && MessageEditCodec.isEditable(message.content)
+        // a failed edit says Failed on the message as it still reads, and Retry sends the edit again (audit 2026-12-31 M1)
+        let failedEdit = groupChatService.failedEditText(message.txId)
+        let editStatus: ChatMessage.DeliveryStatus? = failedEdit != nil ? .failed : (edit?.deliveryStatus == .warning ? .warning : nil)
+        let message = message.replacingContent(edit.map { MessageEditCodec.apply($0.text, to: message.content) } ?? message.content, status: editStatus)
+        let canEdit = message.isOutgoing && (message.deliveryStatus == .sent || editStatus != nil) && MessageEditCodec.isEditable(message.content)
         // The row standing for a whole long voice note: every part present, and the note's
         // combined status. Reply and react target this, its first part.
         let voiceGroup = cachedVoiceGroups.groupsByAnchorId[message.id]
@@ -2720,7 +2736,7 @@ struct GroupChatDetailView: View {
             onHideSender: { hideSender($0) },
             onMuteSender: { muteSender($0) },
             onAvatarTap: { senderSheetTarget = SenderSheetTarget(address: $0, isOwnMessage: $0 == myAddress) },
-            onRetry: { retry(message) },
+            onRetry: { if let failedEdit { retryEdit(of: message, text: failedEdit) } else { retry(message) } },
             // not one still Sending or Failed: a reply names its transaction, and it has none yet (audit 2026-12-26)
             onReply: message.txId.hasPrefix("pending_") ? nil : { groupChatService.startReplyTo(message) },
             onSelect: { enterSelectMode(with: message.txId) },

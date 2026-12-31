@@ -1909,154 +1909,10 @@ struct SeedPhraseView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                // Warning
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("Security Warning", systemImage: "exclamationmark.triangle.fill")
-                        .font(.headline)
-                        .foregroundColor(.orange)
-
-                    Text("Anyone with your 12 or 24 words can access your account. Never share them with anyone.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-
-                    Text("Best practice is to write your 12 or 24 words down to back them up, and never store it online.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                .padding()
-                .background(Color.orange.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                if let seedPhrase = seedPhrase {
-                    // A passphrase (the "25th word") changes every key: the words alone restore a
-                    // different, empty wallet, so the backup screen must say so.
-                    if let passphrase = seedPhrase.passphrase, !passphrase.isEmpty {
-                        Label("This wallet also uses a passphrase. You need it together with these words to restore it.",
-                              systemImage: "key.fill")
-                            .font(.subheadline)
-                            .foregroundColor(.orange)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if isRevealed {
-                        // Seed phrase grid. SecureView only blurs it while the screen is recorded or
-                        // mirrored; iOS can't stop a screenshot, so one gets the warning below.
-                        SecureView {
-                            LazyVGrid(columns: [
-                                GridItem(.flexible()),
-                                GridItem(.flexible()),
-                                GridItem(.flexible())
-                            ], spacing: 8) {
-                                ForEach(Array(seedPhrase.words.enumerated()), id: \.offset) { index, word in
-                                    HStack(spacing: 4) {
-                                        Text("\(index + 1).")
-                                            .font(.caption2)
-                                            .foregroundColor(.secondary)
-                                            .frame(width: 18, alignment: .trailing)
-                                        Text(word)
-                                            .font(.system(.subheadline, design: .monospaced))
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.6)
-                                            .allowsTightening(true)
-                                        Spacer(minLength: 0)
-                                    }
-                                    .padding(.vertical, 8)
-                                    .padding(.horizontal, 6)
-                                    // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
-                                    .background(Color(.tertiarySystemFill))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(KPalette.hairline, lineWidth: 1))
-                                }
-                            }
-                        }
-                        if let passphrase = seedPhrase.passphrase, !passphrase.isEmpty {
-                            SecureView {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Passphrase")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                    Text(verbatim: passphrase)
-                                        .font(.system(.subheadline, design: .monospaced))
-                                        .textSelection(.disabled)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(10)
-                                // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
-                                .background(Color(.tertiarySystemFill))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(KPalette.hairline, lineWidth: 1))
-                            }
-                        }
-
-                        // Both copies go through the sensitive path: local-only clipboard (never
-                        // Handoff / Universal Clipboard), wiped again 30 s later.
-                        VStack(spacing: 12) {
-                            Button {
-                                copySensitiveToClipboard(SeedPhrase.numbered(seedPhrase.words))
-                                Haptics.success()
-                                showToast("Words copied. Clipboard will clear in 30s.")
-                            } label: {
-                                Label("Copy 12 or 24 Words", systemImage: "doc.on.doc")
-                            }
-                            Button {
-                                guard let privateKey = walletManager.getPrivateKey() else {
-                                    showToast("Private key unavailable.", style: .error)
-                                    return
-                                }
-                                copySensitiveToClipboard(privateKey.hexString)
-                                Haptics.success()
-                                showToast("Private key hex copied. Clipboard will clear in 30s.")
-                            } label: {
-                                Label("Copy Private Key Hex", systemImage: "number")
-                            }
-                            Button {
-                                showSeedQR = true
-                            } label: {
-                                Label("Show SeedQR for KasSigner", systemImage: "qrcode")
-                            }
-                        }
-                        .padding(.top)
-                        // the words hide once it closes, not under it: it closed itself while being scanned (audit 2026-12-16 N6)
-                        .sheet(isPresented: $showSeedQR, onDismiss: { isRevealed = false }) {
-                            SeedQRView(words: seedPhrase.words,
-                                       hasPassphrase: !(seedPhrase.passphrase ?? "").isEmpty)
-                        }
-                    } else {
-                        Button {
-                            isRevealed = true
-                            let token = UUID()
-                            revealToken = token
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
-                                if revealToken == token, !showSeedQR {
-                                    isRevealed = false
-                                }
-                            }
-                        } label: {
-                            VStack(spacing: 12) {
-                                Image(systemName: "eye.slash.fill")
-                                    .font(.largeTitle)
-                                Text("Tap to reveal your 12 or 24 words")
-                                    .font(.subheadline)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(60)
-                            // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
-                            .background(Color(.tertiarySystemFill))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(KPalette.hairline, lineWidth: 1))
-                        }
-                        .foregroundColor(.secondary)
-                    }
-                } else if let error = error {
-                    Text(error)
-                        .foregroundColor(.red)
-                } else {
-                    ProgressView()
-                }
-
-                Spacer()
+            // it scrolls: 24 words on a small phone, with a passphrase or large text, ran off the bottom (audit 2026-12-31)
+            ScrollView {
+                page.padding()
             }
-            .padding()
             .navigationTitle("12 or 24 Words")
             .navigationBarTitleDisplayMode(.inline)
             .toast(message: toastMessage, style: toastStyle)
@@ -2079,6 +1935,154 @@ struct SeedPhraseView: View {
                 get: { showScreenshotWarning ? "A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead." : nil },
                 set: { if $0 == nil { showScreenshotWarning = false } }
             ))
+        }
+    }
+
+    private var page: some View {
+        VStack(spacing: 24) {
+            // Warning
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Security Warning", systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline)
+                    .foregroundColor(.orange)
+
+                Text("Anyone with your 12 or 24 words can access your account. Never share them with anyone.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+
+                Text("Best practice is to write your 12 or 24 words down to back them up, and never store it online.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            .padding()
+            .background(Color.orange.opacity(0.1))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+
+            if let seedPhrase = seedPhrase {
+                // A passphrase (the "25th word") changes every key: the words alone restore a
+                // different, empty wallet, so the backup screen must say so.
+                if let passphrase = seedPhrase.passphrase, !passphrase.isEmpty {
+                    Label("This wallet also uses a passphrase. You need it together with these words to restore it.",
+                          systemImage: "key.fill")
+                        .font(.subheadline)
+                        .foregroundColor(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if isRevealed {
+                    // Seed phrase grid. SecureView only blurs it while the screen is recorded or
+                    // mirrored; iOS can't stop a screenshot, so one gets the warning below.
+                    SecureView {
+                        LazyVGrid(columns: [
+                            GridItem(.flexible()),
+                            GridItem(.flexible()),
+                            GridItem(.flexible())
+                        ], spacing: 8) {
+                            ForEach(Array(seedPhrase.words.enumerated()), id: \.offset) { index, word in
+                                HStack(spacing: 4) {
+                                    Text("\(index + 1).")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                        .frame(width: 18, alignment: .trailing)
+                                    Text(word)
+                                        .font(.system(.subheadline, design: .monospaced))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.6)
+                                        .allowsTightening(true)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.vertical, 8)
+                                .padding(.horizontal, 6)
+                                // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                                .background(Color(.tertiarySystemFill))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(KPalette.hairline, lineWidth: 1))
+                            }
+                        }
+                    }
+                    if let passphrase = seedPhrase.passphrase, !passphrase.isEmpty {
+                        SecureView {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Passphrase")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Text(verbatim: passphrase)
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .textSelection(.disabled)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                            .background(Color(.tertiarySystemFill))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(KPalette.hairline, lineWidth: 1))
+                        }
+                    }
+
+                    // Both copies go through the sensitive path: local-only clipboard (never
+                    // Handoff / Universal Clipboard), wiped again 30 s later.
+                    VStack(spacing: 12) {
+                        Button {
+                            copySensitiveToClipboard(SeedPhrase.numbered(seedPhrase.words))
+                            Haptics.success()
+                            showToast("Words copied. Clipboard will clear in 30s.")
+                        } label: {
+                            Label("Copy 12 or 24 Words", systemImage: "doc.on.doc")
+                        }
+                        Button {
+                            guard let privateKey = walletManager.getPrivateKey() else {
+                                showToast("Private key unavailable.", style: .error)
+                                return
+                            }
+                            copySensitiveToClipboard(privateKey.hexString)
+                            Haptics.success()
+                            showToast("Private key hex copied. Clipboard will clear in 30s.")
+                        } label: {
+                            Label("Copy Private Key Hex", systemImage: "number")
+                        }
+                        Button {
+                            showSeedQR = true
+                        } label: {
+                            Label("Show SeedQR for KasSigner", systemImage: "qrcode")
+                        }
+                    }
+                    .padding(.top)
+                    // the words hide once it closes, not under it: it closed itself while being scanned (audit 2026-12-16 N6)
+                    .sheet(isPresented: $showSeedQR, onDismiss: { isRevealed = false }) {
+                        SeedQRView(words: seedPhrase.words,
+                                   hasPassphrase: !(seedPhrase.passphrase ?? "").isEmpty)
+                    }
+                } else {
+                    Button {
+                        isRevealed = true
+                        let token = UUID()
+                        revealToken = token
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                            if revealToken == token, !showSeedQR {
+                                isRevealed = false
+                            }
+                        }
+                    } label: {
+                        VStack(spacing: 12) {
+                            Image(systemName: "eye.slash.fill")
+                                .font(.largeTitle)
+                            Text("Tap to reveal your 12 or 24 words")
+                                .font(.subheadline)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(60)
+                        // a fill and an edge of its own: gray 6 is the sheet's own color in Dark
+                        .background(Color(.tertiarySystemFill))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(KPalette.hairline, lineWidth: 1))
+                    }
+                    .foregroundColor(.secondary)
+                }
+            } else if let error = error {
+                Text(error)
+                    .foregroundColor(.red)
+            } else {
+                ProgressView()
+            }
         }
     }
 
@@ -3490,7 +3494,7 @@ struct ConnectionStatusDetailView: View {
             HStack {
                 Text("Pool Health")
                 Spacer()
-                Text(poolHealthDescription)
+                Text(LocalizedStringKey(poolHealthDescription))
                     .foregroundColor(poolHealthColor)
             }
         } header: {
@@ -3898,7 +3902,7 @@ private struct ConnectionNodeRow: View {
 
                 Spacer()
 
-                Text(record.state.displayName)
+                Text(LocalizedStringKey(record.state.displayName))
                     .font(.caption2)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -3909,7 +3913,7 @@ private struct ConnectionNodeRow: View {
 
             HStack(spacing: 8) {
                 // Origin label
-                Text(record.origin.displayName)
+                Text(LocalizedStringKey(record.origin.displayName))
                     .font(.caption2)
                     .foregroundColor(originColor)
 
@@ -4091,7 +4095,7 @@ private struct AllNodesRow: View {
             }
 
             // State badge
-            Text(record.state.displayName)
+            Text(LocalizedStringKey(record.state.displayName))
                 .font(.caption2)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 1)

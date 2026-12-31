@@ -517,13 +517,15 @@ extension ChatService {
             AppLog.log("[ChatService] Foreground handshake sweep failed: %@", error.localizedDescription)
             return false
         }
-        // Advanced only on a successful fetch, so a failed pass re-asks the same window.
-        advanceSyncCursor(for: key, from: since, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
         guard !incoming.isEmpty else { return true }
         AppLog.log("[ChatService] Foreground sweep picked up %d incoming handshake(s)", incoming.count)
         // Idempotent: `processHandshakes` dedupes by txId, so re-serving the same handshake
         // across the cursor's reorg rewind costs nothing.
         await processHandshakes(incoming, isOutgoing: false, myAddress: myAddress, privateKey: privateKey)
+        guard isActiveWallet(myAddress) else { return true }
+        // Advanced only on a successful fetch, so a failed pass re-asks the same window, and only past what's filed
+        // (audit 2026-12-31).
+        advanceSyncCursor(for: key, from: since, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
         saveMessages()
         saveConversationAliases()
         return true
@@ -623,7 +625,6 @@ extension ChatService {
             operation: { [self] in try await fetchIncomingHandshakes(for: wallet.publicAddress, blockTime: incomingSince) }
         ) {
             incoming = fetched
-            advanceSyncCursor(for: incomingHandshakeKey, from: incomingSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
             AppLog.log("[ChatService] Fetched %d incoming handshakes", fetched.count)
         } else {
             incoming = []
@@ -638,7 +639,6 @@ extension ChatService {
             operation: { [self] in try await fetchOutgoingHandshakes(for: wallet.publicAddress, blockTime: outgoingSince) }
         ) {
             outgoing = fetched
-            advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
             AppLog.log("[ChatService] Fetched %d outgoing handshakes", fetched.count)
         } else {
             outgoing = []
@@ -652,6 +652,10 @@ extension ChatService {
         await processHandshakes(incoming, isOutgoing: false, myAddress: wallet.publicAddress, privateKey: privateKey)
         await processHandshakes(outgoing, isOutgoing: true, myAddress: wallet.publicAddress, privateKey: privateKey)
         AppLog.log("[ChatService] Handshakes processed")
+        guard isActiveWallet(wallet.publicAddress) else { return }
+        // past them only once they're filed (audit 2026-12-31); a read that failed brought none
+        advanceSyncCursor(for: incomingHandshakeKey, from: incomingSince, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
+        advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingSince, maxBlockTime: outgoing.compactMap { $0.blockTime }.max())
 
         // Fetch saved handshakes from self-stash. Short retry budget: this recovery scan always
         // re-reads from block_time 0, so there is nothing to lose by giving up quickly, and the
@@ -3260,7 +3264,8 @@ extension ChatService {
                         try await self.sendHandshakeInternal(
                             to: contact,
                             isResponse: isResponse,
-                            pendingTxId: retryPendingTxId
+                            pendingTxId: retryPendingTxId,
+                            ownerAddress: owner
                         )
                     }
                 }
@@ -3292,8 +3297,11 @@ extension ChatService {
         expectedFeeSompi: UInt64? = nil,
         /// False: the chat is accepted later by the caller (a Message Requests Send a Gift, once its sheet is closed:
         /// accepting at once took the chat and its sheet away mid-send; audit 2026-12-08-2 M7).
-        acceptsChat: Bool = true
+        acceptsChat: Bool = true,
+        /// The account it was asked for on, when something slow came before this. nil = the one signed in now.
+        owner: String? = nil
     ) async throws -> String? {
+        if let owner, owner != WalletManager.shared.currentWallet?.publicAddress { throw KasiaError.walletNotFound }
         // Paying someone is reaching out to them, like writing to them.
         if acceptsChat { acceptChat(contact.address) }
         let ownerAddress = WalletManager.shared.currentWallet?.publicAddress
@@ -5126,15 +5134,20 @@ extension ChatService {
     }
 
     func sendHandshake(to contact: Contact, isResponse: Bool, pendingTxId: String? = nil) async throws {
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         try await enqueueOutgoingTxOperation {
-            try await self.sendHandshakeInternal(to: contact, isResponse: isResponse, pendingTxId: pendingTxId)
+            try await self.sendHandshakeInternal(to: contact, isResponse: isResponse, pendingTxId: pendingTxId, ownerAddress: owner)
         }
     }
 
-    func sendHandshakeInternal(to contact: Contact, isResponse: Bool, pendingTxId: String? = nil) async throws {
+    func sendHandshakeInternal(to contact: Contact, isResponse: Bool, pendingTxId: String? = nil,
+                               /// The account it was queued under, as every other send's (audit 2026-12-31).
+                               ownerAddress: String? = nil) async throws {
         guard let wallet = WalletManager.shared.currentWallet else {
             throw KasiaError.walletNotFound
         }
+        try refuseIfAccountChanged(ownerAddress: ownerAddress, currentAddress: wallet.publicAddress, pendingTxId: pendingTxId,
+                                   contactAddress: contact.address)
 
         guard let privateKey = WalletManager.shared.getPrivateKey() else {
             throw KasiaError.keychainError("Could not get private key")
@@ -5428,7 +5441,7 @@ extension ChatService {
         }
 
         for txId in txIds {
-            messageStore.deleteMessage(txId: txId, leftoverOf: rowIds[txId])
+            messageStore.deleteMessage(txId: txId, leftoverOf: rowIds[txId], withItsEditsAndReactions: true)
         }
         // a deleted message is no reply's original any more (audit 2026-12-10-4 L1)
         storedOriginalMemo = storedOriginalMemo.filter { !txIds.contains($0.value.txId) }

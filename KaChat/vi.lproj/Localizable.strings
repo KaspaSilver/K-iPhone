@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "Ăn, lớn lên, đừng đâm vào tường.";
 "Merge tiles to reach 2048." = "Gộp các ô để đạt 2048.";
 "Fill rows to clear them." = "Lấp đầy hàng để xóa.";
+"1 UTXO selected" = "Đã chọn 1 UTXO";
+"%lld UTXOs selected" = "Đã chọn %lld UTXO";
+"Healthy" = "Tốt";
+"Critical" = "Nghiêm trọng";
+"Candidate" = "Ứng viên";
+"Suspect" = "Đáng ngờ";
+"Quarantined" = "Bị cách ly";
+"Seed" = "Khởi đầu";
+"Discovered" = "Đã tìm thấy";
+"Manual" = "Thủ công";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Bài đăng có thể sửa trong hai giờ, và bài này đã hết giờ. Nội dung của bạn nằm trong Bản nháp.";
+"Some Timed Vaults Couldn't Be Read" = "Không đọc được một số Két sắt hẹn giờ";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K tìm thấy bản sao lưu của nhiều Két sắt hẹn giờ hơn số có thể khôi phục: một phần bị thiếu trên mạng. Nếu điện thoại khác vẫn còn chúng, hãy dùng chúng từ đó.";

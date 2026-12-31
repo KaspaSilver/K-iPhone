@@ -1369,8 +1369,9 @@ final class PortfolioViewModel: ObservableObject {
     /// CoinMarketCap formats numeric columns with thousands-separator commas above 999 (e.g.
     /// "10,597.25", "6,093,184.09"), which plain `Double(_:)` rejects outright — parsing every
     /// such row would otherwise silently fail and get skipped. Strips those before parsing.
+    /// Only a real number: one that isn't can't be saved, and nothing in the portfolio was after it (audit 2026-12-31).
     private static func parseLenientDouble(_ raw: String) -> Double? {
-        Double(raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ""))
+        Double(raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "")).flatMap { $0.isFinite ? $0 : nil }
     }
 
     private static func makeDateFormatter(timeZone: TimeZone) -> DateFormatter {
@@ -1595,6 +1596,8 @@ final class PortfolioViewModel: ObservableObject {
                     }
                 }
             }
+
+            guard fiatValue.isFinite else { continue }
 
             let notes = fields.count > 8 && !fields[8].isEmpty && nameColumn != 8 && currencyColumnIndex != 8 ? fields[8] : nil
             let portfolioId = target(for: fields)

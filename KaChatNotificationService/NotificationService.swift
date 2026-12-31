@@ -160,7 +160,29 @@ class NotificationService: UNNotificationServiceExtension {
         }
     }
 
+    /// The phone has restarted and nobody has unlocked it yet: what K shares can't be read, the account signed in and its
+    /// settings included. K always writes this one, so with none the push says only that something came (audit 2026-12-31:
+    /// it was taken for signed out, and went out silently).
+    private static var canReadShared: Bool {
+        UserDefaults(suiteName: "group.com.kachat.app")?.object(forKey: notificationsEnabledKey) != nil
+    }
+
+    private static func unreadNotice(_ content: UNNotificationContent) -> UNNotificationContent {
+        guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return content }
+        copy.title = "K"
+        copy.subtitle = ""
+        copy.body = NotificationPrivacy.isMessage(content, hasSender: false)
+            ? localizedPushString("New message", comment: "") : localizedPushString("New notification", comment: "")
+        copy.badge = nil
+        copy.categoryIdentifier = ""
+        return copy
+    }
+
     override func didReceive(_ request: UNNotificationRequest, withContentHandler deliver: @escaping (UNNotificationContent) -> Void) {
+        guard Self.canReadShared else {
+            deliver(Self.unreadNotice(request.content))
+            return
+        }
         let worker = NotificationService()
         let workerId = ObjectIdentifier(worker)
         let once = DeliverOnce()

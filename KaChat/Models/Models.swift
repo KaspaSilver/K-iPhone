@@ -1252,20 +1252,68 @@ struct MessageEditSnapshot: Equatable {
     var deliveryStatus: ChatMessage.DeliveryStatus = .sent
 }
 
+/// The user's own edits on their way out, in private chats and groups. One that never left goes back to what the message read
+/// before it, and its text waits here for Retry, as in public chats (audit 2026-12-31 M1).
+struct OutgoingEdits {
+    /// The text of each message's failed edit.
+    private(set) var failed: [String: String] = [:]
+    /// The try that counts for a message: a later edit of the same one takes over.
+    private var current: [String: Int64] = [:]
+    /// What the message read before the tries still going out (nil inside: never edited).
+    private var settled: [String: MessageEditSnapshot?] = [:]
+
+    mutating func begin(_ targetTxId: String, at time: Int64, shown: MessageEditSnapshot?) {
+        failed[targetTxId] = nil
+        current[targetTxId] = time
+        if settled.index(forKey: targetTxId) == nil { settled.updateValue(shown, forKey: targetTxId) }
+    }
+
+    /// It went (or may have): what a later try goes back to.
+    mutating func went(_ edit: MessageEditSnapshot, at time: Int64) {
+        if current[edit.targetTxId] == time {
+            current[edit.targetTxId] = nil
+            settled[edit.targetTxId] = nil
+        } else {
+            settled.updateValue(edit, forKey: edit.targetTxId)
+        }
+    }
+
+    /// An edit read from the store, as it's to be shown. One saved as on its way, with no try of it here, was cut off by K
+    /// closing or the account changing: "Not confirmed", never sent. nil: what's shown already knows better.
+    func asRead(_ edit: MessageEditSnapshot, shown: MessageEditSnapshot?) -> MessageEditSnapshot? {
+        guard edit.deliveryStatus == .pending, current[edit.targetTxId] == nil else { return edit }
+        if failed[edit.targetTxId] != nil || shown?.blockTime == edit.blockTime { return nil }
+        var cutOff = edit
+        cutOff.deliveryStatus = .warning
+        return cutOff
+    }
+
+    /// It never left. True, with what the message goes back to, when no later edit of it is on its way.
+    mutating func neverLeft(_ targetTxId: String, text: String, at time: Int64) -> (goesBack: Bool, to: MessageEditSnapshot?) {
+        guard current[targetTxId] == time else { return (false, nil) }
+        let before = settled[targetTxId] ?? nil
+        current[targetTxId] = nil
+        settled[targetTxId] = nil
+        failed[targetTxId] = text
+        return (true, before)
+    }
+}
+
 extension ChatMessage {
-    /// The same message with `content` replaced - how an edit is shown without touching the row.
-    func replacingContent(_ newContent: String) -> ChatMessage {
+    /// The same message with `content` replaced - how an edit is shown without touching the row. `status`: its edit's own, when
+    /// that's what to show.
+    func replacingContent(_ newContent: String, status: DeliveryStatus? = nil) -> ChatMessage {
         ChatMessage(id: id, txId: txId, senderAddress: senderAddress, receiverAddress: receiverAddress, content: newContent,
                     timestamp: timestamp, blockTime: blockTime, acceptingBlock: acceptingBlock, isOutgoing: isOutgoing,
-                    messageType: messageType, deliveryStatus: deliveryStatus)
+                    messageType: messageType, deliveryStatus: status ?? deliveryStatus)
     }
 }
 
 extension GroupMessage {
     /// See `ChatMessage.replacingContent`.
-    func replacingContent(_ newContent: String) -> GroupMessage {
+    func replacingContent(_ newContent: String, status: ChatMessage.DeliveryStatus? = nil) -> GroupMessage {
         GroupMessage(id: id, groupId: groupId, txId: txId, senderAddress: senderAddress, senderIdHex: senderIdHex, content: newContent,
-                     timestamp: timestamp, blockTime: blockTime, isOutgoing: isOutgoing, deliveryStatus: deliveryStatus)
+                     timestamp: timestamp, blockTime: blockTime, isOutgoing: isOutgoing, deliveryStatus: status ?? deliveryStatus)
     }
 }
 

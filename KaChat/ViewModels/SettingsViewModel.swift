@@ -111,6 +111,8 @@ extension AppSettings {
     /// Load settings from UserDefaults (can be called from any context). Cached - see
     /// `AppSettingsCache`.
     static func load() -> AppSettings {
+        // nothing can be read yet: the defaults, never kept, and nothing migrated (audit 2026-12-31)
+        guard FirstUnlock.hasHappened else { return .default }
         _ = accountLoginBiometricsOffMigration
         _ = kExplorerDefaultMigration
         let (cachedCopy, started) = AppSettingsCache.shared.getOrGeneration()
@@ -150,7 +152,7 @@ extension AppSettings {
     /// storage key/notification as
     /// `SettingsViewModel.saveSettings()`, just callable without an instance.
     static func save(_ settings: AppSettings) {
-        guard let data = try? JSONEncoder().encode(settings) else { return }
+        guard FirstUnlock.hasHappened, let data = try? JSONEncoder().encode(settings) else { return }
         UserDefaults.standard.set(data, forKey: "kachat_app_settings")
         // cleared at once, not only on the notification below (audit 2026-12-10-4 M2)
         AppSettingsCache.shared.invalidate()
@@ -203,7 +205,7 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func saveSettings() {
-        guard let data = try? JSONEncoder().encode(settings) else { return }
+        guard FirstUnlock.hasHappened, let data = try? JSONEncoder().encode(settings) else { return }
         userDefaults.set(data, forKey: settingsKey)
         // cleared at once, not only on the notification below, so nothing in between reads the old copy (audit 2026-12-10-4 M2)
         AppSettingsCache.shared.invalidate()

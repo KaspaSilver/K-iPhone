@@ -90,6 +90,8 @@ final class ChatService: ObservableObject {
     /// (`loadPreviewEdits`). `editsByTxId` only holds the chats opened since launch, so the list
     /// kept showing a message's text from before it was edited.
     @Published var previewEditsByTxId: [String: MessageEditSnapshot] = [:]
+    /// Your own edits going out, and the ones that failed (`failedEditText`).
+    @Published var outgoingEdits = OutgoingEdits()
     /// Newest reaction per contact, across every message in that conversation - not scoped to
     /// whichever single conversation is currently open (unlike `reactionsByTxId`), since the chat
     /// list needs this for every row at once. Refreshed by `refreshLatestReactionPreviews()`; see
@@ -470,6 +472,8 @@ final class ChatService: ObservableObject {
     var lastPollTime: UInt64 = 0
     var syncObjectCursors: [String: SyncObjectCursor] = [:]
     var syncObjectCursorsDirty = false
+    /// Where a chat was asked to be read again from while a read of it was still filing: that read's cursor stops there.
+    var rewindsDuringRead: [String: UInt64] = [:]
     @Published var isSyncInProgress = false
     /// How many syncs are running: see `beginSyncBlockTime`.
     var syncDepth = 0
@@ -1068,6 +1072,7 @@ final class ChatService: ObservableObject {
         // 2026-11-25 M9); the open thread's edits go with them.
         previewEditsByTxId = [:]
         editsByTxId = [:]
+        outgoingEdits = OutgoingEdits()
         fallbackPaymentPollAt = nil
         utxoHandlerRestoreTask?.cancel()
         utxoHandlerRestoreTask = nil

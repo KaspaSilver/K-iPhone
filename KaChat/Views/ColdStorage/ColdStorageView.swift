@@ -2073,8 +2073,11 @@ private struct ColdSendFlowView: View {
             return
         }
 
-        if trimmed.hasPrefix("kaspa:") || trimmed.hasPrefix("kaspatest:") {
-            isValidAddress = KaspaAddress.isValid(trimmed)
+        // an address in capitals, as some QR codes hold it, is the same address (audit 2026-12-31)
+        let address = lowercasedKaspaAddress(trimmed)
+        if address.hasPrefix("kaspa:") || address.hasPrefix("kaspatest:") {
+            isValidAddress = KaspaAddress.isValid(address)
+            if isValidAddress, address != input { toAddress = address }
             return
         }
 

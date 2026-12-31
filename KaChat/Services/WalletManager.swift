@@ -174,10 +174,40 @@ final class WalletManager: ObservableObject {
     private let savedAccountsKey = "kachat_saved_accounts"
     /// Saved accounts this build couldn't read, written back unchanged (audit 2026-12-10-3 M1).
     private var unreadableSavedAccounts: [Data] = []
+    /// The saved accounts couldn't be read when K started (`FirstUnlock`): never written back from what's in memory.
+    private var savedAccountsAreUnread = false
 
     private init() {
         LaunchTrace.startWatchdog()
         LaunchTrace.mark("WalletManager.init")
+        guard FirstUnlock.hasHappened else {
+            savedAccountsAreUnread = true
+            AppLog.log("%@", "[WalletManager] Started before the phone's first unlock: nothing is read until then")
+            Task { await loadAfterFirstUnlock() }
+            return
+        }
+        readAccountsAtLaunch()
+        Task {
+            await loadWallet()
+        }
+    }
+
+    /// iOS can start K after the phone restarts and before anyone has unlocked it. Nothing K keeps can be read then, and it
+    /// all looked like a phone with no accounts on it (audit 2026-12-31): K stays on its loading screen, and reads it once it can.
+    private func loadAfterFirstUnlock() async {
+        while !FirstUnlock.hasHappened { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+        // UserDefaults can take a moment longer; not for good, as a phone with a full disk never saved the mark
+        for _ in 0..<20 where !FirstUnlock.settingsAreReadable { try? await Task.sleep(nanoseconds: 500_000_000) }
+        AppLog.log("%@", "[WalletManager] The phone was unlocked: reading the accounts")
+        // the settings read until now were the defaults
+        NotificationCenter.default.post(name: .settingsDidChange, object: nil)
+        SharedDataManager.syncNotificationSettingsForExtension()
+        readAccountsAtLaunch()
+        savedAccountsAreUnread = !FirstUnlock.settingsAreReadable
+        await loadWallet()
+    }
+
+    private func readAccountsAtLaunch() {
         // first: gets UserDefaults back under iOS's 4 MB limit before anything else writes
         DerivedAddressStore.prepare()
         Self.trimUserDefaults()
@@ -189,9 +219,6 @@ final class WalletManager: ObservableObject {
         #if DEBUG
         logPrivateKeyStorageStatus()
         #endif
-        Task {
-            await loadWallet()
-        }
     }
 
     /// Keeps the app's UserDefaults well under iOS's 4 MB limit - past it iOS refuses EVERY
@@ -253,6 +280,8 @@ final class WalletManager: ObservableObject {
     }
 
     func loadWallet(force: Bool = false) async {
+        // it runs by itself once there's something to read (audit 2026-12-31)
+        guard FirstUnlock.hasHappened else { return }
         isLoading = true
         defer { isLoading = false }
 
@@ -1537,7 +1566,7 @@ final class WalletManager: ObservableObject {
     private func removeSavedAccountFromStorage(_ account: SavedAccountSummary) {
         savedAccounts.removeAll { Self.isSameAccount($0.publicAddress, account.publicAddress) }
         // entries this build can't read stay saved (audit 2026-12-10-3 M1)
-        if savedAccounts.isEmpty && unreadableSavedAccounts.isEmpty {
+        if savedAccounts.isEmpty && unreadableSavedAccounts.isEmpty && !savedAccountsAreUnread {
             UserDefaults.standard.removeObject(forKey: savedAccountsKey)
             keepAccountNames()
         } else {
@@ -1558,6 +1587,7 @@ final class WalletManager: ObservableObject {
     }
 
     private func persistSavedAccountsToStorage() {
+        guard !savedAccountsAreUnread else { return }
         SavedList.save(savedAccounts, keeping: unreadableSavedAccounts, key: savedAccountsKey)
         keepAccountNames()
     }
@@ -2585,4 +2615,37 @@ enum LaunchTrace {
         thread.start()
         #endif
     }
+}
+
+/// Whether the phone has been unlocked since it was turned on. Until then nothing K keeps can be read: UserDefaults say
+/// nothing is there, and the Keychain refuses (audit 2026-12-31). Told by a file iOS opens only from that first unlock on.
+enum FirstUnlock {
+    private static let lock = NSLock()
+    private static var known = false
+    private static let settingsMark = "kachat_settings_mark_v1"
+
+    static var hasHappened: Bool {
+        lock.lock(); defer { lock.unlock() }
+        if known { return true }
+        guard let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return true }
+        let file = folder.appendingPathComponent("first-unlock")
+        if FileManager.default.fileExists(atPath: file.path) {
+            guard (try? Data(contentsOf: file)) != nil else { return false }
+        } else {
+            // K's first launch with this: from here on it can tell
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            do {
+                try Data([1]).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            } catch CocoaError.fileWriteNoPermission {
+                // refused, not a full disk: this first launch is itself before the unlock
+                return false
+            } catch {}
+            UserDefaults.standard.set(true, forKey: settingsMark)
+        }
+        known = true
+        return true
+    }
+
+    /// After a start before the first unlock: whether UserDefaults show what's saved by now, not the nothing they read then.
+    static var settingsAreReadable: Bool { UserDefaults.standard.bool(forKey: settingsMark) }
 }

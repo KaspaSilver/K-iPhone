@@ -1777,7 +1777,16 @@ final class KachatNamesActions: ObservableObject {
             }
         case .cancelling:
             if let tx = p.cancelTxId, await KachatNamesRegistry.isAccepted(txId: tx) {
-                finishCancelled(p)
+                // another send of the commit that landed too is cancelled in its turn: finishing drops the salt that can
+                // (audit 2026-12-31)
+                switch await findCommit(p) {
+                case .live(let left) where KachatNames.hex(left.outpoint.txid) != p.commitTxId.lowercased() || sinceUpdate > 120_000:
+                    set(p) { $0.stage = .failed; $0.cancelTxId = nil }
+                case .live, .unknown:
+                    break // a node behind, or none that answered: the next tick
+                case .gone:
+                    if await !commitInMempool(p) { finishCancelled(p) }
+                }
             } else if sinceUpdate > 120_000, await commitSpent(p) == true {
                 // a node that couldn't be asked says nothing: only a commit seen gone is cancelled
                 finishCancelled(p)
@@ -1824,12 +1833,16 @@ final class KachatNamesActions: ObservableObject {
             guard let script = plan.newCommit?.utxo?.entry.script, KachatNames.hex(script) == p.commitScript else {
                 throw KachatNames.Failure("commit: a different script")
             }
+            // Noted before it goes: with its answer lost, or K closed right then, one that landed was nobody's, and its
+            // 0.2 KAS stayed there (audit 2026-12-31).
+            set(p) {
+                $0.commitTxIds = ($0.commitTxIds ?? [$0.commitTxId]) + [plan.unsignedTx.idHex]
+                // unknown stays unknown: the first send's coins weren't kept
+                $0.commitInputs = $0.commitInputs.map { known in known + Self.inputKeys(plan) }
+            }
             let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
             AppLog.log("[KachatNames] commit for name %@ sent again: %@", KachatNamesActions.logTag(p.name), String(txId.prefix(12)))
             set(p) {
-                $0.commitTxIds = ($0.commitTxIds ?? [$0.commitTxId]) + [txId]
-                // unknown stays unknown: the first send's coins weren't kept
-                $0.commitInputs = $0.commitInputs.map { known in known + Self.inputKeys(plan) }
                 $0.commitTxId = txId
                 $0.commitSentAt = KachatNames.nowMs()
                 $0.commitResends = ($0.commitResends ?? 0) + 1

@@ -1995,14 +1995,32 @@ extension WalletManager {
         // that has never been touched, so the filter loses nothing.
         let window = 0..<Self.spendingDeepScanFloor
         let derivedWindow = sweepAddresses(inRange: window, account: account)
-        let orderedWindow = window.compactMap { index in derivedWindow[index].map { (index, $0) } }
+        var orderedWindow = window.compactMap { index in derivedWindow[index].map { (index, $0) } }
+        // It stopped before the used addresses did: said, never "nothing found" (audit 2026-12-31).
+        var stoppedEarly = false
         if let onProgress {
             let snapshot = SpendingDiscoveryProgress(checkingIndex: 0, foundCount: 0)
             await MainActor.run { onProgress(snapshot) }
         }
 
         if !orderedWindow.isEmpty,
-           let activity = await AddressActivityService.everUsed(orderedWindow.map { $0.1 }, owner: account.owner) {
+           var activity = await AddressActivityService.everUsed(orderedWindow.map { $0.1 }, owner: account.owner) {
+            // Past the floor while its last addresses are used ones: it stopped at 1,000 whatever was there, and said it had
+            // looked at everything (audit 2026-12-31).
+            var end = Self.spendingDeepScanFloor
+            while end < Self.maxSpendingScanIndex, orderedWindow.suffix(gapLimit).contains(where: { activity.used.contains($0.1) }) {
+                let next = end..<min(end + 2 * Self.spendingScanBatchSize, Self.maxSpendingScanIndex)
+                let derived = sweepAddresses(inRange: next, account: account)
+                let part = next.compactMap { index in derived[index].map { (index, $0) } }
+                guard !part.isEmpty, let more = await AddressActivityService.everUsed(part.map { $0.1 }, owner: account.owner) else {
+                    stoppedEarly = true
+                    break
+                }
+                orderedWindow += part
+                activity = (activity.used.union(more.used), activity.isFromMemory || more.isFromMemory)
+                end = next.upperBound
+            }
+            if end >= Self.maxSpendingScanIndex, orderedWindow.suffix(gapLimit).contains(where: { activity.used.contains($0.1) }) { stoppedEarly = true }
             var touched = orderedWindow.filter { activity.used.contains($0.1) }
 
             var funded: Set<String> = []
@@ -2149,7 +2167,7 @@ extension WalletManager {
 
         let quantum = await discoverQuantumAddresses(account: account)
         matchCount += quantum.found
-        if quantum.balancesUnavailable { balancesUnavailable = true }
+        if quantum.balancesUnavailable || stoppedEarly { balancesUnavailable = true }
 
         // Addresses found: the Wallet screen's Spending total was read without them.
         if matchCount > 0 {

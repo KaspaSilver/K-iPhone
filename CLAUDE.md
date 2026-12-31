@@ -67,6 +67,20 @@ of Nextcloud below describe what was, except received links.
   flashed the feed and slid the post up again. A post opened from there closes alone (`closeThread`), so Back goes one step at a time.
 - **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
+**Rules from the whole-app audit of 2026-12-31 (fixed the same day, AUDIT_2026-12-31.md; built, partly tried in the simulator, not on a phone):**
+- **An edit that didn't go out never looks sent** (`OutgoingEdits`, private chats and groups, as public chats): the old words come back, an earlier edit that went out
+  included (`restoreEdit`, `restoreGroupEdit`), with Failed and Retry. One cut off by K closing reads Not confirmed (`asRead`), and can be edited again.
+- **Posts opens profiles by level** (`ProfileLevel`, `profilesBelow`, `openPosterProfile`, `closeProfile(at:)`): the screen in front presents the next one, however it was reached, and Back goes one step.
+- **A post's words are styled in one pass** (`styled(_:spans:isTappable:)`): add a kind of span there, never another walk over the text.
+- **Before the phone's first unlock nothing saved can be read** (`FirstUnlock`, WalletManager.swift): K waits for it, then reads the accounts and settings, and never saves a list or settings it couldn't read. The push
+  extension rings "New message" then (`canReadShared`). Anything new read at launch and saved back asks it.
+- **A read's place is saved with the messages it brought, never before** (`advanceSyncCursor` only marks it; `saveOwedCursors` saves it once the store has them, and not during a sync): move a cursor after its rows are filed.
+- Deleting a message, a chat, a group or old messages takes their edits and reactions out of the store too.
+- A block time from a server is `UInt64(exactly:)`, and more than a day ahead is no time.
+- Discover goes on past address 1,000 while the last ones are used, up to 5,000, and says when it stopped (`stoppedEarly`).
+- Inheritance Vaults: a setup's backup isn't taken back while another phone's vault uses it (`hasAnotherVault`).
+- Timed Vaults made on testnet before the 2026-12-31 contracts aren't shown any more (`retiredKey`; sends to their addresses stay refused).
+
 **5.6.1 (owner, 2026-12-25), read these over anything older below:**
 - **No KaPost wording anywhere people see**: the section is Posts, the button Share as a Post, the search field Search Posts, push and
   banner titles "Posts", errors just "the indexer". Code names stay.
@@ -2506,7 +2520,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   script address of `m/22'/111111'/0'/0/0`'s key; K keeps only the public keys and the Trusted Address, on this phone) cancels them or sweeps the vault, and only to the Safe Address; Move from Safe Address
   spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
   `contracts/vault.sil`, `vault_hold.sil`, `vault_safe.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
-  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (244 of 244 on 2026-12-21; it
+  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (295 of 295 on 2026-12-31, with K's JSON; it
   builds with gift_request_check's Cargo.lock, a dependency was yanked).
   The Recovery Phrase has a Copy on testnet only (owner, 2026-12-17); on mainnet it's never copied.
   **Trusted Address** (owner, 2026-12-15): the vault's setup has Choose a Trusted Address before the Recovery Phrase (owner, 2026-12-17: nobody writes a phrase down only to find they have no address yet; never this account's own,
@@ -2602,9 +2616,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   Quantum Protected, and Kaspa still on it is to be swept to the Safe Address.
   What follows about Waiting Period describes the same machinery.
   **After the 2026-12-16 audit** (AUDIT_2026-12-16.md; the owner approved the contract changes): what leaves a vault for good may pay 1 KAS in fees
-  (`maxExitFeeSompi`) at the node's own rate (`urgentRate`); the Trusted Address is in the contracts only as a hash with a secret of the words'
-  (`trustedSecret`); the last rule leads to its own Safe Address (`isLast`); key names start `mainnet:`, or on testnet `testnet3:` for Timed Vaults (since 2026-12-21) and `testnet2:` for Inheritance Vaults (`CovenantKeys.name`; raise
-  testnet's number, and the saved keys' `_v5_` (Timed) or `_v4_` (Inheritance), with every change of that kind's contracts). **Specks** (0.05 KAS or less on an address, `isWorthMoving`) count as
+  (`maxExitFeeSompi`; an escape a hundredth of what moves, 0.1 to 1 KAS, `maxEscapeFeeSompi`, owner 2026-12-31) at the node's own rate (`urgentRate`); the Trusted Address is in the contracts only as a hash with a secret of the words'
+  (`trustedSecret`); the last rule leads to its own Safe Address (`isLast`); key names start `mainnet:`, or on testnet `testnet4:` for Timed Vaults (since 2026-12-31) and `testnet2:` for Inheritance Vaults (`CovenantKeys.name`; raise
+  testnet's number, and the saved keys' `_v6_` (Timed) or `_v4_` (Inheritance), with every change of that kind's contracts). **Specks** (0.05 KAS or less on an address, `isWorthMoving`) count as
   nothing and never stop a plan: anyone can send one. An empty read never forgets a vault that held Kaspa. A setup is saved before its first payment
   and finished or given back; vaults other phones made are added from their markers. Never give back a backup that can't be read.
 - **Inheritance Vaults** (owner, 2026-12-16, the name too; Wallet > Covenants; **testnet only** until the owner says mainnet, `InheritanceManager.isComingSoon`): a vault that

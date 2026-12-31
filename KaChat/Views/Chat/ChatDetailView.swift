@@ -4217,6 +4217,11 @@ struct ChatDetailView: View {
                 .foregroundColor(.secondary)
                 .lineLimit(1)
             }
+            // a button for VoiceOver where the tap does something: never for a quantum source (audit 2026-12-08-2 L12)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits((paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase ? .isButton : [])
+            .accessibilityHint((paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase ? Text("UTXO Selection") : Text(""))
+            .accessibilityAction { openStagedCoins() }
             Spacer(minLength: 8)
             if isSendingPayment {
                 ProgressView().controlSize(.small)
@@ -4238,10 +4243,8 @@ struct ChatDetailView: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.accentColor.opacity(0.4), lineWidth: 1))
         .contentShape(Rectangle())
         .onTapGesture(perform: openStagedCoins)
-        // a button for VoiceOver where the tap does something: never for a quantum source (audit 2026-12-08-2 L12)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits((paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase ? .isButton : [])
-        .accessibilityHint((paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase ? Text("UTXO Selection") : Text(""))
+        // its text one element, its X its own, as the kUSDT card: a double-tap could cancel it (audit 2026-12-31)
+        .accessibilityElement(children: .contain)
     }
 
     /// What the Review said before sending, under the staged card (audit 2026-12-08 M8): the notice the Chatting Address
@@ -5283,7 +5286,10 @@ struct ChatDetailView: View {
     private func messageRow(_ message: ChatMessage) -> some View {
         // An edited message reads with its newest text; the row itself is untouched.
         let edit = chatService.editsByTxId[message.txId]
-        let message = edit.map { message.replacingContent(MessageEditCodec.apply($0.text, to: message.content)) } ?? message
+        // a failed edit says Failed on the message as it still reads, and Retry sends the edit again (audit 2026-12-31 M1)
+        let failedEdit = chatService.failedEditText(message.txId)
+        let editStatus: ChatMessage.DeliveryStatus? = failedEdit != nil ? .failed : (edit?.deliveryStatus == .warning ? .warning : nil)
+        let message = message.replacingContent(edit.map { MessageEditCodec.apply($0.text, to: message.content) } ?? message.content, status: editStatus)
         let replyQuote = MessageReplyCodec.parse(message.content)
         let replyOriginal = replyQuote.flatMap { storedReplyOriginal($0) }
         let senderAddress = message.isOutgoing ? myAddress : contact.address
@@ -5309,10 +5315,13 @@ struct ChatDetailView: View {
         let photoParts = groupIsPhoto ? voiceGroup.map(photoPartsInput(for:)) : nil
         let bubbleMessage = voiceGroup?.displayMessage ?? message
         let giftCard = GiftRequestChat.card(for: message)
+        let retry: (ChatMessage) -> Void = { shown in
+            if let failedEdit { retryEdit(of: message, text: failedEdit) } else { retryOutgoingMessage(shown) }
+        }
         let rawBubble = MessageBubbleView(
             message: bubbleMessage,
             onCopy: showToast,
-            onRetry: retryOutgoingMessage,
+            onRetry: retry,
             onRetryReaction: { reaction in
                 Task {
                     await sendReactionShowingErrors(targetTxId: reaction.targetTxId, emoji: reaction.emoji, action: reaction.failedAction ?? "add", isRetry: true)
@@ -5342,7 +5351,7 @@ struct ChatDetailView: View {
             },
             onMoreReactions: { emojiPickerTarget = IdentifiedTxId(id: message.txId) },
             isEdited: edit != nil,
-            onEdit: (message.isOutgoing && message.messageType == .contextual && message.deliveryStatus == .sent
+            onEdit: (message.isOutgoing && message.messageType == .contextual && (message.deliveryStatus == .sent || editStatus != nil)
                      && MessageEditCodec.isEditable(message.content) && chessEnvelope == nil && giftCard == nil)
                 ? { beginEdit(message) } : nil,
             activeQuickReactionMessageId: $activeQuickReactionMessageId,
@@ -5672,6 +5681,18 @@ struct ChatDetailView: View {
         }
         .padding(.top, 10)
         .padding(.bottom, 2)
+    }
+
+    /// Sends a failed edit again: never the message itself, which went out long ago.
+    private func retryEdit(of message: ChatMessage, text: String) {
+        let contact = contact
+        Task {
+            do {
+                try await chatService.sendEdit(to: contact, target: message, text: text)
+            } catch {
+                self.error = displayErrorMessage(error)
+            }
+        }
     }
 
     private func retryOutgoingMessage(_ message: ChatMessage) {

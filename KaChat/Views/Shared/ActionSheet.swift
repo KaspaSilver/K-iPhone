@@ -117,7 +117,7 @@ struct ReactionsSheet: View {
                     Section {
                         ForEach(group.reactors) { entry in
                             let name = entry.reactorAddress == myAddress
-                                ? "You"
+                                ? AppLocalization.string("You")
                                 : displayName(entry.reactorAddress)
                             HStack(spacing: 10) {
                                 KNSAvatarView(

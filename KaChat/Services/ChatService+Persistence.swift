@@ -1037,6 +1037,7 @@ extension ChatService {
         let suffix = "|\(contactAddress.lowercased())"
         var rewound = false
         for (key, cursor) in syncObjectCursors where key.hasPrefix("ctx|") && key.hasSuffix(suffix) {
+            rewindsDuringRead[key] = min(blockTime, rewindsDuringRead[key] ?? .max)
             guard cursor.lastFetchedBlockTime > blockTime else { continue }
             syncObjectCursors[key] = SyncObjectCursor(lastFetchedBlockTime: blockTime)
             rewound = true
@@ -1066,10 +1067,8 @@ extension ChatService {
         let previous = syncObjectCursors[objectKey]?.lastFetchedBlockTime ?? 0
         guard maxBlockTime > previous, previous == 0 || start <= previous else { return }
         syncObjectCursors[objectKey] = SyncObjectCursor(lastFetchedBlockTime: maxBlockTime)
+        // saved with the messages it brought, never before them: K closed in between never read those again (audit 2026-12-31)
         syncObjectCursorsDirty = true
-        if !isSyncInProgress {
-            saveSyncObjectCursorsIfNeeded()
-        }
     }
 
     // MARK: - Wallet import baseline
@@ -1427,6 +1426,8 @@ extension ChatService {
 
     /// The cursors and `lastPollTime` a batch moved, written after its messages.
     func saveOwedCursors() {
+        // a sync still reading holds rows it hasn't filed yet: its end saves them (audit 2026-12-31)
+        guard !isSyncInProgress else { return }
         if cursorsOwedAfterWrite {
             cursorsOwedAfterWrite = false
             userDefaults.set(Int(lastPollTime), forKey: lastPollTimeKey)

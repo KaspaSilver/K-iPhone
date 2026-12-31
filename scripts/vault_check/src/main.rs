@@ -18,6 +18,8 @@ const KAS: u64 = 100_000_000;
 const MAX_FEE: u64 = 10_000_000;
 /// What leaves the vault for good may pay this much.
 const MAX_EXIT_FEE: u64 = 100_000_000;
+/// But an escape, which the account's words alone can send: a hundredth of what moves, at least MAX_FEE, never over 1 KAS (2026-12-31).
+fn escape_fee(total: u64) -> u64 { (total / 100).clamp(MAX_FEE, MAX_EXIT_FEE) }
 /// The secret beside the Trusted Address in its hash.
 const SECRET: [u8; 32] = [0x5a; 32];
 
@@ -642,6 +644,17 @@ fn main() {
     let e = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, Entry::Escape, &rule, coins, outputs);
     check("escape, everything to the Trusted Address", true, e(&owner, &[coin(100)], &[(100 * KAS - fee, trusted.clone())]));
     check("escape, the most fee", true, e(&owner, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE, trusted.clone())]));
+    for kas in [1u64, 5, 10, 11, 25, 60, 99, 100, 101, 250, 5_000] {
+        let most = escape_fee(kas * KAS);
+        check(&format!("escape, {kas} KAS, the most fee"), true, e(&owner, &[coin(kas)], &[(kas * KAS - most, trusted.clone())]));
+        check(&format!("escape, {kas} KAS, one more"), false, e(&owner, &[coin(kas)], &[(kas * KAS - most - 1, trusted.clone())]));
+        check(&format!("hold escape, {kas} KAS, the most fee"), true, h(&owner, Entry::Escape, &[held(kas, 0)], &[(kas * KAS - most, trusted.clone())]));
+        check(&format!("hold escape, {kas} KAS, one more"), false, h(&owner, Entry::Escape, &[held(kas, 0)], &[(kas * KAS - most - 1, trusted.clone())]));
+    }
+    // what a small one could lose before: nearly all of it
+    check("escape, 1.02 KAS burned", false, e(&owner, &[Coin { amount: 102_000_000, ..coin(1) }], &[(2_000_000, trusted.clone())]));
+    check("escape, eight coins, the most fee together", true, e(&owner, &(0..8).map(|_| coin(5)).collect::<Vec<_>>(), &[(40 * KAS - escape_fee(40 * KAS), trusted.clone())]));
+    check("escape, eight coins, one more", false, e(&owner, &(0..8).map(|_| coin(5)).collect::<Vec<_>>(), &[(40 * KAS - escape_fee(40 * KAS) - 1, trusted.clone())]));
     for n in 2..=8 {
         let coins: Vec<Coin> = (0..n).map(|_| coin(10)).collect();
         check(&format!("escape, {n} coins"), true, e(&owner, &coins, &[(10 * n * KAS - fee, trusted.clone())]));
@@ -665,7 +678,7 @@ fn main() {
     check("hold escape, to the thief", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, thief_spk.clone())]));
     check("hold escape, to the one it was for", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
     check("hold escape, to the Safe Address", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
-    check("hold escape, burned as a fee", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE - 1, trusted.clone())]));
+    check("hold escape, burned as a fee", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - escape_fee(30 * KAS) - 1, trusted.clone())]));
     check("hold escape, part to the thief", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(1 * KAS, trusted.clone()), (29 * KAS - fee, thief_spk.clone())]));
     check("hold escape, two coming out as one", false, h(&owner, Entry::Escape, &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, trusted.clone())]));
     check("hold escape, the recovery key", false, h(&recovery, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, trusted.clone())]));
@@ -689,14 +702,14 @@ fn main() {
     check("safe escape, 9 coins", false, sa(&escape_key, Entry::Escape, &nine_safe, &[(90 * KAS - fee, trusted.clone())]));
     check("safe escape, to the thief", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, thief_spk.clone())]));
     check("safe escape, part to the thief", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(10 * KAS, trusted.clone()), (40 * KAS - fee, thief_spk.clone())]));
-    check("safe escape, burned as a fee", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - MAX_EXIT_FEE - 1, trusted.clone())]));
+    check("safe escape, burned as a fee", false, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - escape_fee(50 * KAS) - 1, trusted.clone())]));
     check("safe escape, the owner's key", false, sa(&owner, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
     check("safe escape, the thief's key", false, sa(&thief, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
     check("safe escape, the safe key itself", false, sa(&safe_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - fee, trusted.clone())]));
 
     // what was added on 2026-12-16
-    check("hold escape, the most fee", true, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE, trusted.clone())]));
-    check("safe escape, the most fee", true, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - MAX_EXIT_FEE, trusted.clone())]));
+    check("hold escape, the most fee", true, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - escape_fee(30 * KAS), trusted.clone())]));
+    check("safe escape, the most fee", true, sa(&escape_key, Entry::Escape, &[safe_coin(50)], &[(50 * KAS - escape_fee(50 * KAS), trusted.clone())]));
     check("cancel, the most fee", true, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - MAX_EXIT_FEE, safe.clone())]));
     check("start, an exit's fee", false, s(&owner, &[coin(100)], &[(100 * KAS - MAX_EXIT_FEE, next.clone())]));
     check("back, an exit's fee", false, ba(&owner, &[(30 * KAS - MAX_EXIT_FEE, next.clone())]));

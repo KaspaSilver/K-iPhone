@@ -651,7 +651,8 @@ struct SendFeeSpeeds: View {
 /// "Automatic" or "3 UTXOs selected", for the UTXO Selection card.
 func coinControlSummary(_ manualUtxos: [UTXO]?) -> String {
     guard let manualUtxos else { return AppLocalization.string("Automatic") }
-    return "\(manualUtxos.count) UTXO\(manualUtxos.count == 1 ? "" : "s") selected"
+    return manualUtxos.count == 1 ? AppLocalization.string("1 UTXO selected")
+        : String(format: AppLocalization.string("%lld UTXOs selected"), locale: AppLocalization.locale, Int64(manualUtxos.count))
 }
 
 /// A small glass capsule for one line of context (available balance, fee).

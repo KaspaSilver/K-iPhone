@@ -215,7 +215,8 @@ extension ChatService {
             // Edits ride the same open: one fetch per conversation, then the live index.
             let edits = await messageStore.fetchEdits(contactAddress: contactAddress, decryptionKey: key)
             var mergedEdits = editsByTxId
-            for (targetTxId, edit) in edits where !GiftRequestChat.contains(targetTxId) {
+            for (targetTxId, read) in edits where !GiftRequestChat.contains(targetTxId) {
+                guard let edit = outgoingEdits.asRead(read, shown: mergedEdits[targetTxId]) else { continue }
                 mergedEdits[targetTxId] = edit
             }
             if mergedEdits != editsByTxId { editsByTxId = mergedEdits }
@@ -237,6 +238,16 @@ extension ChatService {
         if previewEditsByTxId[edit.targetTxId] != edit { previewEditsByTxId[edit.targetTxId] = edit }
     }
 
+    /// The message goes back to `previous` (nil: never edited): the edit it showed never left.
+    private func revertLocalEdit(targetTxId: String, to previous: MessageEditSnapshot?, madeAt time: Int64) {
+        // unless one from the chain took its place meanwhile
+        if let shown = editsByTxId[targetTxId], shown.deliveryStatus == .pending, shown.blockTime == time { editsByTxId[targetTxId] = previous }
+        if let shown = previewEditsByTxId[targetTxId], shown.deliveryStatus == .pending, shown.blockTime == time { previewEditsByTxId[targetTxId] = previous }
+    }
+
+    /// The text of this message's failed edit, when there is one to retry.
+    func failedEditText(_ targetTxId: String) -> String? { outgoingEdits.failed[targetTxId] }
+
     /// Whether `current` (a sent edit of the same message, from a later block, and not this
     /// edit's own outcome) wins over `edit`.
     private static func isSupersededEdit(_ edit: MessageEditSnapshot, by current: MessageEditSnapshot?) -> Bool {
@@ -257,7 +268,9 @@ extension ChatService {
             let loaded = await messageStore.fetchEdits(targetTxIds: targets, decryptionKey: key)
             guard WalletManager.shared.currentWallet?.publicAddress == owner, !loaded.isEmpty else { return }
             var merged = previewEditsByTxId
-            for (targetTxId, edit) in loaded where merged[targetTxId] == nil && !GiftRequestChat.contains(targetTxId) { merged[targetTxId] = edit }
+            for (targetTxId, edit) in loaded where merged[targetTxId] == nil && !GiftRequestChat.contains(targetTxId) {
+                merged[targetTxId] = outgoingEdits.asRead(edit, shown: nil)
+            }
             if merged != previewEditsByTxId { previewEditsByTxId = merged }
         }
     }
@@ -310,7 +323,7 @@ extension ChatService {
 
     /// Edits one of this wallet's own text messages: applied locally at once (pending), then
     /// sent as an edit envelope through the same contextual-message pipeline as a reaction -
-    /// never a visible bubble of its own. Sent (green check) or failed (red) follow.
+    /// never a visible bubble of its own. Sent (green check) or failed (red, with Retry) follow.
     func sendEdit(to contact: Contact, target: ChatMessage, text: String) async throws {
         guard let key = messageEncryptionKey(),
               let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
@@ -320,24 +333,39 @@ extension ChatService {
         guard target.receiverAddress.isEmpty || target.receiverAddress == contact.address else { return }
         if editing(in: contact.address)?.id == target.id { editingMessage = nil }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .pending))
-        messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: nil, blockTime: now, encryptionKey: key, deliveryStatus: "pending")
-
         let payload = MessageEditCodec.encode(targetTxId: target.txId, text: clean)
         guard !payload.isEmpty else { return }
+        outgoingEdits.begin(target.txId, at: now, shown: editsByTxId[target.txId] ?? previewEditsByTxId[target.txId])
+        applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .pending))
+        messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: nil, blockTime: now, encryptionKey: key, deliveryStatus: "pending")
         do {
             let txId = try await enqueueOutgoingTxOperation {
                 try await self.sendEnvelopeInternal(to: contact, payload: payload, owner: owner)
             }
             // The queue and the send can outlast the account; its results don't go in the next one.
             guard isActiveWallet(owner) else { return }
-            applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: txId, blockTime: now, deliveryStatus: .sent))
+            let sent = MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: txId, blockTime: now, deliveryStatus: .sent)
+            outgoingEdits.went(sent, at: now)
+            applyLocalEdit(sent)
             messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: txId, blockTime: now, encryptionKey: key, deliveryStatus: nil)
+        } catch let unknown as SendOutcomeUnknownError {
+            // It may have landed: "Not confirmed" with no Retry, which could pay twice. Its copy from the chain settles it.
+            guard isActiveWallet(owner) else { throw unknown }
+            let maybe = MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: unknown.txId.isEmpty ? nil : unknown.txId,
+                                            blockTime: now, deliveryStatus: .warning)
+            outgoingEdits.went(maybe, at: now)
+            applyLocalEdit(maybe)
+            messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: maybe.editTxId, blockTime: now, encryptionKey: key, deliveryStatus: "warning")
+            throw unknown
         } catch {
             AppLog.log("[ChatService] Edit of %@ failed: %@", String(target.txId.prefix(12)), error.localizedDescription)
             guard isActiveWallet(owner) else { throw error }
-            applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .failed))
-            messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: nil, blockTime: now, encryptionKey: key, deliveryStatus: "failed")
+            // Never sent: the message goes back to what it read, and the text waits for Retry (audit 2026-12-31 M1).
+            let outcome = outgoingEdits.neverLeft(target.txId, text: clean, at: now)
+            if outcome.goesBack {
+                revertLocalEdit(targetTxId: target.txId, to: outcome.to, madeAt: now)
+                messageStore.restoreEdit(targetTxId: target.txId, madeAt: now, to: outcome.to, encryptionKey: key)
+            }
             throw error
         }
     }

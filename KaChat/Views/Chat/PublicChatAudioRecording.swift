@@ -282,6 +282,8 @@ struct PublicChatVoiceNoteBubble: View {
                     }
                 }
                 .keepsReplySlideOff()
+                // its start is on the left in every language, where the finger's place is counted from (audit 2026-12-31)
+                .environment(\.layoutDirection, .leftToRight)
 
                 Text(player.durationText)
                     .font(.caption)

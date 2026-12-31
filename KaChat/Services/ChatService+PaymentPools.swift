@@ -633,6 +633,8 @@ extension ChatService {
               let fullTx = try? JSONDecoder().decode(KaspaFullTransactionResponse.self, from: data) else {
             return .unknown
         }
+        // not accepted (yet): it has paid nobody, so it's asked about again (audit 2026-12-31)
+        guard fullTx.isAccepted != false else { return .unknown }
         // REST's amounts: an overflowing sum can't equal the claim (R6, no trap)
         let paid = fullTx.outputs
             .filter { $0.scriptPublicKeyAddress?.lowercased() == paidAddress.lowercased() }
@@ -991,7 +993,8 @@ extension ChatService {
         }
         // Spent since (a notice read back from history, or the payee moved it first): the node
         // can't show it any more, so the REST API's matching id is all there is to go on.
-        return restCovenant == kusdtCovenant ? .valid : .unknown
+        // Never one the network didn't accept (audit 2026-12-31).
+        return restCovenant == kusdtCovenant && fullTx.isAccepted != false ? .valid : .unknown
     }
 
     /// The owner key of a token coin an input spends: the redeem script, the last push of a P2SH

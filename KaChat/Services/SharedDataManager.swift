@@ -346,6 +346,8 @@ final class SharedDataManager {
     /// that moment can still return the pre-save cached copy (the cache only invalidates on the
     /// `.settingsDidChange` post, which happens after this runs in the save paths).
     static func syncNotificationSettingsForExtension(_ settings: AppSettings = AppSettings.load()) {
+        // nothing can be read yet: these would be the defaults, written over the person's own
+        guard FirstUnlock.hasHappened else { return }
         // The master switch and KaPost's per-kind switches: the extension can't read the app's
         // settings, so without these copies it rang for pushes the person had switched off
         // (audit 2026-11-24 notifications).

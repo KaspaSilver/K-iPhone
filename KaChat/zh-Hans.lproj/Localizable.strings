@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "吃东西、变长，别撞墙。";
 "Merge tiles to reach 2048." = "合并方块，达到 2048。";
 "Fill rows to clear them." = "填满整行即可消除。";
+"1 UTXO selected" = "已选择 1 个 UTXO";
+"%lld UTXOs selected" = "已选择 %lld 个 UTXO";
+"Healthy" = "良好";
+"Critical" = "严重";
+"Candidate" = "候选";
+"Suspect" = "可疑";
+"Quarantined" = "已隔离";
+"Seed" = "种子";
+"Discovered" = "已发现";
+"Manual" = "手动";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "帖子可在两小时内编辑，这条已超过时间。你的文字保存在草稿中。";
+"Some Timed Vaults Couldn't Be Read" = "部分定时保险库无法读取";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K 找到的定时保险库备份比能恢复的多：其中一部分在网络上缺失。如果另一部手机上还有它们，请在那里使用。";

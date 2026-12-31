@@ -2521,7 +2521,8 @@ extension ChatService {
                     // Same by-alias attribution, same guard - see the sibling loop in
                     // `fetchOutgoingContextualMessages` for why an ambiguous alias must not
                     // produce a placeholder in a conversation it may not belong to.
-                    if existingMessage == nil,
+                    // One held for another chat is that chat's (audit 2026-12-31: only one not held was looked at).
+                    if existingMessage.map({ $0.receiverAddress.lowercased() != contactAddress.lowercased() }) ?? true,
                        outgoingAliasBelongsToAnotherContact(ourAlias, excluding: contactAddress) {
                         AppLog.log("[ChatService] Outgoing %@: alias %@… is registered to more than one contact - not attributing to %@",
                               String(contextMsg.txId.prefix(12)), String(ourAlias.prefix(4)), String(contactAddress.suffix(10)))
@@ -2614,8 +2615,8 @@ extension ChatService {
                     limit: 10,  // Only fetch recent messages
                     blockTime: effectiveSince
                 )
-                advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
                 noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
+                rewindsDuringRead[syncObjectKey] = nil
 
                 if !messages.isEmpty {
                     markChatFetchLoading(contactAddress)
@@ -2669,6 +2670,10 @@ extension ChatService {
                         updateLastPollTime(blockTime)
                     }
                 }
+                // past them only once they're filed (audit 2026-12-31)
+                guard isActiveWallet(myAddress) else { return .success(added: false) }
+                advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max()
+                    .map { min($0, rewindsDuringRead[syncObjectKey] ?? .max) })
             }
 
             if newMessagesAdded {

@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "Eat, grow, don't hit the walls.";
 "Merge tiles to reach 2048." = "Merge tiles to reach 2048.";
 "Fill rows to clear them." = "Fill rows to clear them.";
+"1 UTXO selected" = "1 UTXO selected";
+"%lld UTXOs selected" = "%lld UTXOs selected";
+"Healthy" = "Healthy";
+"Critical" = "Critical";
+"Candidate" = "Candidate";
+"Suspect" = "Suspect";
+"Quarantined" = "Quarantined";
+"Seed" = "Seed";
+"Discovered" = "Discovered";
+"Manual" = "Manual";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "A post can be edited for two hours, and they're over for this one. Your text is in Drafts.";
+"Some Timed Vaults Couldn't Be Read" = "Some Timed Vaults Couldn't Be Read";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there.";

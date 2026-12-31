@@ -182,7 +182,7 @@ final class GroupStore {
             if batchDepth > 0 { saveNow(context) }
             context.delete(row)
             // caught (a store it can't open raises), and merged into the view context (audit 2026-12-10-4 L2)
-            for entityName in [CDGroupMessage.entityName, CDGroupReaction.entityName, CDGroupSeenMessageId.entityName] {
+            for entityName in [CDGroupMessage.entityName, CDGroupMessageEdit.entityName, CDGroupReaction.entityName, CDGroupSeenMessageId.entityName] {
                 let request = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
                 request.predicate = NSPredicate(format: "groupId == %@", id)
                 Self.runBatchDelete(NSBatchDeleteRequest(fetchRequest: request), in: context, mergingInto: [context])
@@ -394,6 +394,12 @@ final class GroupStore {
             request.fetchLimit = 1
             guard let message = (try? context.fetch(request))?.first else { return }
             context.delete(message)
+            // its edited text and reactions too: they stayed in the file (audit 2026-12-31)
+            for entityName in [CDGroupMessageEdit.entityName, CDGroupReaction.entityName] {
+                let side = NSFetchRequest<NSManagedObject>(entityName: entityName)
+                side.predicate = NSPredicate(format: "targetTxId == %@", txId)
+                for row in (try? context.fetch(side)) ?? [] { context.delete(row) }
+            }
             save(context)
         }
     }
@@ -694,6 +700,28 @@ final class GroupStore {
         }
     }
 
+    /// Puts a message's edit back to `previous` (nil: none) after the user's own, made at `time`, failed to send. Leaves it
+    /// alone when another edit took its place meanwhile.
+    func restoreGroupEdit(targetTxId: String, madeAt time: Int64, to previous: MessageEditSnapshot?) {
+        guard isLoaded else { return }
+        let context = viewContext
+        context.performAndWait {
+            let request = NSFetchRequest<CDGroupMessageEdit>(entityName: CDGroupMessageEdit.entityName)
+            request.predicate = NSPredicate(format: "targetTxId == %@", targetTxId)
+            for row in (try? context.fetch(request)) ?? [] where row.deliveryStatus == "pending" && row.blockTime == time {
+                if let previous {
+                    row.text = previous.text
+                    row.editTxId = previous.editTxId
+                    row.blockTime = previous.blockTime
+                    row.deliveryStatus = previous.deliveryStatus == .warning ? "warning" : nil
+                } else {
+                    context.delete(row)
+                }
+            }
+            save(context)
+        }
+    }
+
     /// All edits for `groupId`, on a background context: opening a group read the whole group's edits
     /// and reactions synchronously on the main thread while the thread slid in.
     func fetchGroupEditsAsync(groupId: String) async -> [String: MessageEditSnapshot] {
@@ -711,10 +739,11 @@ final class GroupStore {
         request.predicate = NSPredicate(format: "groupId == %@", groupId)
         guard let results = try? context.fetch(request) else { return edits }
         for record in results {
-            guard let text = record.text else { continue }
+            // one an older build left as failed never reached the group (audit 2026-12-31 M1)
+            guard record.deliveryStatus != "failed", let text = record.text else { continue }
             let status: ChatMessage.DeliveryStatus
             switch record.deliveryStatus {
-            case "failed": status = .failed
+            case "warning": status = .warning
             case "pending": status = .pending
             default: status = .sent
             }
@@ -774,7 +803,7 @@ final class GroupStore {
         let context = viewContext
         context.performAndWait {
             if batchDepth > 0 { saveNow(context) }
-            for entityName in [CDGroupMessage.entityName, CDGroup.entityName, CDGroupReaction.entityName, CDGroupSeenMessageId.entityName] {
+            for entityName in [CDGroupMessage.entityName, CDGroupMessageEdit.entityName, CDGroup.entityName, CDGroupReaction.entityName, CDGroupSeenMessageId.entityName] {
                 let request = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
                 Self.runBatchDelete(NSBatchDeleteRequest(fetchRequest: request), in: context, mergingInto: [context]) // audit 2026-12-10-4 L2
             }

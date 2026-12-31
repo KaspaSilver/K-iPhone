@@ -903,8 +903,9 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
    - *Escape* (vault): the secret and the owner's signature, tag `5c364751`. At most 8 coins, one output: the Trusted Address. *Escape* (hold):
      the secret and the signature of the owner key of the rule that started it, tag `5c364751`, one input, one output: the Trusted Address, any
      time until it has left. *Escape* (Safe Address): as above.
-   - Start, move, back, send and hurry may pay the network 0.1 KAS at most; what leaves for good (recover, cancel, the three escapes) 1 KAS
-     (2026-12-16), so a rise in fees can't shut the way out. K pays the node's own rate for these. The vault script holds three signature checks, the hold's four,
+   - Start, move, back, send and hurry may pay the network 0.1 KAS at most. What leaves for good may pay more, so a rise in fees can't shut
+     the way out: recover and cancel 1 KAS (2026-12-16); the three escapes a hundredth of what they move, 0.1 KAS at least and 1 KAS at most
+     (2026-12-31). K pays the node's own rate for these. The vault script holds three signature checks, the hold's four,
      and one runs.
 
    - *The Trusted Address is hidden* (2026-12-16): each contract holds only BLAKE2b-256 of a 32-byte secret and the Trusted Address's script
@@ -923,8 +924,8 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
    keeps. `g` is the setup's generation (0, then one more after every reset; restore takes
    every complete one of 32, the newest in use). With nothing on the phone to say which was the last, K starts at a random one
    from 8 to 23, so no stream is used twice.
-   - **Key names** (2026-12-16): every info below, and every one of `inherit:`, has `mainnet:` in front of it on mainnet (`testnet2:` on testnet-10,
-     its number up with every change of the contracts), so the same words never use one key or stream on both.
+   - **Key names** (2026-12-16): every info below, and every one of `inherit:`, has `mainnet:` in front of it on mainnet (on testnet-10 `testnet4:` for `vault:`
+     since 2026-12-31 and `testnet2:` for `inherit:`, each one's number up with every change of its contracts), so the same words never use one key or stream on both.
    - *Markers*: each vault keeps a coin at slot `s` (0 to 31), a KIP-22 address (P2SH of `20 <x-only> ac`) of
      HKDF-SHA256(`root`, info `vault:mark:<g>:<s>`, 32 bytes), of 20,000,000 sompi plus ((`n` times 65,536 plus the wait in
      minutes) XOR a 24-bit mask, the three bytes of HKDF-SHA256(`root`, info `vault:mark-mask:<g>:<s>`)). (Testnet, 2026-12-15 only: a

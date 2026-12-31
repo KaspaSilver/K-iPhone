@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "Ye, büyü, duvarlara çarpma.";
 "Merge tiles to reach 2048." = "Taşları birleştir, 2048’e ulaş.";
 "Fill rows to clear them." = "Satırları doldurup temizle.";
+"1 UTXO selected" = "1 UTXO seçildi";
+"%lld UTXOs selected" = "%lld UTXO seçildi";
+"Healthy" = "İyi";
+"Critical" = "Kritik";
+"Candidate" = "Aday";
+"Suspect" = "Şüpheli";
+"Quarantined" = "Karantinada";
+"Seed" = "Başlangıç";
+"Discovered" = "Keşfedildi";
+"Manual" = "Elle";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Bir gönderi iki saat boyunca düzenlenebilir ve bunun süresi doldu. Metniniz Taslaklar'da.";
+"Some Timed Vaults Couldn't Be Read" = "Bazı Zamanlı Kasalar Okunamadı";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K, geri getirebildiğinden daha fazla Zamanlı Kasalar yedeği buldu: bir kısmı ağda eksik. Başka bir telefonda hâlâ varsa oradan kullanın.";

@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "كُل وانمُ ولا تصطدم بالجدران.";
 "Merge tiles to reach 2048." = "ادمج المربعات لتصل إلى 2048.";
 "Fill rows to clear them." = "املأ الصفوف لإزالتها.";
+"1 UTXO selected" = "تم اختيار UTXO واحد";
+"%lld UTXOs selected" = "تم اختيار %lld من UTXO";
+"Healthy" = "سليم";
+"Critical" = "حرج";
+"Candidate" = "مرشّح";
+"Suspect" = "مشتبه به";
+"Quarantined" = "معزول";
+"Seed" = "أساسي";
+"Discovered" = "مكتشَف";
+"Manual" = "يدوي";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "يمكن تعديل المنشور لمدة ساعتين، وقد انتهتا لهذا المنشور. نصك في المسودات.";
+"Some Timed Vaults Couldn't Be Read" = "تعذّرت قراءة بعض الخزن الزمنية";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "عثر K على نسخة احتياطية لعدد من الخزن الزمنية أكبر مما استطاع استعادته: جزء منها مفقود على الشبكة. إذا كانت لا تزال على هاتف آخر، فاستخدمها من هناك.";

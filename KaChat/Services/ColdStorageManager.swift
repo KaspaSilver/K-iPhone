@@ -675,7 +675,7 @@ final class ColdStorageManager: ObservableObject {
         // cannot sit on an address that has never been touched, so the filter loses nothing, and
         // the ~200 sequential lookups become a handful of concurrent ones.
         // Derived off the main thread and kept, so the list loads after this one derive nothing.
-        let derivedWindow = await ColdStorageAddressCache.shared.addressesInBackground(
+        var derivedWindow = await ColdStorageAddressCache.shared.addressesInBackground(
             kpub: account.kpubString, network: network,
             indices: 0..<min(Self.deepScanFloor, Self.maxScanIndex), stopOnFailure: true
         )
@@ -685,8 +685,27 @@ final class ColdStorageManager: ObservableObject {
         }
 
         // remembered as Wallet's scan is, or two pull downs used up the server's allowance (audit 2026-12-28 M12)
-        let everyone = derivedWindow.map { $0.1 }
-        if let activity = await AddressActivityService.everUsed(everyone, owner: WalletManager.shared.currentWallet?.publicAddress) {
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        // It stopped before the used addresses did: said, never "nothing found" (audit 2026-12-31).
+        var stoppedEarly = false
+        if var activity = await AddressActivityService.everUsed(derivedWindow.map({ $0.1 }), owner: owner) {
+            // past the floor while its last addresses are used ones, as Wallet's scan (audit 2026-12-31)
+            var end = Self.deepScanFloor
+            while end < Self.maxScanIndex, derivedWindow.suffix(gapLimit).contains(where: { activity.used.contains($0.1) }) {
+                let next = end..<min(end + 2 * Self.scanBatchSize, Self.maxScanIndex)
+                let part = await ColdStorageAddressCache.shared.addressesInBackground(
+                    kpub: account.kpubString, network: network, indices: next, stopOnFailure: true
+                )
+                guard !part.isEmpty, let more = await AddressActivityService.everUsed(part.map { $0.1 }, owner: owner) else {
+                    stoppedEarly = true
+                    break
+                }
+                derivedWindow += part
+                activity = (activity.used.union(more.used), activity.isFromMemory || more.isFromMemory)
+                end = next.upperBound
+            }
+            if end >= Self.maxScanIndex, derivedWindow.suffix(gapLimit).contains(where: { activity.used.contains($0.1) }) { stoppedEarly = true }
+            let everyone = derivedWindow.map { $0.1 }
             var touched = derivedWindow.filter { activity.used.contains($0.1) }
 
             var funded: Set<String> = []
@@ -827,7 +846,7 @@ final class ColdStorageManager: ObservableObject {
             hiddenSet.subtract(matchedIndices)
             if hiddenSet != before { saveHiddenIndices(hiddenSet, accountId: account.id) }
         }
-        if balancesUnavailable, let onBalancesUnavailable {
+        if balancesUnavailable || stoppedEarly, let onBalancesUnavailable {
             await MainActor.run { onBalancesUnavailable() }
         }
         // The COUNT of addresses worth showing - not the bound. "Found 49" for six funded

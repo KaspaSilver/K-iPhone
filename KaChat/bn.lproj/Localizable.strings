@@ -4497,3 +4497,16 @@
 "Eat, grow, don't hit the walls." = "খান, বড় হোন, দেয়ালে ধাক্কা খাবেন না।";
 "Merge tiles to reach 2048." = "টাইল মিলিয়ে 2048-এ পৌঁছান।";
 "Fill rows to clear them." = "সারি ভরে মুছে ফেলুন।";
+"1 UTXO selected" = "1টি UTXO বাছাই করা হয়েছে";
+"%lld UTXOs selected" = "%lldটি UTXO বাছাই করা হয়েছে";
+"Healthy" = "সুস্থ";
+"Critical" = "সংকটপূর্ণ";
+"Candidate" = "প্রার্থী";
+"Suspect" = "সন্দেহজনক";
+"Quarantined" = "বিচ্ছিন্ন রাখা";
+"Seed" = "প্রাথমিক";
+"Discovered" = "খুঁজে পাওয়া";
+"Manual" = "ম্যানুয়াল";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "একটি পোস্ট দুই ঘণ্টা পর্যন্ত সম্পাদনা করা যায়, আর এটির সময় শেষ। আপনার লেখা ড্রাফটে আছে।";
+"Some Timed Vaults Couldn't Be Read" = "কিছু সময়বদ্ধ ভল্টসমূহ পড়া যায়নি";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K যতগুলো সময়বদ্ধ ভল্টসমূহ ফিরিয়ে আনতে পেরেছে তার চেয়ে বেশির ব্যাকআপ পেয়েছে: একটির অংশ নেটওয়ার্কে নেই। অন্য কোনো ফোনে সেগুলো থাকলে সেখান থেকেই ব্যবহার করুন।";

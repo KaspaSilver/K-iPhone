@@ -191,18 +191,18 @@ final class WaitingPeriodManager: ObservableObject {
     /// When the vault's record was last looked for, by account, and last tried on chain.
     private var loop: Task<Void, Never>?
 
-    static func holdsKey(_ wallet: String) -> String { "kachat_vault_holds_v5_\(wallet.lowercased())" }
+    static func holdsKey(_ wallet: String) -> String { "kachat_vault_holds_v6_\(wallet.lowercased())" }
     /// The vaults, the deleted ones, and what's still to be done for them (`Saved`).
-    static func vaultsKey(_ wallet: String) -> String { "kachat_vaults_v5_\(wallet.lowercased())" }
-    static func onSafeKey(_ wallet: String) -> String { "kachat_vault_safe_v5_\(wallet.lowercased())" }
-    static func coinsKey(_ wallet: String) -> String { "kachat_vault_coins_v5_\(wallet.lowercased())" }
-    static func currentKey(_ wallet: String) -> String { "kachat_vault_current_v5_\(wallet.lowercased())" }
-    /// Kept across the 2026-12-21 contracts: every send still refuses the addresses of vaults deleted before.
+    static func vaultsKey(_ wallet: String) -> String { "kachat_vaults_v6_\(wallet.lowercased())" }
+    static func onSafeKey(_ wallet: String) -> String { "kachat_vault_safe_v6_\(wallet.lowercased())" }
+    static func coinsKey(_ wallet: String) -> String { "kachat_vault_coins_v6_\(wallet.lowercased())" }
+    static func currentKey(_ wallet: String) -> String { "kachat_vault_current_v6_\(wallet.lowercased())" }
+    /// Kept across the 2026-12-21 and 2026-12-31 contracts: every send still refuses the addresses of vaults deleted before.
     static func addressesKey(_ wallet: String) -> String { "kachat_vault_addresses_v4_\(wallet.lowercased())" }
-    static func lookUpKey(_ wallet: String) -> String { "kachat_vault_lookup_v5_\(wallet.lowercased())" }
-    static func sentAtKey(_ wallet: String) -> String { "kachat_vault_sent_v5_\(wallet.lowercased())" }
+    static func lookUpKey(_ wallet: String) -> String { "kachat_vault_lookup_v6_\(wallet.lowercased())" }
+    static func sentAtKey(_ wallet: String) -> String { "kachat_vault_sent_v6_\(wallet.lowercased())" }
     /// The old contracts' addresses are in `goneAddresses` (audit 2026-12-21 L-Vaults).
-    static func retiredV4Key(_ wallet: String) -> String { "kachat_vault_v4_retired_\(wallet.lowercased())" }
+    static func retiredKey(_ wallet: String) -> String { "kachat_vault_v5_retired_\(wallet.lowercased())" }
     /// From contracts K doesn't have any more: removed, never read.
     private static func oldKeys(_ wallet: String) -> [String] {
         ["kachat_waiting_waits_", "kachat_waiting_looked_v2_", "kachat_waiting_coins_", "kachat_waiting_current_", "kachat_waiting_lookup_",
@@ -210,7 +210,10 @@ final class WaitingPeriodManager: ObservableObject {
          "kachat_waiting_addresses_", "kachat_vault_lookup_v2_", "kachat_vault_coins_v1_", "kachat_vault_current_v1_", "kachat_vault_lookup_v1_",
          // the contracts before Put Back could go straight to the vault's address now (2026-12-21); the deleted vaults' addresses stay refused
          "kachat_vault_holds_v4_", "kachat_vaults_v4_", "kachat_vault_safe_v4_", "kachat_vault_coins_v4_", "kachat_vault_current_v4_", "kachat_vault_lookup_v4_",
-         "kachat_vault_sent_v4_"].map { $0 + wallet.lowercased() }
+         "kachat_vault_sent_v4_", "kachat_vault_v4_retired_",
+         // before an escape's fee depended on what moves (2026-12-31)
+         "kachat_vault_holds_v5_", "kachat_vaults_v5_", "kachat_vault_safe_v5_", "kachat_vault_coins_v5_", "kachat_vault_current_v5_", "kachat_vault_lookup_v5_",
+         "kachat_vault_sent_v5_"].map { $0 + wallet.lowercased() }
     }
 
     /// A payment to a temporary address that went out and isn't there yet.
@@ -379,20 +382,26 @@ final class WaitingPeriodManager: ObservableObject {
             markerSentAt = markers
             dataSentAt = data
         }
-        // a vault of earlier contracts: not read any more. What ended stays as history
+        // a vault of earlier contracts: not read any more
         if let current {
             // and every send still refuses their deleted vaults' addresses and every address their vaults used, read before the old
             // record goes (audit 2026-12-21 L-Vaults)
-            if !defaults.bool(forKey: Self.retiredV4Key(current)) {
-                if let old = defaults.data(forKey: "kachat_vaults_v4_" + current.lowercased()) {
-                    goneAddresses.formUnion(((try? JSONDecoder().decode(Saved.self, from: old))?.gone ?? []).map { $0.lowercased() })
-                    // nothing of the 2026-12-21 contracts has run here yet: every rule address kept is the old ones'
+            if !defaults.bool(forKey: Self.retiredKey(current)) {
+                let old = ["kachat_vaults_v5_", "kachat_vaults_v4_"].compactMap { defaults.data(forKey: $0 + current.lowercased()) }
+                if !old.isEmpty {
+                    for record in old { goneAddresses.formUnion(((try? JSONDecoder().decode(Saved.self, from: record))?.gone ?? []).map { $0.lowercased() }) }
+                    // nothing of the 2026-12-31 contracts has run here yet: every rule address kept is the old ones'
                     goneAddresses.formUnion(ruleAddresses)
-                    defaults.set(true, forKey: Self.retiredV4Key(current))
+                    defaults.set(true, forKey: Self.retiredKey(current))
                     save()
                 } else {
                     Task { await self.retireOldRuleAddresses(owner: current) }
                 }
+            }
+            // nor "Your send can leave now" for a withdrawal K has no contract for any more (audit 2026-12-31)
+            for key in ["kachat_vault_holds_v5_", "kachat_vault_holds_v4_"] {
+                guard let data = defaults.data(forKey: key + current.lowercased()) else { continue }
+                for hold in SavedList.decodeEach(Hold.self, from: data)?.items ?? [] { forgetReminder(hold.txId) }
             }
             for key in Self.oldKeys(current) where defaults.object(forKey: key) != nil { defaults.removeObject(forKey: key) }
             if holds.contains(where: { $0.vault == nil && $0.outcome == nil }) {
@@ -404,7 +413,7 @@ final class WaitingPeriodManager: ObservableObject {
         spentHere = Set(holds.filter { $0.end == nil }.flatMap { $0.spent ?? [] })
     }
 
-    /// An earlier 2026-12-21 build already dropped the old record: the rule addresses kept that none of this phone's vaults has are the
+    /// An earlier build already dropped the old record: the rule addresses kept that none of this phone's vaults has are the
     /// old contracts' (audit 2026-12-21 L-Vaults). Their deleted vaults' list went with that record.
     private func retireOldRuleAddresses(owner: String) async {
         // what was kept before any await: a vault added from another phone meanwhile never has its addresses refused (review)
@@ -418,7 +427,7 @@ final class WaitingPeriodManager: ObservableObject {
         }
         guard owner == account else { return }
         goneAddresses.formUnion(kept.subtracting(own))
-        UserDefaults.standard.set(true, forKey: Self.retiredV4Key(owner))
+        UserDefaults.standard.set(true, forKey: Self.retiredKey(owner))
         save()
     }
 
@@ -570,7 +579,7 @@ final class WaitingPeriodManager: ObservableObject {
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
         for key in [vaultsKey(address), vaultsKey(address) + "_unreadable", holdsKey(address), holdsKey(address) + "_unreadable", coinsKey(address), onSafeKey(address), currentKey(address), lookUpKey(address),
-                    addressesKey(address), sentAtKey(address), retiredV4Key(address)] + oldKeys(address) {
+                    addressesKey(address), sentAtKey(address), retiredKey(address)] + oldKeys(address) {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
@@ -2756,6 +2765,14 @@ extension WaitingPeriodManager {
             if isUnreadable { throw BackupFailure.unreadable }
             return false
         }
+        // the ones that could be read are kept; that others are there is said, never left out in silence (audit 2026-12-31)
+        if isUnreadable {
+            GlobalNotificationCenter.shared.record(
+                id: "vault-unread-backup", source: .wallet, title: AppLocalization.string("Some Timed Vaults Couldn't Be Read"),
+                body: AppLocalization.string("K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there."),
+                timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget
+            )
+        }
         for (setup, keys) in setups {
             VaultRecovery.setKeys(keys, account: owner, generation: setup)
             unfinished["\(setup)"] = nil
@@ -3736,6 +3753,10 @@ extension WaitingPeriodManager {
         guard let key = VaultRecovery.safeKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
         guard KaspaAddress.isValidOnActiveNetwork(destination), let to = KaspaAddress.scriptPublicKey(from: destination) else { throw KasiaError.invalidAddress }
         if let refusal = InheritanceManager.shared.refusal(destination) { throw refusal }
+        // what another phone moved further along too, and vaults made there, as an escape does (audit 2026-12-31)
+        if try await adopt(try await readMarkers(root: root, generation: setup), setup: setup, root: root) { await refresh() }
+        guard owner == account else { throw Failure.signedOut }
+        for vault in all where vault.generation == setup { try await lookThrough(vault, owner: owner) }
         let places = try await safeCoins(setup)
         guard owner == account else { throw Failure.signedOut }
         guard !places.isEmpty else { throw ActionFailure.nothingToMove }

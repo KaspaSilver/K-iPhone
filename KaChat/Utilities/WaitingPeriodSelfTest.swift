@@ -116,6 +116,16 @@ enum WaitingPeriodSelfTest {
             let dear = [try rule.cancel(held, recoveryKey: recoveryKey, feeRate: 1_000_000), try rule.recover(coins, recoveryKey: recoveryKey, feeRate: 1_000_000)]
             add("cancel, at the most it can pay", dear[0], [held])
             add("sweep, at the most it can pay", dear[1], coins)
+            // an escape's depends on what moves: a hundredth, 0.1 KAS at least and 1 KAS at most (owner, 2026-12-31)
+            let few = [coin(51, 5, rule.lockingScript)]
+            let escapePlace = WaitingPeriod.Place(vault: vault, index: rule.index)
+            let safeHeld = [coin(52, 40, WaitingPeriod.safeScript(safePublic, at: escapePlace, trusted: trusted, root: root)!)]
+            let escapes = [try rule.escape(coins, root: root, feeRate: 1_000_000), try rule.escape(few, root: root, feeRate: 1_000_000), try rule.escapeHold(held, root: root, feeRate: 1_000_000),
+                           try WaitingPeriod.escapeSafe(safeHeld, at: escapePlace, safeKey: safePublic, trusted: trusted, root: root, feeRate: 1_000_000)]
+            add("escape, at the most it can pay", escapes[0], coins)
+            add("escape, a small vault at the most it can pay", escapes[1], few)
+            add("escape, on hold, at the most it can pay", escapes[2], [held])
+            add("safe escape, at the most it can pay", escapes[3], safeHeld)
             // ordinary spends on a busy network, up to what the contracts let those pay (audit 2026-12-17 V5)
             let busyStart = try rule.start(amount: 25 * 100_000_000, to: friend, coins: coins, root: root, feeRate: 1_000_000)
             add("start, at the most it can pay", busyStart, coins)
@@ -132,7 +142,9 @@ enum WaitingPeriodSelfTest {
             func paid(_ tx: KaspaRpcTransaction, _ coins: [UTXO]) -> UInt64 { WaitingPeriodManager.fee(of: tx, coins: coins) }
             let busy = paid(busyStart, coins) == WaitingPeriod.maxFeeSompi && paid(busySend, [busyHeld]) == WaitingPeriod.maxFeeSompi && paid(busyMove, coins) == WaitingPeriod.maxFeeSompi
                 && (try? rule.start(amount: 75_000_000, to: friend, coins: [tight], root: root, feeRate: 1_000_000)) == nil
-            let fees = busy && dear[0].outputs[0].value == held.amount - WaitingPeriod.maxExitFeeSompi
+            let escapeFees = paid(escapes[0], coins) == 100_000_000 && paid(escapes[1], few) == 10_000_000 && paid(escapes[2], [held]) == 30_000_000
+                && paid(escapes[3], safeHeld) == 40_000_000
+            let fees = busy && escapeFees && dear[0].outputs[0].value == held.amount - WaitingPeriod.maxExitFeeSompi
                 && (try? rule.back(held, to: chain[9], chain: chain, root: root, feeRate: 1_000_000))?.outputs[0].value == held.amount - WaitingPeriod.maxFeeSompi
                 && WaitingPeriod.priced(2_000_000, feeRate: 200, moving: 10_000_000_000) == 4_000_000
                 && WaitingPeriod.priced(2_000_000, feeRate: 50, moving: 10_000_000_000) == 2_000_000
@@ -148,7 +160,7 @@ enum WaitingPeriodSelfTest {
             add("sweep, a speck beside a coin", try rule.recover(beside[0], recoveryKey: recoveryKey), beside[0])
             // a vault's keys have names of their own on mainnet, gifts' and invites' don't change (MON-1)
             let names = CovenantKeys.name("vault:x", mainnet: true) == "mainnet:vault:x" && CovenantKeys.name("inherit:x", mainnet: true) == "mainnet:inherit:x"
-                && CovenantKeys.name("vault:x", mainnet: false) == "testnet3:vault:x" && CovenantKeys.name("inherit:x", mainnet: false) == "testnet2:inherit:x"
+                && CovenantKeys.name("vault:x", mainnet: false) == "testnet4:vault:x" && CovenantKeys.name("inherit:x", mainnet: false) == "testnet2:inherit:x"
                 && ["gift:1", "gift-testnet:1", "invite:keeper", "invite:link:a", "kachat-covenants-v1"].allSatisfy { CovenantKeys.name($0, mainnet: true) == $0 }
             // the Safe Address: the Recovery Phrase's key anywhere, the account's escape key to the Trusted Address only
             let safeLocking = rule.safe

@@ -4500,3 +4500,16 @@
 "Eat, grow, don't hit the walls." = "Friss, wachse, meide die Wände.";
 "Merge tiles to reach 2048." = "Verbinde Kacheln bis 2048.";
 "Fill rows to clear them." = "Fülle Reihen, um sie zu löschen.";
+"1 UTXO selected" = "1 UTXO ausgewählt";
+"%lld UTXOs selected" = "%lld UTXOs ausgewählt";
+"Healthy" = "Gut";
+"Critical" = "Kritisch";
+"Candidate" = "Kandidat";
+"Suspect" = "Verdächtig";
+"Quarantined" = "In Quarantäne";
+"Seed" = "Startknoten";
+"Discovered" = "Entdeckt";
+"Manual" = "Manuell";
+"A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Ein Beitrag kann zwei Stunden lang bearbeitet werden, und die sind bei diesem vorbei. Dein Text ist in den Entwürfen.";
+"Some Timed Vaults Couldn't Be Read" = "Einige Zeittresore konnten nicht gelesen werden";
+"K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K hat die Sicherung von mehr Zeittresoren gefunden, als es zurückholen konnte: Ein Teil davon fehlt im Netzwerk. Wenn ein anderes Handy sie noch hat, nutze sie dort.";

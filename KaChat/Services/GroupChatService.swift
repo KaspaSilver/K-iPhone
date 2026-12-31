@@ -64,6 +64,11 @@ final class GroupChatService: ObservableObject {
     private(set) var reactionsRevision = 0
     /// The newest edit per message txId, per group - see `MessageEditCodec`.
     @Published var editsByGroupId: [String: [String: MessageEditSnapshot]] = [:]
+    /// Your own edits going out, and the ones that failed (`failedEditText`).
+    @Published private(set) var outgoingEdits = OutgoingEdits()
+
+    /// The text of this message's failed edit, when there is one to retry.
+    func failedEditText(_ targetTxId: String) -> String? { outgoingEdits.failed[targetTxId] }
 
     /// Set when a group-chat push notification is tapped before `ChatListView` exists yet
     /// (cold start) - consumed and cleared by `ChatListView.checkPendingGroupNavigation()`.
@@ -1264,7 +1269,9 @@ final class GroupChatService: ObservableObject {
         let reactionsBefore = reactionsByGroupId[groupId]
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let edits = await self.store.fetchGroupEditsAsync(groupId: groupId)
+            let edits = await self.store.fetchGroupEditsAsync(groupId: groupId).compactMapValues {
+                self.outgoingEdits.asRead($0, shown: self.editsByGroupId[groupId]?[$0.targetTxId])
+            }
             let reactions = await self.store.fetchGroupReactionsAsync(groupId: groupId)
             let mergedEdits = Self.keepingLiveChanges(read: edits, before: editsBefore, now: self.editsByGroupId[groupId])
             if self.editsByGroupId[groupId] != mergedEdits { self.editsByGroupId[groupId] = mergedEdits }
@@ -1330,6 +1337,7 @@ final class GroupChatService: ObservableObject {
         // Another wallet's store: what this one handled says nothing about it.
         handledGroupTxIds.removeAll()
         groupEditsWaitingForTarget.removeAll()
+        outgoingEdits = OutgoingEdits()
         chainCatchUpCursors.removeAll()
         chainControlProofs.removeAll()
         groupFormerMembers = loadScoped(groupFormerMembersKey) ?? [:]
@@ -3237,9 +3245,6 @@ final class GroupChatService: ObservableObject {
         let payload = MessageEditCodec.encode(targetTxId: targetTxId, text: clean)
         let now = Int64(Date().timeIntervalSince1970 * 1000)
 
-        applyLocalGroupEdit(MessageEditSnapshot(targetTxId: targetTxId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .pending), groupId: groupId)
-        store.upsertGroupEdit(targetTxId: targetTxId, groupId: groupId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: "pending")
-
         bag.msgCounter += 1
         let counter = bag.msgCounter
         try keychain.saveGroupBag(bag)
@@ -3258,17 +3263,41 @@ final class GroupChatService: ObservableObject {
             msgId: msgId, ciphertext: ciphertext, signature: signature
         )
 
+        // shown once it's sealed: what threw above left it Sending for good
+        outgoingEdits.begin(targetTxId, at: now, shown: editsByGroupId[groupId]?[targetTxId])
+        applyLocalGroupEdit(MessageEditSnapshot(targetTxId: targetTxId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .pending), groupId: groupId)
+        store.upsertGroupEdit(targetTxId: targetTxId, groupId: groupId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: "pending")
+
         do {
             let realTxId = try await ChatService.shared.enqueueOutgoingTxOperation { [weak self] in
                 try await self?.sendSelfStashPayload(payloadString, from: wallet.publicAddress, privateKey: privateKey) ?? ""
             }
-            applyLocalGroupEdit(MessageEditSnapshot(targetTxId: targetTxId, text: clean, editTxId: realTxId, blockTime: now, deliveryStatus: .sent), groupId: groupId)
+            guard currentWalletAddress == wallet.publicAddress else { return }
+            let sent = MessageEditSnapshot(targetTxId: targetTxId, text: clean, editTxId: realTxId, blockTime: now, deliveryStatus: .sent)
+            outgoingEdits.went(sent, at: now)
+            applyLocalGroupEdit(sent, groupId: groupId)
             store.upsertGroupEdit(targetTxId: targetTxId, groupId: groupId, text: clean, editTxId: realTxId, blockTime: now, deliveryStatus: nil)
         } catch let error as GroupSendAccountChangedError {
             throw error
+        } catch let unknown as SendOutcomeUnknownError {
+            // It may have landed: "Not confirmed" with no Retry, which could pay twice. Its copy from the chain settles it.
+            guard currentWalletAddress == wallet.publicAddress else { throw unknown }
+            let maybe = MessageEditSnapshot(targetTxId: targetTxId, text: clean, editTxId: unknown.txId.isEmpty ? nil : unknown.txId,
+                                            blockTime: now, deliveryStatus: .warning)
+            outgoingEdits.went(maybe, at: now)
+            applyLocalGroupEdit(maybe, groupId: groupId)
+            store.upsertGroupEdit(targetTxId: targetTxId, groupId: groupId, text: clean, editTxId: maybe.editTxId, blockTime: now, deliveryStatus: "warning")
+            throw unknown
         } catch {
-            applyLocalGroupEdit(MessageEditSnapshot(targetTxId: targetTxId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .failed), groupId: groupId)
-            store.upsertGroupEdit(targetTxId: targetTxId, groupId: groupId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: "failed")
+            // Never sent: the message goes back to what it read, and the text waits for Retry (audit 2026-12-31 M1).
+            guard currentWalletAddress == wallet.publicAddress else { throw error }
+            let outcome = outgoingEdits.neverLeft(targetTxId, text: clean, at: now)
+            if outcome.goesBack {
+                if let shown = editsByGroupId[groupId]?[targetTxId], shown.deliveryStatus == .pending, shown.blockTime == now {
+                    editsByGroupId[groupId]?[targetTxId] = outcome.to
+                }
+                store.restoreGroupEdit(targetTxId: targetTxId, madeAt: now, to: outcome.to)
+            }
             throw error
         }
     }
