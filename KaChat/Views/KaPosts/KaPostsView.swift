@@ -980,6 +980,19 @@ struct KaPostsView: View {
         }
     }
 
+    /// Someone's profile, over the post it was opened from when there is one, else over the feed. Always over the feed, iOS
+    /// put the post away for it and brought it back once the profile closed: the feed flashed and the post slid up again
+    /// (2026-12-30).
+    private func profileOver(post: Bool) -> Binding<PosterProfileTarget?> {
+        Binding(get: { (detailTarget != nil) == post ? profileTarget : nil }, set: { profileTarget = $0 })
+    }
+
+    private func posterProfileCover(_ target: PosterProfileTarget) -> some View {
+        posterProfileSheet(for: target)
+            .kaPostsSlideCover { profileTarget = nil }
+            .onAppear { shownProfileId = target.id }
+    }
+
     private var feedLayer: some View {
         VStack(spacing: 0) {
             if rootMode == .myProfile {
@@ -1052,11 +1065,7 @@ struct KaPostsView: View {
             // `createPostButton`) - auto-dismisses once the chatting balance turns positive.
             ZeroBalanceFundingSheetView()
         }
-        .fullScreenCover(item: $profileTarget) { target in
-            posterProfileSheet(for: target)
-                .kaPostsSlideCover { profileTarget = nil }
-                .onAppear { shownProfileId = target.id }
-        }
+        .fullScreenCover(item: profileOver(post: false)) { posterProfileCover($0) }
         .fullScreenCover(item: $detailTarget) { target in
             // The TOP of the stack, not the item that triggered presentation - pushing a reply
             // changes the stack without re-presenting the cover. But the cover's first frame
@@ -1067,6 +1076,7 @@ struct KaPostsView: View {
                 .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
                 // set once it has appeared, not cleared by a screen over it: that isn't a dropped cover
                 .onAppear { detailCoverOnScreen = true }
+                .fullScreenCover(item: profileOver(post: true)) { posterProfileCover($0) }
         }
         .fullScreenCover(item: $engagementTarget) { target in
             KaPostEngagementView(post: target)
@@ -5612,9 +5622,12 @@ struct KaPostsView: View {
     private func closeThread() {
         replyBarGeneration &+= 1
         unsentReplies.texts = [:]
-        threadStack = []
+        // A post opened from a profile closes alone: the post that profile was opened from is still under it.
+        if profileDetailTarget == nil || profileTarget == nil {
+            threadStack = []
+            detailTarget = nil
+        }
         profileThreadStack = []
-        detailTarget = nil
         profileDetailTarget = nil
         releaseClosedPins()
     }
@@ -8160,6 +8173,7 @@ private struct KaPostCellView: View {
         .animation(.easeInOut(duration: 0.25), value: post.pendingDeletion)
         // Tap anywhere on the card (outside a button) to open the post's comment thread.
         .onTapGesture {
+            guard !KaPostsSlideDriverView.isSwiping else { return }
             onOpenThread?()
         }
         // The Kaspa-logo burst plays when the like actually lands - i.e. after the 5s
@@ -8187,7 +8201,11 @@ private struct KaPostCellView: View {
     private var avatarButton: some View {
         Group {
             // KNS avatar (falls back to initials) - tapping it opens the poster's profile.
-            Button(action: onOpenProfile) {
+            Button {
+                // the end of a swipe back that began here isn't a tap (see `letGoOfTouch`)
+                guard !KaPostsSlideDriverView.isSwiping else { return }
+                onOpenProfile()
+            } label: {
                 KNSAvatarView(
                     avatarURLString: avatarURLString,
                     fallbackText: displayName,
@@ -14575,7 +14593,7 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began:
             Self.isSwiping = true
-            Self.cancelTouches(in: view, except: pan)
+            letGoOfTouch(except: pan)
             insertBeneath(in: container, below: view)
         case .changed:
             view.transform = CGAffineTransform(translationX: translation, y: 0)
@@ -14602,14 +14620,27 @@ final class KaPostsSlideDriverView: UIView, UIGestureRecognizerDelegate {
     }
 
     /// Whatever the finger came down on lets go of it: the screen moves with the finger, so a button at its edge (a
-    /// quoted post, a picture, the heart) still had it when it lifted, and took the swipe for a tap.
-    private static func cancelTouches(in view: UIView, except pan: UIGestureRecognizer) {
-        for recognizer in view.gestureRecognizers ?? [] where recognizer !== pan && recognizer.isEnabled
-            && !(view is UIScrollView) {
+    /// quoted post, a picture, the heart) still had it when it lifted, and took the swipe for a tap. The touch itself
+    /// says who holds it: looking through the screen's views missed the ones on its list, and a swipe back that began on
+    /// a commenter's picture opened their profile for a moment (owner, 2026-12-30).
+    private func letGoOfTouch(except pan: UIGestureRecognizer) {
+        for recognizer in swipeTouch?.gestureRecognizers ?? [] where recognizer !== pan && recognizer.isEnabled {
+            // a list keeps its own: scrolling already waits for this swipe to fail
+            if let list = recognizer.view as? UIScrollView,
+               recognizer === list.panGestureRecognizer || recognizer === list.pinchGestureRecognizer { continue }
+            guard let on = recognizer.view, let screen = host?.view, on.isDescendant(of: screen) else { continue }
             recognizer.isEnabled = false
             recognizer.isEnabled = true
         }
-        view.subviews.forEach { cancelTouches(in: $0, except: pan) }
+        swipeTouch = nil
+    }
+
+    /// The touch a swipe back starts with, for `letGoOfTouch`.
+    private weak var swipeTouch: UITouch?
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        swipeTouch = touch
+        return true
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

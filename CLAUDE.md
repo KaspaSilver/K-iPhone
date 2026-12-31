@@ -63,6 +63,8 @@ of Nextcloud below describe what was, except received links.
   the editor: a tap brings one back into it, in its place (`bringBack`, `editorIndex`), and its x removes it.
 - **What lands in Message & Gift Requests rings with K open too** (`postRequestBanner`), not only by push: each gift request, and a new sender's first message
   once, off the push extension's own list (`chat_request_notified_v2`), so the two never both ring. Nothing about a banner depends on the screen that's up.
+- **A profile opened from a post is presented by the post's screen** (`profileOver(post:)`), never the feed's: iOS put the post away for it, and closing it
+  flashed the feed and slid the post up again. A post opened from there closes alone (`closeThread`), so Back goes one step at a time.
 - **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
 **5.6.1 (owner, 2026-12-25), read these over anything older below:**
@@ -150,7 +152,7 @@ of Nextcloud below describe what was, except received links.
   blur or sending ends it. A row has `.replySlide` last (after `.equatable()`), a list `.replyMode`; something in a bubble with a sideways drag of its own
   has `.keepsReplySlideOff()`. The slide starts only on a bubble, never within 24 pt of the edge; what it decides comes from the recognizer, never from
   the row's `@State`, which is behind the finger on a quick slide.
-- **A swipe back is never a tap** (`KaPostsSlideDriverView.isSwiping`, `cancelTouches`): the screen moves with the finger, so the quoted
+- **A swipe back is never a tap** (`KaPostsSlideDriverView.isSwiping`, `letGoOfTouch`: whoever holds the touch, asked of the touch itself): the screen moves with the finger, so the quoted
   post under it took the swipe for a tap and opened, and the swipe closed that one instead.
 
 **2026-12-10 (owner), read these over anything older below:**
