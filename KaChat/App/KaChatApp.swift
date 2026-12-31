@@ -870,6 +870,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                     || ChatService.shared.conversations.contains { $0.contact.address == address && ChatService.shared.isMessageRequest($0) }
             } ?? false
             if emptiedByExtension || (fromRequestOrBlocked && content.threadIdentifier != "message_requests" && content.threadIdentifier != "group_requests") {
+                // a gift request the extension kept quiet, unable to check it: K opens its note, and says so itself when it's
+                // real (owner, 2026-12-30)
+                if isQuiet, threadId == GiftRequestManager.threadId {
+                    InAppBanner.forgetPushArrival([InAppBanner.txId(of: notification), notification.request.identifier])
+                }
                 completionHandler([])
             } else if sender == ourAddress || ((isActiveConversation || isActiveGroup) && UIApplication.shared.applicationState == .active) {
                 completionHandler([])
@@ -1285,6 +1290,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 if waited { try? await Task.sleep(nanoseconds: 1_000_000_000) }
                 let here = GiftLinkWatch.Place.now
                 let asker: String? = {
+                    if let asker = userInfo["k_asker"] as? String { return asker }
                     guard let payload, let pot, let key = WalletManager.shared.getPrivateKey() else { return nil }
                     // a version 2 pot's note is a box to this account's quantum-safe key
                     let quantumSafe = QuantumSafeAccount.keys().map {
@@ -2579,6 +2585,8 @@ enum InAppBanner {
         threadIdentifier: String,
         categoryIdentifier: String? = nil,
         sender: String? = nil,
+        /// Who asked for a gift: a tap opens their chat.
+        asker: String? = nil,
         sound: Bool,
         /// Kaspa received, in full words: K's own banner shows it (`ReceivedBanner`).
         received: String? = nil
@@ -2597,6 +2605,7 @@ enum InAppBanner {
         let account = WalletManager.shared.currentWallet?.publicAddress.lowercased()
         var info: [AnyHashable: Any] = [userInfoKey: true, "tx_id": txId]
         if let account { info["k_account"] = account }
+        if let asker { info["k_asker"] = asker.lowercased() }
         if let received { info[ReceivedBanner.textKey] = received }
         content.userInfo = info
         let center = UNUserNotificationCenter.current()

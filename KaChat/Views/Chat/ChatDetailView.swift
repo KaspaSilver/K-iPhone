@@ -344,7 +344,6 @@ struct ChatDetailView: View {
     @State private var pendingPrependViewportSnapshot: PrependViewportSnapshot?
     @State private var storedCountTask: Task<Void, Never>?
     @State private var isRespondingHandshake = false
-    @State private var showRejectRequestConfirm = false
     /// Whether the indexer files first-contact messages (NO_HANDSHAKE_MESSAGING.md) - if not,
     /// the old handshake banner and "Send Handshake" stay as the way to reach a stranger.
     @State private var inboxSupported = false
@@ -2258,7 +2257,7 @@ struct ChatDetailView: View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 Button(role: .destructive) {
-                    showRejectRequestConfirm = true
+                    askToReject()
                 } label: {
                     Text("Reject")
                         .font(.subheadline.weight(.bold))
@@ -2285,16 +2284,22 @@ struct ChatDetailView: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .background(glassBackground(cornerRadius: 0).ignoresSafeArea(edges: .bottom))
-        // the app's panel (L18; a system alert before)
-        .panelQuestion("Reject this request?",
-                       note: "Their messages are deleted from this device, and this address can't reach you again until you write to them.",
-                       isPresented: $showRejectRequestConfirm, choices: [
-            .init(title: "Reject", icon: "hand.raised", isDestructive: true) {
-                chatService.rejectChat(contact)
-                dismiss()
-            },
-            .init(title: "Cancel", icon: "xmark", startsGroup: true),
-        ])
+    }
+
+    /// Over the whole window: on the bar itself the panel had only the bar's height, and showed squashed (owner, 2026-12-30).
+    private func askToReject() {
+        let contact = contact
+        KaPostPanel.shared.ask(
+            "Reject this request?",
+            note: "Their messages are deleted from this device, and this address can't reach you again until you write to them.",
+            choices: [
+                .init(title: "Reject", icon: "hand.raised", isDestructive: true) {
+                    chatService.rejectChat(contact)
+                    dismiss()
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ]
+        )
     }
 
     /// A Private chat that hasn't heard back yet: why the other person isn't notified.

@@ -10783,6 +10783,7 @@ private struct KaPostComposerView: View {
     var onSchedulePost: ((String, Date) -> Void)? = nil
 
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     // This view deliberately does NOT observe KNSService. The on-appear contact sweep publishes
     // once per profile that lands, and observing it here re-rendered the WHOLE composer each
@@ -10791,7 +10792,10 @@ private struct KaPostComposerView: View {
     // @mention list still updates live: KaPostComposerMentionBar is its own small view and
     // observes the service itself, so a landing profile re-renders the bar and nothing else.
     @State private var text = ""
+    /// The thread's other posts, in order: all but the one in the editor.
     @State private var threadSegments: [String] = []
+    /// Where the editor's post sits among them when an earlier one was brought back (owner, 2026-12-30); nil is the end.
+    @State private var editorIndex: Int?
     /// A KaPlay challenge link (a bot's or an arcade score's) the post carries. It is taken out of
     /// the text and shown as the card the feed will draw, so the composer previews the post
     /// rather than showing the raw link (owner, 2026-11-24); it goes back on the end when posted.
@@ -10922,10 +10926,12 @@ private struct KaPostComposerView: View {
     @State private var routeDraftId: UUID?
 
     private func saveDraft() {
+        // a draft keeps the last post as its text: with an earlier one in the editor, the thread is put back in order
+        let inOrder = editorIndex == nil ? nil : allSegments
         let saved = draftStore.save(
             id: routeDraftId ?? editingDraftId,
-            text: attachedChallenge == nil ? text : postBody,
-            threadSegments: threadSegments,
+            text: inOrder?.last ?? (attachedChallenge == nil ? text : postBody),
+            threadSegments: inOrder.map { Array($0.dropLast()) } ?? threadSegments,
             quotedRemoteId: quotedPost?.remoteId ?? keptQuotedRemoteId,
             replyRemoteId: replyTarget?.remoteId ?? keptReplyRemoteId,
             pollOptions: pollEnabled ? pollOptions : nil,
@@ -10940,9 +10946,58 @@ private struct KaPostComposerView: View {
         onPostThread != nil && quotedPost == nil && replyTarget == nil && !editingPost && !pollEnabled && scheduledAt == nil
     }
 
-    /// Everything that would be posted right now: stacked segments plus the in-progress text.
+    /// Everything that would be posted right now: stacked segments, with the editor's text in its place.
     private var allSegments: [String] {
-        postBody.isEmpty ? threadSegments : threadSegments + [postBody]
+        guard !postBody.isEmpty else { return threadSegments }
+        var all = threadSegments
+        all.insert(postBody, at: editorSlot)
+        return all
+    }
+
+    private var editorSlot: Int { min(editorIndex ?? threadSegments.count, threadSegments.count) }
+
+    /// A stacked post tapped: it comes back into the editor, and what was there takes its own place in the thread.
+    private func bringBack(_ index: Int) {
+        guard threadSegments.indices.contains(index) else { return }
+        var all = threadSegments
+        var target = index
+        if !postBody.isEmpty {
+            all.insert(postBody, at: editorSlot)
+            if index >= editorSlot { target += 1 }
+        }
+        let body = all.remove(at: target)
+        threadSegments = all
+        editorIndex = target == all.count ? nil : target
+        attachedChallenge = nil
+        text = body
+        previewSource = body
+        attachPastedChallenge()
+        isFocused = true
+        let end = text.count
+        DispatchQueue.main.async { selection = end...end }
+    }
+
+    private func removeSegment(_ index: Int) {
+        guard threadSegments.indices.contains(index) else { return }
+        let slot = editorSlot
+        threadSegments.remove(at: index)
+        if editorIndex != nil {
+            let moved = index < slot ? slot - 1 : slot
+            editorIndex = moved >= threadSegments.count ? nil : moved
+        }
+    }
+
+    /// The editor's post joins the thread, and the editor is empty for a new one at the end.
+    private func stackEditorPost() {
+        if editorIndex != nil {
+            threadSegments = allSegments
+            editorIndex = nil
+            attachedChallenge = nil
+        } else {
+            threadSegments.append(trimmed)
+        }
+        text = ""
+        isFocused = true
     }
 
     private var canPost: Bool {
@@ -11041,10 +11096,12 @@ private struct KaPostComposerView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        threadSegmentsList
+                        threadSegmentsList(0..<editorSlot)
                         composerEditor
                             .id(Self.composerEditorAnchor)
                         attachedChallengeCard
+                        threadSegmentsList(editorSlot..<threadSegments.count)
+                            .padding(.top, editorSlot < threadSegments.count ? 8 : 0)
                         threadAppendButton
                         extrasRow
                         pollEditor
@@ -11189,26 +11246,42 @@ private struct KaPostComposerView: View {
         }
     }
 
-    /// Already-stacked thread segments, numbered, each removable. No longer its own ScrollView:
-    /// it now rides inside the composer's single outer scroll view, and a vertical scroll view
-    /// nested in another one fights it for the drag.
+    /// Already-stacked thread segments, numbered, each tapped to write on it again or removed: those before the
+    /// editor's post, and those after it. No longer its own ScrollView: it rides inside the composer's single outer
+    /// scroll view, and a vertical scroll view nested in another one fights it for the drag.
     @ViewBuilder
-    private var threadSegmentsList: some View {
-        if !threadSegments.isEmpty {
+    private func threadSegmentsList(_ range: Range<Int>) -> some View {
+        if !range.isEmpty {
             VStack(spacing: 8) {
-                ForEach(Array(threadSegments.enumerated()), id: \.offset) { index, segment in
+                ForEach(Array(range), id: \.self) { index in
+                    // the range is worked out from the same list
+                    let segment = index < threadSegments.count ? threadSegments[index] : ""
                     HStack(alignment: .top, spacing: 10) {
-                        Text("\(index + 1)")
-                            .font(.caption.weight(.bold))
-                            .foregroundColor(.accentColor)
-                            .frame(width: 20, height: 20)
-                            .background(Circle().fill(Color.accentColor.opacity(0.15)))
-                        Text(segment)
-                            .font(.subheadline)
-                            .lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         Button {
-                            threadSegments.remove(at: index)
+                            bringBack(index)
+                        } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                Text(verbatim: "\(index < editorSlot ? index + 1 : index + 2)")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundColor(.accentColor)
+                                    .frame(width: 20, height: 20)
+                                    .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                                Text(verbatim: segment)
+                                    .font(.subheadline)
+                                    .foregroundColor(.primary)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "pencil")
+                                    .foregroundColor(.accentColor)
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(AppLocalization.string("Edit"))
+                        Button {
+                            removeSegment(index)
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundColor(.secondary)
@@ -11329,11 +11402,10 @@ private struct KaPostComposerView: View {
 
     private var threadPillShown: Bool { threadingEnabled && !trimmed.isEmpty }
 
+    /// Create Thread beside Poll and Schedule; with a thread begun, + Add to thread on its own row.
     private var threadAppendPill: some View {
         Button {
-            threadSegments.append(trimmed)
-            text = ""
-            isFocused = true
+            stackEditorPost()
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
@@ -11682,22 +11754,27 @@ private struct KaPostComposerView: View {
 
     private var extrasRowShown: Bool { extrasAvailable || editingScheduled }
 
-    /// Poll and Schedule, as chips under the editor - only on a fresh post. Add to thread joins them on
-    /// the right (owner, 2026-12-18: all on one row), and drops to a row above only when they can't fit.
+    /// How the chips are drawn to keep them on one row: as they are, closer together, without their icons, then smaller.
+    private enum ChipFit { case full, close, noIcons, shrunk }
+
+    /// Poll, Schedule and Create Thread, as chips under the editor - only on a fresh post. Always one row
+    /// (owner, 2026-12-30), but for the accessibility text sizes, where Create Thread has the row above.
     @ViewBuilder
     private var extrasRow: some View {
         if extrasRowShown {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    extrasChips
-                    Spacer(minLength: 0)
-                    if threadPillShown { threadAppendPill }
-                }
-                VStack(alignment: .trailing, spacing: 8) {
-                    if threadPillShown { threadAppendPill }
-                    HStack(spacing: 10) {
-                        extrasChips
-                        Spacer(minLength: 0)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if threadPillShown { createThreadChip(.full) }
+                        HStack(spacing: 8) { extrasChips(.full) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        chipsRow(.full)
+                        chipsRow(.close)
+                        chipsRow(.noIcons)
+                        chipsRow(.shrunk)
                     }
                 }
             }
@@ -11743,8 +11820,40 @@ private struct KaPostComposerView: View {
         }
     }
 
+    private func chipsRow(_ fit: ChipFit) -> some View {
+        HStack(spacing: fit == .full ? 8 : 6) {
+            extrasChips(fit)
+            if threadPillShown { createThreadChip(fit) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chipLabel(_ title: LocalizedStringKey, icon: String?, isOn: Bool, _ fit: ChipFit) -> some View {
+        HStack(spacing: 6) {
+            if let icon, fit == .full || fit == .close { Image(systemName: icon) }
+            Text(title)
+                .lineLimit(1)
+                .minimumScaleFactor(fit == .shrunk ? 0.6 : 1)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundColor(isOn ? .black : .accentColor) // (audit 2026-12-10-6 UI3)
+        .padding(.horizontal, fit == .full ? 12 : 9)
+        .padding(.vertical, 7)
+        .background(Capsule().fill(isOn ? Color.accentColor : Color.accentColor.opacity(0.15)))
+        .fixedSize(horizontal: fit != .shrunk, vertical: true)
+    }
+
+    private func createThreadChip(_ fit: ChipFit) -> some View {
+        Button {
+            stackEditorPost()
+        } label: {
+            chipLabel("Create Thread", icon: nil, isOn: false, fit)
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder
-    private var extrasChips: some View {
+    private func extrasChips(_ fit: ChipFit) -> some View {
         if !editingScheduled {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
@@ -11752,14 +11861,7 @@ private struct KaPostComposerView: View {
                     if pollEnabled { scheduledAt = nil }
                 }
             } label: {
-                Label(pollEnabled ? LocalizedStringKey("Remove poll") : LocalizedStringKey("Poll"), systemImage: "chart.bar")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .foregroundColor(pollEnabled ? .black : .accentColor) // (audit 2026-12-10-6 UI3)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Capsule().fill(pollEnabled ? Color.accentColor : Color.accentColor.opacity(0.15)))
-                    .fixedSize()
+                chipLabel(pollEnabled ? "Remove poll" : "Poll", icon: "chart.bar", isOn: pollEnabled, fit)
             }
             .buttonStyle(.plain)
         }
@@ -11767,14 +11869,7 @@ private struct KaPostComposerView: View {
             pickerDate = scheduledAt ?? Date().addingTimeInterval(3600)
             showSchedulePicker = true
         } label: {
-            Label(scheduledAt == nil ? LocalizedStringKey("Schedule") : LocalizedStringKey("Reschedule"), systemImage: "clock")
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .foregroundColor(scheduledAt == nil ? .accentColor : .black) // (audit 2026-12-10-6 UI3)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(Capsule().fill(scheduledAt == nil ? Color.accentColor.opacity(0.15) : Color.accentColor))
-                .fixedSize()
+            chipLabel(scheduledAt == nil ? "Schedule" : "Reschedule", icon: "clock", isOn: scheduledAt != nil, fit)
         }
         .buttonStyle(.plain)
         .disabled(pollEnabled)

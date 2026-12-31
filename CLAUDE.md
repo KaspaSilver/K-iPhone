@@ -59,6 +59,11 @@ of Nextcloud below describe what was, except received links.
   request link the account came from pops up as it opens (`KaspaGiftLinkPresenter`), then the backup is asked for; the starter tips wait for
   the next launch (`StarterTips.heldThisLaunch`).
 - **Your own picture and banner open full screen** from the Profile tab too (`myPhotoPreview`), and User Info's banner as its picture does.
+- **Posts' composer**: Poll, Schedule and Create Thread are on one row, whatever the language (`ChipFit`). A thread's other posts are cards around
+  the editor: a tap brings one back into it, in its place (`bringBack`, `editorIndex`), and its x removes it.
+- **What lands in Message & Gift Requests rings with K open too** (`postRequestBanner`), not only by push: each gift request, and a new sender's first message
+  once, off the push extension's own list (`chat_request_notified_v2`), so the two never both ring. Nothing about a banner depends on the screen that's up.
+- **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
 **5.6.1 (owner, 2026-12-25), read these over anything older below:**
 - **No KaPost wording anywhere people see**: the section is Posts, the button Share as a Post, the search field Search Posts, push and

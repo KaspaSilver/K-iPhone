@@ -4057,6 +4057,7 @@ extension ChatService {
     /// push: notifications on, this contact not muted, no request or blocked sender, nothing
     /// pending or hidden, nothing during the first sync after an import.
     private func postInAppBanner(for message: ChatMessage, from contact: Contact) {
+        if postRequestBanner(for: message, from: contact) { return }
         let settings = currentSettings
         guard settings.notificationsEnabled,
               !suppressNotificationsUntilSynced,
@@ -4108,6 +4109,59 @@ extension ChatService {
             sender: contact.address,
             sound: sound
         )
+    }
+
+    /// The banner of something that lands in Message & Gift Requests, as its push words it (owner, 2026-12-30: a gift
+    /// request came with K open and nothing rang, as only the push service said so). True when it was one: nothing else rings
+    /// for it.
+    private func postRequestBanner(for message: ChatMessage, from contact: Contact) -> Bool {
+        let settings = currentSettings
+        let mayRing = settings.notificationsEnabled && !suppressNotificationsUntilSynced
+            && settings.shouldDeliverIncomingNotification(for: contact) && !isChatBlocked(contact.address)
+        let sound = settings.shouldPlayIncomingNotificationSound(for: contact)
+        if GiftRequestChat.contains(message.txId) {
+            // a gift or invite note is announced by whoever filed it (`GiftLinkWatch`)
+            guard case .waiting = GiftRequestChat.card(for: message) else { return false }
+            // the pot is read every two minutes or so, so it's news for longer than a message is
+            guard mayRing, Date().timeIntervalSince(message.timestamp) < 10 * 60 else { return true }
+            let said = message.content
+            InAppBanner.post(
+                txId: message.txId,
+                title: AppLocalization.string("Gift Request"),
+                body: said == GiftRequestChat.bareText(isOutgoing: false) ? said : "\u{201C}\(said)\u{201D}",
+                threadIdentifier: GiftRequestManager.threadId,
+                asker: contact.address,
+                sound: sound
+            )
+            return true
+        }
+        guard message.messageType != .payment,
+              let conversation = conversations.first(where: { $0.contact.address == contact.address }),
+              isMessageRequest(conversation) else { return false }
+        // once for each new sender, on their first message, as the push extension does (its own list, so the two never both
+        // ring), and never someone Who Can Message You? hides
+        guard mayRing, message.deliveryStatus != .pending, !message.isHiddenPlaceholder,
+              InAppBanner.isRecent(blockTimeMs: Int64(clamping: message.blockTime)),
+              conversation.messages.filter({ !$0.isOutgoing }).count == 1, !isHiddenRequest(conversation),
+              !InAppBanner.pushArrived(message.txId),
+              UIApplication.shared.applicationState == .active,
+              let wallet = WalletManager.shared.currentWallet?.publicAddress.lowercased(),
+              let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return true }
+        let notifiedKey = "chat_request_notified_v2"
+        let entry = "\(wallet)|\(contact.address.lowercased())"
+        var notified = defaults.stringArray(forKey: notifiedKey) ?? []
+        guard !notified.contains(entry) else { return true }
+        notified.append(entry)
+        if notified.count > 500 { notified.removeFirst(notified.count - 500) }
+        defaults.set(notified, forKey: notifiedKey)
+        InAppBanner.post(
+            txId: message.txId,
+            title: AppLocalization.string("New message request"),
+            body: String(format: AppLocalization.string("%@ wants to chat with you."), contactsManager.displayName(for: contact)),
+            threadIdentifier: "message_requests",
+            sound: sound
+        )
+        return true
     }
 
     func formatNotificationBody(_ content: String) -> String {
