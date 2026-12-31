@@ -2,36 +2,114 @@ import Combine
 import SwiftUI
 
 /// What kind of account this phone has (owner, 2026-12-16), picked when it's made or imported. The words say nothing of it: the
-/// same ones imported again can be the other kind.
-enum AccountKind: String {
-    /// Everything: chats, posts, rooms, games.
+/// same ones imported again can be another kind.
+enum AccountKind: String, CaseIterable {
+    /// Everything: chats, posts, rooms, games, the whole wallet. Shown as All Features.
     case social
+    /// Chats alone (owner, 2026-12-31): private, group and public chats and bots, on one Chatting Address, with Kaspa and
+    /// Kaspa Gifts to send. No Posts, Arcade, Websites, Wallet tab, kUSDT, other addresses or notifications screen.
+    case chatOnly
     /// The wallet alone: its own dock (`AppTab.walletOnlyDock`), no Chatting Address, nothing social read, shown or pushed.
     case walletOnly
-}
 
-/// Whether the signed-in account is wallet only. Anything social asks this before it reads, shows, files or registers.
-///
-/// Its first address (the one other wallets open these words with, the Chatting Address of a social account) is just its Main
-/// Address: `word` swaps the wording, for `AppLocalization.string` everywhere and for `Text` through `accountWord`.
-enum WalletOnly {
-    private static let key = "kachat_wallet_only_accounts"
     private static let lock = NSLock()
-    private static var on = false
+    private static var now = AccountKind.social
     private static var active: String?
 
-    /// From any thread.
-    static var isOn: Bool {
+    /// The signed-in account's, from any thread.
+    static var current: AccountKind {
         lock.lock()
         defer { lock.unlock() }
-        return on
+        return now
     }
 
+    /// Neither kind but All Features has Posts, Arcade, Websites and the rest of Kaspa Hub.
+    static var isWhole: Bool { current == .social }
+
     @MainActor
-    private static func names(_ address: String) -> [String] { WalletManager.accountAddressVariants(address).map { $0.lowercased() } }
-    /// In the Keychain too, as the account's keys are: deleting K and putting it back signs the account in again with the settings gone,
-    /// and a wallet-only one came back social (audit 2026-12-17 R2).
-    private static var saved: Set<String> {
+    static func of(_ address: String) -> AccountKind {
+        let names = Set(WalletManager.accountAddressVariants(address).map { $0.lowercased() })
+        if !AccountKindList.walletOnly.saved.isDisjoint(with: names) { return .walletOnly }
+        return AccountKindList.chatOnly.saved.isDisjoint(with: names) ? .social : .chatOnly
+    }
+
+    /// Kept before the account goes live: its tabs are built from it.
+    @MainActor
+    static func set(_ kind: AccountKind, for address: String) {
+        let names = Set(WalletManager.accountAddressVariants(address).map { $0.lowercased() })
+        AccountKindList.walletOnly.change(names, isIn: kind == .walletOnly)
+        AccountKindList.chatOnly.change(names, isIn: kind == .chatOnly)
+        if active == address { activate(address, again: true) }
+    }
+
+    /// The signed-in account, right before `WalletManager.currentWallet` changes. Signed out, the last one's stays: its screens
+    /// are still on their way out.
+    @MainActor
+    static func activate(_ address: String?, again: Bool = false) {
+        guard let address, address != active || again else { return }
+        active = address
+        let kind = of(address)
+        lock.lock()
+        let changed = now != kind
+        now = kind
+        lock.unlock()
+        if changed || again { DockLayout.shared.accountKindChanged() }
+    }
+
+    // MARK: What people see
+
+    /// What a link or a notification to something this kind doesn't have says.
+    @MainActor
+    static func sayNotHere() {
+        AppToast.show(AppLocalization.string(current == .walletOnly ? "This account is wallet only, so it can't open that."
+                                             : "This account is chat only, so it can't open that."), style: .error)
+    }
+
+    /// Its name (a localization key).
+    var title: String {
+        switch self {
+        case .social: return "All Features"
+        case .chatOnly: return "Chat Only"
+        case .walletOnly: return "Wallet Only"
+        }
+    }
+    /// What it has, in a line (a localization key).
+    var summary: String {
+        switch self {
+        case .social: return "Everything in K: chats, posts, public chats, games and your wallet."
+        case .chatOnly: return "Private, group and public chats. Send Kaspa and gifts to anyone you chat with."
+        case .walletOnly: return "Just your Kaspa and usernames. No chats, posts or anything else social."
+        }
+    }
+    var icon: String {
+        switch self {
+        case .social: return "square.grid.2x2"
+        case .chatOnly: return "bubble.left.and.bubble.right"
+        case .walletOnly: return "wallet.pass"
+        }
+    }
+}
+
+/// The accounts of one kind saved on this phone.
+/// In the Keychain too, as the accounts' keys are: deleting K and putting it back signs the account in again with the settings gone,
+/// and a wallet-only one came back social (audit 2026-12-17 R2).
+@MainActor
+private final class AccountKindList {
+    static let walletOnly = AccountKindList(key: "kachat_wallet_only_accounts", keychainAccount: "wallet-only")
+    static let chatOnly = AccountKindList(key: "kachat_chat_only_accounts", keychainAccount: "chat-only")
+
+    private let key: String
+    private let keptQuery: [String: Any]
+    /// Whether this launch has made the Keychain copy match UserDefaults' list (`saved`).
+    private var keptChecked = false
+
+    private init(key: String, keychainAccount: String) {
+        self.key = key
+        keptQuery = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kachat.app.accountkinds",
+                     kSecAttrAccount as String: keychainAccount]
+    }
+
+    var saved: Set<String> {
         if let list = UserDefaults.standard.stringArray(forKey: key) {
             let known = Set(list)
             // Once per launch: an account made wallet only before the Keychain copy existed was never copied there
@@ -46,12 +124,16 @@ enum WalletOnly {
         UserDefaults.standard.set(kept.sorted(), forKey: key)
         return kept
     }
-    /// Whether this launch has made the Keychain copy match UserDefaults' list (`saved`).
-    private static var keptChecked = false
-    private static let keptQuery: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kachat.app.accountkinds",
-                                                   kSecAttrAccount as String: "wallet-only"]
+
+    func change(_ names: Set<String>, isIn: Bool) {
+        let before = saved
+        let all = isIn ? before.union(names) : before.subtracting(names)
+        UserDefaults.standard.set(all.sorted(), forKey: key)
+        keep(all)
+    }
+
     /// Nil when the Keychain can't say.
-    private static func readKept() -> Set<String>? {
+    private func readKept() -> Set<String>? {
         var item = keptQuery
         item[kSecReturnData as String] = true
         var found: CFTypeRef?
@@ -60,7 +142,8 @@ enum WalletOnly {
         guard status == errSecSuccess, let data = found as? Data else { return nil }
         return (try? JSONDecoder().decode([String].self, from: data)).map { Set($0) }
     }
-    private static func keep(_ all: Set<String>) {
+
+    private func keep(_ all: Set<String>) {
         guard let data = try? JSONEncoder().encode(all.sorted()) else { return }
         if SecItemUpdate(keptQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return }
         guard !all.isEmpty else { return }
@@ -69,36 +152,41 @@ enum WalletOnly {
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
     }
+}
 
-    @MainActor
-    static func contains(_ address: String) -> Bool { !saved.isDisjoint(with: names(address)) }
+/// Whether the signed-in account is chat only. Anything about Posts, the wallet's other addresses, kUSDT or Kaspa Hub asks this.
+enum ChatOnly {
+    /// From any thread.
+    static var isOn: Bool { AccountKind.current == .chatOnly }
+}
 
-    /// Kept before the account goes live: its tabs are built from it.
-    @MainActor
-    static func set(_ kind: AccountKind, for address: String) {
-        var all = saved
-        if kind == .walletOnly { all.formUnion(names(address)) } else { all.subtract(names(address)) }
-        UserDefaults.standard.set(all.sorted(), forKey: key)
-        keep(all)
-        if active == address { activate(address, again: true) }
+/// Whether the signed-in account is wallet only. Anything social asks this before it reads, shows, files or registers.
+///
+/// Its first address (the one other wallets open these words with, the Chatting Address of a social account) is just its Main
+/// Address: `word` swaps the wording, for `AppLocalization.string` everywhere and for `Text` through `accountWord`.
+enum WalletOnly {
+    /// From any thread.
+    static var isOn: Bool { AccountKind.current == .walletOnly }
+
+    /// What a wallet-only account reads in place of a text about the Chatting Address (and a chat-only one in place of a text
+    /// naming a place it doesn't have).
+    static func word(_ text: String) -> String {
+        switch AccountKind.current {
+        case .social: return text
+        case .walletOnly: return words[text] ?? text
+        case .chatOnly: return chatWords[text] ?? text
+        }
     }
 
-    /// The signed-in account, right before `WalletManager.currentWallet` changes. Signed out, the last one's stays: its screens
-    /// are still on their way out.
-    @MainActor
-    static func activate(_ address: String?, again: Bool = false) {
-        guard let address, address != active || again else { return }
-        active = address
-        let now = contains(address)
-        lock.lock()
-        let changed = on != now
-        on = now
-        lock.unlock()
-        if changed || again { DockLayout.shared.accountKindChanged() }
-    }
-
-    /// What a wallet-only account reads in place of a text about the Chatting Address.
-    static func word(_ text: String) -> String { isOn ? words[text] ?? text : text }
+    private static let chatWords: [String: String] = [
+        "You'll find it again in Wallet > Covenants > Kaspa Gifts.": "You'll find it again in Profile > Kaspa Gifts.",
+        "Send Kaspa, kUSDT or a Kaspa Gift.": "Send Kaspa or a Kaspa Gift.",
+        "It's the address you chat from. Your messages and posts come from it, so people know it's you.":
+            "It's the address you chat from. Your messages come from it, so people know it's you.",
+        "Keep only what you need for chatting here, and the rest on your other addresses in Wallet.":
+            "Keep only what you need for chatting and gifts here.",
+        "Your names are in Wallet > Your Usernames.": "Your names are in Usernames, under Your Names.",
+    ]
 
     private static let words: [String: String] = [
         "Chatting Address": "Main Address",
@@ -171,12 +259,32 @@ extension AppTab {
         default: return label
         }
     }
-    /// Where a route goes on a wallet-only account: Settings has what Profile had. Nil for what it doesn't have.
-    var onWalletOnly: AppTab? {
-        switch self {
-        case .chats, .kaposts, .hub, .games, .apps, .kasshi: return nil
-        case .profile: return .settings
-        default: return self
+    /// A chat-only account's dock: Chats in the middle, Settings and Profile a tab each, no notifications screen (owner, 2026-12-31).
+    static let chatOnlyDock: [AppTab] = [.kachatNames, .addressBook, .chats, .settings, .profile]
+
+    /// Its name on the signed-in account's dock.
+    var dockLabel: String { AccountKind.isWhole ? label : walletOnlyDockLabel }
+
+    /// The tab the signed-in account opens on.
+    static var landing: AppTab { WalletOnly.isOn ? .wallet : .chats }
+
+    /// Where a route goes on the signed-in account; nil for what its kind doesn't have. A wallet-only one's Settings has what
+    /// Profile had; a chat-only one has Chats for what a notifications screen would list.
+    var onThisAccount: AppTab? {
+        switch AccountKind.current {
+        case .social: return self
+        case .walletOnly:
+            switch self {
+            case .chats, .kaposts, .hub, .games, .apps, .kasshi: return nil
+            case .profile: return .settings
+            default: return self
+            }
+        case .chatOnly:
+            switch self {
+            case .wallet, .portfolio, .coldStorage, .covenants, .kaposts, .hub, .games, .apps, .kasshi, .trestly: return nil
+            case .notifications: return .chats
+            default: return self
+            }
         }
     }
 }

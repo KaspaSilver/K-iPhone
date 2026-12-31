@@ -356,6 +356,8 @@ enum ReceiveNotes {
     static var kaspaAndKusdt: ReceiveNote {
         ReceiveNote(kind: .allowed, text: AppLocalization.string("Kaspa, and kUSDT on Kaspa, can be sent here."))
     }
+    /// Your Chatting Address: kUSDT sent to a chat-only account couldn't be moved from there, so it asks for Kaspa alone.
+    static var ownAddress: ReceiveNote { ChatOnly.isOn ? kaspaOnly : kaspaAndKusdt }
     static var kaspaOnly: ReceiveNote {
         ReceiveNote(kind: .allowed, text: AppLocalization.string("Only Kaspa can be sent here."))
     }

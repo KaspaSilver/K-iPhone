@@ -121,7 +121,7 @@ final class WalletManager: ObservableObject {
 
     @Published var currentWallet: Wallet? {
         // which kind of account it is, known before anything hears of it
-        willSet { WalletOnly.activate(newValue?.publicAddress) }
+        willSet { AccountKind.activate(newValue?.publicAddress) }
     }
     @Published var isLoading = true
     /// True while `switchToSavedAccount` runs: it logs out, then signs in, and between the two
@@ -362,7 +362,8 @@ final class WalletManager: ObservableObject {
                 // K was deleted and put back (the keys stay in the Keychain), or this network is opened for the first time: the account's
                 // other addresses are looked for, as an import does (2026-12-17)
                 // owed until one gets through: K closed or offline in the middle of it starts it again next time
-                if owesDiscover {
+                // (a chat-only account has none: owed until it's another kind)
+                if owesDiscover, !ChatOnly.isOn {
                     let owner = canonicalWallet.publicAddress
                     Task {
                         var isWhole = true
@@ -393,7 +394,7 @@ final class WalletManager: ObservableObject {
                 GroupChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
                 PublicChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
                 setPortfolioAndColdStorageWallet(canonicalWallet.publicAddress)
-                KaPostsFollowStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
+                KaPostsFollowStore.shared.setCurrentWallet(!AccountKind.isWhole ? nil : canonicalWallet.publicAddress)
                 KaPostsModerationStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : canonicalWallet.publicAddress)
                 // Discover group invites for THIS account right away - switching accounts in-app
                 // does not fire a scenePhase .active, so without this a group you were added to
@@ -559,7 +560,7 @@ final class WalletManager: ObservableObject {
         }
         // The keys are on this phone now: a recovery screen left from before must not come back.
         walletNeedingKeyRecovery = nil
-        if let kind { WalletOnly.set(kind, for: publicAddress) }
+        if let kind { AccountKind.set(kind, for: publicAddress) }
 
         var updated = wallet
         if let cached = loadCachedBalance(for: wallet.publicAddress) {
@@ -581,7 +582,7 @@ final class WalletManager: ObservableObject {
         GroupChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
         PublicChatService.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
         setPortfolioAndColdStorageWallet(wallet.publicAddress)
-        KaPostsFollowStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
+        KaPostsFollowStore.shared.setCurrentWallet(!AccountKind.isWhole ? nil : wallet.publicAddress)
         KaPostsModerationStore.shared.setCurrentWallet(WalletOnly.isOn ? nil : wallet.publicAddress)
         // Discover group invites for this newly-activated account immediately (see the same
         // call in loadWallet) - an in-app account activation does not fire scenePhase .active.
@@ -645,6 +646,8 @@ final class WalletManager: ObservableObject {
         // sweep as Manage Addresses' Discover Addresses - so balances and change rotation are
         // right without anyone knowing to tap it (owner's call, 2026-10-21). Only this path: a
         // typed-in recovery phrase; creating or switching accounts doesn't scan.
+        // A chat-only account has only its Chatting Address: imported again as another kind, they're looked for then.
+        guard !ChatOnly.isOn else { return wallet }
         Task { await self.discoverSpendingAddresses() }
         // and what the wallet the words came from left on addresses K never uses, to offer it (2026-12-28)
         OtherWalletFinder.shared.imported(wallet.publicAddress)
@@ -864,7 +867,7 @@ final class WalletManager: ObservableObject {
                 if let cached = cachedPrivateKey, Self.isSameAccount(cached.address, account.publicAddress) {
                     cachedPrivateKey = nil
                 }
-                for address in addressesHoldingLocalData(ofAccount: account.publicAddress) { WalletOnly.set(.social, for: address) }
+                for address in addressesHoldingLocalData(ofAccount: account.publicAddress) { AccountKind.set(.social, for: address) }
                 removeDerivationRecords(forAccount: account.publicAddress)
                 removeSavedAccountFromStorage(account)
                 return
@@ -923,7 +926,7 @@ final class WalletManager: ObservableObject {
         removeSavedAccountFromStorage(account)
         currentWallet = nil
         // only now: forgotten earlier, its tabs turned social under the delete (audit 2026-12-16 WO-7)
-        for address in itsAddresses { WalletOnly.set(.social, for: address) }
+        for address in itsAddresses { AccountKind.set(.social, for: address) }
         cachedPrivateKey = nil
         lastBalanceRefresh = nil
         isLoggedOut = false

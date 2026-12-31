@@ -154,7 +154,7 @@ extension WalletManager {
     /// (`getSpendingAddressList`), and it's the first one Add Address or Receive gives out. Left alone once it's been
     /// used, named, or picked for Tips From.
     func hideFirstAddressOnce() {
-        guard let owner = currentWallet?.publicAddress,
+        guard !ChatOnly.isOn, let owner = currentWallet?.publicAddress,
               let key = spendingDefaultsKey("firstHiddenV1", owner: owner),
               !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)

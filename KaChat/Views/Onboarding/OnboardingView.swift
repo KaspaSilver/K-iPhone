@@ -7,8 +7,14 @@ struct OnboardingView: View {
     @State private var isCreatingAccount = false
     @State private var createAccountError: String?
     @State private var showImportWallet = false
-    /// Advanced's two: with a passphrase, or the wallet alone.
-    @State private var showAdvanced = false
+    /// Create New Account's question: All Features, Chat Only or Wallet Only (owner, 2026-12-31).
+    @State private var asksKind = false
+    /// Import's, the same pop-up (owner, 2026-12-31; a page of its own before).
+    @State private var asksImportKind = false
+    @State private var importKind = AccountKind.social
+    /// The same three, each made with a passphrase (where Advanced was).
+    @State private var asksPassphraseKind = false
+    @State private var passphraseKind = AccountKind.social
     /// The saved accounts, on their own screen (owner, 2026-12-16; a list on this one before).
     @State private var showSavedAccounts = false
     @State private var showAppSettings = false
@@ -93,10 +99,10 @@ struct OnboardingView: View {
                 AppSettingsView()
             }
             .navigationDestination(isPresented: $showCreateWallet) {
-                CreateWalletView()
+                CreateWalletView(kind: passphraseKind)
             }
             .navigationDestination(isPresented: $showImportWallet) {
-                ImportKindStep()
+                ImportNameStep(kind: importKind)
             }
             .navigationDestination(isPresented: $showSavedAccounts) {
                 SavedAccountsView()
@@ -112,13 +118,26 @@ struct OnboardingView: View {
             set: { if $0 == nil { walletManager.clearSignInFailure() } }
         ))
         .panelNotice("Couldn't Create Account", $createAccountError)
-        .panelQuestion("Advanced (sign-in)", note: "", isPresented: $showAdvanced, choices: [
-            .init(title: "Create with a Passphrase", hint: "An extra secret on top of your words. Without it, they open a different account.",
-                  icon: "key", showsHint: true) { showCreateWallet = true },
-            .init(title: "Create a Wallet-Only Account", hint: "Just your Kaspa and usernames. No chats, posts or anything else social.",
-                  icon: "wallet.pass", showsHint: true) { createAccount(kind: .walletOnly) },
-            .init(title: "Cancel", icon: "xmark", startsGroup: true),
-        ])
+        .panelQuestion("What kind of account?", note: "You can change it later by importing your words again.", isPresented: $asksKind,
+                       choices: kindChoices { createAccount(kind: $0) })
+        .panelQuestion("What kind of account?", note: "You can change it later by importing your words again.", isPresented: $asksImportKind,
+                       choices: kindChoices { kind in
+                           importKind = kind
+                           showImportWallet = true
+                       })
+        .panelQuestion("Create with a Passphrase",
+                       note: "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account.",
+                       isPresented: $asksPassphraseKind, choices: kindChoices { kind in
+                           passphraseKind = kind
+                           showCreateWallet = true
+                       })
+    }
+
+    /// The three kinds, All Features first (owner, 2026-12-31).
+    private func kindChoices(_ pick: @escaping (AccountKind) -> Void) -> [FloatingActionMenu.Item] {
+        AccountKind.allCases.map { kind in
+            .init(title: kind.title, hint: kind.summary, icon: kind.icon, showsHint: true) { pick(kind) }
+        } + [.init(title: "Cancel", icon: "xmark", startsGroup: true)]
     }
 
     private var hasSavedAccounts: Bool { !walletManager.savedAccounts.isEmpty }
@@ -171,15 +190,17 @@ struct OnboardingView: View {
                 }
             }
             signInButton("Create New Account", icon: "plus.circle.fill", isBusy: isCreatingAccount) {
-                createAccount()
+                Haptics.impact(.light)
+                asksKind = true
             }
             signInButton("Import Existing Account", icon: "square.and.arrow.down") {
-                showImportWallet = true
-            }
-            // asks which (owner, 2026-12-16; a small link straight to the passphrase before)
-            signInButton("Advanced (sign-in)", icon: "slider.horizontal.3") {
                 Haptics.impact(.light)
-                showAdvanced = true
+                asksImportKind = true
+            }
+            // the same question, for an account with a passphrase (owner, 2026-12-31; Advanced before)
+            signInButton("Create with a Passphrase", icon: "key.fill") {
+                Haptics.impact(.light)
+                asksPassphraseKind = true
             }
         }
         .disabled(isCreatingAccount)
@@ -213,9 +234,9 @@ struct OnboardingView: View {
         }
     }
 
-    /// A new account in one tap: 24 words, no passphrase, the next free default name. The Welcome
-    /// Guide follows, and the seed phrase comes later, through Profile's backup card.
-    private func createAccount(kind: AccountKind = .social) {
+    /// A new account of the kind picked: 24 words, no passphrase, the next free default name, straight into K. The words come
+    /// later, with the backup pop-up.
+    private func createAccount(kind: AccountKind) {
         guard !isCreatingAccount else { return }
         isCreatingAccount = true
         Task {
@@ -247,6 +268,8 @@ struct SavedAccountsView: View {
     /// that says so and leads into Enter Recovery Phrase.
     @State private var accountNeedingKeys: SavedAccountSummary?
     @State private var showImportWallet = false
+    /// The kind that account was, kept.
+    @State private var importKind = AccountKind.social
     /// The saved account being renamed in its row (audit 2026-12-10-6 UI4: in place, never a pop-up).
     @State private var pendingRenameAccount: SavedAccountSummary?
     @State private var renameText = ""
@@ -273,7 +296,7 @@ struct SavedAccountsView: View {
         .navigationTitle("Saved Accounts")
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(isPresented: $showImportWallet) {
-            ImportKindStep()
+            ImportNameStep(kind: importKind)
         }
         .sheet(isPresented: Binding(
             get: { pendingRemovalAccount != nil },
@@ -304,7 +327,10 @@ struct SavedAccountsView: View {
         .panelQuestion("12 or 24 Words Needed", note: accountNeedingKeys.map(keysNeededNote) ?? "",
                        isPresented: Binding(get: { accountNeedingKeys != nil }, set: { if !$0 { accountNeedingKeys = nil } }),
                        choices: [
-                           .init(title: "Enter 12 or 24 Words", icon: "key") { showImportWallet = true },
+                           .init(title: "Enter 12 or 24 Words", icon: "key") { [account = accountNeedingKeys] in
+                               importKind = account.map { AccountKind.of($0.publicAddress) } ?? .social
+                               showImportWallet = true
+                           },
                            .init(title: "Not Now", icon: "xmark"),
                        ])
     }
@@ -379,7 +405,7 @@ struct SavedAccountsView: View {
                                 .truncationMode(.middle)
                         }
                         Spacer()
-                        if WalletOnly.contains(account.publicAddress), signingInAccountId != account.id { WalletOnlyTag() }
+                        if signingInAccountId != account.id { AccountKindTag(address: account.publicAddress) }
                         if signingInAccountId == account.id {
                             ProgressView()
                         }

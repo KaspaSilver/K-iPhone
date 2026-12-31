@@ -160,7 +160,8 @@ struct AccountKpubView: View {
         await Task.yield()
         var found: [WalletManager.AccountKpubBranch: String] = [:]
         var images: [WalletManager.AccountKpubBranch: UIImage] = [:]
-        for branch in WalletManager.AccountKpubBranch.allCases {
+        // a chat-only account has no other addresses
+        for branch in ChatOnly.isOn ? [.chatting] : WalletManager.AccountKpubBranch.allCases {
             guard let kpub = walletManager.accountKpub(branch) else { continue }
             found[branch] = kpub
             images[branch] = Self.qrImage(kpub)

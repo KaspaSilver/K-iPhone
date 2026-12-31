@@ -83,7 +83,7 @@ struct SettingsView: View {
                         NotificationsHubPage()
                     }
                     if !WalletOnly.isOn {
-                        settingsCategoryRow("Chats & Posts", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
+                        settingsCategoryRow(AccountKind.isWhole ? "Chats & Posts" : "Chats", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
                             chatsPage
                         }
                     }
@@ -127,7 +127,7 @@ struct SettingsView: View {
             .toast(message: toastMessage, style: toastStyle)
             .toolbar {
                 // beside the back arrow's side when pushed
-                ToolbarItem(placement: embedded || WalletOnly.isOn ? .navigationBarTrailing : .navigationBarLeading) {
+                ToolbarItem(placement: embedded || !AccountKind.isWhole ? .navigationBarTrailing : .navigationBarLeading) {
                     ConnectionStatusIndicator()
                 }
                 ToolbarItem(placement: .principal) {
@@ -247,15 +247,17 @@ struct SettingsView: View {
 
                     // The number on Profile's dock icon (owner, 2026-11-28): off for those who'd
                     // rather not see it. The bell on Profile still counts.
+                    if AccountKind.isWhole {
                     Toggle("Show Profile Badge", isOn: $showProfileBadge)
                         .onChange(of: showProfileBadge) { _ in
                             AppTabBadge.syncDockBadges(dockTabs: DockLayout.shared.dock)
                         }
                     }
+                    }
 
                 }
 
-                if !WalletOnly.isOn {
+                if AccountKind.isWhole {
                 // Which sections Kaspa Hub's page shows, and their order (owner, 2026-11-28; audit 2026-12-10-5 L7)
                 Section {
                     NavigationLink {
@@ -301,6 +303,7 @@ struct SettingsView: View {
                     }
                 }
             // What Tip sends, the same in Posts and in a 1:1 chat's + (owner's call, 2026-11-23)
+            if AccountKind.isWhole {
             Section {
                 NavigationLink {
                     KaPostsSettingsView()
@@ -310,9 +313,10 @@ struct SettingsView: View {
             } footer: {
                 Text("What Tip sends, on a post and in a chat.")
             }
+            }
             PostsSettingsSections()
         }
-        .navigationTitle("Chats & Posts")
+        .navigationTitle(LocalizedStringKey(AccountKind.isWhole ? "Chats & Posts" : "Chats"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -1636,6 +1640,7 @@ struct WalletNotificationSection: View {
                     }
                 // This account's own switch: the spending addresses' receives, not every
                 // address the wallet watches.
+                if !ChatOnly.isOn {
                 Toggle(isOn: $activityNotifier.spendingReceiveNotificationsEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notify on receive")
@@ -1646,6 +1651,7 @@ struct WalletNotificationSection: View {
                 }
                 .disabled(!settingsViewModel.settings.addressActivityNotificationsEnabled)
                 .onAppear { activityNotifier.reloadSpendingSwitchForCurrentWallet() }
+                }
             }
     }
 }
@@ -2232,7 +2238,7 @@ struct ConnectionSettingsView: View {
         } footer: {
             // KaPlay had its own Chess card for the arena's indexer; here the arena is a public
             // room, and every room follows this indexer (`AppSettings.publicChatIndexerURL`).
-            if !WalletOnly.isOn { Text("Posts, Public Chats and Chess are read from this indexer too.") }
+            if AccountKind.isWhole { Text("Posts, Public Chats and Chess are read from this indexer too.") }
         }
 
         Section {

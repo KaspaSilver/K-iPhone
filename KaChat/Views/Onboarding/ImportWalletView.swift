@@ -1,79 +1,24 @@
 import SwiftUI
 
-/// Import Account's first question (owner, 2026-12-16): what these words become on this phone, everything or the wallet alone.
-struct ImportKindStep: View {
-    @State private var kind: AccountKind?
-    @State private var showNameStep = false
+/// On a saved account that isn't All Features: which kind it is.
+struct AccountKindTag: View {
+    let address: String
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("What kind of account?")
-                        .font(.title2.weight(.bold))
-                    Text("Either way, your words open the same Kaspa. To change it later, import them again.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    choice(.social, icon: "bubble.left.and.bubble.right.fill", title: "Social Account", detail: "Everything in K: chats, posts, public chats, games and your wallet.")
-                    choice(.walletOnly, icon: "wallet.pass.fill", title: "Wallet-Only Account", detail: "Just your Kaspa and usernames. No chats, posts or anything else social.")
-                }
-
-                CreateWalletNextButton(title: "Next", enabled: kind != nil) { showNameStep = true }
-            }
-            .padding()
+        let kind = AccountKind.of(address)
+        if kind != .social {
+            Text(LocalizedStringKey(kind.title))
+                .font(.caption2.weight(.semibold))
+                .foregroundColor(.accentColor)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                .fixedSize()
         }
-        .navigationTitle("Import Account")
-        .navigationBarTitleDisplayMode(.large)
-        .navigationDestination(isPresented: $showNameStep) { ImportNameStep(kind: kind ?? .social) }
-    }
-
-    private func choice(_ value: AccountKind, icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
-        let chosen = kind == value
-        return Button {
-            Haptics.selection()
-            kind = value
-        } label: {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundColor(.accentColor)
-                    .frame(width: 30)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.body.weight(.semibold)).foregroundColor(.primary)
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: chosen ? "checkmark.circle.fill" : "circle").foregroundColor(.accentColor)
-            }
-            .padding(16)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(chosen ? 0.14 : 0)))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor.opacity(chosen ? 1 : 0.4), lineWidth: 1.5))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
-/// On a saved account that's the wallet alone.
-struct WalletOnlyTag: View {
-    var body: some View {
-        Text("Wallet Only")
-            .font(.caption2.weight(.semibold))
-            .foregroundColor(.accentColor)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-            .fixedSize()
-    }
-}
-
-/// Import Account's second screen: the account's name, local to this device - the same screen as
+/// Import Account's first screen, once the pop-up has asked which kind of account (owner, 2026-12-31): the account's name, local to this device - the same screen as
 /// Create Account's first step. Then the seed length (`ImportLengthStep`), the words
 /// (`ImportWalletView`), and the passphrase step, which finds the wallet those words belong to.
 struct ImportNameStep: View {
@@ -133,6 +78,14 @@ struct ImportLengthStep: View {
                         .foregroundColor(.secondary)
                     SeedLengthButton(count: 12, title: "12 words", selection: $wordCount)
                     SeedLengthButton(count: 24, title: "24 words", selection: $wordCount)
+                    if kind == .chatOnly {
+                        // what these words hold elsewhere isn't gone, only not shown
+                        Label("Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it.",
+                              systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 CreateWalletNextButton(title: "Next", enabled: wordCount != nil) { showWords = true }
@@ -155,7 +108,7 @@ struct ImportWalletView: View {
 
     /// The account's name, from `ImportNameStep`.
     var alias: String = "Imported Account"
-    /// From `ImportKindStep`.
+    /// Picked in the sign-in screen's pop-up.
     var kind: AccountKind = .social
 
     /// From `ImportLengthStep`; a pasted phrase of the other length switches it.

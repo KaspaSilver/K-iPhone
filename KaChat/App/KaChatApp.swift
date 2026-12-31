@@ -468,7 +468,7 @@ struct KaChatApp: App {
         // a wallet-only account has no chats: said, never taken for sent (audit 2026-12-16 WO-3)
         if WalletOnly.isOn {
             shares.forEach { SharedDataManager.removeOutboundShare(id: $0.id) }
-            AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
+            AccountKind.sayNotHere()
             return
         }
 
@@ -2027,7 +2027,8 @@ enum KasshiRoute {
     /// Opens Kasshi on the link's page; false when it isn't a Kasshi link.
     @discardableResult
     static func open(_ url: URL) -> Bool {
-        guard let page = pageURL(for: url) else { return false }
+        // a chat-only account has no Kaspa Hub: the site opens in the phone's browser, as any other link
+        guard !ChatOnly.isOn, let page = pageURL(for: url) else { return false }
         // nothing staged with no account signed in: it would open later, out of nowhere (audit 2026-12-10-7 Links)
         guard WalletManager.shared.currentWallet != nil else {
             AppLog.log("[Links] a Kasshi link with no account ready: not opened")
@@ -2180,11 +2181,14 @@ enum KaChatLinkRouter {
 
     @MainActor
     static func open(_ link: KaChatInternalLink, fromChat: Bool = false) {
-        // a wallet-only account opens what's about money, and says so for the rest (signed out, the link waits as ever)
-        if WalletOnly.isOn, WalletManager.shared.currentWallet != nil {
+        // a wallet-only account opens what's about money, a chat-only one what's about people and gifts, and each says so for the
+        // rest (signed out, the link waits as ever)
+        if !AccountKind.isWhole, WalletManager.shared.currentWallet != nil {
             switch link {
-            case .profile, .kaPost, .publicChatRoom, .giftAsk: return refuseOnWalletOnly()
-            case .hubSection(let tab) where tab.onWalletOnly == nil: return refuseOnWalletOnly()
+            case .kaPost: return AccountKind.sayNotHere()
+            case .profile, .publicChatRoom, .giftAsk:
+                if WalletOnly.isOn { return AccountKind.sayNotHere() }
+            case .hubSection(let tab) where tab.onThisAccount == nil: return AccountKind.sayNotHere()
             default: break
             }
         }
@@ -2211,11 +2215,6 @@ enum KaChatLinkRouter {
         case .giftAsk(let link):
             KaspaGiftLinkRouter.shared.pending = .ask(link)
         }
-    }
-
-    @MainActor
-    static func refuseOnWalletOnly() {
-        AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
     }
 
     /// A payment request, from a chat or anywhere else, is paid right here (since 2026-11-21: KaPay
@@ -2246,7 +2245,7 @@ enum KaChatLinkRouter {
     /// takes. Your own address has no chat with itself, so it shows your User Info instead.
     @MainActor
     static func openChat(address: String) {
-        guard !WalletOnly.isOn else { return refuseOnWalletOnly() }
+        guard !WalletOnly.isOn else { return AccountKind.sayNotHere() }
         let normalized = address.lowercased()
         guard KaspaAddress.isValidOnActiveNetwork(normalized) else { return }
         guard normalized != WalletManager.shared.currentWallet?.publicAddress.lowercased() else {
@@ -2448,6 +2447,8 @@ enum KaPostsDeepLink {
             NotificationCenter.default.post(name: .kaPostsSelectDockTab, object: AppTab.profile)
             return
         }
+        // no Posts on a chat-only account: their User Info
+        if ChatOnly.isOn { return KaChatLinkRouter.open(.profile(address: address)) }
         pendingProfileAddress = address
         NotificationCenter.default.post(name: .openKaPostsProfile, object: nil)
     }

@@ -238,7 +238,8 @@ struct ChatListView: View {
             .toolbar {
                 // Contacts (owner, 2026-12-02: its way in, out of Kaspa Hub; Search is by the title)
                 ToolbarItem(placement: .navigationBarLeading) {
-                    if editMode != .active {
+                    // on the dock on a chat-only account
+                    if editMode != .active, !ChatOnly.isOn {
                         Button {
                             Haptics.impact(.light)
                             showContacts = true

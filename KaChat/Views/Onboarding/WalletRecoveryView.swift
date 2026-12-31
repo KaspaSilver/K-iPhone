@@ -80,7 +80,7 @@ struct WalletRecoveryView: View {
                 // The same flow onboarding uses. A successful import sets the current wallet
                 // and the app opens by itself.
                 // the same kind of account it was (audit 2026-12-16 WO-4)
-                ImportNameStep(kind: WalletOnly.contains(wallet.publicAddress) ? .walletOnly : .social)
+                ImportNameStep(kind: AccountKind.of(wallet.publicAddress))
             }
             // the app's panels, never system alerts (audit 2026-12-10-6 UI4)
             .panelQuestion("Remove this account?",

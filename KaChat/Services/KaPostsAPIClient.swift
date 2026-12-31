@@ -1441,9 +1441,9 @@ extension KaPostsAPIClient {
 
     /// Hands a signed post to the indexer for submission at `notBefore`.
     func scheduleOnServer(_ scheduled: ScheduledTransaction, notBefore: Date) async throws {
-        // Owed cancels are the only scheduled-post calls made with Posts off (audit 2026-12-01 L13). A wallet-only account still
+        // Owed cancels are the only scheduled-post calls made with Posts off (audit 2026-12-01 L13). A wallet-only or chat-only account still
         // hands over what its words scheduled, as it has no Posts screen to send it from (audit 2026-12-21 review of M5).
-        guard KaPostsFeature.isEnabled || WalletOnly.isOn else { throw KaPostsAPIError.postsOff }
+        guard KaPostsFeature.isEnabled || !AccountKind.isWhole else { throw KaPostsAPIError.postsOff }
         let pubkey = try requesterPubkey()
         let notBeforeMs = Int64(notBefore.timeIntervalSince1970 * 1000)
         let signature = try WalletManager.shared.signArbitraryMessage(
@@ -1469,7 +1469,7 @@ extension KaPostsAPIClient {
     func fetchScheduledPosts() async throws -> [KScheduledPost] {
         struct Page: Decodable { let posts: [KScheduledPost] }
         // a wallet-only account still sends what its words scheduled, so it reads what the indexer did with them (audit 2026-12-21 M5)
-        guard KaPostsFeature.isEnabled || WalletOnly.isOn else { throw KaPostsAPIError.postsOff }
+        guard KaPostsFeature.isEnabled || !AccountKind.isWhole else { throw KaPostsAPIError.postsOff }
         let pubkey = try requesterPubkey()
         let page: Page = try await get("scheduled-posts", query: ["pubkey": pubkey])
         return page.posts
@@ -1821,7 +1821,7 @@ extension KaPostsAPIClient {
 /// Posts can't be turned off (owner, 2026-12-03; it could from 2026-11-28), so this is always true:
 /// `DockLayout.hiddenSet` never holds Posts. The paths that asked still ask, and refuse if it were off.
 enum KaPostsFeature {
-    nonisolated static var isEnabled: Bool { !DockLayout.isHidden(.kaposts) && !WalletOnly.isOn }
+    nonisolated static var isEnabled: Bool { !DockLayout.isHidden(.kaposts) && AccountKind.isWhole }
 }
 
 /// While the app is active this polls the indexer's notification stream on the shared foreground

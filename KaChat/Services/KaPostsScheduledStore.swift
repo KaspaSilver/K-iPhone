@@ -190,15 +190,15 @@ final class KaPostsScheduledStore: ObservableObject {
         // posts cancelled and deleted too.
         if !sendsScheduled, !entries.isEmpty {
             Task { await self.purgeForPostsOff() }
-        } else if WalletOnly.isOn, entries.contains(where: { $0.status == .scheduled }) {
-            // nothing on a wallet-only account's screens sends them, so the store does (audit 2026-12-21 M5)
+        } else if !AccountKind.isWhole, entries.contains(where: { $0.status == .scheduled }) {
+            // nothing on a wallet-only or chat-only account's screens sends them, so the store does (audit 2026-12-21 M5)
             Task { await self.sendDueLocally() }
         }
     }
 
-    /// Whether scheduled posts go out: with Posts on, and on a wallet-only account, which has no Posts but whose
+    /// Whether scheduled posts go out: with Posts on, and on a wallet-only or chat-only account, which has no Posts but whose
     /// words' scheduled posts still go out (audit 2026-12-21 M5: they stayed held, their coins reserved, for good).
-    private var sendsScheduled: Bool { KaPostsFeature.isEnabled || WalletOnly.isOn }
+    private var sendsScheduled: Bool { KaPostsFeature.isEnabled || !AccountKind.isWhole }
 
     private func persist() {
         guard let key = loadedKey else { return }
@@ -631,8 +631,8 @@ final class KaPostsScheduledStore: ObservableObject {
     /// indexer (the one last call); any that fail stay owed, and owed cancels are the only Posts
     /// indexer calls made while Posts is off (`sendDueLocally`, `refreshFromServer`).
     func purgeForPostsOff() async {
-        // a wallet-only account has no Posts, but what its words scheduled as a social one still goes out
-        guard !WalletOnly.isOn else { return }
+        // a wallet-only or chat-only account has no Posts, but what its words scheduled with All Features still goes out
+        guard AccountKind.isWhole else { return }
         guard let wallet = loadedWallet, stillLoaded(wallet) else { return }
         if !entries.isEmpty {
             let cancelsKey = pendingCancelsKey

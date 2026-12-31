@@ -1057,7 +1057,8 @@ final class TokenWallet: ObservableObject {
     /// Address Activity notifications off, every 5 minutes, so the bell still gets Received kUSDT
     /// (owner, 2026-11-27); the screens refresh themselves either way.
     func startPolling() {
-        guard pollTask == nil else { return }
+        // a chat-only account has no kUSDT to show
+        guard pollTask == nil, !ChatOnly.isOn else { return }
         pollTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 await ForegroundBeat.sleepUntilNextBeat(offset: 1.5)

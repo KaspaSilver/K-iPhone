@@ -72,7 +72,7 @@ struct PassphraseOptionView: View {
         self.importChoice = importChoice
         self.isWalletOnly = isWalletOnly
         self.onProceed = onProceed
-        // Creating only reaches here through Advanced > "Create with a Passphrase", which has
+        // Creating only reaches here through "Create with a Passphrase", which has
         // already answered the question.
         _step = State(initialValue: mode == .create ? .entry : .question)
     }

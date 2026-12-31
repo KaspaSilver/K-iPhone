@@ -9,7 +9,10 @@ enum AppTabBadge {
     static func unreadCount(for tab: AppTab) -> Int {
         switch tab {
         // Every notification, KaPosts and the wallet's: behind Profile's bell (since 2026-11-21).
-        case .profile: return AllNotificationsBadge.count
+        // A chat-only account has no bell (owner, 2026-12-31), so nothing to count.
+        case .profile: return ChatOnly.isOn ? 0 : AllNotificationsBadge.count
+        // on a chat-only account's dock, where there's no Wallet to carry the dot
+        case .kachatNames: return ChatOnly.isOn ? KachatExpiredNamesModel.shared.expired.count : 0
         // Unread messages across the chats and groups the list shows (not Message Requests or
         // blocked). Public rooms aren't in it (owner, 2026-11-25): their count is on the Chats /
         // Public Chats button beside KaChat's title.
@@ -81,7 +84,7 @@ enum AppTabBadge {
         let count = unreadCount(for: tab)
         guard count > 0 else { return nil }
         // Wallet's is a dot, not a number: an expired username needs renewing, or Kaspa is on hold to send.
-        if tab == .wallet { return dot }
+        if tab == .wallet || tab == .kachatNames { return dot }
         return label(count)
     }
 

@@ -119,7 +119,7 @@ struct KachatSetupGuideView: View {
         case .keepIt:
             stepHeader(
                 title: "Keep it",
-                subtitle: "Your names are in Wallet > Your Usernames."
+                subtitle: accountWord("Your names are in Wallet > Your Usernames.")
             ) {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 46, weight: .regular))

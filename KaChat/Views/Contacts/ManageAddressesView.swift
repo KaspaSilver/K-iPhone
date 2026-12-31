@@ -2316,16 +2316,6 @@ struct SpendingAddressTransactionHistoryView: View {
             if showsSendReceive {
             HStack(spacing: 12) {
                 Button {
-                    showReceiveSheet = true
-                } label: {
-                    Label("Receive", systemImage: "qrcode")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .foregroundColor(.black)
-                        .background(Capsule().fill(Color.accentColor))
-                }
-                Button {
                     showSendSheet = true
                 } label: {
                     Label("Send", systemImage: "arrow.up.circle.fill")
@@ -2337,6 +2327,16 @@ struct SpendingAddressTransactionHistoryView: View {
                 }
                 .disabled(entry.balanceSompi == 0)
                 .opacity(entry.balanceSompi == 0 ? 0.5 : 1)
+                Button {
+                    showReceiveSheet = true
+                } label: {
+                    Label("Receive", systemImage: "qrcode")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .foregroundColor(.black)
+                        .background(Capsule().fill(Color.accentColor))
+                }
             }
             .padding(.horizontal)
             .padding(.bottom, 16)

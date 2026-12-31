@@ -233,11 +233,12 @@ private struct KaPostsUnavailableProfile: View {
                 .navigationTitle("Profile")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    // a chat-only account has Settings on its dock and no notifications screen (owner, 2026-12-31)
                     ToolbarItem(placement: .navigationBarLeading) {
-                        AllNotificationsBell { showAllNotifications = true }
+                        if !ChatOnly.isOn { AllNotificationsBell { showAllNotifications = true } }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        ProfileSettingsButton { showSettings = true }
+                        if !ChatOnly.isOn { ProfileSettingsButton { showSettings = true } }
                     }
                 }
                 .navigationDestination(isPresented: $showSettings) { SettingsView(embedded: true) }
@@ -250,7 +251,7 @@ struct KaPostsView: View {
     /// Kaspa Hub's switched-off sections (Settings > Appearance > Kaspa Hub): with Posts off,
     /// Profile keeps only who you are (owner, 2026-11-28).
     @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
-    private var postsOn: Bool { !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) }
+    private var postsOn: Bool { AccountKind.isWhole && !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) }
     /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own.
     // Names and pictures redraw the screen through `IdentityChangeTicker` (one batch per quarter
     // second): observing the stores redrew the whole KaPost screen, all three feeds, once per
@@ -6024,6 +6025,7 @@ struct KaPostsView: View {
                     }
                 },
                 onRefresh: {
+                    if ChatOnly.isOn { _ = try? await WalletManager.shared.refreshBalance() }
                     guard postsOn, let pubkey = try? KaPostsAPIClient.shared.requesterPubkey() else { return }
                     if myProfileFeedTab == .posts {
                         await loadMyProfilePosts(pubkey: pubkey, reset: true)
@@ -6156,6 +6158,8 @@ struct KaPostsView: View {
                     if postsOn {
                         profileFeedTabBar(selection: $myProfileFeedTab)
                     }
+                    // a chat-only account's Kaspa, gifts and usernames, where the posts would be
+                    if ChatOnly.isOn { ChatOnlyProfileCards() }
                 }
                 },
                 cell: { post in myProfileCell(post) }
@@ -6176,11 +6180,12 @@ struct KaPostsView: View {
             // every notification, KaPosts' and the wallet's, behind the bell top left, and Settings top
             // right (owner, 2026-12-03: it left the dock for Posts)
             .toolbar {
+                // a chat-only account has Settings on its dock and no notifications screen (owner, 2026-12-31)
                 ToolbarItem(placement: .navigationBarLeading) {
-                    AllNotificationsBell { showAllNotifications = true }
+                    if !ChatOnly.isOn { AllNotificationsBell { showAllNotifications = true } }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    ProfileSettingsButton { showSettings = true }
+                    if !ChatOnly.isOn { ProfileSettingsButton { showSettings = true } }
                 }
             }
             .navigationDestination(isPresented: $showSettings) {

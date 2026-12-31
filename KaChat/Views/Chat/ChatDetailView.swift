@@ -2720,7 +2720,7 @@ struct ChatDetailView: View {
         lookup.isReadingKaspa = true
         Task { @MainActor in
             defer { lookup.isReadingKaspa = false }
-            let addresses = [account] + WalletManager.shared.allSpendingAddresses()
+            let addresses = [account] + (ChatOnly.isOn ? [] : WalletManager.shared.allSpendingAddresses())
             // a failed read leaves the last figure (or "--"), never 0
             // nor an empty answer only the REST API gave (audit 2026-12-08-6 L19)
             if let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(addresses),
@@ -2738,7 +2738,7 @@ struct ChatDetailView: View {
     /// ran in the last 5 minutes counts), and the panel's Send Dollars rows are drawn again with what it
     /// found (M10: they copied the balance once, before anything had looked kUSDT up, and read "--").
     private func lookUpDollarBalances() {
-        guard !KaChatBot.isBot(contact.address) else { return }
+        guard !KaChatBot.isBot(contact.address), !ChatOnly.isOn else { return }
         let tokens = TokenWallet.shared.tokens.filter(\.isDollarStable)
         guard !tokens.isEmpty, !dollarLookup.isRunning else { return }
         dollarLookup.isRunning = true
@@ -2785,11 +2785,12 @@ struct ChatDetailView: View {
             // total (owner, 2026-12-08)
             [.init(title: "Kaspa", hint: kaspaTotalText, icon: "k.circle", startsGroup: true, image: "KaspaLogo",
                    showsHint: true, key: "kaspa") { openPaymentSheet() }]
-            + dollarItems
+            + (ChatOnly.isOn ? [] : dollarItems)
             + [.init(title: "Kaspa Gift", hint: "A QR code or link anyone can open. Yours again if they don't.", icon: "gift.fill",
                      showsHint: true) { openGiftSheet() }]
         var items: [FloatingActionMenu.Item] = [
-            .init(title: "Send", hint: "Send Kaspa, kUSDT or a Kaspa Gift.", icon: "k.circle", showsAssetLogos: true, next: sendChoices),
+            .init(title: "Send", hint: "Send Kaspa, kUSDT or a Kaspa Gift.", icon: "k.circle", image: ChatOnly.isOn ? "KaspaLogo" : nil,
+                  showsAssetLogos: !ChatOnly.isOn, next: sendChoices),
         ]
         // Camera, Photo and Voice Message go on chain.
         items.append(.init(title: "Camera", hint: "Take a photo and send it.", icon: "camera") { takePhoto() })
@@ -3912,7 +3913,8 @@ struct ChatDetailView: View {
         paymentCappedMaxText = nil
         isEstimatingPaymentFee = false
         sentPayment = nil
-        paymentStep = .from
+        // a chat-only account has one address: straight to how much
+        paymentStep = ChatOnly.isOn ? .amount : .from
         paymentStepForward = true
         paymentChoosingFrom = false
         paymentUsedMax = false
@@ -4464,7 +4466,7 @@ struct ChatDetailView: View {
     // MARK: Step 2 - Amount
 
     private var paymentAmountStep: some View {
-        SendStepScreen(title: paymentScreenTitle, onBack: { goToPaymentStep(.from) },
+        SendStepScreen(title: paymentScreenTitle, onBack: ChatOnly.isOn ? nil : { goToPaymentStep(.from) },
                        onCancel: { showPaymentSheet = false },
                        continueTitle: "Review",
                        canContinue: paymentAmountSompi > 0 && !paymentExceedsBalance && !isEstimatingPaymentMax,
@@ -4496,6 +4498,8 @@ struct ChatDetailView: View {
     /// Under the typed amount: that it's more than the From address holds, else what's available.
     private var paymentAmountFootnote: String? {
         if paymentExceedsBalance { return AppLocalization.string("This is more than the address you're sending from holds.") }
+        // the From step says it, with a retry, where there is one
+        if ChatOnly.isOn, paymentFromBalanceFailed { return ChatService.noNodeAnsweredMessage }
         guard let balance = paymentFromBalanceSompi else { return nil }
         return KaspaUnit.label(String(format: AppLocalization.string("Available: %@ KAS"),
                                       locale: AppLocalization.locale, KaspaUnit.plain(balance)))

@@ -100,9 +100,13 @@ final class DockLayout: ObservableObject {
     }
 
     /// Every section switched off: Kaspa Hub leaves the dock.
-    /// A wallet-only account has its own three (owner, 2026-12-16).
+    /// A wallet-only account and a chat-only one have docks of their own (owner, 2026-12-16 and 2026-12-31).
     private static func dock(_ dock: [AppTab], hub: [AppTab], hidden: Set<AppTab>) -> [AppTab] {
-        if WalletOnly.isOn { return AppTab.walletOnlyDock }
+        switch AccountKind.current {
+        case .walletOnly: return AppTab.walletOnlyDock
+        case .chatOnly: return AppTab.chatOnlyDock
+        case .social: break
+        }
         return dock.filter { $0 != .hub || hub.contains { !hidden.contains($0) && isOffered($0) } }
     }
 

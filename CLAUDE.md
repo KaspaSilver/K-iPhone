@@ -207,13 +207,29 @@ of Nextcloud below describe what was, except received links.
   `.transition`.
 - Hub blurbs: Usernames "Claim, buy and sell usernames.", Websites "Kaspa based websites." (no ".kachat").
 
-**Wallet-only accounts (owner, 2026-12-16).** An account is social (everything) or **wallet only** (`AccountKind`, `WalletOnly` in
-Services/AccountKind.swift; saved per account, `kachat_wallet_only_accounts`). Sign-in's Advanced (a full button, its string key `Advanced (sign-in)`)
-asks Create with a Passphrase or Create a Wallet-Only Account; Import asks which kind first (`ImportKindStep`), so the same words can be either, and
-importing them again changes it. Saved accounts show a Wallet Only tag. The sign-in screen lists no accounts: its first button is Saved Accounts
+**Three kinds of account (owner, 2026-12-31).** **All Features** (`AccountKind.social`), **Chat Only** (`.chatOnly`) or **Wallet Only**
+(`.walletOnly`), in Services/AccountKind.swift (`AccountKind.current`, `isWhole`, `of(_:)`; saved per account in UserDefaults and the Keychain, on this
+phone only). Create New Account asks which in a pop-up, All Features always first; Create with a Passphrase (Advanced before) asks the same and
+says each is made with a passphrase. Import asks with the same pop-up (no page of its own), so the same words can be any of them, and importing them again changes it.
+Saved accounts show a tag for the other two (`AccountKindTag`). Something a kind doesn't have: `AppTab.onThisAccount` is nil and
+`AccountKind.sayNotHere()` says so. "Posts off" checks ask `AccountKind.isWhole`.
+
+**Chat-only accounts (owner, 2026-12-31).** Every chat (private, groups, public, bots) on one Chatting Address, with Kaspa and Kaspa Gifts to send:
+- The dock is Usernames, Contacts, Chats, Settings and Profile (`AppTab.chatOnlyDock`). No notifications screen (owner: "it's all just chats"): no bell on
+  Profile, and what would open it opens Chats; pushes and banners come as on any account. Usernames has the red dot of one that expired.
+- No Posts, Arcade, Websites, Kasshi, Trestly, Wallet, Portfolio, Cold Storage, Covenants, kUSDT or other addresses. A Kasshi link opens in the phone's browser.
+- **One address**: no From step anywhere (`onlySource` in Send Kaspa, a chat's payment opens on the amount), `OwnAddressList` lists the Chatting Address alone,
+  nothing is discovered on import, and nothing is said of what its words' other addresses receive (`othersAreQuiet`). The data itself stays readable: they still
+  count as its own, and All Features shows them again.
+- Profile has, where the posts would be, Chatting Address (its history, Send and Receive), Kaspa Gifts and Your Usernames on Wallet's squares
+  (`ChatOnlyProfileCards`; in Settings for an hour before); a gift notification opens the gifts in a sheet (`KaspaGiftsSheet`).
+- Someone's @ opens their User Info, never a Posts profile. Texts that name a place it doesn't have are swapped in `WalletOnly.chatWords`.
+- Posts its words scheduled with All Features still go out.
+
+**Wallet-only accounts (owner, 2026-12-16).** The sign-in screen lists no accounts: its first button is Saved Accounts
 with their number (owner, 2026-12-16), opening them on a screen of their own (`SavedAccountsView`). On a wallet-only account:
 - The dock is Usernames, Contacts, Wallet, Notifications and Settings (`AppTab.walletOnlyDock`; `AppTab.notifications` is Profile's bell as a tab); no Profile, Kaspa Hub, chats, posts, rooms, games or websites. A route
-  or link to one says so (`AppTab.onWalletOnly`, `MainTabView.show`, `KaChatLinkRouter.open`). Settings has what Profile had:
+  or link to one says so (`AppTab.onThisAccount`, `MainTabView.show`, `KaChatLinkRouter.open`). Settings has what Profile had:
   Log Out, the accounts panel when held.
 - **No Chatting Address**: its first address is the **Main Address**, an address like the others. Texts are swapped in one place
   (`WalletOnly.word`, inside `AppLocalization.string`; `accountWord("…")` for `Text`): a new text that says Chatting Address gets its pair there.
@@ -2195,11 +2211,9 @@ the title a second time.
 These match KaPay (ported 2026-11-01); keep them matched with KaPay's copy.
 
 Create New Account makes an account in one tap: 24 words, no passphrase, the next free default
-name (`WalletManager.nextDefaultAccountName`: My Account, My Account 2 and on), then the Welcome
-Guide as before (`commitCreatedWalletForOnboarding` arms it; since 2026-11-26 nothing holds the
-sync during the guide, for creates or imports, and no progress screen follows it). Under Advanced are the
-other two: Create with a Passphrase (`CreateWalletView`: also 24 words, through `PassphraseOptionView`, whose entry screen
-shows the chatting address and its balance as you type) and Create a Wallet-Only Account (see "Wallet-only accounts").
+name (`WalletManager.nextDefaultAccountName`: My Account, My Account 2 and on), once the kind of account is picked (see "Three kinds of
+account"). Create with a Passphrase is the same choice, then `CreateWalletView` (also 24 words, through `PassphraseOptionView`, whose entry
+screen shows the chatting address and its balance as you type).
 Import still takes 12 or 24 words.
 
 Creating never shows the seed phrase: an account made here is owed a backup

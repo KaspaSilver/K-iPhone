@@ -2643,7 +2643,7 @@ struct OwnAddressList: View {
                     balance: chatting.balanceSompi) { .chatting }
             }
             // no heading over nothing, when none of them holds Kaspa
-            if !isOneList, !WalletOnly.isOn, !onlyFunded || entries?.isEmpty != true {
+            if !isOneList, AccountKind.isWhole, !onlyFunded || entries?.isEmpty != true {
                 sectionTitle("Spending Addresses")
                     .padding(.top, 8)
             }
@@ -2680,6 +2680,13 @@ struct OwnAddressList: View {
             }
         }
         .task(id: retry) {
+            // a chat-only account has only its Chatting Address
+            if ChatOnly.isOn {
+                entries = []
+                isRead = true
+                onLoaded(pickable.map(\.source), true)
+                return
+            }
             // the saved list at once, so every address with a balance is there the moment the
             // step shows (owner, 2026-11-28); the node's answer replaces it a moment later
             let saved = WalletManager.shared.cachedSpendingAddressList()

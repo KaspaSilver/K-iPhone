@@ -126,6 +126,8 @@ struct OtherWalletPresenter: ViewModifier {
             .sheet(isPresented: $showMove) { OtherWalletMoveView() }
             .closesOnRoute { showMove = false }
             .onAppear {
+                // nowhere to move it on a chat-only account: asked once the words are another kind
+                guard !ChatOnly.isOn else { return }
                 finder.resumeOwedLook()
                 ask(wanted: finder.shouldAsk)
             }
@@ -135,7 +137,7 @@ struct OtherWalletPresenter: ViewModifier {
     }
 
     private func ask(wanted: Bool) {
-        guard wanted else { return }
+        guard wanted, !ChatOnly.isOn else { return }
         task?.cancel()
         task = Task { @MainActor in
             while !Task.isCancelled, finder.shouldAsk {

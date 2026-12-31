@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Create New Account's advanced path, for someone who wants a passphrase: a new 24-word seed,
+/// Create with a Passphrase, for the kind of account picked there: a new 24-word seed,
 /// then `PassphraseOptionView`, which commits the account. The sign-in screen's Create New Account
 /// makes one with no passphrase in a tap. The seed phrase isn't shown here either: Profile's card
 /// leads to the backup steps (`AccountBackupView`).
 struct CreateWalletView: View {
+    var kind = AccountKind.social
     @EnvironmentObject private var walletManager: WalletManager
     @State private var seedPhrase: SeedPhrase?
     @State private var error: String?
@@ -12,8 +13,8 @@ struct CreateWalletView: View {
     var body: some View {
         Group {
             if let seedPhrase {
-                PassphraseOptionView(mode: .create, seedWords: seedPhrase.words) { passphrase in
-                    try await walletManager.commitCreatedWalletForOnboarding(seedPhrase: seedPhrase, passphrase: passphrase)
+                PassphraseOptionView(mode: .create, seedWords: seedPhrase.words, isWalletOnly: kind == .walletOnly) { passphrase in
+                    try await walletManager.commitCreatedWalletForOnboarding(seedPhrase: seedPhrase, passphrase: passphrase, kind: kind)
                 }
             } else if let error {
                 Text(error)

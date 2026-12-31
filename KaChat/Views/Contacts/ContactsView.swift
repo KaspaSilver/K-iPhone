@@ -73,6 +73,45 @@ struct YourDomainsCard: View {
     }
 }
 
+/// A chat-only account's Profile, where the posts would be (owner, 2026-12-31): its Chatting Address with what it holds,
+/// its Kaspa Gifts and its usernames, on Wallet's squares. It has no Wallet tab.
+struct ChatOnlyProfileCards: View {
+    @EnvironmentObject private var walletManager: WalletManager
+    @ObservedObject private var gifts = KaspaGiftManager.shared
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let wallet = walletManager.currentWallet {
+                NavigationLink {
+                    ChattingAddressManageView(address: wallet.publicAddress, showsSendReceive: true)
+                } label: {
+                    WalletSquare(title: "Chatting Address", systemImage: "bubble.left.and.bubble.right.fill",
+                                 detail: AnyView(Text(verbatim: wallet.balanceSompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" } ?? "--")))
+                        .frame(minHeight: 116)
+                }
+                .buttonStyle(WalletSquarePressStyle())
+            }
+            HStack(spacing: 12) {
+                NavigationLink {
+                    KaspaGiftsView()
+                } label: {
+                    // what the gifts nobody has opened yet hold
+                    WalletSquare(title: "Kaspa Gifts", systemImage: "gift.fill",
+                                 detail: AnyView(Text(verbatim: "\(KaspaUnit.plain(gifts.lockedSompi)) \(KaspaUnit.symbol)")))
+                        .frame(minHeight: 116)
+                }
+                .buttonStyle(WalletSquarePressStyle())
+                YourDomainsCard()
+                    .frame(minHeight: 116)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 24)
+    }
+}
+
 /// Share Profile: K's QR screen with your picture and username (owner, 2026-12-02), as a Posts
 /// profile's QR and User Info's Show QR: tap anywhere to copy your Chatting Address. Copy Share
 /// Link is pinned at the bottom: it puts your profile link (the one User Info > Share sends: it
@@ -92,7 +131,7 @@ struct ShareProfileSheet: View {
                 title: ContactsManager.shared.displayName(for: address),
                 address: address,
                 addressLabel: AppLocalization.string("Chatting Address"),
-                notes: [ReceiveNotes.kaspaAndKusdt],
+                notes: [ReceiveNotes.ownAddress],
                 icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
             )
             .safeAreaInset(edge: .bottom) {
@@ -338,16 +377,6 @@ struct ChattingAddressManageView: View {
             if showsSendReceive {
             HStack(spacing: 12) {
                 Button {
-                    showReceiveSheet = true
-                } label: {
-                    Label("Receive", systemImage: "qrcode")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .foregroundColor(.black)
-                        .background(Capsule().fill(Color.accentColor))
-                }
-                Button {
                     showSendSheet = true
                 } label: {
                     Label("Send", systemImage: "arrow.up.circle.fill")
@@ -359,6 +388,16 @@ struct ChattingAddressManageView: View {
                 }
                 .disabled(balanceSompi == 0)
                 .opacity(balanceSompi == 0 ? 0.5 : 1)
+                Button {
+                    showReceiveSheet = true
+                } label: {
+                    Label("Receive", systemImage: "qrcode")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .foregroundColor(.black)
+                        .background(Capsule().fill(Color.accentColor))
+                }
             }
             .padding(.horizontal)
             .padding(.bottom, 16)
@@ -952,7 +991,7 @@ struct ChattingAddressQRView: View {
             balanceLine: showsBalance ? balanceSompi.map(KaspaUnit.groupedAmount) : nil,
             privacyNote: ReceiveNotes.chattingAddress,
             notes: [
-                ReceiveNotes.kaspaAndKusdt,
+                ReceiveNotes.ownAddress,
                 // Looked up, not shown verbatim - it read English in every language.
                 ReceiveNote(kind: .info, text: AppLocalization.string(subtitle)),
             ],
@@ -1271,13 +1310,17 @@ struct WithdrawKaspaView: View {
     private var initialStep: Step {
         if isCompoundMode || siteHost != nil || isSwapDeposit { return .review }
         // a gift starts on where it comes from (owner, 2026-12-06), then the amount
-        if isGift { return .from }
+        if isGift { return onlySource == nil ? .from : .amount }
         if paymentRequest != nil || prefillAddress != nil { return afterRecipient }
         return .recipient
     }
 
     /// The step after To: From, unless the send's From is fixed (an address's own Send).
-    private var afterRecipient: Step { lockedSource == nil && rule == nil ? .from : .amount }
+    private var afterRecipient: Step { onlySource == nil && rule == nil ? .from : .amount }
+
+    /// The one address it can leave from: the one it was opened for, or a chat-only account's Chatting Address, its only one
+    /// (owner, 2026-12-31). No From step then.
+    private var onlySource: SendSource? { lockedSource ?? (ChatOnly.isOn && rule == nil ? .chatting : nil) }
 
     private var currentStep: Step { step ?? initialStep }
 
@@ -1297,9 +1340,9 @@ struct WithdrawKaspaView: View {
         // a gift's From opened from its amount goes back to it (audit 2026-12-06 L12)
         case .from: return isGift ? (giftAmountSeen ? .amount : nil) : (paymentRequest != nil || recipientIsFixed ? nil : .recipient)
         case .amount:
-            if isGift { return .from }
-            if lockedSource == nil, rule == nil { return .from }
-            return (isCompoundMode || paymentRequest != nil) ? nil : .recipient
+            if isGift { return onlySource == nil ? .from : nil }
+            if onlySource == nil, rule == nil { return .from }
+            return (isCompoundMode || paymentRequest != nil || recipientIsFixed && rule == nil) ? nil : .recipient
         case .review: return (isCompoundMode || siteHost != nil || isSwapDeposit) ? nil : .amount
         case .fee: return .review
         case .link: return nil
@@ -1616,7 +1659,7 @@ struct WithdrawKaspaView: View {
                         selectedTLD: selectedTLD,
                         onSelectResolution: selectResolution,
                         focusOnAppear: true,
-                        ownMenu: ownMenu,
+                        ownMenu: ChatOnly.isOn ? nil : ownMenu,
                         ownChoices: { ownChoices },
                         isFindingOwn: isFindingOwn
                     )
@@ -1636,6 +1679,7 @@ struct WithdrawKaspaView: View {
         .overlay { PanelMenuOverlay(menu: ownMenu) }
         // the saved balances at once, then the node's
         .task {
+            guard !ChatOnly.isOn else { return }
             if ownEntries.isEmpty { ownEntries = WalletManager.shared.cachedSpendingAddressList() }
             let live = await WalletManager.shared.recentSpendingAddressList()
             guard !Task.isCancelled else { return }
@@ -1803,7 +1847,7 @@ struct WithdrawKaspaView: View {
 
     private func giftPills(compact: Bool) -> some View {
         HStack(spacing: 8) {
-            giftSetupPill(label: "From", value: sourceTitle, compact: compact) { go(to: .from) }
+            if onlySource == nil { giftSetupPill(label: "From", value: sourceTitle, compact: compact) { go(to: .from) } }
             giftSetupPill(label: "Expires", value: giftExpiryTitle, compact: compact) {
                 // the calendar open when a date is what's picked
                 choosingGiftDate = giftLifetime == nil
@@ -1962,7 +2006,7 @@ struct WithdrawKaspaView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         KaspaGiftQR(link: gift.link)
-                        Text("You'll find it again in Wallet > Covenants > Kaspa Gifts.")
+                        Text(accountWord("You'll find it again in Wallet > Covenants > Kaspa Gifts."))
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -2055,7 +2099,7 @@ struct WithdrawKaspaView: View {
     /// From can be several addresses: a plain send, wherever it goes.
     private var allowsSeveral: Bool {
         rule == nil && !isGift && !isCompoundMode && !isSwapDeposit && !isForInvites && !recipientIsFixed && !inlineChat
-            && siteHost == nil && lockedSource == nil && activeRequest == nil && paymentRequest == nil
+            && siteHost == nil && onlySource == nil && activeRequest == nil && paymentRequest == nil
     }
 
     /// Two addresses or more: one transaction spends from them all (Multi Send). One is an ordinary send from it.
@@ -2134,7 +2178,7 @@ struct WithdrawKaspaView: View {
                         ProgressView().controlSize(.small)
                     }
                     if giftOutcomeUnknown {
-                        Text("You'll find it again in Wallet > Covenants > Kaspa Gifts.")
+                        Text(accountWord("You'll find it again in Wallet > Covenants > Kaspa Gifts."))
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)

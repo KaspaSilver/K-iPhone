@@ -9,6 +9,16 @@ struct PostsSettingsSections: View {
     @EnvironmentObject private var chatService: ChatService
 
     var body: some View {
+        if AccountKind.isWhole { cooldown }
+        // From Posts' own menu, which is gone (owner, 2026-12-02).
+        Section {
+            // who's muted is only about Posts
+            if AccountKind.isWhole { moderationLink(.muted, count: moderationStore.muted.count) }
+            moderationLink(.blocked, count: chatService.blockedAddresses.count)
+        }
+    }
+
+    private var cooldown: some View {
         Section {
             Toggle("Cool down before post", isOn: Binding(
                 get: { settingsViewModel.settings.kaPostsCooldownEnabled },
@@ -24,11 +34,6 @@ struct PostsSettingsSections: View {
             Text(settingsViewModel.settings.kaPostsCooldownEnabled
                  ? "Posts, comments, likes, reposts, votes, edits and deletes wait 5 seconds, with an Undo, before they go on chain."
                  : "Posts, comments, likes, reposts, votes, edits and deletes go on chain at once, with no Undo.")
-        }
-        // From Posts' own menu, which is gone (owner, 2026-12-02).
-        Section {
-            moderationLink(.muted, count: moderationStore.muted.count)
-            moderationLink(.blocked, count: chatService.blockedAddresses.count)
         }
     }
 

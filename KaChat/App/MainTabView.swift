@@ -4,7 +4,7 @@ import UIKit
 import UserNotifications
 
 struct MainTabView: View {
-    @State private var selectedTab = WalletOnly.isOn ? AppTab.wallet.tag : AppTab.chats.tag
+    @State private var selectedTab = AppTab.landing.tag
     /// A local Core Data store failed to open (see `CoreDataStoreLoader.reportFailure`).
     @State private var storeLoadFailure: String?
 
@@ -26,6 +26,8 @@ struct MainTabView: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     /// The address a tapped "Received" notification opened (its history, in a sheet).
     @State private var ownAddressSheet: OwnAddressSheetTarget?
+    /// Kaspa Gifts from a notification, on a chat-only account: it has no Wallet to open them in.
+    @State private var showGifts = false
     // Not observed here: nothing in this view read it, so every bell entry redrew the root.
     // The dock's badges follow it through `DockBadgeSync` (audit 2026-11-24 #29).
     /// The dock's tabs: fixed (`AppTab.defaultDock`), Kaspa Hub leaving it only with every section off.
@@ -43,7 +45,7 @@ struct MainTabView: View {
                         // one Label whose image varies (no structural if): conditional tab item
                         // content churns the tab bar's identity
                         Label {
-                            Text(LocalizedStringKey(WalletOnly.isOn ? tab.walletOnlyDockLabel : tab.label))
+                            Text(LocalizedStringKey(tab.dockLabel))
                         } icon: {
                             if tab == .hub, let logo = KaspaDockIcon.image {
                                 logo
@@ -100,7 +102,7 @@ struct MainTabView: View {
             installHubTabInterceptor()
             if !dock.contains(where: { $0.tag == selectedTab }) {
                 // Kaspa Hub left the dock (every section off): Chats
-                let landing: AppTab = WalletOnly.isOn ? .wallet : .chats
+                let landing = AppTab.landing
                 selectedTab = landing.tag
                 KaPostsDockRouter.shared.selectedTab = landing
             }
@@ -172,7 +174,7 @@ struct MainTabView: View {
         }
         // Its own modifier: added to this chain inline, it pushed the body past what the type
         // checker can solve in reasonable time.
-        .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, onRequest: takeOwnAddressRoute))
+        .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, showGifts: $showGifts, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
         .modifier(PaymentRequestSheetPresenter())
         // A gift link, from anywhere: a new account's comes up as soon as it's in (owner, 2026-12-30).
@@ -286,8 +288,10 @@ struct MainTabView: View {
 
     /// Every notification: Profile, which opens its bell, or a wallet-only account's own tab.
     private func showNotifications() {
-        guard WalletOnly.isOn else { return show(.profile) }
+        guard !AccountKind.isWhole else { return show(.profile) }
         NotificationsRoute.pending = false
+        // a chat-only account has no list of them (owner, 2026-12-31): Chats
+        if ChatOnly.isOn { return show(.chats, asTap: false) }
         show(.notifications)
     }
 
@@ -330,24 +334,34 @@ struct MainTabView: View {
         // Trestly's site only where its terms let it operate, links included, as Kaspa Hub's own list (audit 2026-12-19)
         if asked == .trestly, !ExchangeAvailability.allows(.trestlySite) { return }
         var tab = asked
-        if WalletOnly.isOn {
-            guard let there = asked.onWalletOnly else {
-                // a link or a notification to something social: said, and whatever social waited for it is dropped. Only that:
-                // `PendingRoutes.clearForSignOut` also stopped the opened-gift follow and dropped payment requests, the Explorer,
-                // vaults and Manage Addresses (audit 2026-12-17-2).
+        if !AccountKind.isWhole {
+            guard let there = asked.onThisAccount else {
+                // gifts have no Wallet to be in on a chat-only account: over whatever's up
+                if asked == .covenants, ChatOnly.isOn, GiftsRoute.pending { return openGifts() }
+                // a link or a notification to something this account doesn't have: said, and whatever waited for it is dropped.
+                // Only that: `PendingRoutes.clearForSignOut` also stopped the opened-gift follow and dropped payment requests,
+                // the Explorer, vaults and Manage Addresses (audit 2026-12-17-2).
                 KaPostsDeepLink.clearPending()
-                ChatService.shared.pendingChatNavigation = nil
-                ChatService.shared.pendingProfileAddress = nil
-                GroupChatService.shared.pendingMessageRequestsOpen = false
-                GroupChatService.shared.pendingGroupNavigation = nil
-                GroupChatService.shared.pendingGroupListNavigation = false
-                PublicChatService.shared.pendingPublicChatNavigation = nil
-                PublicChatJumpRoute.pending = nil
+                if ChatOnly.isOn {
+                    InsideTabRoute.pending = nil
+                    TokenRoute.pending = nil
+                    VaultsRoute.pending = false
+                    InheritanceRoute.pending = false
+                    ManageAddressesRoute.pending = false
+                } else {
+                    ChatService.shared.pendingChatNavigation = nil
+                    ChatService.shared.pendingProfileAddress = nil
+                    GroupChatService.shared.pendingMessageRequestsOpen = false
+                    GroupChatService.shared.pendingGroupNavigation = nil
+                    GroupChatService.shared.pendingGroupListNavigation = false
+                    PublicChatService.shared.pendingPublicChatNavigation = nil
+                    PublicChatJumpRoute.pending = nil
+                }
                 ArcadeLinkRouter.shared.challenge = nil
                 ChessBotLinkRouter.shared.challenge = nil
-                if PendingTabRoute.pending?.onWalletOnly == nil { PendingTabRoute.pending = nil }
+                if PendingTabRoute.pending?.onThisAccount == nil { PendingTabRoute.pending = nil }
                 if asked == .kasshi { KasshiRoute.clearForSignOut() }
-                AppToast.show(AppLocalization.string("This account is wallet only, so it can't open that."))
+                AccountKind.sayNotHere()
                 return
             }
             tab = there
@@ -480,9 +494,9 @@ struct MainTabView: View {
 
     /// Chats wants live traffic: its dock slot (it's always on the dock, never a Kaspa Hub section).
     @MainActor private static func chatsOnScreen(tab: Int) -> Bool {
-        // a wallet-only account's is Wallet: its balances have the same fallback when the live subscription is down (audit
+        // a wallet-only account's is Wallet (`AppTab.landing`): its balances have the same fallback when the live subscription is down (audit
         // 2026-12-16 WO-5)
-        tab == (WalletOnly.isOn ? AppTab.wallet.tag : AppTab.chats.tag)
+        tab == AppTab.landing.tag
     }
 
     /// `chatsOnScreen` for the tab showing now, for screens outside this view (the in-app
@@ -514,6 +528,20 @@ struct MainTabView: View {
                     .environmentObject(ContactsManager.shared), over: top)
             } else {
                 ownAddressSheet = OwnAddressSheetTarget(address: address)
+            }
+        }
+    }
+
+    /// `GiftsRoute` on a chat-only account: Kaspa Gifts in a sheet, over what's up (Settings has them too).
+    private func openGifts() {
+        GiftsRoute.pending = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            if let top = TopSheet.current() {
+                TopSheet.present(KaspaGiftsSheet()
+                    .environmentObject(settingsViewModel)
+                    .environmentObject(WalletManager.shared), over: top)
+            } else {
+                showGifts = true
             }
         }
     }
@@ -668,9 +696,24 @@ struct OwnAddressHistorySheet: View {
     }
 }
 
+/// Kaspa Gifts by itself, for an account with no Wallet tab.
+struct KaspaGiftsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            KaspaGiftsView()
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) { Button("Done") { dismiss() } }
+                }
+        }
+    }
+}
+
 /// Presents a tapped "Received" notification's address (`OwnAddressHistorySheet`) over the tabs.
 private struct OwnAddressSheetPresenter: ViewModifier {
     @Binding var target: OwnAddressSheetTarget?
+    @Binding var showGifts: Bool
     let onRequest: () -> Void
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
@@ -681,7 +724,12 @@ private struct OwnAddressSheetPresenter: ViewModifier {
             }
             // another route: this sheet doesn't stay over what it opens (audit 2026-12-08-4 M7)
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
-                if TabSheets.canClose { target = nil }
+                if TabSheets.canClose { target = nil; showGifts = false }
+            }
+            .sheet(isPresented: $showGifts) {
+                KaspaGiftsSheet()
+                    .environmentObject(settingsViewModel)
+                    .environmentObject(WalletManager.shared)
             }
             .sheet(item: $target) { target in
                 OwnAddressHistorySheet(address: target.address)
@@ -721,7 +769,7 @@ private struct KaPostsRoutes: ViewModifier {
                 guard KaPostsFeature.isEnabled else {
                     KaPostsDeepLink.clearPending()
                     // said, as for every other link to what it doesn't have (audit 2026-12-17 R6)
-                    if WalletOnly.isOn { KaChatLinkRouter.refuseOnWalletOnly() }
+                    if !AccountKind.isWhole { AccountKind.sayNotHere() }
                     return
                 }
                 openPosts()
@@ -730,7 +778,7 @@ private struct KaPostsRoutes: ViewModifier {
                 guard KaPostsFeature.isEnabled else {
                     KaPostsDeepLink.clearPending()
                     // said, as for every other link to what it doesn't have (audit 2026-12-17 R6)
-                    if WalletOnly.isOn { KaChatLinkRouter.refuseOnWalletOnly() }
+                    if !AccountKind.isWhole { AccountKind.sayNotHere() }
                     return
                 }
                 openPosts()

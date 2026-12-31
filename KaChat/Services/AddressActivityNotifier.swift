@@ -199,6 +199,10 @@ final class AddressActivityNotifier: ObservableObject {
 
     // MARK: - Public surface
 
+    /// A chat-only account's words can own other addresses and Cold Storage from another kind of account: not shown there, so
+    /// nothing is said about them. They still count as its own (`ownInputAddressSet`).
+    private var othersAreQuiet: Bool { ChatOnly.isOn }
+
     /// Every address this feature wants in the UTXO subscription watched set: all revealed
     /// spending-chain addresses (0...max index). Derivation results are cached and only recomputed when the wallet,
     /// the spending max index or the network changes - the first
@@ -206,7 +210,8 @@ final class AddressActivityNotifier: ObservableObject {
     /// Addresses already pays on open.
     func watchedOwnAddresses() -> Set<String> {
         refreshCaches()
-        return spendingAddressSet.union(coldNotifySet)
+        // a chat-only account shows none of its words' other addresses, so it watches none (`othersAreQuiet`)
+        return othersAreQuiet ? [] : spendingAddressSet.union(coldNotifySet)
     }
 
     /// Cold Storage's accounts changed (added, removed, renamed, a switch flipped, more addresses,
@@ -1023,7 +1028,7 @@ final class AddressActivityNotifier: ObservableObject {
     /// ones whose account notifies; none with Address Activity off. Not the chatting address:
     /// its receives come as chat pushes, and a plain transfer to it only notifies while open.
     func pushWatchOnlyAddresses() -> Set<String> {
-        guard featureEnabled else { return [] }
+        guard featureEnabled, !othersAreQuiet else { return [] }
         refreshCaches()
         var set = Set<String>()
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
@@ -1095,6 +1100,7 @@ final class AddressActivityNotifier: ObservableObject {
         // The spending chain has its own switch: switched off, it is still ours (self-send check),
         // just quiet.
         var set = Set<String>()
+        if othersAreQuiet { return withoutMuted([walletAddress]) }
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
         // Cold Storage: each account's own switch, already applied to this set.
         set.formUnion(coldNotifySet)
