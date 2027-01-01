@@ -290,7 +290,7 @@ text "open Arcade > Chess"), in all 19 languages (`AppTab.label`). This replaces
 **Dock and Kaspa Hub (phase 1, 2026-11-20):** the dock is fixed (owner's call, 2026-11-23: no
 Customize Dock): Kaspa Hub, Wallet, Chats, Posts, Profile (owner, 2026-12-03: Posts came out of Kaspa Hub, Settings
 went behind Profile's gear; `AppTab.defaultDock`, `DockLayout`). The
-connection dot is only at the top of Settings and on Profile's gear (`ProfileSettingsButton`, `ConnectionHealth`: green connected, orange connecting, red after 8 s disconnected), on no other
+connection dot is only on the icon of Settings' Connection Status row (owner, 2027-01-01; alone at its top before) and on Profile's gear (`ProfileSettingsButton`, `ConnectionHealth`: green connected, orange connecting, red after 8 s disconnected), on no other
 screen. Posts tapped again goes to the top of its feed; from another tab it's as you left it. **Kaspa Hub is a menu** (owner, 2026-11-26): tapping it
 on the dock, from any tab or from a Hub section, never shows a Hub screen. A glass panel rises from
 the dock's left side, like iMessage's + (`KaspaHubMenu`: about the first three dock icons wide, up
@@ -1753,7 +1753,7 @@ The app uses MVVM architecture with global singleton services injected via Swift
 
 ### Connection Settings
 
-Settings > Connection Status (the dot at the top of Settings) shows Node Status and, below it,
+Settings > Connection Status (a row with the dot on its icon, opening a page) shows Node Status and, below it,
 Indexer Status (owner, 2026-11-24): Connected, Degraded (a request failed within the last two
 minutes) or Disconnected (`KasiaAPIClient.isIndexerDown`), from
 `KasiaAPIClient.connectionState()`, with one `/metrics` request when the screen opens. DPI has
@@ -2179,7 +2179,7 @@ addresses are enough.
 
 ### Settings
 
-Seven rows, most used first (owner, 2026-12-02; fourteen, alphabetical, before). A new option goes on one
+Eight rows, most used first (owner, 2026-12-02; fourteen, alphabetical, before; Connection Status since 2027-01-01). A new option goes on one
 of these pages, not in a row of its own on Settings:
 - **Account** (`accountPage`): Account Name, Back Up Account, Extended Public Key, Security's biometric switches, Delete Account last.
   Extended Public Key (owner, 2026-12-15, `AccountKpubView`, `WalletManager.accountKpub`): the account's kpub as a QR with Copy

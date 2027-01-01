@@ -77,7 +77,7 @@ struct SettingsView: View {
                     // a route elsewhere closes these (audit 2026-12-08-5 L13)
                     .closesOnRoute { showSeedPhrase = false; showAccountKpub = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false }
                 Form {
-                    // Seven, most used first (owner, 2026-12-02; fourteen in alphabetical order before).
+                    // Most used first (owner, 2026-12-02; fourteen in alphabetical order before).
                     // An option goes in one of these, not in a row of its own here.
                     settingsCategoryRow("Account", icon: "person.crop.circle", tint: .accentColor) {
                         accountPage
@@ -96,6 +96,7 @@ struct SettingsView: View {
                     settingsCategoryRow("Storage", icon: "internaldrive", tint: .accentColor) {
                         storagePage
                     }
+                    ConnectionStatusRow()
                     settingsCategoryRow("Advanced Settings", icon: "gearshape.2", tint: .accentColor) {
                         AdvancedSettingsPage()
                     }
@@ -129,10 +130,6 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toast(message: toastMessage, style: toastStyle)
             .toolbar {
-                // beside the back arrow's side when pushed
-                ToolbarItem(placement: embedded || !AccountKind.isWhole ? .navigationBarTrailing : .navigationBarLeading) {
-                    ConnectionStatusIndicator()
-                }
                 ToolbarItem(placement: .principal) {
                     balanceToolbarView
                 }
@@ -2910,9 +2907,8 @@ struct KaspaNodeQuickAccessSections: View {
 
 // MARK: - Connection Status Indicator
 
-/// How connected K is, as one color: the dot at the top of Settings and the dot on the dock's
-/// Settings icon (owner's call, 2026-11-23: the dot left every other screen; the dock shows it
-/// everywhere). Red is reserved for SUSTAINED disconnection: `.disconnected` is also what the
+/// How connected K is, as one color: the dot on Settings' Connection Status row and on
+/// Profile's gear, on no other screen. Red is reserved for SUSTAINED disconnection: `.disconnected` is also what the
 /// status reads at cold start before the first subscribe and between reconnect attempts, so those
 /// windows show orange until the state has lasted `disconnectGrace`.
 @MainActor
@@ -2986,10 +2982,10 @@ final class ConnectionHealth: ObservableObject {
     }
 }
 
-/// The connection dot at the top of Settings; tapping it opens the connection details.
-struct ConnectionStatusIndicator: View {
+/// Settings' Connection Status row, with the connection dot on its icon, as on Profile's gear (owner, 2027-01-01; the dot alone at the
+/// top before). Its own view, so a change of connection redraws only it.
+private struct ConnectionStatusRow: View {
     @ObservedObject private var health = ConnectionHealth.shared
-    @State private var showDetail = false
 
     /// The Localizable.strings key for what the dot shows.
     private var stateKey: String {
@@ -3001,27 +2997,25 @@ struct ConnectionStatusIndicator: View {
     }
 
     var body: some View {
-        Button {
-            showDetail = true
+        NavigationLink {
+            ConnectionStatusDetailView()
         } label: {
-            Circle()
-                .fill(health.color)
-                .frame(width: 12, height: 12)
-                .overlay(
-                    Circle()
-                        .stroke(Color.primary.opacity(0.2), lineWidth: 1)
-                )
-                // A 44 pt target around the 12 pt dot (audit 2026-12-10-3 L11).
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            Label {
+                Text("Connection Status").foregroundColor(.primary)
+            } icon: {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .foregroundColor(.accentColor)
+                    .overlay(alignment: .topTrailing) {
+                        Circle()
+                            .fill(health.color)
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color(.secondarySystemGroupedBackground), lineWidth: 1.5))
+                            .offset(x: 4, y: -4)
+                    }
+            }
         }
         // Said in words, not only by its color (audit 2026-12-10-3 L11).
-        .accessibilityLabel(Text(verbatim: AppLocalization.string("Connection Status")))
         .accessibilityValue(Text(verbatim: AppLocalization.string(stateKey)))
-        .sheet(isPresented: $showDetail) {
-            // A full-height sheet, not a detented one: this is a page.
-            ConnectionStatusDetailView()
-        }
     }
 }
 
@@ -3232,7 +3226,6 @@ struct ConnectionStatusDetailView: View {
     @ObservedObject private var nodeInfo = NodeConnectionInfo.shared
     /// Push registration's state, which no screen showed (audit 2026-12-10-5 L6).
     @ObservedObject private var push = PushNotificationManager.shared
-    @Environment(\.dismiss) private var dismiss
 
     @State private var isReconnecting: Bool = false
     @State private var isRetryingPush = false
@@ -3248,42 +3241,33 @@ struct ConnectionStatusDetailView: View {
     @State private var toastStyle: ToastStyle = .success
 
     var body: some View {
-        NavigationStack {
-            // Each section is its own expression. As one Form the body was 330 lines the
-            // type checker solved in a single go, and it stopped finishing ("unable to
-            // type-check this expression in reasonable time").
-            Form {
-                statusSection
-                poolStatisticsSection
-                actionsSection
-                KaspaNodeQuickAccessSections(onToast: showToast)
-                nodeListSections
-            }
-            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
-            .panelQuestion("Clear connection pool?", note: "This removes discovered nodes, disconnects current sessions, and restarts discovery.",
-                           isPresented: $showClearPoolConfirm, choices: [
-                               .init(title: "Clear", icon: "trash", isDestructive: true) {
-                                   Task {
-                                       await nodePool.clearConnectionPool()
-                                       await reconnect()
-                                       await reloadNodeRecords()
-                                   }
-                               },
-                               .init(title: "Cancel", icon: "xmark"),
-                           ])
-            .toast(message: toastMessage, style: toastStyle)
-            .navigationTitle("Connection Status")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") {
-                            dismiss()
-                        }
-                    }
-                }
-                .task {
-                    await refreshNodeRecordsContinuously()
-                }
+        // Each section is its own expression. As one Form the body was 330 lines the
+        // type checker solved in a single go, and it stopped finishing ("unable to
+        // type-check this expression in reasonable time").
+        Form {
+            statusSection
+            poolStatisticsSection
+            actionsSection
+            KaspaNodeQuickAccessSections(onToast: showToast)
+            nodeListSections
+        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelQuestion("Clear connection pool?", note: "This removes discovered nodes, disconnects current sessions, and restarts discovery.",
+                       isPresented: $showClearPoolConfirm, choices: [
+                           .init(title: "Clear", icon: "trash", isDestructive: true) {
+                               Task {
+                                   await nodePool.clearConnectionPool()
+                                   await reconnect()
+                                   await reloadNodeRecords()
+                               }
+                           },
+                           .init(title: "Cancel", icon: "xmark"),
+                       ])
+        .toast(message: toastMessage, style: toastStyle)
+        .navigationTitle("Connection Status")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await refreshNodeRecordsContinuously()
         }
     }
 
