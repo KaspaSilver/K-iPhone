@@ -2027,6 +2027,10 @@ final class KaPostsNotificationService {
             // kaposts_pubkey) while the app is backgrounded or closed.
             if settings.notificationMode == .remotePush,
                UIApplication.shared.applicationState != .active { return }
+            // a tip is a payment too: in Your Address as soon as it's in the bell (owner, 2027-01-01)
+            for tip in notifications where tip.contentType == "tip" {
+                ChatService.shared.followReceivedTip(txId: tip.id, at: UInt64(exactly: Self.milliseconds(tip.timestamp).rounded()))
+            }
             guard let newest = notifications.map(\.timestamp).max() else { return }
             let idsKey = seenIdsKey(forLastSeenKey: key)
             let stampKey = Self.seenIdsCursorKey(forLastSeenKey: key)

@@ -70,6 +70,11 @@ of Nextcloud below describe what was, except received links.
 - **A group edit shows mentions as usernames** in the composer, never your own name for a member (only usernames turn back into mentions).
 - **A reaction or poll vote that may have gone out gets no Retry** and stays as it is, in every kind of chat. A poll vote is marked on every copy of the poll (`mutatePosts(remoteId:)`) and held while it's sent.
 - **A reply composer opens only on a post that's on chain** (`canReply(to:)`), and the reply bar empties only once its reply was taken.
+- **A tapped payment opens the app's pop-up, never a half sheet** (owner, 2027-01-01, `tappedPayment`), sent or received. A tip's has View Post (not on Chat Only), View in
+  Explorer, Send Message and Copy Transaction ID; before, it opened its post at once. Send Message goes to the key that signed the tip (`tipperAddress`), as a tip can be paid from
+  any of the tipper's addresses.
+- **The REST API lists a payment some seconds late**, so a read made as K opens can miss one and count as done: K looks once more 20 s on (`readPaymentsOnceMoreSoon`), a tip K was
+  told of is read until it's in Your Address (`followReceivedTip`), and a queued payment push that couldn't be read is tried again at once.
 - A translation that comes back with the same words says Translation unavailable, never "Translated from".
 - **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
@@ -567,7 +572,7 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   1:1 chat. `KaPostTipLedger` (App Group `kapost_tips_v1`: tip txid -> post txid) is filled when
   K sends a tip, by the notification extension, or by reading the payment's transaction once;
   the card then says "Received tip" / "Sent tip" (`PaymentCardHeading`) and a tap opens the
-  tipped post instead of the payment sheet. One notice per tip, opening the chat: the indexer
+  payment's pop-up with View Post (2027-01-01; the tipped post itself before). One notice per tip, opening the chat: the indexer
   sends a payment push and a KaPost "tipped your post" push with the same collapse id (the tip's
   txid); the extension words both "Received a tip: X KAS" in the tipper's chat thread (the KaPost
   one rewritten as a `payment` push) and makes whichever comes second quiet (`pushSeenBefore`).
@@ -2045,7 +2050,7 @@ panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMe
   "Reading back what you sent").
 - **After paying:** the swipe-up screen shows Sent with the transaction until Done (a deferred
   payment just closes the sheet). Tapping a payment bubble (sent or received) opens its
-  details half sheet: amount, memo, time, View in Explorer (the Settings explorer) and Copy
+  details in the app's pop-up: amount, memo, time, View in Explorer (the Settings explorer) and Copy
   Transaction ID. A payment that isn't on chain yet says so instead.
 
 ### Sending and receiving a message (2026-12-04)

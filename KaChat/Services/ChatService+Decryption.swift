@@ -366,6 +366,18 @@ extension ChatService {
         KaPostTipLedger.shared.record(txId: txId, postId: parts.postId)
     }
 
+    /// Who gave a received tip, by the key that signed it: the payment itself may come from another address of theirs, which
+    /// no chat belongs to. Nil when it can't be read, or isn't signed by the key it names.
+    func tipperAddress(txId: String) async -> String? {
+        guard let tx = await fetchKaspaTransaction(txId: txId), let payload = tx.payload,
+              let data = Self.hexStringToData(payload), let parts = Self.tipParts(data),
+              let text = String(data: data, encoding: .utf8) else { return nil }
+        let signature = text.dropFirst(Self.tipPrefix.count).split(separator: ":", omittingEmptySubsequences: false)[1]
+        let signed = KaPostsProtocol.tipSigningString(postId: parts.postId, authorPubkey: parts.authorPubkey, sealedHex: parts.sealedHex)
+        guard KaPostsChainPosts.signatureIsValid(String(signature), signingString: signed, pubkey: parts.pubkey) else { return nil }
+        return KaPostsAPIClient.kaspaAddress(fromPubkey: parts.pubkey)
+    }
+
     /// The sealed payment record inside a tip, as bytes.
     nonisolated static func tipSealedBytes(_ payloadData: Data) -> Data? {
         guard let parts = tipParts(payloadData) else { return nil }

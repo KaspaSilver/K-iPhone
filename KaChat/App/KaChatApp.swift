@@ -937,6 +937,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         if threadId == "kaposts" {
             // The bell's count comes from the poll, which runs every 5 minutes with push on.
             KaPostsNotificationService.shared.pollSoon()
+            // a tip's push is named by its payment: read into Your Address now
+            if KaPostsBannerLedger.kind(pushKind: userInfo["kaposts_kind"] as? String, body: body) == "tip" {
+                ChatService.shared.followReceivedTip(txId: notification.request.identifier)
+            }
             // Nothing from someone you blocked or muted, as in the in-app count, when the push
             // names who acted (`actor_pubkey`).
             let actorHidden = (userInfo["actor_pubkey"] as? String)

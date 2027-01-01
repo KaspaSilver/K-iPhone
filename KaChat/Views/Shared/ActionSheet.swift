@@ -1293,6 +1293,8 @@ final class PanelMenu: ObservableObject {
         var warning = ""
         /// A pop-up, not a menu with a note: only one of its choices closes it, never a tap outside (owner, 2026-12-25).
         var mustAnswer = false
+        /// Large, between the two: what a payment moved.
+        var amount = ""
     }
     @Published private(set) var question: Question?
     @Published private(set) var placement: Placement = .below
@@ -1596,9 +1598,10 @@ extension View {
     /// An alert in the app's panel (owner, 2026-12-03), in the middle of the screen: for a question or a notice no
     /// button on screen asks for. Only one of its choices closes it, never a tap outside (owner, 2026-12-25), so there's
     /// always one that backs out, last. `note` is a localization key, or text as it is.
-    func panelQuestion(_ title: String, note: String, warning: String = "", isPresented: Binding<Bool>,
+    /// `amount`: shown large under the title (a payment's).
+    func panelQuestion(_ title: String, amount: String = "", note: String, warning: String = "", isPresented: Binding<Bool>,
                        choices: [FloatingActionMenu.Item]) -> some View {
-        modifier(PanelQuestion(question: .init(title: title, note: note, warning: warning), isPresented: isPresented,
+        modifier(PanelQuestion(question: .init(title: title, note: note, warning: warning, amount: amount), isPresented: isPresented,
                                choices: choices, waitsItsTurn: false))
     }
 
@@ -2095,6 +2098,12 @@ struct FloatingActionPanel: View {
                     panelText(question.title)
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
+                    if !question.amount.isEmpty {
+                        Text(verbatim: question.amount)
+                            .font(.system(.title, design: .rounded).weight(.bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
                     if !question.note.isEmpty {
                         panelText(question.note)
                             .font(.footnote)

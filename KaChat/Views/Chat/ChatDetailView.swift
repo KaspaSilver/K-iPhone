@@ -1390,9 +1390,7 @@ struct ChatDetailView: View {
                                                owner: owner)
             }
         }
-        .sheet(item: $paymentDetailMessage) { message in
-            paymentDetailSheet(for: message)
-        }
+        .modifier(paymentDetailPanel)
         .panelQuestion(pendingPhotoIsGIF ? "GIF Quality" : "Photo Quality", note: "", isPresented: $showPhotoQualitySheet,
                        // each at the speed picked, as it will be paid (audit 2026-12-08 L6)
                        choices: PhotoQualitySheet.choices(fees: photoTierFees.mapValues { FeeSpeed.scaled($0, photoFeeScale) }) { photoQualityPicked($0) })
@@ -3477,94 +3475,93 @@ struct ChatDetailView: View {
     }
 
 
-    // MARK: - Payment details sheet
+    // MARK: - Payment details
 
-    /// A tapped payment bubble: what moved (amount, direction, memo, when), and the transaction -
-    /// View in Explorer and Copy Transaction ID. A payment still waiting to go on chain has no
-    /// transaction yet, so it says so instead.
-    private func paymentDetailSheet(for message: ChatMessage) -> some View {
+    /// A tapped payment bubble, in the app's pop-up (owner, 2027-01-01; a half sheet before, and a tip opened its post at
+    /// once): what moved, and what can be done with it. One still waiting to go on chain has no transaction yet, so it says so.
+    private struct TappedPayment {
+        var title = "", amount = "", note = ""
+        var choices: [FloatingActionMenu.Item] = []
+    }
+
+    private var tappedPayment: TappedPayment {
+        guard let message = paymentDetailMessage else { return TappedPayment() }
         let parts = MessageBubbleView.paymentCardParts(for: message)
         let isOnChain = !message.txId.hasPrefix("pending_")
             && message.deliveryStatus != .pending
             && message.deliveryStatus != .failed
-        let explorerURL = isOnChain ? settingsViewModel.settings.kaspaExplorer.txURL(for: message.txId) : nil
-        return VStack(spacing: 12) {
-            VStack(spacing: 6) {
-                if let token = parts?.token {
-                    TokenIcon(token: token, size: 40)
-                } else {
-                    Image("KaspaLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 40, height: 40)
-                }
-                Text(message.isOutgoing ? "Sent" : "Received")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.secondary)
-                if let parts {
-                    Text(verbatim: parts.amountWithUnit)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if let note = parts.note {
-                        Text(note)
-                            .font(.subheadline)
-                            .multilineTextAlignment(.center)
-                    }
-                } else {
-                    Text(message.content)
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                }
-                Text(verbatim: message.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale)))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.top, 24)
-            .padding(.bottom, 4)
-
-            // out, and not in a block yet (owner, 2026-12-17)
-            if let slow = SlowSends.shared.peek(message.txId), slow.startedAt.timeIntervalSinceNow < -10 {
-                ActionSheetRow(
-                    title: "Raise the Fee",
-                    subtitle: "This payment is still waiting. A higher fee sends it sooner.",
-                    systemImage: "hourglass"
-                ) {
-                    paymentDetailMessage = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { SlowSends.open(slow.id) }
-                }
-            }
-            if let explorerURL {
-                ActionSheetRow(
-                    title: "View in Explorer",
-                    subtitle: "Opens this transaction in the block explorer.",
-                    systemImage: "safari"
-                ) {
-                    paymentDetailMessage = nil
-                    KaChatLinkRouter.openAnywhere(explorerURL)
-                }
-                ActionSheetRow(
-                    title: "Copy Transaction ID",
-                    subtitle: "Copies the transaction ID to your clipboard.",
-                    systemImage: "doc.on.doc"
-                ) {
-                    UIPasteboard.general.string = message.txId
-                    paymentDetailMessage = nil
-                    showToast(AppLocalization.string("Transaction ID copied"), style: .success)
-                }
-            } else {
-                Text("This payment isn't on chain yet.")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-            }
-
-            Spacer(minLength: 0)
+        let tippedPost = parts?.token == nil ? KaPostTipLedger.shared.postId(for: message.txId) : nil
+        var panel = TappedPayment()
+        if tippedPost != nil {
+            panel.title = message.isOutgoing ? "Sent tip" : "Received tip"
+        } else {
+            panel.title = message.isOutgoing ? "Sent" : "Received"
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
+        panel.amount = parts?.amountWithUnit ?? ""
+        var lines: [String] = []
+        if let counterparty = parts?.counterparty {
+            lines.append(String(format: AppLocalization.string(message.isOutgoing ? "To %@" : "From %@"),
+                                contactsManager.displayName(for: counterparty)))
+        }
+        if let note = parts?.note { lines.append(note) }
+        if parts == nil { lines.append(message.content) }
+        lines.append(message.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale)))
+        if !isOnChain { lines.append(AppLocalization.string("This payment isn't on chain yet.")) }
+        panel.note = lines.joined(separator: "\n")
+
+        // out, and not in a block yet (owner, 2026-12-17)
+        if let slow = SlowSends.shared.peek(message.txId), slow.startedAt.timeIntervalSinceNow < -10 {
+            panel.choices.append(.init(title: "Raise the Fee", hint: "This payment is still waiting. A higher fee sends it sooner.",
+                                       icon: "hourglass", showsHint: true) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { SlowSends.open(slow.id) }
+            })
+        }
+        // no Posts on a Chat Only account
+        if let tippedPost, AccountKind.isWhole {
+            panel.choices.append(.init(title: "View Post", icon: "text.bubble") {
+                KaChatLinkRouter.open(.kaPost(txId: tippedPost), fromChat: true)
+            })
+        }
+        if isOnChain, let explorerURL = settingsViewModel.settings.kaspaExplorer.txURL(for: message.txId) {
+            panel.choices.append(.init(title: "View in Explorer", icon: "safari") { KaChatLinkRouter.openAnywhere(explorerURL) })
+        }
+        if tippedPost != nil, let counterparty = parts?.counterparty {
+            panel.choices.append(.init(title: "Send Message", icon: "message") { openTipChat(message, counterparty: counterparty) })
+        }
+        if isOnChain {
+            panel.choices.append(.init(title: "Copy Transaction ID", icon: "doc.on.doc") {
+                UIPasteboard.general.string = message.txId
+                showToast(AppLocalization.string("Transaction ID copied"), style: .success)
+            })
+        }
+        panel.choices.append(.init(title: "Close", icon: "xmark", startsGroup: true))
+        return panel
+    }
+
+    private var paymentDetailPanel: some ViewModifier {
+        let panel = tappedPayment
+        return PaymentDetailPanel(title: panel.title, amount: panel.amount, note: panel.note, choices: panel.choices,
+                                  isPresented: Binding(get: { paymentDetailMessage != nil }, set: { if !$0 { paymentDetailMessage = nil } }))
+    }
+
+    /// The chat with whoever a tip is from, or went to. A tip can be paid from any address of the tipper's, and only their
+    /// Chatting Address has a chat: the one whose key signed the tip.
+    private func openTipChat(_ message: ChatMessage, counterparty: String) {
+        // one you sent went to the poster's Chatting Address
+        if message.isOutgoing { return KaChatLinkRouter.openChat(address: counterparty) }
+        let here = contact.address
+        let account = WalletManager.shared.currentWallet?.publicAddress
+        Task { @MainActor in
+            let tipper = await chatService.tipperAddress(txId: message.txId)
+            // gone elsewhere meanwhile: nothing is opened over that
+            guard WalletManager.shared.currentWallet?.publicAddress == account,
+                  chatService.activeConversationAddress == here else { return }
+            guard let tipper else {
+                showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."), style: .error)
+                return
+            }
+            KaChatLinkRouter.openChat(address: tipper)
+        }
     }
 
     // MARK: - Send KAS sheet
@@ -5371,14 +5368,8 @@ struct ChatDetailView: View {
                 ? { accepted in respondToChessInvite(gameId: chessEnvelope!.gameId, accepted: accepted) }
                 : nil,
             onOpenChessGame: chessEnvelope != nil ? { activeChessGameId = chessEnvelope!.gameId } : nil,
-            // A KaPost tip's card opens the post it tipped; any other payment its details.
-            onOpenPayment: message.messageType == .payment ? {
-                if let postId = KaPostTipLedger.shared.postId(for: message.txId) {
-                    KaChatLinkRouter.open(.kaPost(txId: postId), fromChat: true)
-                } else {
-                    paymentDetailMessage = message
-                }
-            } : nil,
+            // any payment's card, a tip's too, opens its pop-up (owner, 2027-01-01)
+            onOpenPayment: message.messageType == .payment ? { paymentDetailMessage = message } : nil,
             voiceParts: voiceParts,
             photoParts: photoParts,
             giftRequest: giftCard,
@@ -8006,5 +7997,18 @@ enum KeyboardHeightMemory {
         let keyboard = last ?? (screen >= 800 ? 336 : 260)
         // a little over the keyboard: Cancel and Continue sit under the keypad
         return max(330, keyboard - bottom + 30)
+    }
+}
+
+/// A tapped payment's pop-up, on its own so the chat's long body stays quick to type-check.
+private struct PaymentDetailPanel: ViewModifier {
+    let title: String
+    let amount: String
+    let note: String
+    let choices: [FloatingActionMenu.Item]
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content.panelQuestion(title, amount: amount, note: note, isPresented: $isPresented, choices: choices)
     }
 }

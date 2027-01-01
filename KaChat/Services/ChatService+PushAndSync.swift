@@ -379,6 +379,7 @@ extension ChatService {
 
     func maybeRunCatchUpSync(trigger: CatchUpSyncTrigger, force: Bool = false) async {
         refreshPushReliabilityPrerequisites()
+        if trigger == .appActive { readPaymentsOnceMoreSoon() }
 
         let shouldDebounce = !force &&
             isPushChannelOperational() &&
@@ -934,6 +935,47 @@ extension ChatService {
             await self.fetchMissedPaymentsIfNeeded()
             // nothing waits any more: the next one is looked at soon again
             if !Task.isCancelled, self.heldPaymentLook == nil { self.heldPaymentLooks = 0 }
+        }
+    }
+
+    /// The Kaspa REST API lists a payment some seconds after it happened, so the read made as K opens (from a tip's own
+    /// notification, say) can be ahead of it, and nothing read that window again: one more look, 20 seconds on
+    /// (owner, 2027-01-01: a tip came into Your Address much later).
+    func readPaymentsOnceMoreSoon() {
+        guard !WalletOnly.isOn, secondPaymentLook == nil, let account = WalletManager.shared.currentWallet?.publicAddress else { return }
+        secondPaymentLook = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            await AppActiveGate.untilActive()
+            guard let self else { return }
+            self.secondPaymentLook = nil
+            guard self.isActiveWallet(account) else { return }
+            self.requestPaymentCatchUp(lookBackMs: 2 * 60 * 1000)
+            await self.fetchMissedPaymentsIfNeeded()
+        }
+    }
+
+    /// A tip K was told of (its push, or the Posts notifications): its payment is read until it's in Your Address, so the
+    /// notice and the chat agree. Each tip once per run of K.
+    func followReceivedTip(txId: String, at timeMs: UInt64? = nil) {
+        let key = txId.lowercased()
+        let now = UInt64(Date().timeIntervalSince1970 * 1000)
+        let since = min(timeMs ?? now, now)
+        guard key.count == 64, key.allSatisfy(\.isHexDigit), !WalletOnly.isOn, now - since < 86_400_000,
+              let account = WalletManager.shared.currentWallet?.publicAddress,
+              !DeletedMessageLog.contains(key, kind: .chat),
+              followedTips.insert("\(account)|\(key)").inserted else { return }
+        Task { @MainActor [weak self] in
+            // the live subscription or the payment's own push has usually brought it by the first look
+            for wait in [4, 6, 10, 20, 40, 80] as [UInt64] {
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                await AppActiveGate.untilActive()
+                guard let self, self.isActiveWallet(account) else { return }
+                if await self.findLocalMessage(txId: key) != nil { return }
+                guard self.isActiveWallet(account) else { return }
+                let sinceNow = UInt64(max(0, Date().timeIntervalSince1970 * 1000))
+                self.requestPaymentCatchUp(lookBackMs: (sinceNow > since ? sinceNow - since : 0) + 2 * 60 * 1000)
+                await self.fetchMissedPaymentsIfNeeded()
+            }
         }
     }
 

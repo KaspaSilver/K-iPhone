@@ -547,6 +547,10 @@ final class ChatService: ObservableObject {
     /// The next look at payments the network hasn't accepted yet, and how many there were in a row (`lookAgainForHeldPayments`).
     var heldPaymentLook: Task<Void, Never>?
     var heldPaymentLooks = 0
+    /// The second look at payments after K opens (`readPaymentsOnceMoreSoon`).
+    var secondPaymentLook: Task<Void, Never>?
+    /// Tips whose payment is being, or was, looked for this run, as "account|txid" (`followReceivedTip`).
+    var followedTips: Set<String> = []
     /// How far the inbox was read, saved once what it brought is in the store (`saveOwedCursors`).
     var inboxCursorOwed: UInt64?
     /// Read whole, up to being written: the window goes once those payments are in the store (`saveOwedCursors`).

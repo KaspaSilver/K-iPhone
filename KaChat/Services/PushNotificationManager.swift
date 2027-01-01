@@ -1561,6 +1561,9 @@ final class PushNotificationManager: ObservableObject {
         }
         if fetched {
             SharedDataManager.removePendingMessage(txId: pending.txId)
+        } else if pending.type == "payment" {
+            // K opened before the payment could be read anywhere: again in a few seconds, not at the next opening
+            shared.scheduleRetryFetchIfActive(txId: pending.txId, sender: pending.sender, type: pending.type, timestamp: pending.timestamp)
         }
     }
 
@@ -2663,7 +2666,7 @@ final class PushNotificationManager: ObservableObject {
         recentlyHandledPushes = recentlyHandledPushes.filter { $0.value >= cutoff }
     }
 
-    private func scheduleRetryFetchIfActive(txId: String, sender: String, type: String?) {
+    private func scheduleRetryFetchIfActive(txId: String, sender: String, type: String?, timestamp: Int64? = nil) {
         guard UIApplication.shared.applicationState == .active else { return }
         if retryTasks[txId] != nil {
             return
@@ -2683,7 +2686,7 @@ final class PushNotificationManager: ObservableObject {
                         txId,
                         sender: sender,
                         amount: nil,
-                        timestamp: Int64(Date().timeIntervalSince1970 * 1000)
+                        timestamp: timestamp ?? Int64(Date().timeIntervalSince1970 * 1000)
                     )
                 } else {
                     fetched = await ChatService.shared.fetchMessageByTxId(txId, sender: sender)
