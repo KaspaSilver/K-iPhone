@@ -712,7 +712,6 @@ final class PortfolioViewModel: ObservableObject {
         transactions = PortfolioLedgerStore.load(walletAddress: normalizedAddress, defaultPortfolioId: defaultPortfolioId)
         fees = PortfolioLedgerStore.loadFees(walletAddress: normalizedAddress)
         stampLegacyCurrencies()
-        fillTransactionIdNotesOnce()
         // Rows left unpriced by an import the app was killed/backgrounded during (or by an older
         // build with no backfill at all) resume pricing here.
         startPriceBackfillIfNeeded()
@@ -741,29 +740,6 @@ final class PortfolioViewModel: ObservableObject {
             fees = records
             persistFees()
         }
-    }
-
-    /// Rows imported from an address before their note held the transaction ID (owner, 2026-12-04)
-    /// get it, once: only where the note is empty, or still the price marker.
-    private func fillTransactionIdNotesOnce() {
-        guard let wallet = activeWalletAddress, !PortfolioLedgerStore.hasFilledTransactionIdNotes(walletAddress: wallet),
-              // an unreadable file read as empty: not done, it runs again once the file reads (audit 2026-12-10-6 R2)
-              !PortfolioLedgerStore.ledgerUnreadable(walletAddress: wallet) else { return }
-        var changed = false
-        var rows = transactions
-        for index in rows.indices {
-            let row = rows[index]
-            guard row.sourceAddress != nil, let txId = row.sourceTxId, txId.count == 64, txId.allSatisfy(\.isHexDigit),
-                  PortfolioAddressImporter.settledNote(row.notes) == nil else { continue }
-            rows[index].notes = PortfolioAddressImporter.note(txId: txId, pricePending: PortfolioAddressImporter.isPricePending(row.notes))
-            changed = true
-        }
-        // assigned once (audit 2026-12-10-2 M5)
-        if changed {
-            transactions = rows
-            persist()
-        }
-        PortfolioLedgerStore.markTransactionIdNotesFilled(walletAddress: wallet)
     }
 
     /// True when a buy or sell's fiat amount is in another currency than `currency`, so its sums
@@ -1223,7 +1199,7 @@ final class PortfolioViewModel: ObservableObject {
             fiatValue: fiatValue,
             timestamp: timestamp,
             // a price typed while it was loading is the price: the marker goes, so the backfill
-            // leaves it alone, and the transaction ID before it stays
+            // leaves it alone, and a note before it stays
             notes: fiatValue > 0 && PortfolioAddressImporter.isPricePending(notes) ? PortfolioAddressImporter.settledNote(notes) : notes,
             portfolioId: transactions[index].portfolioId,
             // Kept through an edit: they are how a re-import of the address recognises this
@@ -1310,7 +1286,6 @@ final class PortfolioViewModel: ObservableObject {
             if rereadLedger(wallet: wallet) {
                 PortfolioLedgerStore.save(transactions, walletAddress: wallet)
                 stampLegacyCurrencies()
-                fillTransactionIdNotesOnce()
                 startPriceBackfillIfNeeded()
             } else {
                 stillUnreadable = true
@@ -1600,13 +1575,15 @@ final class PortfolioViewModel: ObservableObject {
 
             guard fiatValue.isFinite else { continue }
 
-            let notes = fields.count > 8 && !fields[8].isEmpty && nameColumn != 8 && currencyColumnIndex != 8 ? fields[8] : nil
+            let fileNotes = fields.count > 8 && !fields[8].isEmpty && nameColumn != 8 && currencyColumnIndex != 8 ? fields[8] : nil
             let portfolioId = target(for: fields)
             if !targets.contains(portfolioId) { targets.append(portfolioId) }
 
             let second = Self.wholeSecond(timestamp)
             let fileSourceAddress = field(fields, sourceAddressIndex)
             let fileSourceTxId = field(fields, sourceTxIdIndex)
+            // an export from before the transaction ID left the note (owner, 2027-01-01)
+            let notes = PortfolioTransaction.noteWithoutTransactionId(fileNotes, sourceTxId: fileSourceTxId)
             var match: Int?
             if let fileSourceTxId, let index = indexBySource[portfolioId]?[sourceKey(fileSourceAddress, fileSourceTxId)],
                !replaced.contains(index) {
@@ -1726,6 +1703,14 @@ final class PortfolioViewModel: ObservableObject {
         let lowered = normalizedAddress.lowercased()
         var ownAddresses = WalletManager.shared.ownAddressSetLowercased()
         ownAddresses.formUnion(await ColdStorageManager.shared.accountAddresses(containing: normalizedAddress))
+        // The sales already here from this address, and from the account's others when it's one of
+        // them: a send several of them paid is split between them.
+        let sources = ownAddresses.contains(lowered) ? ownAddresses : [lowered]
+        var existingSales: [String: [String: Int64]] = [:]
+        for row in transactions where row.portfolioId == activePortfolioId && row.type == .sell {
+            guard let txId = row.sourceTxId, let source = row.sourceAddress?.lowercased(), sources.contains(source) else { continue }
+            existingSales[txId, default: [:]][source] = row.amountSompi
+        }
         ownAddresses.remove(lowered)
         // Those this portfolio already follows: Kaspa moved in from them is a transfer here.
         let trackedOwnSources = Set(
@@ -1740,6 +1725,7 @@ final class PortfolioViewModel: ObservableObject {
             portfolioId: activePortfolioId,
             existingTxIds: existingTxIds,
             existingFeeTxIds: existingFeeTxIds,
+            existingSales: existingSales,
             ownAddresses: ownAddresses,
             trackedOwnSources: trackedOwnSources,
             currency: currentCurrency,
@@ -1765,6 +1751,18 @@ final class PortfolioViewModel: ObservableObject {
                           let source = row.sourceAddress?.lowercased(), source != lowered,
                           ownAddresses.contains(source) else { continue }
                     rows[index].type = .transfer
+                }
+            }
+            // Sales an older build got wrong: the right amount, at the price the row already had.
+            // One somebody changed since is left as it is.
+            for fix in importResult.corrections {
+                for index in rows.indices {
+                    let row = rows[index]
+                    guard row.sourceTxId == fix.txId, row.portfolioId == activePortfolioId, row.sourceAddress?.lowercased() == fix.address,
+                          row.type == .sell, row.amountSompi == fix.wrongSompi, row.amountSompi > 0 else { continue }
+                    rows[index].type = fix.type
+                    rows[index].amountSompi = fix.amountSompi
+                    rows[index].fiatValue = row.fiatValue * (Double(fix.amountSompi) / Double(row.amountSompi))
                 }
             }
             rows.append(contentsOf: importResult.imported)

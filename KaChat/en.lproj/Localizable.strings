@@ -1447,6 +1447,7 @@
 "Moved to %@." = "Moved to %@.";
 "Use My Chatting Address" = "Use My Chatting Address";
 ". Network fees counted: %lld" = ". Network fees counted: %lld";
+". Amounts corrected: %lld" = ". Amounts corrected: %lld";
 "No sells yet this year." = "No sells yet this year.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Sells: %lld. Oldest buys first (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ sold with no buy on record, counted at zero cost.";

@@ -1447,6 +1447,7 @@
 "Moved to %@." = "%@ に移動しました。";
 "Use My Chatting Address" = "自分のチャットアドレスを使う";
 ". Network fees counted: %lld" = "。集計したネットワーク手数料：%lld";
+". Amounts corrected: %lld" = "。修正した金額：%lld";
 "No sells yet this year." = "今年はまだ売却がありません。";
 "Sells: %lld. Oldest buys first (FIFO)." = "売却：%lld 件。古い購入から順に（FIFO）。";
 "%@ sold with no buy on record, counted at zero cost." = "購入記録のない %@ が売却され、取得原価ゼロとして計算しました。";

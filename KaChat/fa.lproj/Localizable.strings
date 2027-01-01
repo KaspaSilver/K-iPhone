@@ -1447,6 +1447,7 @@
 "Moved to %@." = "به %@ منتقل شد.";
 "Use My Chatting Address" = "استفاده از آدرس گفتگوی من";
 ". Network fees counted: %lld" = ". کارمزدهای شبکه شمرده‌شده: %lld";
+". Amounts corrected: %lld" = ". مبالغ اصلاح‌شده: %lld";
 "No sells yet this year." = "امسال هنوز فروشی نداشته‌اید.";
 "Sells: %lld. Oldest buys first (FIFO)." = "فروش‌ها: %lld. قدیمی‌ترین خریدها اول (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ بدون خرید ثبت‌شده فروخته شد و با هزینه صفر محاسبه شد.";

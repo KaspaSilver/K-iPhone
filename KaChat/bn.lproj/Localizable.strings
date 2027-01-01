@@ -1447,6 +1447,7 @@
 "Moved to %@." = "%@-এ সরানো হয়েছে।";
 "Use My Chatting Address" = "আমার চ্যাট ঠিকানা ব্যবহার করুন";
 ". Network fees counted: %lld" = ". গণনা করা নেটওয়ার্ক ফি: %lld";
+". Amounts corrected: %lld" = ". সংশোধিত পরিমাণ: %lld";
 "No sells yet this year." = "এ বছর এখনো কোনো বিক্রি নেই।";
 "Sells: %lld. Oldest buys first (FIFO)." = "বিক্রি: %lld। পুরোনো কেনা আগে (FIFO)।";
 "%@ sold with no buy on record, counted at zero cost." = "%@ কোনো রেকর্ড করা কেনা ছাড়াই বিক্রি হয়েছে, শূন্য খরচে গণনা করা হয়েছে।";

@@ -1447,6 +1447,7 @@
 "Moved to %@." = "Dipindahkan ke %@.";
 "Use My Chatting Address" = "Gunakan Alamat Obrolan Saya";
 ". Network fees counted: %lld" = ". Biaya jaringan dihitung: %lld";
+". Amounts corrected: %lld" = ". Jumlah yang diperbaiki: %lld";
 "No sells yet this year." = "Belum ada penjualan tahun ini.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Penjualan: %lld. Pembelian tertua lebih dulu (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ terjual tanpa catatan pembelian, dihitung dengan biaya nol.";

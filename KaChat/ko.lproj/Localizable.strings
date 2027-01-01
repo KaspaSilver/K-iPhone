@@ -1447,6 +1447,7 @@
 "Moved to %@." = "%@(으)로 이동했습니다.";
 "Use My Chatting Address" = "내 채팅 주소 사용";
 ". Network fees counted: %lld" = ". 집계한 네트워크 수수료: %lld";
+". Amounts corrected: %lld" = ". 수정한 금액: %lld";
 "No sells yet this year." = "올해는 아직 매도가 없습니다.";
 "Sells: %lld. Oldest buys first (FIFO)." = "매도: %lld건. 오래된 매수부터(FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "매수 기록 없이 매도된 %@, 원가 0으로 계산했습니다.";

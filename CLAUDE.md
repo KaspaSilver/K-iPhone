@@ -75,6 +75,9 @@ of Nextcloud below describe what was, except received links.
   any of the tipper's addresses.
 - **The REST API lists a payment some seconds late**, so a read made as K opens can miss one and count as done: K looks once more 20 s on (`readPaymentsOnceMoreSoon`), a tip K was
   told of is read until it's in Your Address (`followReceivedTip`), and a queued payment push that couldn't be read is tried again at once.
+- **A transaction that spends somebody else's coins too** (a kUSDT swap spends Trestly's whole pool) counts for what left or reached the account (`ownHistoryAmount`), never an
+  output's amount: Portfolio's Import Address took the pool for the sale (`PortfolioAddressImporter.isSharedSpend`, 2027-01-01). A send several of the account's addresses paid is split between
+  them (`part(of:)`), so importing each never counts it twice. Importing an address again corrects old rows (`corrections`).
 - A translation that comes back with the same words says Translation unavailable, never "Translated from".
 - **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
@@ -1447,8 +1450,8 @@ looks for its Kaspa at the places the contract lets it go.
   own decimals (`currencyMinorUnits`) and never shows "-0".
 - Site signing refuses block / unblock and three-base64-field profile strings.
 
-**Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone) (an entry from an address, imported whole or added from its history, has its transaction ID as its note,
-owner 2026-12-04: `PortfolioAddressImporter.note`, followed by the price marker while its price loads) (owner, 2026-12-01: the last portfolio can be deleted too, leaving none; an empty saved list
+**Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone) (an entry's transaction ID has a row of its own, never its note,
+owner 2027-01-01: `PortfolioTransaction.transactionId`; what older builds wrote in the note is taken out as it's read, `noteWithoutTransactionId`) (owner, 2026-12-01: the last portfolio can be deleted too, leaving none; an empty saved list
 is never seeded again, `PortfolioLedgerStore.hasSavedPortfolioList`, only a wallet that never had one
 gets "Portfolio 1". With none, Portfolio's + first asks to Create a Portfolio, then opens its sheet,
 and Add to Portfolio's first step creates one; a CSV import still makes one), Cold Storage (`Views/ColdStorage/`, KasSigner; Coin Control is KaPay's

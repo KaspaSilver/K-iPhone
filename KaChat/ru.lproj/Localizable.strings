@@ -1447,6 +1447,7 @@
 "Moved to %@." = "Перемещено в %@.";
 "Use My Chatting Address" = "Использовать мой адрес для чата";
 ". Network fees counted: %lld" = ". Учтено сетевых комиссий: %lld";
+". Amounts corrected: %lld" = ". Исправлено сумм: %lld";
 "No sells yet this year." = "В этом году продаж пока нет.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Продаж: %lld. Сначала самые ранние покупки (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ продано без записанной покупки, учтено по нулевой стоимости.";

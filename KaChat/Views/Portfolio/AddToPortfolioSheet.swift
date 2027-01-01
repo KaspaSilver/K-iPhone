@@ -304,7 +304,7 @@ struct AddToPortfolioSheet: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             } header: {
-                Text(candidate.isSwap ? "Swap" : "Transaction")
+                Text(candidate.isSwap ? "Swap" : "Transaction ID")
             } footer: {
                 // Recording the txid is what lets a later add of the same transaction warn
                 // instead of silently double-counting it.
@@ -322,8 +322,8 @@ struct AddToPortfolioSheet: View {
         // move between your own addresses is a Transfer, and only you know which it was.
         type = candidate.presetType ?? (candidate.isOutgoing ? .sell : .buy)
         date = candidate.timestamp
-        // a swap's own note, else the transaction ID, as Import Address writes it (owner, 2026-12-04)
-        notes = candidate.presetNotes ?? candidate.txId
+        // the transaction ID has a row of its own, not the note (owner, 2027-01-01)
+        notes = candidate.presetNotes ?? ""
         selected = portfolioManager.portfolios.first { $0.id == portfolioManager.activePortfolioId }
             ?? portfolioManager.portfolios.first
         // Testnet Kaspa has no price: nothing is looked up or filled in (audit 2026-12-10-5 L4)

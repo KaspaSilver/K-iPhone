@@ -1447,6 +1447,7 @@
 "Moved to %@." = "Spostata in %@.";
 "Use My Chatting Address" = "Usa il mio indirizzo di chat";
 ". Network fees counted: %lld" = ". Commissioni di rete contate: %lld";
+". Amounts corrected: %lld" = ". Importi corretti: %lld";
 "No sells yet this year." = "Ancora nessuna vendita quest'anno.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Vendite: %lld. Prima gli acquisti più vecchi (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ venduti senza acquisto registrato, contati a costo zero.";

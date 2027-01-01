@@ -1447,6 +1447,7 @@
 "Moved to %@." = "הועבר ל-%@.";
 "Use My Chatting Address" = "שימוש בכתובת הצ'אט שלי";
 ". Network fees counted: %lld" = ". עמלות רשת שנספרו: %lld";
+". Amounts corrected: %lld" = ". סכומים שתוקנו: %lld";
 "No sells yet this year." = "עדיין אין מכירות השנה.";
 "Sells: %lld. Oldest buys first (FIFO)." = "מכירות: %lld. הקניות הוותיקות ראשונות (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ נמכרו ללא קנייה רשומה, נספרו בעלות אפס.";

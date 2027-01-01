@@ -1447,6 +1447,7 @@
 "Moved to %@." = "已移至 %@。";
 "Use My Chatting Address" = "使用我的聊天地址";
 ". Network fees counted: %lld" = "。已统计网络费用：%lld";
+". Amounts corrected: %lld" = "。已更正金额：%lld";
 "No sells yet this year." = "今年还没有卖出。";
 "Sells: %lld. Oldest buys first (FIFO)." = "卖出：%lld 笔。最早的买入优先（FIFO）。";
 "%@ sold with no buy on record, counted at zero cost." = "卖出的 %@ 没有对应的买入记录，按零成本计算。";

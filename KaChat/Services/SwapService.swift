@@ -1722,7 +1722,7 @@ final class SwapService: ObservableObject {
             fiatValue: isDollar ? otherAmount : 0,
             currency: isDollar ? .usDollar : nil,
             timestamp: swap.createdAt,
-            notes: swap.isTrestly ? "kUSDT swap (Trestly) \(swap.id)" : "ChangeNOW swap \(swap.id)"
+            notes: swap.isTrestly ? "kUSDT swap (Trestly)" : "ChangeNOW swap \(swap.id)"
         )
     }
 

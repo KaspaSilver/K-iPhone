@@ -146,6 +146,9 @@ struct PortfolioTransactionsView<Header: View>: View {
                     if !importResult.fees.isEmpty {
                         message += localizedFormat(". Network fees counted: %lld", importResult.fees.count)
                     }
+                    if !importResult.corrections.isEmpty {
+                        message += localizedFormat(". Amounts corrected: %lld", importResult.corrections.count)
+                    }
                     if importResult.missingPriceCount > 0 {
                         message += localizedFormat(". Prices for %lld are still loading and will fill in automatically", importResult.missingPriceCount)
                     }
@@ -316,8 +319,14 @@ struct PortfolioTransactionsView<Header: View>: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
-                        // a transaction ID is told apart by both its ends
-                        .truncationMode(notes == tx.sourceTxId ? .middle : .tail)
+                }
+                if let txId = tx.transactionId {
+                    Text(verbatim: txId)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        // told apart by both its ends
+                        .truncationMode(.middle)
                 }
             }
 
@@ -786,6 +795,7 @@ private struct PortfolioTransactionEditor: View {
     @State private var timestamp: Date
     // Set on the first Add/Save tap, so a second tap before the sheet closes adds nothing.
     @State private var isSaving = false
+    @State private var copied: String?
 
     init(viewModel: PortfolioViewModel, existing: PortfolioTransaction?) {
         self.viewModel = viewModel
@@ -896,6 +906,22 @@ private struct PortfolioTransactionEditor: View {
                     DatePicker("Date", selection: $timestamp, displayedComponents: [.date, .hourAndMinute])
                 }
 
+                // a row of its own, never the note (owner, 2027-01-01)
+                if let txId = existing?.transactionId {
+                    Section("Transaction ID") {
+                        Button {
+                            UIPasteboard.general.string = txId
+                            Haptics.success()
+                            copied = AppLocalization.string("Transaction ID copied")
+                        } label: {
+                            Text(verbatim: txId.wrappingAnywhere)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundColor(.primary)
+                        }
+                        .accessibilityHint("Copy Transaction ID")
+                    }
+                }
+
                 Section {
                     TextField("Notes (optional)", text: $notesText, axis: .vertical)
                 }
@@ -920,6 +946,12 @@ private struct PortfolioTransactionEditor: View {
                         }
                     }
                 }
+            }
+            .toast(message: copied)
+            .task(id: copied) {
+                guard copied != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if !Task.isCancelled { withAnimation(.easeIn(duration: 0.2)) { copied = nil } }
             }
             .navigationTitle(existing == nil ? "Add Transaction" : "Edit Transaction")
             .navigationBarTitleDisplayMode(.inline)

@@ -1447,6 +1447,7 @@
 "Moved to %@." = "%@ portföyüne taşındı.";
 "Use My Chatting Address" = "Sohbet Adresimi Kullan";
 ". Network fees counted: %lld" = ". Sayılan ağ ücretleri: %lld";
+". Amounts corrected: %lld" = ". Düzeltilen tutarlar: %lld";
 "No sells yet this year." = "Bu yıl henüz satış yok.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Satışlar: %lld. Önce en eski alımlar (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ kayıtlı alımı olmadan satıldı, sıfır maliyetle sayıldı.";

@@ -1447,6 +1447,7 @@
 "Moved to %@." = "%@ में ले जाया गया।";
 "Use My Chatting Address" = "मेरा चैट पता इस्तेमाल करें";
 ". Network fees counted: %lld" = ". गिने गए नेटवर्क शुल्क: %lld";
+". Amounts corrected: %lld" = ". ठीक की गई राशियाँ: %lld";
 "No sells yet this year." = "इस साल अभी कोई बिक्री नहीं।";
 "Sells: %lld. Oldest buys first (FIFO)." = "बिक्री: %lld. सबसे पुरानी खरीद पहले (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ बिना दर्ज खरीद के बेचे गए, शून्य लागत पर गिने गए।";

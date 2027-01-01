@@ -39,6 +39,25 @@ struct PortfolioTransaction: Identifiable, Codable, Equatable {
 
     var amountKas: Double { Double(amountSompi) / 100_000_000.0 }
 
+    /// The Kaspa transaction this row is, shown on a row of its own (owner, 2027-01-01). Nil for one
+    /// typed by hand, and for a ChangeNOW swap, whose id is the exchange's.
+    var transactionId: String? { Self.transactionId(in: sourceTxId) }
+
+    private static func transactionId(in sourceTxId: String?) -> String? {
+        guard let id = sourceTxId?.split(separator: ":").last.map(String.init),
+              id.count == 64, id.allSatisfy(\.isHexDigit) else { return nil }
+        return id
+    }
+
+    /// `notes` without the transaction ID builds from 2026-12-04 to 2027-01-01 wrote there, alone,
+    /// before the price marker, or after a kUSDT swap's words. What somebody typed stays.
+    static func noteWithoutTransactionId(_ notes: String?, sourceTxId: String?) -> String? {
+        guard let notes, let id = transactionId(in: sourceTxId) else { return notes }
+        if notes == id { return nil }
+        if notes.hasPrefix("\(id) · ") { return String(notes.dropFirst(id.count + 3)) }
+        return notes == "kUSDT swap (Trestly) \(id)" ? "kUSDT swap (Trestly)" : notes
+    }
+
     /// The currency `fiatValue` is in, nil when unknown (a legacy row not yet stamped).
     var fiatAppCurrency: AppCurrency? { fiatCurrency.flatMap(AppCurrency.init(rawValue:)) }
 
@@ -88,6 +107,7 @@ struct PortfolioTransaction: Identifiable, Codable, Equatable {
         portfolioId = try container.decodeIfPresent(UUID.self, forKey: .portfolioId) ?? UUID()
         sourceAddress = try container.decodeIfPresent(String.self, forKey: .sourceAddress)
         sourceTxId = try container.decodeIfPresent(String.self, forKey: .sourceTxId)
+        notes = Self.noteWithoutTransactionId(notes, sourceTxId: sourceTxId)
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
         fiatCurrency = try container.decodeIfPresent(String.self, forKey: .fiatCurrency)
     }

@@ -1447,6 +1447,7 @@
 "Moved to %@." = "Đã chuyển sang %@.";
 "Use My Chatting Address" = "Dùng địa chỉ trò chuyện của tôi";
 ". Network fees counted: %lld" = ". Phí mạng đã tính: %lld";
+". Amounts corrected: %lld" = ". Số tiền đã sửa: %lld";
 "No sells yet this year." = "Chưa có lần bán nào trong năm nay.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Lần bán: %lld. Lần mua cũ nhất trước (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "%@ đã bán mà không có lần mua được ghi, tính với giá vốn bằng 0.";

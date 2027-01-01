@@ -364,17 +364,8 @@ enum PortfolioLedgerStore {
         }
     }
 
-    // MARK: - Transaction IDs in notes
-
+    /// A flag older builds kept (the transaction ID used to be in the note); only removed now.
     private static let txIdNotesKeyPrefix = "kachat_portfolio_txid_notes_"
-
-    static func hasFilledTransactionIdNotes(walletAddress: String, userDefaults: UserDefaults = .standard) -> Bool {
-        userDefaults.bool(forKey: "\(txIdNotesKeyPrefix)\(sanitize(walletAddress))")
-    }
-
-    static func markTransactionIdNotesFilled(walletAddress: String, userDefaults: UserDefaults = .standard) {
-        userDefaults.set(true, forKey: "\(txIdNotesKeyPrefix)\(sanitize(walletAddress))")
-    }
 
     // MARK: - Fees
 

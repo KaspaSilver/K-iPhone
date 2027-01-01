@@ -1447,6 +1447,7 @@
 "Moved to %@." = "تم النقل إلى %@.";
 "Use My Chatting Address" = "استخدم عنوان الدردشة بتاعي";
 ". Network fees counted: %lld" = ". رسوم الشبكة المحسوبة: %lld";
+". Amounts corrected: %lld" = ". المبالغ اللي اتصلّحت: %lld";
 "No sells yet this year." = "لا توجد مبيعات هذا العام بعد.";
 "Sells: %lld. Oldest buys first (FIFO)." = "المبيعات: %lld. أقدم المشتريات أولًا (FIFO).";
 "%@ sold with no buy on record, counted at zero cost." = "تم بيع %@ دون شراء مسجل، وحُسبت بتكلفة صفرية.";
