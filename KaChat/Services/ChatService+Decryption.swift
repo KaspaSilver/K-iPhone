@@ -489,6 +489,26 @@ extension ChatService {
         let contactPhoto: String?
         let unreadCount: Int
         let messages: [ChatMessage]
+        // All optional; older archives and the other apps' omit them. Edits and reactions that went out, and whether the chat was
+        // one of yours rather than waiting in Message Requests.
+        var edits: [ChatHistoryArchiveEdit]? = nil
+        var reactions: [ChatHistoryArchiveReaction]? = nil
+        var isAccepted: Bool? = nil
+    }
+
+    struct ChatHistoryArchiveEdit: Codable {
+        let targetTxId: String
+        let text: String
+        let editTxId: String?
+        let blockTime: Int64
+    }
+
+    struct ChatHistoryArchiveReaction: Codable {
+        let targetTxId: String
+        let reactorAddress: String
+        let emoji: String
+        let reactionTxId: String?
+        let blockTime: Int64
     }
 
     // Field names match the desktop/Android archive schema exactly. deviceId/msgCounter are
@@ -514,6 +534,9 @@ extension ChatService {
         let messages: [ChatHistoryArchiveGroupMessage]?
         // Admin-set group photo (hex of a compressed JPEG); nil = none. Cross-platform field.
         let photo: String?
+        // Edits and reactions that went out (optional, as a private chat's).
+        var edits: [ChatHistoryArchiveEdit]? = nil
+        var reactions: [ChatHistoryArchiveReaction]? = nil
     }
 
     struct ChatHistoryArchiveGroupMember: Codable {

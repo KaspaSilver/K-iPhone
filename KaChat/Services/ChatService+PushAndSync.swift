@@ -40,6 +40,8 @@ extension ChatService {
         case encryptionKeyUnavailable
         case unsupportedVersion(Int)
         case emptyArchive
+        /// The phone's own messages can't be read or written now: never an empty file, or a Done with nothing saved.
+        case storageUnavailable
 
         var errorDescription: String? {
             switch self {
@@ -51,23 +53,27 @@ extension ChatService {
                               locale: AppLocalization.locale, Int64(version))
             case .emptyArchive:
                 return AppLocalization.string("No messages found in the selected archive.")
+            case .storageUnavailable:
+                return AppLocalization.string("Your messages couldn't be opened or saved. Try again in a moment.")
             }
         }
     }
 
     func exportChatHistoryArchive() async throws -> URL {
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         let plaintext = try await buildChatHistoryArchiveData()
         // Sealed with BackupEnvelope: the archive carries
         // the permanent group decryption keys and this file lands in the temp directory and then
         // wherever the share sheet sends it, so plaintext must never touch disk. The restore is
         // envelope-aware, so the export still round-trips.
-        guard let identityKey = WalletManager.shared.getPrivateKey(),
-              let walletAddress = WalletManager.shared.currentWallet?.publicAddress else {
+        // Quantum-safe, or not at all: never version 1's key because the words couldn't be read.
+        guard let sealingKey = BackupEnvelope.key(forVersion: 2),
+              let walletAddress = WalletManager.shared.currentWallet?.publicAddress, walletAddress == owner else {
             throw ChatHistoryArchiveError.encryptionKeyUnavailable
         }
         let data = try await BackupEnvelope.encryptDetached(
             plaintext,
-            key: BackupEnvelope.key(identityPrivateKey: identityKey),
+            key: sealingKey,
             walletAddress: walletAddress
         )
         let formatter = ISO8601DateFormatter()
@@ -88,14 +94,22 @@ extension ChatService {
             throw ChatHistoryArchiveError.encryptionKeyUnavailable
         }
 
-        let storedMessages = await messageStore.fetchAllMessages(decryptionKey: key)
+        guard let owner = WalletManager.shared.currentWallet?.publicAddress, isMessageStoreReadyForCurrentWallet() else {
+            throw ChatHistoryArchiveError.storageUnavailable
+        }
+        // what's only in memory so far is in the file too
+        await saveDirtyConversationsBeforeLeaving(owner)
+        let readFailed = SaveFailedFlag()
+        let storedMessages = await messageStore.fetchAllMessages(decryptionKey: key, onFailure: { readFailed.set() })
+        let sides = await messageStore.fetchArchiveSides(decryptionKey: key)
         let metaByAddress = await messageStore.fetchConversationMeta()
         var messagesByAddress: [String: [String: ChatMessage]] = [:]
 
         for stored in storedMessages {
             let contactAddress = stored.contactAddress
             let txId = stored.message.txId
-            guard !contactAddress.isEmpty, !txId.isEmpty else { continue }
+            // one that never went out isn't history: on another phone its Retry would send it
+            guard !contactAddress.isEmpty, !txId.isEmpty, !txId.hasPrefix("pending_") else { continue }
             // In-place via subscript-with-default (_modify) - see the identical fix in
             // ChatService+Persistence's grouping loop (avoids per-insert COW of the whole bucket).
             if let existing = messagesByAddress[contactAddress, default: [:]][txId] {
@@ -127,7 +141,10 @@ extension ChatService {
                 contactAlias: alias,
                 contactPhoto: contactPhoto,
                 unreadCount: max(0, meta?.unreadCount ?? inMemory?.unreadCount ?? 0),
-                messages: messages
+                messages: messages,
+                edits: sides.edits[contactAddress],
+                reactions: sides.reactions[contactAddress],
+                isAccepted: inMemory.map { !isMessageRequest($0) }
             )
         }
         .sorted { $0.contactAddress < $1.contactAddress }
@@ -135,7 +152,8 @@ extension ChatService {
         // Groups ARE backed up again - now including decrypted message history (not just keys),
         // so group messages survive even if the indexer has pruned them. Import skips tombstoned
         // (deleted) groups so a restore never resurrects one.
-        let archivedGroups = await GroupChatService.shared.archiveGroups()
+        let archivedGroups = try await GroupChatService.shared.archiveGroups()
+        guard !readFailed.isSet, isActiveWallet(owner) else { throw ChatHistoryArchiveError.storageUnavailable }
         let archive = ChatHistoryArchive(
             schemaVersion: chatHistoryArchiveVersion,
             exportedAt: Date(),
@@ -220,8 +238,14 @@ extension ChatService {
             )
         }
 
+        guard isMessageStoreReadyForCurrentWallet() else { throw ChatHistoryArchiveError.storageUnavailable }
         let existingBefore = await messageStore.fetchAllMessages(decryptionKey: key)
         try ensureSameAccount()
+        // what this phone holds, readable or not: a readable copy always wins, whichever side it's on
+        var readableHere = Set<String>(), unreadableHere = Set<String>()
+        for stored in existingBefore {
+            if Self.isPlaceholderContent(stored.message.content) { unreadableHere.insert(stored.message.txId) } else { readableHere.insert(stored.message.txId) }
+        }
         let existingOutgoingPlaceholderTxIds = Set(
             existingBefore.compactMap { stored -> String? in
                 guard stored.message.isOutgoing, Self.isPlaceholderContent(stored.message.content) else { return nil }
@@ -231,6 +255,9 @@ extension ChatService {
 
         var importedByAddress: [String: Conversation] = [:]
         var importedOutgoingWithContentTxIds = Set<String>()
+        var importedEdits: [String: [ChatHistoryArchiveEdit]] = [:]
+        var importedReactions: [String: [ChatHistoryArchiveReaction]] = [:]
+        var acceptedAddresses = Set<String>()
 
         let archivedTombstones = Set(archive.deletedContactAddresses ?? [])
         for archivedConversation in archive.conversations {
@@ -242,7 +269,8 @@ extension ChatService {
 
             // a chat reopened after a deletion keeps what came before it deleted (its floor)
             var importedMessages = archivedConversation.messages.filter {
-                !$0.txId.isEmpty
+                !$0.txId.isEmpty && !$0.txId.hasPrefix("pending_")
+                    && !(readableHere.contains($0.txId) && Self.isPlaceholderContent($0.content))
                     && !contactsManager.isDeletedAsOf(contactAddress, txId: $0.txId, blockTime: Int64(clamping: $0.blockTime))
                     && !DeletedMessageLog.contains($0.txId, kind: .chat)
             }
@@ -276,6 +304,14 @@ extension ChatService {
                     contactsManager.updateContact(updated)
                 }
             }
+
+            let importedTxIds = Set(importedMessages.map(\.txId))
+            importedEdits[contactAddress, default: []] += (archivedConversation.edits ?? []).filter { importedTxIds.contains($0.targetTxId) }
+            // a message this phone already had keeps its own: one taken back since isn't put back
+            importedReactions[contactAddress, default: []] += (archivedConversation.reactions ?? []).filter {
+                importedTxIds.contains($0.targetTxId) && !readableHere.contains($0.targetTxId) && !unreadableHere.contains($0.targetTxId)
+            }
+            if archivedConversation.isAccepted == true, !isChatBlocked(contactAddress) { acceptedAddresses.insert(contactAddress.lowercased()) }
 
             // Never adopt the archive's unreadCount (see existingUnreadByAddress above).
             let archived = Conversation(
@@ -317,13 +353,22 @@ extension ChatService {
             }
         }
         try ensureSameAccount()
+        let saveFailed = SaveFailedFlag()
         await messageStore.syncFromConversations(
             importedConversations,
             encryptionKey: key,
             retention: retention,
             performMaintenance: false,
-            onConversationProgress: onConversationProgress
+            replacingUnreadable: unreadableHere,
+            onConversationProgress: onConversationProgress,
+            onSaveFailed: { saveFailed.set() }
         )
+        try ensureSameAccount()
+        guard !saveFailed.isSet, isMessageStoreReadyForCurrentWallet() else { throw ChatHistoryArchiveError.storageUnavailable }
+        await messageStore.importArchiveSides(edits: importedEdits, reactions: importedReactions, encryptionKey: key)
+        try ensureSameAccount()
+        // a chat you had accepted without answering isn't a request again
+        if !acceptedAddresses.isSubset(of: chatRequestState().accepted) { updateChatRequests { $0.accepted.formUnion(acceptedAddresses) } }
         progress?(.finalizing)
 
         for conversation in importedConversations {
@@ -338,7 +383,8 @@ extension ChatService {
         // recovers admin groups it created elsewhere as well as member ones. Optional - older
         // archives omit it.
         if let archivedGroups = archive.groups, !archivedGroups.isEmpty {
-            await MainActor.run { GroupChatService.shared.importArchiveGroups(archivedGroups) }
+            try ensureSameAccount()
+            try GroupChatService.shared.importArchiveGroups(archivedGroups)
         }
 
         let filledSentContentCount = existingOutgoingPlaceholderTxIds

@@ -2127,7 +2127,7 @@ struct GroupChatDetailView: View {
         // the draft as typed ("@alice"), what an unsealed send gives back (audit 2026-12-10-4 L5)
         let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = encodeMentions(typed)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, groupChatService.editing(in: group.id) == nil || MessageEditCodec.fits(text) else { return }
         // a speed with no current estimate (one being worked out, or none): Send waits for it (M2)
         if groupChatService.editing(in: group.id) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
            isEstimatingFee || feeEstimateSompi == nil {

@@ -1578,10 +1578,12 @@ struct ChatDetailView: View {
         .task(id: derived().photosUnlockDate) {
             guard let date = derived().photosUnlockDate else { return }
             contactsManager.storePhotosUnlockDate(date, for: contact.address)
-            let wait = date.timeIntervalSinceNow
-            guard wait > 0 else { return }
-            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-            guard !Task.isCancelled else { return }
+            guard date.timeIntervalSinceNow > 0 else { return }
+            // ten minutes at a time: a date far ahead (a clock set back, a server's) is no length to wait
+            while date.timeIntervalSinceNow > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(min(600, max(0, date.timeIntervalSinceNow)) * 1_000_000_000) + 1_000_000)
+                guard !Task.isCancelled else { return }
+            }
             photosUnlockTick &+= 1
         }
         // A group or a room opens over this one: its chess board closes first, or this chat stayed marked as
@@ -3003,6 +3005,7 @@ struct ChatDetailView: View {
         // Editing: the composer's text replaces the message being edited - one edit
         // transaction, no new bubble.
         if let editing = chatService.editing(in: contact.address) {
+            guard MessageEditCodec.fits(text) else { return }
             messageText = ""
             chatService.clearDraft(for: contact.address)
             Task {

@@ -222,7 +222,17 @@ final class QuantumSafeChatKeyStore: @unchecked Sendable {
                 save(Array(entries.values), wallet: account)
             }
         }
-        guard let data else { return }
+        guard let data else {
+            // None saved here, yet this account's chats count as read for their keys: a phone restored from a backup, which carries
+            // that mark and never the Keychain. Read again, once: the empty list saved says so (audit 2027-01-01).
+            if UserDefaults.standard.bool(forKey: ChatService.quantumSafeCaughtUpKey(account)),
+               let empty = try? JSONEncoder().encode([Entry]()),
+               (try? KeychainService.shared.saveQuantumSafeChatKeys(empty, wallet: account)) != nil {
+                UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeCaughtUpKey(account))
+                UserDefaults.standard.removeObject(forKey: ChatService.quantumSafeReadAgainKey(account))
+            }
+            return
+        }
         // one entry at a time, so one that can't be read doesn't take the rest with it
         guard let list = try? JSONDecoder().decode([LossyEntry].self, from: data) else {
             // a damaged list: kept aside, and every chat read again for its key, as after an import. Left as it was, those chats

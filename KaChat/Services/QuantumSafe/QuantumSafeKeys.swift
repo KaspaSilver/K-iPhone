@@ -27,6 +27,9 @@ struct QuantumSafeKeys: Equatable {
     /// Seals what only this account reads back (its copy of a chat key, self-stash notes).
     var selfKey: Data { Self.hkdf(root, salt: "kachat-self-v1", info: Data()) }
 
+    /// Seals an exported chat archive (`BackupEnvelope`, version 2).
+    var archiveKey: Data { Self.hkdf(root, salt: "kachat-archive-v2", info: Data()) }
+
     /// X-Wing private key `kid` (its 32-byte seed).
     func kemSeed(kid: UInt32) -> Data { Self.hkdf(root, salt: "kachat-pq-kem-v1", info: Self.u32le(kid)) }
 

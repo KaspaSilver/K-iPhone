@@ -1456,7 +1456,7 @@ final class GroupChatService: ObservableObject {
         groupDeepBackfilled = []
         // The two one-shots go too: left behind, restoring this account would skip marking its
         // groups read and stop their history walk at the first page.
-        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupRemovalsKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey, groupAwaitingLaterRootKey, groupQuantumSafeCaughtUpKey, groupEpochsBeforeCatchUpKey] {
+        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupRemovalsKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey, groupAwaitingRootKey, groupAwaitingLaterRootKey, groupQuantumSafeCaughtUpKey, groupEpochsBeforeCatchUpKey, groupLostRewalkKey] {
             if let key = scopedDefaultsKey(baseKey) {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -1473,12 +1473,23 @@ final class GroupChatService: ObservableObject {
     /// Full group key material for the shared backup archive - including the admin's groupSeed,
     /// which lives ONLY on the creating device and has no on-chain invite for other devices of
     /// the same account to recover from. deviceId/msgCounter are per-device and omitted.
-    func archiveGroups() async -> [ChatHistoryArchiveGroup] {
+    func archiveGroups() async throws -> [ChatHistoryArchiveGroup] {
+        // groups that couldn't be read are never left out quietly
+        guard store.isLoaded else { throw ChatService.ChatHistoryArchiveError.storageUnavailable }
         // Every group's rows first, off the main queue (see `GroupStore.messageRows`); the
         // per-group assembly below is unchanged.
         var rowsByGroup: [String: [CDGroupMessageSnapshot]] = [:]
+        var editsByGroup: [String: [ChatHistoryArchiveEdit]] = [:]
+        var reactionsByGroup: [String: [ChatHistoryArchiveReaction]] = [:]
         for group in groups {
             rowsByGroup[group.id] = await store.messageRows(forGroup: group.id)
+            editsByGroup[group.id] = await store.fetchGroupEditsAsync(groupId: group.id).values.filter { $0.deliveryStatus == .sent }.map {
+                .init(targetTxId: $0.targetTxId, text: $0.text, editTxId: $0.editTxId, blockTime: $0.blockTime)
+            }
+            reactionsByGroup[group.id] = await store.fetchGroupReactionsAsync(groupId: group.id).values.flatMap { $0 }
+                .filter { $0.deliveryStatus == .sent }.map {
+                    .init(targetTxId: $0.targetTxId, reactorAddress: $0.reactorAddress, emoji: $0.emoji, reactionTxId: $0.reactionTxId, blockTime: $0.blockTime)
+                }
         }
         return groups.compactMap { group in
             guard let bag = try? keychain.loadGroupBag(groupId: group.id) else { return nil }
@@ -1511,7 +1522,9 @@ final class GroupChatService: ObservableObject {
                     ChatHistoryArchiveGroupMember(address: $0.address, xOnlyPubKeyHex: $0.xOnlyPubKeyHex, isAdmin: $0.isAdmin)
                 },
                 messages: archivedMessages,
-                photo: groupPhotos[group.id]
+                photo: groupPhotos[group.id],
+                edits: editsByGroup[group.id],
+                reactions: reactionsByGroup[group.id]
             )
         }
     }
@@ -1519,7 +1532,20 @@ final class GroupChatService: ObservableObject {
     /// Restore groups from a shared backup archive. Recovers admin groups (groupSeed present)
     /// as well as member ones. Mints a fresh deviceId per group so this device's sends can't
     /// collide with msg_ids the exporting device already used; never downgrades a newer epoch.
-    func importArchiveGroups(_ archiveGroups: [ChatHistoryArchiveGroup]) {
+    /// A group this phone is already further along with keeps its own keys, name and members; the archive adds its messages and
+    /// the older keys (until 2027-01-01 such a group was passed over, its history with it).
+    func importArchiveGroups(_ archiveGroups: [ChatHistoryArchiveGroup]) throws {
+        guard store.isLoaded else { throw ChatService.ChatHistoryArchiveError.storageUnavailable }
+        let failedBefore = store.failedSaves
+        store.performBatch { restoreArchiveGroups(archiveGroups) }
+        groups = store.allGroups()
+        SharedDataManager.syncGroupsForExtension()
+        for g in archiveGroups where groups.contains(where: { $0.id == g.groupId }) { loadMessages(for: g.groupId) }
+        updateScanningStateIfNeeded()
+        guard store.failedSaves == failedBefore else { throw ChatService.ChatHistoryArchiveError.storageUnavailable }
+    }
+
+    private func restoreArchiveGroups(_ archiveGroups: [ChatHistoryArchiveGroup]) {
         var seededReadMarkers = false
         for g in archiveGroups {
             // Never resurrect a group you deleted (tombstoned) - same rule as the on-chain path.
@@ -1527,12 +1553,13 @@ final class GroupChatService: ObservableObject {
             guard let groupRootEpoch = g.groupRootEpoch, let blindingKey = g.blindingKey else { continue }
             // A group already held keeps its admin, as on the on-chain path (`completeJoin`): an
             // archive naming another one is ignored for that group.
-            if let held = groups.first(where: { $0.id.lowercased() == g.groupId.lowercased() }),
-               held.adminXOnlyPubKeyHex.lowercased() != (g.adminSigningPub ?? "").lowercased() {
+            let held = groups.first(where: { $0.id.lowercased() == g.groupId.lowercased() })
+            if let held, held.adminXOnlyPubKeyHex.lowercased() != (g.adminSigningPub ?? "").lowercased() {
                 continue
             }
             let existingBag = try? keychain.loadGroupBag(groupId: g.groupId)
-            if let existingBag, existingBag.currentEpoch > g.currentEpoch { continue }
+            // the phone's own keys are this archive's or newer: they stay the current ones
+            let keepsOwnKeys = existingBag.map { !$0.groupRootEpoch.isEmpty && $0.currentEpoch >= g.currentEpoch } ?? false
             let deviceId = existingBag?.deviceId ?? GroupCipher.generateDeviceId().hexString
             let msgCounter = existingBag?.currentEpoch == g.currentEpoch ? (existingBag?.msgCounter ?? 0) : 0
             // MERGE the retired epoch roots; never replace them. `previousRoots` is the only way
@@ -1551,35 +1578,77 @@ final class GroupChatService: ObservableObject {
             if let existingBag, existingBag.currentEpoch < g.currentEpoch {
                 mergedPreviousRoots[String(existingBag.currentEpoch)] = existingBag.groupRootEpoch
             }
-            let bag = GroupBag(
-                groupId: g.groupId, groupSeed: g.groupSeed ?? existingBag?.groupSeed, groupRootEpoch: groupRootEpoch,
-                blindingKey: blindingKey, currentEpoch: g.currentEpoch, deviceId: deviceId, msgCounter: msgCounter,
-                selfInviteEpoch: existingBag?.selfInviteEpoch,
-                previousRoots: mergedPreviousRoots.isEmpty ? nil : mergedPreviousRoots,
-                rosterVersion: existingBag?.rosterVersion
-            )
+            // Without the group on the phone, the saved version would refuse the chain's newer members (`completeJoin`).
+            let rosterVersion = held == nil ? nil : existingBag?.rosterVersion
+            var bag: GroupBag
+            if keepsOwnKeys, let existingBag {
+                bag = existingBag
+                bag.groupSeed = existingBag.groupSeed ?? g.groupSeed
+                bag.rosterVersion = rosterVersion
+                if existingBag.currentEpoch > g.currentEpoch, mergedPreviousRoots[String(g.currentEpoch)] == nil {
+                    mergedPreviousRoots[String(g.currentEpoch)] = groupRootEpoch
+                }
+                bag.previousRoots = mergedPreviousRoots.isEmpty ? nil : mergedPreviousRoots
+            } else {
+                bag = GroupBag(
+                    groupId: g.groupId, groupSeed: g.groupSeed ?? existingBag?.groupSeed, groupRootEpoch: groupRootEpoch,
+                    blindingKey: blindingKey, currentEpoch: g.currentEpoch, deviceId: deviceId, msgCounter: msgCounter,
+                    selfInviteEpoch: existingBag?.selfInviteEpoch,
+                    previousRoots: mergedPreviousRoots.isEmpty ? nil : mergedPreviousRoots,
+                    rosterVersion: rosterVersion,
+                    replacedRoots: existingBag?.replacedRoots
+                )
+            }
+            // another root the archive has for an epoch messages also went out under
+            _ = bag.keepReplacedRoot(groupRootEpoch, epoch: g.currentEpoch)
+            for (epoch, root) in g.previousRoots ?? [:] {
+                if let epoch = UInt64(epoch) { _ = bag.keepReplacedRoot(root, epoch: epoch) }
+            }
             try? keychain.saveGroupBag(bag)
+            // A root the seed doesn't make came the quantum-safe way: noted before anything can send the admin's own copy, which
+            // went out today's way until the chain was read (audit 2027-01-01).
+            if let seedHex = bag.groupSeed, let seed = Data(hexString: seedHex), let gid = Data(hexString: g.groupId),
+               GroupCipher.deriveGroupRootEpoch(groupSeed: seed, groupId: gid, epoch: bag.currentEpoch).hexString != bag.groupRootEpoch.lowercased(),
+               let account = currentWalletAddress {
+                QuantumSafeGroupEpochs.note(g.groupId, epoch: bag.currentEpoch, account: account)
+            }
             let members = g.members.map {
                 GroupMember(address: $0.address, xOnlyPubKeyHex: $0.xOnlyPubKeyHex ?? "", isAdmin: $0.isAdmin, displayName: nil)
             }
             let group = GroupChat(
                 id: g.groupId, name: g.name, adminAddress: g.adminAddress ?? "",
                 adminXOnlyPubKeyHex: g.adminSigningPub ?? "", members: members,
-                currentEpoch: g.currentEpoch, createdAt: Date(), isAdmin: g.isAdmin
+                currentEpoch: bag.currentEpoch, createdAt: held?.createdAt ?? Date(), isAdmin: g.isAdmin
             )
-            store.upsertGroup(group)
+            let keepsOwnGroup = held != nil && keepsOwnKeys
+            if !keepsOwnGroup { store.upsertGroup(group) }
 
             // Restore the admin-set group photo (if the archive carried one).
-            if let photo = g.photo, !photo.isEmpty { setLocalGroupPhoto(g.groupId, hex: photo) }
+            if let photo = g.photo, !photo.isEmpty, !keepsOwnGroup || groupPhotos[g.groupId] == nil {
+                setLocalGroupPhoto(g.groupId, hex: photo)
+            }
 
             // Restore decrypted message history under the negative-epoch sentinel, deduped by txId.
+            let deletedHere = DeletedMessageLog.all(.group)
+            var restored = Set<String>()
             for m in g.messages ?? [] {
                 let txId = (m.txId?.isEmpty == false ? m.txId! : "imported_\((m.msgIdHex ?? UUID().uuidString))")
-                store.insertImportedPlaintextMessage(
+                // one deleted on this phone stays deleted
+                if deletedHere.contains(txId) { continue }
+                let isNew = store.insertImportedPlaintextMessage(
                     txId: txId, groupId: g.groupId, senderAddress: m.senderAddress,
                     senderIdHex: m.senderIdHex ?? "", msgIdHex: m.msgIdHex ?? "",
                     content: m.content, blockTime: Int64(clamping: m.blockTime), isOutgoing: m.isOutgoing
                 )
+                if isNew { restored.insert(txId) }
+            }
+            for edit in g.edits ?? [] where !deletedHere.contains(edit.targetTxId) {
+                store.upsertGroupEdit(targetTxId: edit.targetTxId, groupId: g.groupId, text: edit.text, editTxId: edit.editTxId, blockTime: edit.blockTime)
+            }
+            // a message this phone already had keeps its own: one taken back since isn't put back
+            for reaction in g.reactions ?? [] where restored.contains(reaction.targetTxId) {
+                store.upsertGroupReaction(targetTxId: reaction.targetTxId, groupId: g.groupId, reactorAddress: reaction.reactorAddress,
+                                          emoji: reaction.emoji, reactionTxId: reaction.reactionTxId, blockTime: reaction.blockTime)
             }
 
             // Restored history is history, not new mail: without a read marker this group would
@@ -1596,7 +1665,6 @@ final class GroupChatService: ObservableObject {
             saveGroupLastReadAt()
             ChatService.shared.scheduleBadgeUpdate()
         }
-        groups = store.allGroups()
     }
 
     // MARK: - GroupChat creation & membership
@@ -2344,7 +2412,9 @@ final class GroupChatService: ObservableObject {
         // devices; this is the read side of it. Best effort - offline, we proceed on what we
         // have, which is no worse than before. Read AFTER this, never before.
         if let myAddress = WalletManager.shared.currentWallet?.publicAddress {
-            await catchUpGroupControlByRecipient(recipientAddress: myAddress)
+            let isCurrent = await catchUpGroupControlByRecipient(recipientAddress: myAddress)
+            // the automatic one waits: nobody asked for it, and another device may have just changed the group (audit 2027-01-01 M3)
+            if requireQuantumSafe, !isCurrent { throw KasiaError.networkError("The group's latest changes couldn't be read.") }
         }
         if requireQuantumSafe, isQuantumSafe(groupId) {
             throw KasiaError.networkError("This group is quantum-safe already.")
@@ -3647,6 +3717,18 @@ final class GroupChatService: ObservableObject {
         return nil
     }
 
+    /// A message opened with its epoch's root, else with another root that epoch had (`GroupBag.replacedRoots`).
+    nonisolated private static func openMessage(_ ciphertext: Data, root: Data, bag: GroupBag, gid: Data, epoch: UInt64,
+                                                senderId: Data, msgId: Data) -> String? {
+        let others = (bag.replacedRoots?[String(epoch)] ?? []).compactMap { Data(hexString: $0) }
+        for key in [root] + others {
+            if let plaintext = try? GroupCipher.decryptMessage(
+                ciphertextWithTag: ciphertext, groupRootEpoch: key, groupId: gid, epoch: epoch, senderId: senderId, msgId: msgId
+            ) { return plaintext }
+        }
+        return nil
+    }
+
     /// Decrypts a group's stored ciphertext rows into plaintext messages. Pure/value-type only, so
     /// it runs off the main actor - decryption (3 HKDF + ChaChaPoly per message) is the dominant
     /// cost that used to freeze login/launch when done inline for every group.
@@ -3670,9 +3752,8 @@ final class GroupChatService: ObservableObject {
             guard let msgId = Data(hexString: row.msgIdHex),
                   let root = rootEpoch(for: row.epoch, bag: bag, groupId: gid) else { continue }
             let senderId = Data(hexString: row.senderIdHex) ?? Data()
-            guard let plaintext = try? GroupCipher.decryptMessage(
-                ciphertextWithTag: row.contentEncrypted, groupRootEpoch: root, groupId: gid, epoch: row.epoch, senderId: senderId, msgId: msgId
-            ) else { continue }
+            guard let plaintext = openMessage(row.contentEncrypted, root: root, bag: bag, gid: gid, epoch: row.epoch,
+                                              senderId: senderId, msgId: msgId) else { continue }
             if GroupMemberStatusCodec.isEnvelope(plaintext) { continue }
             decoded.append(GroupMessage(
                 id: UUID(), groupId: groupId, txId: row.txId, senderAddress: row.senderAddress,
@@ -3868,9 +3949,8 @@ final class GroupChatService: ObservableObject {
                 }
                 return
             }
-            guard let plaintext = try? GroupCipher.decryptMessage(
-                ciphertextWithTag: parsed.ciphertext, groupRootEpoch: root, groupId: gid, epoch: parsed.epoch, senderId: parsed.senderId, msgId: parsed.msgId
-            ) else {
+            guard let plaintext = Self.openMessage(parsed.ciphertext, root: root, bag: bag, gid: gid, epoch: parsed.epoch,
+                                                   senderId: parsed.senderId, msgId: parsed.msgId) else {
                 refreshRejections?.decryptFailed += 1
                 // A newer epoch's key from the seed (the admin's other device) is wrong when that epoch went out quantum-safe:
                 // read again once its root comes, as with no root (audit 2026-12-21 L-Groups).
@@ -4245,11 +4325,28 @@ final class GroupChatService: ObservableObject {
             let storedAdmin = store.group(id: rootPayload.groupId)?.adminXOnlyPubKeyHex.lowercased() ?? ""
             let heldAdmin: String? = storedAdmin.isEmpty ? nil : storedAdmin
             if openedQuantumSafe,
-               openedKind == (isAdminHere ? QuantumSafeCipher.Kind.selfSealed.rawValue : QuantumSafeCipher.Kind.box.rawValue) {
-                if isHeldInvite {
-                    QuantumSafeGroupEpochs.note(inviteKey, epoch: rootPayload.epoch, account: wallet.publicAddress)
-                } else if heldAdmin == nil || heldAdmin == rootPayload.adminSigningPub {
-                    QuantumSafeGroupEpochs.note(rootPayload.groupId, epoch: rootPayload.epoch, account: wallet.publicAddress)
+               openedKind == (isAdminHere ? QuantumSafeCipher.Kind.selfSealed.rawValue : QuantumSafeCipher.Kind.box.rawValue),
+               isHeldInvite || heldAdmin == nil || heldAdmin == rootPayload.adminSigningPub {
+                let noteId = isHeldInvite ? inviteKey : rootPayload.groupId
+                let epoch = rootPayload.epoch, account = wallet.publicAddress
+                // Anyone holding the admin's signed root can box it to you too, so only a box from the admin counts
+                // (audit 2027-01-01). A blank sender passes, as for a photo; the block scan's is settled by the inputs.
+                let hrp = AppSettings.load().networkType == .mainnet ? "kaspa" : "kaspatest"
+                if !isAdminHere, !GroupCipher.rootSenderAllowed(senderAddress: senderAddress, adminSigningPub: rootPayload.adminSigningPub, hrp: hrp) {
+                    AppLog.log("[GroupChatService] Root for %@ not boxed by its admin: not marked quantum-safe", String(rootPayload.groupId.prefix(12)))
+                } else if !isAdminHere, let blockScanTxId, !QuantumSafeGroupEpochs.contains(noteId, epoch: epoch, account: account) {
+                    let groupId = rootPayload.groupId
+                    Task { [weak self] in
+                        guard await ChatService.shared.provenSender(of: blockScanTxId, expected: senderAddress, myAddress: account) == .proven,
+                              let self, self.currentWalletAddress == account else { return }
+                        QuantumSafeGroupEpochs.note(noteId, epoch: epoch, account: account)
+                        if !isHeldInvite, !isNewGroup, !wasQuantumSafe, self.isQuantumSafe(groupId) {
+                            self.noteGroupTurnedQuantumSafe(groupId, epoch: epoch)
+                        }
+                        self.objectWillChange.send()
+                    }
+                } else {
+                    QuantumSafeGroupEpochs.note(noteId, epoch: epoch, account: account)
                 }
             }
             if isHeldInvite {
@@ -4660,9 +4757,14 @@ final class GroupChatService: ObservableObject {
         // After a signed roster, an unsigned or older one can't change the name or members. A newer
         // epoch's keys still count, since only the admin can sign those: an admin device on an older
         // app would otherwise cut every member off from the group's new messages.
-        if let heldBag, let pinned = heldBag.rosterVersion, (payload.rosterVersion ?? 0) < pinned {
-            guard payload.epoch > heldBag.currentEpoch, let held = store.group(id: payload.groupId) else {
+        // Only for a group this phone holds: the Keychain outlives K, and its version is above the one on the admin's own newest
+        // copy (each member's copy took a newer one), so after a reinstall none of the admin's groups came back (audit 2027-01-01 H1).
+        if let heldBag, let pinned = heldBag.rosterVersion, (payload.rosterVersion ?? 0) < pinned,
+           let held = store.group(id: payload.groupId) {
+            guard payload.epoch > heldBag.currentEpoch else {
                 AppLog.log("[GroupChatService] Refused a root for %@ with no newer signed roster", String(payload.groupId.prefix(12)))
+                // its keys may still be ones messages went out under
+                keepReplacedRoot(payload.groupRootEpoch, epoch: payload.epoch, in: heldBag)
                 return
             }
             var keysOnly = payload
@@ -4685,11 +4787,24 @@ final class GroupChatService: ObservableObject {
         var roots = updated.previousRoots ?? [:]
         let key = String(epoch)
         guard roots[key] != root else { return }
+        if roots[key]?.isEmpty == false {
+            keepReplacedRoot(root, epoch: epoch, in: bag)
+            return
+        }
         roots[key] = root
         updated.previousRoots = roots
         try? keychain.saveGroupBag(updated)
         refreshRejections?.epochRootsArchived += 1
         AppLog.log("[GroupChatService] Archived epoch %llu root for a group whose bag is newer", epoch)
+    }
+
+    /// A second root for an epoch this phone has one for (`GroupBag.replacedRoots`): what was sent under it was turned away, so it's read again.
+    private func keepReplacedRoot(_ root: String, epoch: UInt64, in bag: GroupBag) {
+        var updated = bag
+        guard updated.keepReplacedRoot(root, epoch: epoch) else { return }
+        try? keychain.saveGroupBag(updated)
+        noteAwaitingRoot(bag.groupId, epoch: epoch, currentEpoch: bag.currentEpoch)
+        AppLog.log("[GroupChatService] Kept another root of epoch %llu for %@", epoch, String(bag.groupId.prefix(12)))
     }
 
     private func applyRootPayload(_ payload: GroupCipher.GroupRootPayload, blockTime: UInt64 = 0) {
@@ -4732,7 +4847,7 @@ final class GroupChatService: ObservableObject {
         if let existingBag, existingBag.currentEpoch != payload.epoch, !existingBag.groupRootEpoch.isEmpty {
             previousRoots[String(existingBag.currentEpoch)] = existingBag.groupRootEpoch
         }
-        let bag = GroupBag(
+        var bag = GroupBag(
             groupId: payload.groupId,
             groupSeed: recoveredSeedHex ?? existingBag?.groupSeed,
             groupRootEpoch: payload.groupRootEpoch,
@@ -4743,8 +4858,14 @@ final class GroupChatService: ObservableObject {
             // A recovered admin group already has its recovery invite on chain for this epoch.
             selfInviteEpoch: recoveredSeedHex != nil ? payload.epoch : existingBag?.selfInviteEpoch,
             previousRoots: previousRoots.isEmpty ? nil : previousRoots,
-            rosterVersion: payload.rosterVersion ?? existingBag?.rosterVersion
+            rosterVersion: payload.rosterVersion ?? existingBag?.rosterVersion,
+            replacedRoots: existingBag?.replacedRoots
         )
+        // another root for the same epoch: messages went out under the one it replaces too (audit 2027-01-01 M3)
+        if let existingBag, existingBag.currentEpoch == payload.epoch,
+           bag.keepReplacedRoot(existingBag.groupRootEpoch, epoch: payload.epoch) {
+            noteAwaitingRoot(payload.groupId, epoch: payload.epoch, currentEpoch: payload.epoch)
+        }
 
         var members: [GroupMember] = []
         for address in payload.members {
@@ -4801,6 +4922,7 @@ final class GroupChatService: ObservableObject {
             && a.blindingKey == b.blindingKey && a.currentEpoch == b.currentEpoch && a.deviceId == b.deviceId
             && a.msgCounter == b.msgCounter && a.selfInviteEpoch == b.selfInviteEpoch
             && (a.previousRoots ?? [:]) == (b.previousRoots ?? [:]) && a.rosterVersion == b.rosterVersion
+            && (a.replacedRoots ?? [:]) == (b.replacedRoots ?? [:])
     }
 
     /// The stored group against the one a root would store: name, admin, epoch and roster.
@@ -4936,6 +5058,7 @@ final class GroupChatService: ObservableObject {
 
         let restoringKeys = prepareToRestoreMissingGroupKeys()
         beginQuantumSafeCatchUpIfNeeded()
+        rewalkForLostGroupsOnce(recipientAddress: wallet.publicAddress)
 
         await catchUpGroupControlByRecipient(recipientAddress: wallet.publicAddress)
         guard stillThisAccount() else { return }
@@ -5328,6 +5451,11 @@ final class GroupChatService: ObservableObject {
     private func noteAwaitingNewerRoot(_ groupId: String, epoch: UInt64, currentEpoch: UInt64) {
         let top = Self.lateRootTop(currentEpoch)
         guard epoch > currentEpoch, epoch <= top else { return }
+        noteAwaitingRoot(groupId, epoch: epoch, currentEpoch: currentEpoch)
+    }
+
+    private func noteAwaitingRoot(_ groupId: String, epoch: UInt64, currentEpoch: UInt64) {
+        let top = Self.lateRootTop(currentEpoch)
         // the lowest is awaited first and the next lowest waits behind it; anything past the window is a made-up epoch
         let held = [groupsAwaitingNewerRoot[groupId], groupsAwaitingLaterRoot[groupId]].compactMap { $0 }.filter { $0 <= top }
         let lowest = Array(Set(held + [epoch])).sorted()
@@ -5363,6 +5491,20 @@ final class GroupChatService: ObservableObject {
         saveScoped(groupDeepBackfilledKey, Array(groupDeepBackfilled))
         saveScoped(groupQuantumSafeCaughtUpKey, true)
         AppLog.log("[GroupChatService] Quantum-safe groups: reading the group keys again, for any an older K couldn't open")
+    }
+
+    /// Until 2027-01-01 a reinstalled K refused the admin's own copies of its groups (`completeJoin`) and read past them: once per
+    /// account they're read again, so those groups come back.
+    private let groupLostRewalkKey = "kachat_group_lost_rewalk_v1"
+
+    private func rewalkForLostGroupsOnce(recipientAddress: String) {
+        guard (loadScoped(groupLostRewalkKey) as Bool?) != true else { return }
+        let key = "gctl-recipient|\(recipientAddress.lowercased())"
+        groupCatchUpCursors.removeValue(forKey: key)
+        groupDeepBackfilled.remove(key)
+        saveGroupCatchUpCursors()
+        saveScoped(groupDeepBackfilledKey, Array(groupDeepBackfilled))
+        saveScoped(groupLostRewalkKey, true)
     }
 
     /// After a control pass: the groups it brought a newer epoch for wait for their messages to be read again.
@@ -5731,7 +5873,9 @@ final class GroupChatService: ObservableObject {
 
     /// Discovers "you were added to a group" via recipient-addressed `gctl` - the only catch-up
     /// path that works before this device knows any group exists at all. See `performCatchUpSync`.
-    private func catchUpGroupControlByRecipient(recipientAddress: String) async {
+    /// False when it couldn't be read to its end.
+    @discardableResult
+    private func catchUpGroupControlByRecipient(recipientAddress: String) async -> Bool {
         let syncKey = "gctl-recipient|\(recipientAddress.lowercased())"
         let generation = walletGeneration
         // Paged like the other two. This is the path a seedless import discovers groups through,
@@ -5745,10 +5889,10 @@ final class GroupChatService: ObservableObject {
                 let messages = try await KasiaAPIClient.shared.getGroupControlByRecipient(
                     recipient: recipientAddress, limit: 50, cursor: cursor
                 )
-                guard walletGeneration == generation else { return } // audit 2026-12-01-3 C6
+                guard walletGeneration == generation else { return false } // audit 2026-12-01-3 C6
                 if messages.isEmpty {
                     markDeepBackfilled(syncKey)
-                    return
+                    return true
                 }
                 cursor = messages.last?.cursor
                 for msg in messages {
@@ -5762,11 +5906,11 @@ final class GroupChatService: ObservableObject {
                 advanceGroupCatchUpCursor(for: syncKey, from: cursor)
                 if messages.count < 50 {
                     markDeepBackfilled(syncKey)
-                    return
+                    return true
                 }
             } catch {
                 AppLog.log("[GroupChatService] Catch-up gctl-by-recipient fetch failed: %@", error.localizedDescription)
-                return
+                return false
             }
         }
         // Page budget spent mid-stream. The walk from the start up to `cursor` was contiguous,
@@ -5774,6 +5918,7 @@ final class GroupChatService: ObservableObject {
         // makes that resume happen. Without this, a stream longer than 2000 items restarted from
         // nothing on every launch and could never reach its own newest end.
         markDeepBackfilled(syncKey)
+        return false
     }
 
     private func advanceGroupCatchUpCursor(for syncKey: String, from cursor: String?) {

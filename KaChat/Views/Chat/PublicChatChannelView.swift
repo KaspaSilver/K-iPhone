@@ -1747,7 +1747,7 @@ struct PublicChatChannelView: View {
 
     private func send() {
         let trimmed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty, publicChatService.editTarget(inChannel: channelName) == nil || MessageEditCodec.fits(trimmed) else { return }
         // a speed with no current estimate: Send waits for it, so the question is about the real fee (M2)
         if publicChatService.editTarget(inChannel: channelName) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
            isEstimatingFee || feeEstimateSompi == nil {

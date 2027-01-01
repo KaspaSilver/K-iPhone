@@ -527,13 +527,13 @@ plus a 60s fallback poll when the subscription is down and push is off. All path
 
 There is no per-contact "disable realtime" flag or spam detector on any platform.
 
-## Encrypted Backup Envelope (v1)
+## Encrypted Backup Envelope
 
 Cloud copies (the Nextcloud `kachat-contacts.json`, the older clients' shared
 `kachat-backup.json`, and Android's per-account Google Drive files) are encrypted at rest. These are
 the only cloud copies that exist; iOS keeps nothing in iCloud, and since 5.6 iOS has no Nextcloud of its own
 (it wrote `kachat-contacts.json` until then; K Android and K Desktop may still use these files). The exported
-chat archive (a file the person keeps) uses the same envelope on iOS.
+chat archive (a file the person keeps) uses the same envelope: version 2 on iOS since 5.7, below; version 1 before.
 
 **Envelope** (the file's entire content):
 
@@ -547,11 +547,20 @@ chat archive (a file the person keeps) uses the same envelope on iOS.
 }
 ```
 
-**Key derivation** (identical on every platform):
+**Key derivation, version 1** (identical on every platform):
 `key = SHA-256( identity_private_key_bytes || UTF8("kachat-backup-v1") )` where
 `identity_private_key_bytes` is the raw 32-byte private key of the chatting/identity address
 (m/44'/111111'/0'/0/0). Any device holding the seed derives the same key; nothing else can
 read the archive.
+
+**Version 2, quantum-safe** (owner, 2027-01-01; what iOS writes since 5.7). The same envelope with `"kachatEncryptedBackup": 2` and another
+key. Version 1's comes from the chatting private key, which a quantum computer could work out from the address, and the archive holds
+quantum-safe chats and group keys in the clear inside. Version 2's comes from the words:
+`key = HKDF-SHA256(ikm: root, salt: UTF8("kachat-archive-v2"), info: "", 32 bytes)`, where `root` is the account's quantum-safe root
+(QUANTUM_SAFE_CHATS.md section 4: `HKDF-SHA256(ikm: BIP39 seed, salt: "kachat-pq-v1", info: lowercase chatting address)`).
+Test value: `rootA` gives `archiveKeyA` in QUANTUM_SAFE_VECTORS.json. Cipher, nonce, tag and `walletHint` are as above. Readers open
+both versions, each with its own key only; a writer that knows version 2 never writes version 1 again, and refuses rather than fall back when
+the words can't be read. An app that doesn't know version 2 (iOS before 5.7, K Android and K Desktop until they learn it) says it can't import the file.
 
 **Plaintext** depends on the file: the older clients' `kachat-backup.json` and an exported chat
 archive hold the ChatHistoryArchive JSON, schema unchanged, including `desktopState` and any foreign
@@ -563,7 +572,12 @@ never reached the chain; exporters MUST NOT emit such rows, and mergers MUST dro
 encountered in an existing file (they can never be connected to their delivered selves and
 otherwise live in the union forever).
 
-**Readers**: if the parsed top level has `kachatEncryptedBackup == 1`, decrypt then parse.
+**Optional keys (iOS, 2027-01-01)**, which a reader that doesn't know them ignores. On a conversation and on a group: `edits`
+(`targetTxId`, `text`, `editTxId`, `blockTime` in ms) and `reactions` (`targetTxId`, `reactorAddress`, `emoji`, `reactionTxId`,
+`blockTime`), only ones that went out. On a conversation: `isAccepted`, false while it waits in Message Requests. A reader already at a
+group's epoch or past it keeps its own keys, name and members, and still takes the archive's messages and older roots.
+
+**Readers**: if the parsed top level has `kachatEncryptedBackup` 1 or 2, decrypt with that version's key, then parse.
 Writers ALWAYS encrypt. iOS refuses anything else: a plaintext `kachat-contacts.json` was never read
 or overwritten (iOS reads none at all since 5.6), and a chat archive imported from a file must be an envelope, because nothing in a
 plaintext archive is checked against the chain or a key. (Older clients may still read a legacy

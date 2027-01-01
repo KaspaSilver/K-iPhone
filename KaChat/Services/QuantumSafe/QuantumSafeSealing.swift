@@ -39,9 +39,14 @@ final class QuantumSafeSetupOffer: @unchecked Sendable {
 /// Seals what goes to one person the quantum-safe way when it can: with the chat's key, or as a setup when one is offered.
 /// A message to your own chat is self-sealed (type 3). Nil: seal it today's way (sending off, no key with them, no self key yet).
 enum QuantumSafeSealing {
-    static func seal(_ plaintext: Data, recipientPublicKey: Data, senderPrivateKey: Data?) throws -> Data? {
-        guard QuantumSafe.sends, let account = QuantumSafeChatKeyStore.shared.currentAccount,
-              let recipient = address(of: recipientPublicKey, like: account) else { return nil }
+    /// `sender`: the address it goes out from. Another account signed in meanwhile never seals it: the other person couldn't
+    /// open it (audit 2027-01-01).
+    static func seal(_ plaintext: Data, recipientPublicKey: Data, senderPrivateKey: Data?, sender: String? = nil) throws -> Data? {
+        guard QuantumSafe.sends, let account = QuantumSafeChatKeyStore.shared.currentAccount else { return nil }
+        if let sender, sender.lowercased() != account {
+            throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
+        }
+        guard let recipient = address(of: recipientPublicKey, like: account) else { return nil }
         // a message to your own chat (Your Address): sealed with the key from your words, as every note to yourself is
         // (section 4.1; audit 2026-12-19). Without the key this run, today's way, as before
         if recipient == account {

@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "抗量子";
-"Quantum-Safe From Your Next Message" = "从你的下一条消息起抗量子";
+"Quantum-Safe From Your Next Text" = "从你的下一条文字起抗量子";
 "Standard" = "标准";
 "Quantum-Safe Chats" = "抗量子聊天";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "私人聊天使用当今计算机无法破解的密钥封存。将来某一天，大型量子计算机可能会破解它们，而有人可能会把今天的消息一直保存到那时。抗量子聊天加入了后量子密钥（ML-KEM 和 ML-DSA），量子计算机也无法破解。";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "你的定时保险库中的 Kaspa 正在移动";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "这不是在本手机上操作的。不是你？请在 Wallet > Covenants 中用恢复短语选择“转到安全地址”。";
 "View Post" = "查看帖子";
+"K is still reading this chat. Try again in a moment." = "K 仍在读取此聊天。请稍后重试。";
+"This post isn't available. It may have been deleted." = "此帖子不可用。它可能已被删除。";
+"Edit Too Long" = "编辑内容过长";
+"An edited message can have up to %@ characters. This one has %@." = "编辑后的消息最多可有 %1$@ 个字符。这条有 %2$@ 个。";
+"Can't Reply Yet" = "暂时无法回复";
+"Your messages couldn't be opened or saved. Try again in a moment." = "无法打开或保存你的消息。请稍后重试。";

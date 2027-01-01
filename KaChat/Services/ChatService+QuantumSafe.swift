@@ -118,7 +118,19 @@ extension ChatService {
     /// Where a chat's read starts: its own place, or the catch-up's while this alias hasn't been read from there in this run.
     func quantumSafeCatchUpStart(_ start: UInt64, floor: UInt64?, objectKey: String, account: String) -> UInt64 {
         guard let floor, !quantumSafeReadAgain.contains("\(account)|\(objectKey)") else { return start }
-        return min(start, floor)
+        return min(start, quantumSafeReadAgainFrom["\(account)|\(objectKey)"] ?? floor)
+    }
+
+    /// A chat direction read for the catch-up: done once it was read to its end. One read stops at 1,000 messages, and a chat with
+    /// more never got its key (audit 2027-01-01). False when there's more to read.
+    func noteQuantumSafeRead(_ entry: String, reachedEnd: Bool, upTo: UInt64?) -> Bool {
+        guard !reachedEnd, let upTo else {
+            quantumSafeReadAgain.insert(entry)
+            quantumSafeReadAgainFrom[entry] = nil
+            return true
+        }
+        quantumSafeReadAgainFrom[entry] = upTo
+        return false
     }
 
     /// The stored copy of `txId` when it's unreadable and its chat doesn't hold it in memory: the store keeps text it already has, so
@@ -214,6 +226,64 @@ extension ChatService {
     }
 
     // MARK: - Sending
+
+    /// Right before something to one person is sealed: still from the account it was written in, and with that account's keys at
+    /// hand. Left meanwhile (Log Out, a switch), it was sealed today's way, or as the other account (audit 2027-01-01).
+    func refuseIfCannotSeal(as owner: String, wasWalletOnly: Bool = false, pendingTxId: String? = nil, contactAddress: String = "") throws {
+        try refuseIfAccountChanged(ownerAddress: owner, currentAddress: WalletManager.shared.currentWallet?.publicAddress ?? "",
+                                   pendingTxId: pendingTxId, contactAddress: contactAddress)
+        // the same words turned into a wallet-only account meanwhile (Settings), which has no chat keys at hand
+        guard WalletOnly.isOn == wasWalletOnly else { throw KasiaError.walletNotFound }
+        _ = QuantumSafeAccount.keys()
+    }
+
+    /// A phone just restored from its words doesn't know yet which chats are quantum-safe: until `peer`'s was read, what goes to
+    /// somebody with a published key never goes today's way (audit 2027-01-01). A text carries a new setup once their key is
+    /// known; anything else waits for the chat's own, and is refused when it doesn't come. So is all of it when their key couldn't be
+    /// looked up: that's never "no key". Sends go one at a time, so this holds the others: 20 seconds at most.
+    func waitForQuantumSafeHistory(with peer: String, carriesSetup: Bool) async throws {
+        guard QuantumSafe.sends, !KaChatBot.isBot(peer), let account = WalletManager.shared.currentWallet?.publicAddress,
+              peer.lowercased() != account.lowercased(), WalletManager.shared.createdThisLaunch != account,
+              quantumSafeCatchUpFloor(account: account) != nil else { return }
+        func needsKey() -> Bool {
+            isActiveWallet(account) && QuantumSafeChatKeyStore.shared.keys(with: peer).isEmpty && !wasReadForQuantumSafeKeys(peer, account: account)
+        }
+        guard needsKey() else { return }
+        let stillReading = KasiaError.networkError(AppLocalization.string("K is still reading this chat. Try again in a moment."))
+        if QuantumSafeKeyDirectory.shared.pinned(peer) == nil {
+            let id = "\(account)|\(peer.lowercased())"
+            if let failed = quantumSafeLookupFailedAt[id], Date().timeIntervalSince(failed) < 30 { throw stillReading }
+            var answer: QuantumSafeKeyDirectory.Lookup?
+            Task { @MainActor in answer = await QuantumSafeKeyDirectory.shared.lookup(peer) }
+            for _ in 0..<50 where answer == nil { try await Task.sleep(nanoseconds: 200_000_000) }
+            switch answer {
+            case .key: break
+            // no published key: written to as before
+            case QuantumSafeKeyDirectory.Lookup.none?: return
+            case .unknown, nil:
+                guard needsKey() else { return }
+                quantumSafeLookupFailedAt[id] = Date()
+                throw stillReading
+            }
+        }
+        guard !carriesSetup else { return }
+        for _ in 0..<20 {
+            guard needsKey() else { return }
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard needsKey() else { return }
+        throw stillReading
+    }
+
+    /// Both directions of the chat with `peer` were read since quantum-safe chats began, or all of them were.
+    private func wasReadForQuantumSafeKeys(_ peer: String, account: String) -> Bool {
+        guard quantumSafeCatchUpFloor(account: account) != nil else { return true }
+        let peer = peer.lowercased()
+        func read(_ direction: String) -> Bool {
+            quantumSafeReadAgain.contains { $0.hasPrefix("\(account)|ctx|\(direction)|") && $0.hasSuffix("|\(peer)") }
+        }
+        return read("in") && read("out")
+    }
 
     /// The setup a text to `peer` carries, when sending is on, the chat has no quantum-safe key yet and `peer`'s key is
     /// pinned here. Never waits on a read: an unpinned key is looked up for the next text (`prefetchQuantumSafeKey`).

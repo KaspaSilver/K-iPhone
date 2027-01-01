@@ -279,8 +279,12 @@ final class MessageStore {
         }
     }
 
-    func fetchAllMessages(decryptionKey: SymmetricKey) async -> [StoredMessage] {
-        guard ensureStoreLoaded() else { return [] }
+    /// `onFailure`: the store couldn't be read, so an empty answer isn't "no messages".
+    func fetchAllMessages(decryptionKey: SymmetricKey, onFailure: (@Sendable () -> Void)? = nil) async -> [StoredMessage] {
+        guard ensureStoreLoaded() else {
+            onFailure?()
+            return []
+        }
         let walletAddress = currentWalletAddress
         return await withCheckedContinuation { (continuation: CheckedContinuation<[StoredMessage], Never>) in
             container.performBackgroundTask { context in
@@ -300,8 +304,95 @@ final class MessageStore {
                     }
                 } catch {
                     self.logInfo("[MessageStore] Failed to fetch messages: \(error)")
+                    onFailure?()
                 }
                 continuation.resume(returning: results)
+            }
+        }
+    }
+
+    /// Every edit and reaction that went out, by chat, for a chat archive.
+    func fetchArchiveSides(decryptionKey: SymmetricKey) async -> (edits: [String: [ChatHistoryArchiveEdit]],
+                                                                  reactions: [String: [ChatHistoryArchiveReaction]]) {
+        guard ensureStoreLoaded() else { return ([:], [:]) }
+        let walletAddress = currentWalletAddress
+        return await withCheckedContinuation { continuation in
+            container.performBackgroundTask { context in
+                let mine = walletAddress.map { NSPredicate(format: "walletAddress == %@ OR walletAddress == nil", $0) }
+                let editRequest = NSFetchRequest<CDMessageEdit>(entityName: CDMessageEdit.entityName)
+                editRequest.predicate = mine
+                var edits: [String: [ChatHistoryArchiveEdit]] = [:]
+                for row in (try? context.fetch(editRequest)) ?? [] where row.deliveryStatus == nil || row.deliveryStatus == "sent" {
+                    guard let data = row.textEncrypted, let text = self.decryptContent(data, key: decryptionKey) else { continue }
+                    edits[row.contactAddress, default: []].append(.init(targetTxId: row.targetTxId, text: text, editTxId: row.editTxId, blockTime: row.blockTime))
+                }
+                let reactionRequest = NSFetchRequest<CDReaction>(entityName: CDReaction.entityName)
+                reactionRequest.predicate = mine
+                var reactions: [String: [ChatHistoryArchiveReaction]] = [:]
+                for row in (try? context.fetch(reactionRequest)) ?? [] where row.deliveryStatus == nil || row.deliveryStatus == "sent" {
+                    guard let data = row.emojiEncrypted, let emoji = self.decryptContent(data, key: decryptionKey) else { continue }
+                    reactions[row.contactAddress, default: []].append(.init(
+                        targetTxId: row.targetTxId, reactorAddress: row.reactorAddress, emoji: emoji, reactionTxId: row.reactionTxId, blockTime: row.blockTime))
+                }
+                continuation.resume(returning: (edits, reactions))
+            }
+        }
+    }
+
+    /// A chat archive's edits and reactions, by chat. One this phone has already, as new or newer, stays.
+    func importArchiveSides(edits: [String: [ChatHistoryArchiveEdit]], reactions: [String: [ChatHistoryArchiveReaction]],
+                            encryptionKey: SymmetricKey) async {
+        guard !edits.isEmpty || !reactions.isEmpty, ensureStoreLoaded() else { return }
+        let walletAddr = currentWalletAddress
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            container.performBackgroundTask { context in
+                defer { continuation.resume() }
+                guard self.isAttachedStore(for: walletAddr, in: context) else { return }
+                context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
+                let editRequest = NSFetchRequest<CDMessageEdit>(entityName: CDMessageEdit.entityName)
+                var heldEdits: [String: CDMessageEdit] = [:]
+                for row in (try? context.fetch(editRequest)) ?? [] where (heldEdits[row.targetTxId]?.blockTime ?? .min) < row.blockTime {
+                    heldEdits[row.targetTxId] = row
+                }
+                for (contactAddress, list) in edits {
+                    for edit in list {
+                        if let held = heldEdits[edit.targetTxId], held.blockTime >= edit.blockTime { continue }
+                        guard let sealed = self.encryptContent(edit.text, key: encryptionKey) else { continue }
+                        let row = heldEdits[edit.targetTxId] ?? CDMessageEdit(context: context)
+                        row.targetTxId = edit.targetTxId
+                        row.contactAddress = contactAddress
+                        row.textEncrypted = sealed
+                        row.editTxId = edit.editTxId
+                        row.blockTime = edit.blockTime
+                        row.deliveryStatus = nil
+                        row.updatedAt = Date()
+                        row.walletAddress = walletAddr
+                        heldEdits[edit.targetTxId] = row
+                    }
+                }
+                let reactionRequest = NSFetchRequest<CDReaction>(entityName: CDReaction.entityName)
+                var held = Set(((try? context.fetch(reactionRequest)) ?? []).map { "\($0.targetTxId)|\($0.reactorAddress)" })
+                for (contactAddress, list) in reactions {
+                    for reaction in list where held.insert("\(reaction.targetTxId)|\(reaction.reactorAddress)").inserted {
+                        guard let sealed = self.encryptContent(reaction.emoji, key: encryptionKey) else { continue }
+                        let row = CDReaction(context: context)
+                        row.targetTxId = reaction.targetTxId
+                        row.reactorAddress = reaction.reactorAddress
+                        row.contactAddress = contactAddress
+                        row.emojiEncrypted = sealed
+                        row.reactionTxId = reaction.reactionTxId
+                        row.blockTime = reaction.blockTime
+                        row.updatedAt = Date()
+                        row.walletAddress = walletAddr
+                    }
+                }
+                guard context.hasChanges else { return }
+                do {
+                    try context.guardedSave()
+                    self.noteReactionWrite()
+                } catch {
+                    self.logInfo("[MessageStore] Failed to save an archive's edits and reactions: \(error)")
+                }
             }
         }
     }
@@ -817,6 +908,8 @@ final class MessageStore {
         retention: MessageRetention,
         performMaintenance: Bool = true,
         keepingPending: Set<String> = [],
+        /// Messages stored here unreadable, whose readable copy replaces them (a chat archive's).
+        replacingUnreadable: Set<String> = [],
         onConversationProgress: (@Sendable (Int, Int) -> Void)? = nil,
         /// Called when the save itself failed (nothing written), before this returns.
         onSaveFailed: (@Sendable () -> Void)? = nil
@@ -924,7 +1017,8 @@ final class MessageStore {
                         }
 
                         // If we have real content and the store doesn't, force an update.
-                        if !isPlaceholder && !existingHasContent {
+                        let replaces = replacingUnreadable.contains(message.txId)
+                        if !isPlaceholder && (!existingHasContent || replaces) {
                             needsUpdate = true
                         }
 
@@ -954,7 +1048,7 @@ final class MessageStore {
                             // 1. New content is NOT a placeholder, AND
                             // 2. Either: existing record has no content, OR this is a new record, OR
                             // 3. This is an outgoing message with real content (force overwrite placeholders)
-                            let shouldUpdateContent = !isPlaceholder && (shouldForceOutgoingContent || !existingHasContent || isNewRecord)
+                            let shouldUpdateContent = !isPlaceholder && (shouldForceOutgoingContent || replaces || !existingHasContent || isNewRecord)
 
                             if shouldUpdateContent, let encrypted = self.encryptContent(message.content, key: encryptionKey) {
                                 record.contentEncrypted = encrypted

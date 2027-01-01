@@ -525,7 +525,7 @@ extension ChatService {
         guard isActiveWallet(myAddress) else { return true }
         // Advanced only on a successful fetch, so a failed pass re-asks the same window, and only past what's filed
         // (audit 2026-12-31).
-        advanceSyncCursor(for: key, from: since, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
+        advanceSyncCursor(for: key, from: since, maxBlockTime: incoming.compactMap { $0.blockTime }.newestBlockTime())
         saveMessages()
         saveConversationAliases()
         return true
@@ -654,8 +654,8 @@ extension ChatService {
         AppLog.log("[ChatService] Handshakes processed")
         guard isActiveWallet(wallet.publicAddress) else { return }
         // past them only once they're filed (audit 2026-12-31); a read that failed brought none
-        advanceSyncCursor(for: incomingHandshakeKey, from: incomingSince, maxBlockTime: incoming.compactMap { $0.blockTime }.max())
-        advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingSince, maxBlockTime: outgoing.compactMap { $0.blockTime }.max())
+        advanceSyncCursor(for: incomingHandshakeKey, from: incomingSince, maxBlockTime: incoming.compactMap { $0.blockTime }.newestBlockTime())
+        advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingSince, maxBlockTime: outgoing.compactMap { $0.blockTime }.newestBlockTime())
 
         // Fetch saved handshakes from self-stash. Short retry budget: this recovery scan always
         // re-reads from block_time 0, so there is nothing to lose by giving up quickly, and the
@@ -779,7 +779,7 @@ extension ChatService {
             operation: { [self] in try await fetchIncomingHandshakes(for: wallet.publicAddress, blockTime: incomingHandshakeSince) }
         ) {
             incoming = fetched
-            advanceSyncCursor(for: incomingHandshakeKey, from: incomingHandshakeSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: incomingHandshakeKey, from: incomingHandshakeSince, maxBlockTime: fetched.compactMap { $0.blockTime }.newestBlockTime())
         } else {
             incoming = []
             allPhasesSucceeded = false
@@ -793,7 +793,7 @@ extension ChatService {
             operation: { [self] in try await fetchOutgoingHandshakes(for: wallet.publicAddress, blockTime: outgoingHandshakeSince) }
         ) {
             outgoing = fetched
-            advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingHandshakeSince, maxBlockTime: fetched.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: outgoingHandshakeKey, from: outgoingHandshakeSince, maxBlockTime: fetched.compactMap { $0.blockTime }.newestBlockTime())
         } else {
             outgoing = []
             allPhasesSucceeded = false
@@ -852,8 +852,8 @@ extension ChatService {
             if paymentsCutShort, isActiveWallet(wallet.publicAddress) { owePayments(since: paymentSince) }
             if paymentsPhaseSucceeded, isActiveWallet(wallet.publicAddress) {
                 if !inPayments.isEmpty || !outPayments.isEmpty {
-                    let maxInTime = inPayments.compactMap { $0.blockTime }.max() ?? 0
-                    let maxOutTime = outPayments.compactMap { $0.blockTime }.max() ?? 0
+                    let maxInTime = inPayments.compactMap { $0.blockTime }.newestBlockTime() ?? 0
+                    let maxOutTime = outPayments.compactMap { $0.blockTime }.newestBlockTime() ?? 0
                     lastPaymentFetchTime = max(maxInTime, maxOutTime, lastPaymentFetchTime)
                 } else if lastPaymentFetchTime == 0 {
                     // Set to current time if no payments found on initial sync
@@ -1217,7 +1217,12 @@ extension ChatService {
     func refuseIfAccountChanged(ownerAddress: String?, currentAddress: String, pendingTxId: String?, contactAddress: String) throws {
         guard let ownerAddress, ownerAddress != currentAddress else { return }
         AppLog.log("[ChatService] Refused a queued send: the account changed")
-        if let pendingTxId { markPendingMessageFailed(pendingTxId, contactAddress: contactAddress) }
+        if let pendingTxId {
+            markPendingMessageFailed(pendingTxId, contactAddress: contactAddress)
+            // its row is the other account's: it read Sending there until K was opened again (audit 2027-01-01)
+            sendsRefusedOnSwitch.insert(pendingTxId)
+            leftoverPendingSendsCheckedWallets.remove(ownerAddress)
+        }
         throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
     }
 
@@ -2208,9 +2213,14 @@ extension ChatService {
                 AppLog.log("%@", "[ChatService] RPC already connected")
             }
 
+            try await waitForQuantumSafeHistory(
+                with: contact.address, carriesSetup: messageType == .contextual && ContextualMediaFrame.frame(forEnvelope: content) == nil
+            )
+
             // Fetch UTXOs for our address: a node's answer, never an empty REST one read as "Zero balance" (audit
             // 2026-12-08-6 L10)
             let utxos = await ripened(try await nodeAnsweredUtxos([wallet.publicAddress]))
+            try refuseIfCannotSeal(as: wallet.publicAddress, pendingTxId: activePendingTxId, contactAddress: contact.address)
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             let availableUtxos = prepareMessageUtxos(confirmed: utxos)
             guard !availableUtxos.isEmpty else {
@@ -2242,6 +2252,8 @@ extension ChatService {
             // (QUANTUM_SAFE_CHATS.md, section 6); a send that can't pay for it goes the old way
             var setupOffer = quantumSafeSetupOffer(for: contact.address, content: content, messageType: messageType)
             let buildMessageTransaction: ([UTXO]) throws -> KaspaRpcTransaction = { candidateUtxos in
+                // every build: compaction and a refused submit wait on the network between two
+                try self.refuseIfCannotSeal(as: wallet.publicAddress, pendingTxId: activePendingTxId, contactAddress: contact.address)
                 let build = {
                     try KasiaTransactionBuilder.buildContextualMessageTx(
                         from: wallet.publicAddress,
@@ -3353,6 +3365,19 @@ extension ChatService {
             throw KasiaError.walletNotFound
         }
         try refuseIfAccountChanged(ownerAddress: ownerAddress, currentAddress: wallet.publicAddress, pendingTxId: pendingTxId, contactAddress: contact.address)
+        // a memo is words to them too (from another address it goes in the notice, which waits itself)
+        if sourceSpendingIndex == nil, !note.isEmpty {
+            do {
+                try await waitForQuantumSafeHistory(with: contact.address, carriesSetup: false)
+            } catch {
+                if let pendingTxId {
+                    markPendingMessageFailed(pendingTxId, contactAddress: contact.address)
+                    saveMessages()
+                }
+                throw error
+            }
+            try refuseIfCannotSeal(as: wallet.publicAddress, wasWalletOnly: WalletOnly.isOn, pendingTxId: pendingTxId, contactAddress: contact.address)
+        }
         // Before any bubble exists: thrown after one, it stayed on Sending for good.
         if let reason = KaspaAddress.otherNetworkReason(contact.address) {
             if let pendingTxId {
@@ -4866,17 +4891,26 @@ extension ChatService {
         // Detached for the same reason: this fully builds AND Schnorr-signs a transaction.
         let walletAddress = wallet.publicAddress
         let contactAddress = contact.address
-        var messageTx = try await Task.detached(priority: .userInitiated) {
-            try KasiaTransactionBuilder.buildContextualMessageTx(
-                from: walletAddress,
-                to: contactAddress,
-                alias: alias,
-                message: trimmed,
-                senderPrivateKey: privateKey,
-                recipientPublicKey: recipientPublicKey,
-                utxos: availableUtxos
-            )
-        }.value
+        // the setup this text would carry is in its price too, about 0.003 KAS once per chat (audit 2027-01-01)
+        let setupOffer = quantumSafeSetupOffer(for: contactAddress, content: trimmed, messageType: .contextual)
+        let buildPriced: @Sendable ([UTXO]) throws -> KaspaRpcTransaction = { candidates in
+            let build = {
+                try KasiaTransactionBuilder.buildContextualMessageTx(
+                    from: walletAddress,
+                    to: contactAddress,
+                    alias: alias,
+                    message: trimmed,
+                    senderPrivateKey: privateKey,
+                    recipientPublicKey: recipientPublicKey,
+                    utxos: candidates
+                )
+            }
+            guard let setupOffer, let withSetup = try? QuantumSafeSetupOffer.$current.withValue(setupOffer, operation: build) else {
+                return try build()
+            }
+            return withSetup
+        }
+        var messageTx = try await Task.detached(priority: .userInitiated) { try buildPriced(availableUtxos) }.value
         var messageFee = estimateFeeFromBuiltTx(messageTx, availableUtxos)
         let singleInputFeeSompi = KasiaTransactionBuilder.estimateContextualMessageFee(
             payload: messageTx.payload,
@@ -4923,15 +4957,7 @@ extension ChatService {
                     compactedCandidates.insert(syntheticCompactionUtxo, at: 0)
                 }
 
-                messageTx = try KasiaTransactionBuilder.buildContextualMessageTx(
-                    from: wallet.publicAddress,
-                    to: contact.address,
-                    alias: alias,
-                    message: trimmed,
-                    senderPrivateKey: privateKey,
-                    recipientPublicKey: recipientPublicKey,
-                    utxos: compactedCandidates
-                )
+                messageTx = try buildPriced(compactedCandidates)
                 messageFee = estimateFeeFromBuiltTx(messageTx, compactedCandidates)
             }
         }

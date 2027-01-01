@@ -4398,7 +4398,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Quantensicher";
-"Quantum-Safe From Your Next Message" = "Quantensicher ab deiner nächsten Nachricht";
+"Quantum-Safe From Your Next Text" = "Quantensicher ab deinem nächsten Text";
 "Standard" = "Standard";
 "Quantum-Safe Chats" = "Quantensichere Chats";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "Private Chats werden mit Schlüsseln versiegelt, die heutige Computer nicht knacken können. Ein großer Quantencomputer könnte sie eines Tages knacken, und jemand könnte die heutigen Nachrichten bis dahin aufbewahren. Quantensichere Chats fügen Post-Quanten-Schlüssel hinzu (ML-KEM und ML-DSA), die er nicht knacken kann.";
@@ -4532,3 +4532,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "Kaspa bewegt sich in deinem Zeittresor";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Das wurde nicht auf diesem Telefon ausgelöst. Nicht du? Nutze „An sichere Adresse retten“ mit deiner Wiederherstellungsphrase unter Wallet > Covenants.";
 "View Post" = "Beitrag ansehen";
+"K is still reading this chat. Try again in a moment." = "K liest diesen Chat noch. Versuche es gleich noch einmal.";
+"This post isn't available. It may have been deleted." = "Dieser Beitrag ist nicht verfügbar. Er wurde vielleicht gelöscht.";
+"Edit Too Long" = "Bearbeitung zu lang";
+"An edited message can have up to %@ characters. This one has %@." = "Eine bearbeitete Nachricht kann bis zu %1$@ Zeichen haben. Diese hat %2$@.";
+"Can't Reply Yet" = "Antworten noch nicht möglich";
+"Your messages couldn't be opened or saved. Try again in a moment." = "Deine Nachrichten konnten nicht geöffnet oder gespeichert werden. Versuche es gleich noch einmal.";

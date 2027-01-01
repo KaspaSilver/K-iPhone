@@ -3,14 +3,13 @@ import Foundation
 import SwiftUI
 import UIKit
 
-// MARK: - Encrypted backup envelope (v1)
+// MARK: - Encrypted backup envelope
 
 /// At-rest encryption for exported chat archives (and the retired Nextcloud `kachat-contacts.json`) - the exact cross-platform
-/// format specified in MESSAGING.md ("Encrypted Backup Envelope (v1)"). AES-256-GCM via
-/// CryptoKit; the key is SHA-256(identity private key raw 32 bytes || "kachat-backup-v1"), so
-/// any device holding the seed derives the same key and nothing else can read the archive.
-/// Writers ALWAYS encrypt; readers detect the envelope and fall back to legacy plaintext
-/// parsing, so old backups stay restorable indefinitely.
+/// format specified in MESSAGING.md ("Encrypted Backup Envelope"). AES-256-GCM via CryptoKit.
+/// **Version 2** (owner, 2027-01-01) is what K writes: its key comes from the account's words (`QuantumSafeKeys.archiveKey`), so a
+/// quantum computer can't work it out from the address. Version 1's is SHA-256(chatting private key || "kachat-backup-v1"), which
+/// one could: only read, for files made before, and by K Android and K Desktop. Never write version 1 again.
 enum BackupEnvelope {
     struct Envelope: Codable {
         let kachatEncryptedBackup: Int
@@ -39,12 +38,19 @@ enum BackupEnvelope {
         }
     }
 
-    /// key = SHA-256(identity_private_key_bytes || UTF8("kachat-backup-v1")) - the identity key
+    /// Version 1's, for reading only: key = SHA-256(identity_private_key_bytes || UTF8("kachat-backup-v1")) - the identity key
     /// is the chatting address's raw 32-byte private key (`WalletManager.getPrivateKey()`).
     static func key(identityPrivateKey: Data) -> SymmetricKey {
         var material = identityPrivateKey
         material.append(Data("kachat-backup-v1".utf8))
         return SymmetricKey(data: Data(SHA256.hash(data: material)))
+    }
+
+    /// The key an envelope of the signed-in account opens with. Nil while its words or key can't be read.
+    @MainActor
+    static func key(forVersion version: Int) -> SymmetricKey? {
+        if version == 1 { return WalletManager.shared.getPrivateKey().map { key(identityPrivateKey: $0) } }
+        return QuantumSafeAccount.keys().map { SymmetricKey(data: $0.archiveKey) }
     }
 
     /// First 8 bytes of SHA-256(walletAddress) as hex - identical to
@@ -53,12 +59,12 @@ enum BackupEnvelope {
         SHA256.hash(data: Data(walletAddress.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Wraps the plaintext archive in the v1 envelope: fresh random 12-byte nonce per write,
+    /// Wraps the plaintext archive in a version 2 envelope: fresh random 12-byte nonce per write,
     /// ciphertext carries the 16-byte GCM tag appended, both base64.
     static func encrypt(_ plaintext: Data, key: SymmetricKey, walletAddress: String) throws -> Data {
         let sealed = try AES.GCM.seal(plaintext, using: key, nonce: AES.GCM.Nonce())
         let envelope = Envelope(
-            kachatEncryptedBackup: 1,
+            kachatEncryptedBackup: 2,
             cipher: "aes-256-gcm",
             nonce: Data(sealed.nonce).base64EncodedString(),
             ciphertext: (sealed.ciphertext + sealed.tag).base64EncodedString(),
@@ -67,13 +73,13 @@ enum BackupEnvelope {
         return try JSONEncoder().encode(envelope)
     }
 
-    /// Detects the v1 envelope. The literal-marker scan keeps legacy multi-MB archives cheap
+    /// Detects the envelope. The literal-marker scan keeps legacy multi-MB archives cheap
     /// (no full JSON decode attempt); a legacy archive that happens to CONTAIN the marker text
     /// inside a message simply fails the decode and is treated as plaintext.
     static func parse(_ data: Data) -> Envelope? {
         guard data.range(of: Data("\"kachatEncryptedBackup\"".utf8)) != nil,
               let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
-              envelope.kachatEncryptedBackup == 1 else { return nil }
+              envelope.kachatEncryptedBackup == 1 || envelope.kachatEncryptedBackup == 2 else { return nil }
         return envelope
     }
 
@@ -92,7 +98,7 @@ enum BackupEnvelope {
         }.value
     }
 
-    /// Envelope-aware read: legacy plaintext passes through untouched; a v1 envelope is
+    /// Envelope-aware read: legacy plaintext passes through untouched; an envelope is
     /// decrypted (after a cheap walletHint check that skips a foreign wallet's file without
     /// attempting the decrypt). Any failure throws `decryptFailed` - callers abort BEFORE any
     /// upload, so a wrong-seed or corrupt file can never overwrite the server copy.
@@ -186,10 +192,13 @@ final class BackupRestoreCoordinator: ObservableObject {
             // Only an encrypted export, which is all KaChat writes: a plaintext file's messages,
             // contacts and groups would be taken as they are, from anyone who sent it. A failed
             // decrypt lands in the catch below with the clear "different account" message.
-            guard BackupEnvelope.parse(data) != nil else { throw BackupEnvelope.EnvelopeError.notEncrypted }
+            guard let envelope = BackupEnvelope.parse(data) else { throw BackupEnvelope.EnvelopeError.notEncrypted }
+            guard let key = BackupEnvelope.key(forVersion: envelope.kachatEncryptedBackup) else {
+                throw BackupEnvelope.EnvelopeError.keyUnavailable
+            }
             let archive = try await BackupEnvelope.decryptIfEnvelopedDetached(
                 data,
-                key: WalletManager.shared.getPrivateKey().map { BackupEnvelope.key(identityPrivateKey: $0) },
+                key: key,
                 walletAddress: WalletManager.shared.currentWallet?.publicAddress
             )
 

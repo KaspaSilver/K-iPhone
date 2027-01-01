@@ -150,7 +150,8 @@ struct KasiaTransactionBuilder {
             message: message,
             recipientPublicKey: recipientPublicKey,
             inboxTag: inboxTag,
-            senderPrivateKey: senderPrivateKey
+            senderPrivateKey: senderPrivateKey,
+            sender: senderAddress
         )
 
         // 3. Build sender output script (self-spend)
@@ -874,13 +875,15 @@ struct KasiaTransactionBuilder {
         inboxTag: String? = nil,
         /// The message's sender, so the seed can read it back (`KasiaCipher.decryptSent`). Only a
         /// real send needs it: the size is the same, so pricing one leaves it out.
-        senderPrivateKey: Data? = nil
+        senderPrivateKey: Data? = nil,
+        sender: String? = nil
     ) throws -> Data {
         let encryptedPayload = try encryptContextualMessage(
             alias: alias,
             content: message,
             recipientPublicKey: recipientPublicKey,
-            senderPrivateKey: senderPrivateKey
+            senderPrivateKey: senderPrivateKey,
+            sender: sender
         )
         return buildKasiaPayload(
             type: .contextualMessage,
@@ -1454,7 +1457,8 @@ struct KasiaTransactionBuilder {
         alias: String,
         content: String,
         recipientPublicKey: Data,
-        senderPrivateKey: Data?
+        senderPrivateKey: Data?,
+        sender: String?
     ) throws -> Data {
         // A photo or voice note (media-file JSON with a base64 data URL) travels as the binary
         // media frame - raw bytes, one base64 layer instead of two; everything else as UTF-8
@@ -1462,7 +1466,7 @@ struct KasiaTransactionBuilder {
         // quantum-safe when the chat has a key, or this text carries its setup (QuantumSafeSealing); the same base64
         // field either way
         let plain = ContextualMediaFrame.frame(forEnvelope: content) ?? Data(content.utf8)
-        if let blob = try QuantumSafeSealing.seal(plain, recipientPublicKey: recipientPublicKey, senderPrivateKey: senderPrivateKey) {
+        if let blob = try QuantumSafeSealing.seal(plain, recipientPublicKey: recipientPublicKey, senderPrivateKey: senderPrivateKey, sender: sender) {
             return Data(blob.base64EncodedString().utf8)
         }
         let encrypted: KasiaCipher.EncryptedMessage

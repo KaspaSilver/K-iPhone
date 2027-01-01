@@ -1180,6 +1180,17 @@ struct MessageEditContent: Codable, Equatable {
 enum MessageEditCodec {
     static let maxLength = 4_000
 
+    /// Asked before the composer is emptied; too long, it says so and the words stay. They went out cut before (audit 2027-01-01).
+    @MainActor
+    static func fits(_ text: String) -> Bool {
+        guard text.count > maxLength else { return true }
+        KaPostPanel.shared.ask("Edit Too Long",
+                               note: String(format: AppLocalization.string("An edited message can have up to %@ characters. This one has %@."),
+                                            locale: AppLocalization.locale, maxLength.formatted(), text.count.formatted()),
+                               choices: [.init(title: "OK", icon: "checkmark")])
+        return false
+    }
+
     static func encode(targetTxId: String, text: String) -> String {
         let content = MessageEditContent(targetTxId: targetTxId, text: String(text.prefix(maxLength)))
         guard let data = try? JSONEncoder().encode(content),
@@ -4086,10 +4097,27 @@ struct GroupBag: Codable, Sendable {
     /// signed roster or an older one can't change the name or member list (`completeJoin`). An admin
     /// also uses it so its next version is always higher (`GroupChatService.nextRosterVersion`).
     var rosterVersion: UInt64? = nil
+    /// Other roots the admin signed for an epoch, by its decimal string: two of the admin's devices changing a quantum-safe group at
+    /// once make two for the same one, and messages went out under both (audit 2027-01-01).
+    var replacedRoots: [String: [String]]? = nil
+    private static let keptReplacedPerEpoch = 4
+
+    /// Keeps a root this epoch also had, to open what was sent under it. False when it's held already.
+    mutating func keepReplacedRoot(_ root: String, epoch: UInt64) -> Bool {
+        let key = String(epoch)
+        guard !root.isEmpty, root != previousRoots?[key], epoch != currentEpoch || root != groupRootEpoch else { return false }
+        var held = replacedRoots?[key] ?? []
+        guard !held.contains(root) else { return false }
+        held.append(root)
+        var all = replacedRoots ?? [:]
+        all[key] = Array(held.suffix(Self.keptReplacedPerEpoch))
+        replacedRoots = all
+        return true
+    }
 
     enum CodingKeys: String, CodingKey {
         case groupId, groupSeed, groupRootEpoch, blindingKey
-        case currentEpoch, deviceId, msgCounter, selfInviteEpoch, previousRoots, rosterVersion
+        case currentEpoch, deviceId, msgCounter, selfInviteEpoch, previousRoots, rosterVersion, replacedRoots
     }
 
     init(
@@ -4102,9 +4130,11 @@ struct GroupBag: Codable, Sendable {
         msgCounter: UInt64,
         selfInviteEpoch: UInt64? = nil,
         previousRoots: [String: String]? = nil,
-        rosterVersion: UInt64? = nil
+        rosterVersion: UInt64? = nil,
+        replacedRoots: [String: [String]]? = nil
     ) {
         self.rosterVersion = rosterVersion
+        self.replacedRoots = replacedRoots
         self.groupId = groupId
         self.groupSeed = groupSeed
         self.groupRootEpoch = groupRootEpoch
@@ -4143,6 +4173,7 @@ struct GroupBag: Codable, Sendable {
         selfInviteEpoch = try container.decodeIfPresent(UInt64.self, forKey: .selfInviteEpoch)
         previousRoots = Self.decodeEpochRoots(from: container)
         rosterVersion = (try? container.decodeIfPresent(UInt64.self, forKey: .rosterVersion)) ?? nil
+        replacedRoots = (try? container.decodeIfPresent([String: [String]].self, forKey: .replacedRoots)) ?? nil
     }
 
     /// Reads the object form, then the alternating-array form, then gives up quietly.

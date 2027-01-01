@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Quantum-Safe";
-"Quantum-Safe From Your Next Message" = "Quantum-Safe From Your Next Message";
+"Quantum-Safe From Your Next Text" = "Quantum-Safe From Your Next Text";
 "Standard" = "Standard";
 "Quantum-Safe Chats" = "Quantum-Safe Chats";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "Kaspa Is Moving in Your Timed Vault";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants.";
 "View Post" = "View Post";
+"K is still reading this chat. Try again in a moment." = "K is still reading this chat. Try again in a moment.";
+"This post isn't available. It may have been deleted." = "This post isn't available. It may have been deleted.";
+"Edit Too Long" = "Edit Too Long";
+"An edited message can have up to %@ characters. This one has %@." = "An edited message can have up to %@ characters. This one has %@.";
+"Can't Reply Yet" = "Can't Reply Yet";
+"Your messages couldn't be opened or saved. Try again in a moment." = "Your messages couldn't be opened or saved. Try again in a moment.";

@@ -1087,6 +1087,23 @@ enum KaPostChainReader {
         /// Parent for a reply, quoted post for a quote.
         let referencedId: String?
         let blockTimeMillis: UInt64?
+
+        /// Minutes old, or not in a block yet: the indexer may not have read it, so its "no such post" isn't a delete.
+        var isNew: Bool {
+            guard let blockTimeMillis else { return true }
+            return Date().timeIntervalSince1970 * 1000 - Double(blockTimeMillis) < 10 * 60_000
+        }
+    }
+
+    /// The same, but nil for one the indexer says isn't there: deleted by its author, which the chain never shows.
+    @MainActor
+    static func fetchUnlessDeleted(txId: String) async -> Record? {
+        var isMissing = false
+        do { _ = try await KaPostsAPIClient.shared.fetchPost(id: txId) } catch {
+            isMissing = (error as? KaPostsAPIClient.KaPostsAPIError)?.isNotFound == true
+        }
+        guard let record = await fetch(txId: txId), !isMissing || record.isNew else { return nil }
+        return record
     }
 
     /// Nil when the REST API has no such transaction, when it carries no payload, or when the

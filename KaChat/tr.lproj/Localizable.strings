@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Kuantuma Dayanıklı";
-"Quantum-Safe From Your Next Message" = "Bir Sonraki Mesajınızdan İtibaren Kuantuma Dayanıklı";
+"Quantum-Safe From Your Next Text" = "Bir Sonraki Metninizden İtibaren Kuantuma Dayanıklı";
 "Standard" = "Standart";
 "Quantum-Safe Chats" = "Kuantuma Dayanıklı Sohbetler";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "Özel sohbetler, bugünün bilgisayarlarının kıramayacağı anahtarlarla mühürlenir. Büyük bir kuantum bilgisayar bunları bir gün kırabilir ve biri bugünün mesajlarını o zamana kadar saklayabilir. Kuantuma dayanıklı sohbetler, onun kıramayacağı kuantum sonrası anahtarlar (ML-KEM ve ML-DSA) ekler.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "Zamanlı Kasandaki Kaspa Hareket Ediyor";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Bu, bu telefondan yapılmadı. Sen değil misin? Wallet > Covenants'ta Kurtarma İfadenle “Güvenli Adrese Kurtar” seçeneğini kullan.";
 "View Post" = "Gönderiyi Gör";
+"K is still reading this chat. Try again in a moment." = "K bu sohbeti hâlâ okuyor. Birazdan tekrar deneyin.";
+"This post isn't available. It may have been deleted." = "Bu gönderi kullanılamıyor. Silinmiş olabilir.";
+"Edit Too Long" = "Düzenleme Çok Uzun";
+"An edited message can have up to %@ characters. This one has %@." = "Düzenlenen bir mesaj en fazla %1$@ karakter olabilir. Bunda %2$@ karakter var.";
+"Can't Reply Yet" = "Henüz Yanıtlanamaz";
+"Your messages couldn't be opened or saved. Try again in a moment." = "Mesajların açılamadı veya kaydedilemedi. Birazdan tekrar dene.";

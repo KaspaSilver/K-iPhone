@@ -37,7 +37,7 @@ What's built, by file (all under `KaChat/Services/QuantumSafe/` unless named):
   anyone without one (`quantumSafeEpochDecision`). Reading opens the box in `handleIncomingControlMessage`. Group
   Info's Encryption row; the line where it starts. The extension can't open a box: one from someone who isn't the admin
   of a group held here rings a nameless invite.
-- Checks: `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`: 58 checks on both crypto paths), `QUANTUM_SAFE_VECTORS.json`,
+- Checks: `QuantumSafeSelfTest` (`KACHAT_PQ_TEST=1`: 59 checks on both crypto paths), `QUANTUM_SAFE_VECTORS.json`,
   `scripts/quantum_safe_check/check_vectors.mjs` (noble, 20 of 20), the package's own tests
   against CryptoKit (`swift test` in `LocalPackages/KPostQuantum`). The design, with the formats, sizes and tests, is
 [QUANTUM_SAFE_CHATS.md](QUANTUM_SAFE_CHATS.md) (2026-12-08). This file says what gets built, in

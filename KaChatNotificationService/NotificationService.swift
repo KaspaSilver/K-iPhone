@@ -358,6 +358,22 @@ class NotificationService: UNNotificationServiceExtension {
             // words, which the extension never has: the generic line rings, and K checks it when opened.
             let giftBoxPrefix = (Data("kchat:1:giftask:".utf8) + NotificationQuantumSafe.magic + Data([4]))
                 .map { String(format: "%02x", $0) }.joined()
+            // A copy of a request already read, sent again by anyone: K doesn't list it, so nothing rings (audit 2027-01-01).
+            if let payloadHex = userInfo["payload"] as? String, let txId = (userInfo["tx_id"] as? String)?.lowercased(), !txId.isEmpty {
+                let end = String(payloadHex.lowercased().suffix(64))
+                let shared = UserDefaults(suiteName: "group.com.kachat.app")
+                let sealsKey = "shared_gift_request_seals_v1"
+                let held = shared?.stringArray(forKey: sealsKey) ?? []
+                if let first = held.first(where: { $0.hasPrefix(end) }) {
+                    if !first.lowercased().hasSuffix(txId) {
+                        silence(content)
+                        contentHandler(content)
+                        return
+                    }
+                } else if end.count == 64 {
+                    shared?.set(Array((held + ["\(end) \(txId)"]).suffix(2_000)), forKey: sealsKey)
+                }
+            }
             // Anyone can make such a push for nothing (the pot pays the fee), so it rings only when its length is one a real
             // box can have, and at most once every 30 minutes; the rest arrive silent and K lists what's real when opened
             // (audit 2026-12-20 M6).
@@ -1855,11 +1871,15 @@ class NotificationService: UNNotificationServiceExtension {
                     parsed.signature, message: aad + parsed.ciphertext, xOnlyPublicKey: parsed.senderPubKey
                 ) else { return nil }
 
-                guard let root = groupRootEpoch(epoch: parsed.epoch, bag: bag, groupId: groupIdData),
-                      let plaintext = try? NotificationGroupCipher.decryptMessage(
+                // the epoch's root, then any other it had (`GroupBag.replacedRoots`)
+                let roots = [groupRootEpoch(epoch: parsed.epoch, bag: bag, groupId: groupIdData)].compactMap { $0 }
+                    + (bag.replacedRoots?[String(parsed.epoch)] ?? []).compactMap { Data(hexString: $0) }
+                guard let plaintext = roots.lazy.compactMap({ root in
+                    try? NotificationGroupCipher.decryptMessage(
                         ciphertextWithTag: parsed.ciphertext, groupRootEpoch: root, groupId: groupIdData,
                         epoch: parsed.epoch, senderId: parsed.senderId, msgId: parsed.msgId
-                      ) else { return nil }
+                    )
+                }).first else { return nil }
 
                 return GroupMessageMatch(
                     groupId: group.groupId,
@@ -3559,9 +3579,11 @@ private struct SharedGroupBag: Codable {
     /// change cannot be decrypted here, and the banner falls back to the generic text - the same
     /// omission that used to make the app itself lose group history.
     let previousRoots: [String: String]?
+    /// Other roots an epoch had: two of the admin's devices changed the group at once.
+    let replacedRoots: [String: [String]]?
 
     private enum CodingKeys: String, CodingKey {
-        case groupId, groupSeed, groupRootEpoch, blindingKey, currentEpoch, deviceId, msgCounter, previousRoots
+        case groupId, groupSeed, groupRootEpoch, blindingKey, currentEpoch, deviceId, msgCounter, previousRoots, replacedRoots
     }
 
     /// Hand-written for one reason: `previousRoots` must NEVER fail the whole bag. The main app
@@ -3578,6 +3600,7 @@ private struct SharedGroupBag: Codable {
         deviceId = try container.decode(String.self, forKey: .deviceId)
         msgCounter = try container.decode(UInt64.self, forKey: .msgCounter)
         previousRoots = ((try? container.decodeIfPresent([String: String].self, forKey: .previousRoots)) ?? nil)
+        replacedRoots = ((try? container.decodeIfPresent([String: [String]].self, forKey: .replacedRoots)) ?? nil)
     }
 }
 

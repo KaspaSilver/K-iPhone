@@ -2689,6 +2689,9 @@ struct KaPostsView: View {
                 posterPubkey: quotedPubkey
             )
         }
+        // Nothing left to show: a repost of a post that was deleted (audit 2027-01-01).
+        guard mapped.quoted != nil || mapped.poll != nil
+                || !mapped.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         // The indexer says nothing about our own reposts: from this account's store, so a refresh doesn't forget
         // them. A plain repost's row shows whether you reposted the post it reposted (`repostSubject`).
         mapped.repostedByMe = Self.repostSubject(mapped).map { KaPostsRepostStore.shared.contains($0.id) } ?? false
@@ -4118,7 +4121,10 @@ struct KaPostsView: View {
     /// shown as sent, would never reach anyone. Says so, before the composer opens: asked only at Post, the words were lost.
     private func canReply(to post: DraftPost) -> Bool {
         if post.remoteId != nil { return true }
-        actionError = AppLocalization.string("This post isn't on the network yet, so it can't be replied to. Try again once it has posted.")
+        // over the window: a line on the feed was under the post it was asked on (audit 2027-01-01)
+        KaPostPanel.shared.ask("Can't Reply Yet",
+                               note: AppLocalization.string("This post isn't on the network yet, so it can't be replied to. Try again once it has posted."),
+                               choices: [.init(title: "OK", icon: "checkmark")])
         return false
     }
 
@@ -4910,8 +4916,7 @@ struct KaPostsView: View {
             // Stepwise, not a `??` chain: the right-hand side of `??` is an autoclosure and
             // cannot contain `await`.
             var resolved = findPost(byRemoteId: sourceId)
-            if resolved == nil { resolved = await indexerPost(txId: sourceId) }
-            if resolved == nil { resolved = await chainPost(txId: sourceId) }
+            if resolved == nil { resolved = await lookUpPost(txId: sourceId).post }
             draftSourcePost = resolved
             if resolved == nil { draftSourceFailedId = sourceId }
         }
@@ -5274,9 +5279,7 @@ struct KaPostsView: View {
         for id in missing {
             guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { break }
             guard findPost(byRemoteId: id) == nil else { continue }
-            var post = await indexerPost(txId: id)
-            if post == nil { post = await chainPost(txId: id) }
-            if let post { fetched.append(post) }
+            if let post = await lookUpPost(txId: id).post { fetched.append(post) }
         }
         resolveIdentities(for: fetched)
     }
@@ -5290,13 +5293,10 @@ struct KaPostsView: View {
             await openResolvedPost(post)
             return
         }
-        if let post = await indexerPost(txId: txId) {
-            await openResolvedPost(post)
-            return
-        }
         // The chain has every post that ever existed: this covers the window where a post is
         // on chain but the indexer has not caught up, and the indexer being down.
-        if let post = await chainPost(txId: txId) {
+        let looked = await lookUpPost(txId: txId)
+        if let post = looked.post {
             await openResolvedPost(post)
             return
         }
@@ -5327,7 +5327,8 @@ struct KaPostsView: View {
                 }
             }
         }
-        showActionToast(AppLocalization.string("Post not found - it may be older than the current feed"), txId: txId)
+        showActionToast(looked.isGone ? AppLocalization.string("This post isn't available. It may have been deleted.")
+                            : AppLocalization.string("Post not found - it may be older than the current feed"), txId: txId)
     }
 
     /// Your profile's pages are recent, and from after your last post, delete or edit.
@@ -5373,8 +5374,26 @@ struct KaPostsView: View {
     /// viewer's own vote flags, where a chain read needs a second request for engagement and
     /// cannot know what the viewer voted.
     private func indexerPost(txId: String) async -> DraftPost? {
-        guard let fetched = try? await KaPostsAPIClient.shared.fetchPost(id: txId),
-              let mapped = Self.mapRemotePost(fetched) else { return nil }
+        guard let fetched = try? await KaPostsAPIClient.shared.fetchPost(id: txId) else { return nil }
+        return keepFetched(fetched, txId: txId)
+    }
+
+    /// A post by its id: the indexer's, else the chain's own. A post its author deleted stays on chain, so once the indexer has
+    /// said there's no such post, only one minutes old (it may not have read it yet) is taken from there; any other is gone
+    /// (audit 2027-01-01).
+    private func lookUpPost(txId: String) async -> (post: DraftPost?, isGone: Bool) {
+        do {
+            let post = keepFetched(try await KaPostsAPIClient.shared.fetchPost(id: txId), txId: txId)
+            return (post, post == nil)
+        } catch {
+            let isMissing = (error as? KaPostsAPIClient.KaPostsAPIError)?.isNotFound == true
+            let post = await chainPost(txId: txId, onlyIfNew: isMissing)
+            return (post, isMissing && post == nil)
+        }
+    }
+
+    private func keepFetched(_ fetched: KaPostsAPIClient.KPost, txId: String) -> DraftPost? {
+        guard let mapped = Self.mapRemotePost(fetched) else { return nil }
         // Same cache and the same replace-don't-duplicate rule as chainPost, so findPost(id:) and
         // findPost(byRemoteId:) both resolve it afterwards and a like lands on one node.
         chainResolvedPosts.removeAll { $0.remoteId == txId }
@@ -5404,8 +5423,8 @@ struct KaPostsView: View {
         resolveIdentities(for: mapped)
     }
 
-    private func chainPost(txId: String) async -> DraftPost? {
-        guard let record = await KaPostChainReader.fetch(txId: txId),
+    private func chainPost(txId: String, onlyIfNew: Bool) async -> DraftPost? {
+        guard let record = await KaPostChainReader.fetch(txId: txId), !onlyIfNew || record.isNew,
               let address = KaPostsAPIClient.kaspaAddress(fromPubkey: record.authorPubkey) else { return nil }
         var post = DraftPost(
             text: record.message,
@@ -5420,7 +5439,7 @@ struct KaPostsView: View {
         if record.action == "quote", let quotedId = record.referencedId {
             // The quoted post's own text is a second chain read, and the thread view shows it
             // under this one; a quoted card with no text is worse than resolving it properly.
-            if let quoted = await KaPostChainReader.fetch(txId: quotedId),
+            if let quoted = await KaPostChainReader.fetchUnlessDeleted(txId: quotedId),
                let quotedAddress = KaPostsAPIClient.kaspaAddress(fromPubkey: quoted.authorPubkey) {
                 post.quoted = DraftPost.QuotedRef(
                     remoteId: quotedId,
@@ -5503,14 +5522,9 @@ struct KaPostsView: View {
             openDetail(parent, scrollToCommentRemoteId: post.remoteId, ensureComment: post)
             return
         }
-        // Ask the indexer for the parent directly rather than hoping a feed contains it.
-        if let parent = await indexerPost(txId: parentId) {
-            openDetail(parent, scrollToCommentRemoteId: post.remoteId, ensureComment: post)
-            return
-        }
-        // Not indexed yet - read it off its own transaction rather than presenting the reply as a
-        // context-free thread root.
-        if let parent = await chainPost(txId: parentId) {
+        // Ask the indexer for the parent directly rather than hoping a feed contains it; not indexed yet, it's read off its
+        // own transaction rather than presenting the reply as a context-free thread root.
+        if let parent = await lookUpPost(txId: parentId).post {
             openDetail(parent, scrollToCommentRemoteId: post.remoteId, ensureComment: post)
             return
         }
@@ -5940,8 +5954,7 @@ struct KaPostsView: View {
                 // Stepwise rather than a `??` chain: the right-hand side of `??` is an
                 // autoclosure, which cannot contain `await`.
                 var resolved = findPost(byRemoteId: parentId)
-                if resolved == nil { resolved = await indexerPost(txId: parentId) }
-                if resolved == nil { resolved = await chainPost(txId: parentId) }
+                if resolved == nil { resolved = await lookUpPost(txId: parentId).post }
                 guard let parent = resolved else {
                     // Unresolvable through the indexer AND off chain: the reply on its own still
                     // beats a tap that does nothing.
@@ -9683,7 +9696,9 @@ final class KaPostRepostOrigins {
 
     /// The post `id` quotes, or nil when it quotes nothing or can't be read.
     private static func quote(of id: String) async -> QuotedRef? {
-        if let post = try? await KaPostsAPIClient.shared.fetchPost(id: id) {
+        var isMissing = false
+        do {
+            let post = try await KaPostsAPIClient.shared.fetchPost(id: id)
             guard let quote = post.quote,
                   let pubkey = quote.referencedSenderPubkey,
                   let address = KaPostsAPIClient.kaspaAddress(fromPubkey: pubkey) else { return nil }
@@ -9694,11 +9709,13 @@ final class KaPostRepostOrigins {
                 timestamp: nil,
                 posterPubkey: pubkey
             )
+        } catch {
+            isMissing = (error as? KaPostsAPIClient.KaPostsAPIError)?.isNotFound == true
         }
-        // The indexer is down or hasn't caught up: the chain has every post.
-        guard let record = await KaPostChainReader.fetch(txId: id),
+        // The indexer is down or hasn't caught up: the chain has every post. One it says isn't there was deleted, unless it's new.
+        guard let record = await KaPostChainReader.fetch(txId: id), !isMissing || record.isNew,
               record.action == "quote", let quotedId = record.referencedId,
-              let quoted = await KaPostChainReader.fetch(txId: quotedId),
+              let quoted = await KaPostChainReader.fetchUnlessDeleted(txId: quotedId),
               let address = KaPostsAPIClient.kaspaAddress(fromPubkey: quoted.authorPubkey) else { return nil }
         return QuotedRef(
             remoteId: quotedId,
@@ -10253,6 +10270,7 @@ struct KaPostTipSheet: View {
             // The last base fee is kept when there's none to show: it prices Max's speed extra.
             guard let amountSompi else {
                 builtFeeSompi = nil
+                coinsLeftBehind = 0
                 feeError = nil
                 isEstimatingFee = false
                 return
@@ -10279,10 +10297,12 @@ struct KaPostTipSheet: View {
                 guard !Task.isCancelled else { return }
                 normalFeeSompi = base.networkFee
                 builtFeeSompi = paid.networkFee + paid.foldedChange
+                coinsLeftBehind = paid.coinsLeftBehind
                 feeError = nil
             } catch {
                 guard !Task.isCancelled else { return }
                 builtFeeSompi = nil
+                coinsLeftBehind = 0
                 feeError = UserFacingError.message(for: error)
             }
             isEstimatingFee = false
@@ -10498,11 +10518,21 @@ struct KaPostTipSheet: View {
                     feeText: totalFeeSompi.map { "\(formatKasTrimmed($0)) \(KaspaUnit.symbol)" },
                     onStartEditing: startEditingFee,
                     onCommit: commitCustomFee,
+                    // a quantum source spends every coin it has, so there's nothing to pick
+                    showsCoinControl: (source.spendingIndex ?? -1) < WalletManager.quantumIndexBase,
                     coinControlSummary: coinControlSummary(manualUtxos),
                     onCoinControl: { showCoinControl = true },
                     onEditFee: openFeeEditor,
                     isCustomFee: customExtraFeeSompi != nil
                 )
+
+                if coinsLeftBehind > 0 {
+                    Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
+                                locale: AppLocalization.locale, Int64(coinsLeftBehind)))
+                        .font(.footnote)
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if let message = errorMessage ?? feeError {
                     Text(message)
@@ -10616,6 +10646,8 @@ struct KaPostTipSheet: View {
 
     /// A typed fee past 1 KAS, waiting for "Use a High Fee?".
     @State private var pendingHighFee: UInt64?
+    /// Coins a quantum source can't fit in this tip: said on the Review.
+    @State private var coinsLeftBehind = 0
 
     private func applyTypedFee(_ typed: UInt64) {
         guard let normalFeeSompi else { return }
@@ -15008,6 +15040,9 @@ struct KaPostQuickComposer: View {
                         onResult(.success(txId))
                     } catch {
                         AppLog.log("[KaPosts] Quick post failed: %@", error.localizedDescription)
+                        // what was written isn't lost with the closed composer (audit 2027-01-01); one that may have gone out
+                        // isn't kept, or it would be posted twice
+                        if !(error is SendOutcomeUnknownError) { KaPostsDraftStore.shared.saveRescued(text: text, forWallet: owner) }
                         onResult(.failure(error))
                     }
                 }

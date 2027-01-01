@@ -169,7 +169,7 @@ final class ColdStorageSendEngine {
 
     /// fee = mass * max(networkMinimum, rate)
     nonisolated static func calculateFee(mass: UInt64, rateSompiPerGram: UInt64) -> UInt64 {
-        mass * max(rateSompiPerGram, KaspaFeePolicy.minimumRelayFeePerGramSompi)
+        mass.saturatingMultiplied(by: max(rateSompiPerGram, KaspaFeePolicy.minimumRelayFeePerGramSompi))
     }
 
     /// Reference mass (1 input, two standard 34-byte P2PK outputs) — used only to convert a
@@ -222,11 +222,11 @@ final class ColdStorageSendEngine {
             let mass = calculateMass(numInputs: selected.count, outputScriptLens: outputScriptLens, payloadSize: 0, sigScriptLenPerInput: sigScriptLen)
             estimatedFee = calculateFee(mass: mass, rateSompiPerGram: feeRateSompiPerGram)
 
-            if totalSelected >= amountSompi + estimatedFee { break }
+            if totalSelected >= amountSompi.addingSaturated(estimatedFee) { break }
         }
 
         var finalAmount = amountSompi
-        var requiredAmount = amountSompi + estimatedFee
+        var requiredAmount = amountSompi.addingSaturated(estimatedFee)
 
         if totalSelected < requiredAmount {
             // "Max Send" leeway: if we're within 2000 sompi, trim the amount down to what's
@@ -261,7 +261,7 @@ final class ColdStorageSendEngine {
         let estimatedFee = calculateFee(mass: mass, rateSompiPerGram: feeRateSompiPerGram)
 
         var finalAmount = amountSompi
-        let requiredAmount = amountSompi + estimatedFee
+        let requiredAmount = amountSompi.addingSaturated(estimatedFee)
         if totalSelected < requiredAmount {
             if totalSelected > estimatedFee && (requiredAmount - totalSelected) < 2000 {
                 finalAmount = totalSelected - estimatedFee

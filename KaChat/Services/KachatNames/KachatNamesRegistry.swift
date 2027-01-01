@@ -244,7 +244,7 @@ final class KachatNamesRegistry: ObservableObject {
         }
         // Without a network position to compare with, the indexer's own "synced" is trusted.
         if let indexed = status.indexedDaa, let dag = try? await NodePoolService.shared.currentDagPoint(),
-           dag.virtualDaaScore > indexed + Self.maxIndexerLagDaa {
+           dag.virtualDaaScore > indexed, dag.virtualDaaScore - indexed > Self.maxIndexerLagDaa {
             return .chain
         }
         return .indexer(base)

@@ -23,7 +23,7 @@ enum QuantumSafeChatStatus: Equatable {
     var label: String {
         switch self {
         case .protected: return AppLocalization.string("Quantum-Safe")
-        case .nextMessage: return AppLocalization.string("Quantum-Safe From Your Next Message")
+        case .nextMessage: return AppLocalization.string("Quantum-Safe From Your Next Text")
         case .standard: return AppLocalization.string("Standard")
         }
     }

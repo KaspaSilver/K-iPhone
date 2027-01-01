@@ -2146,11 +2146,11 @@ extension ChatService {
                 continue
             }
             defer { endContextualFetch(fetchKey) }
-            guard let messages = await retryUntilSuccess(
+            guard let read = await retryUntilSuccess(
                 label: "fetch incoming contextual messages from \(contactAddress.suffix(10))",
                 maxAttempts: Self.syncPhaseMaxRetryAttempts,
                 operation: { [apiClient] in
-                    try await apiClient.getContextualMessagesBySender(
+                    try await apiClient.getContextualMessagesBySenderReportingEnd(
                         address: contactAddress,
                         alias: alias,
                         limit: 50,
@@ -2162,7 +2162,8 @@ extension ChatService {
                 fetchFailed = true
                 continue  // Skip this alias for this cycle; still try the contact's other aliases.
             }
-            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+            let messages = read.items
+            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.newestBlockTime())
             noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
 
             if !messages.isEmpty {
@@ -2221,7 +2222,10 @@ extension ChatService {
                     updateLastPollTime(blockTime)
                 }
             }
-            if quantumSafeFloor != nil { quantumSafeReadAgain.insert("\(myAddress)|\(syncObjectKey)") }
+            if quantumSafeFloor != nil,
+               !noteQuantumSafeRead("\(myAddress)|\(syncObjectKey)", reachedEnd: read.reachedEnd, upTo: messages.compactMap { $0.blockTime }.newestBlockTime()) {
+                contactSuccess = false
+            }
         }
         return contactSuccess
     }
@@ -2275,11 +2279,11 @@ extension ChatService {
                 continue
             }
             defer { endContextualFetch(fetchKey) }
-            guard let messages = await retryUntilSuccess(
+            guard let read = await retryUntilSuccess(
                 label: "fetch outgoing contextual messages to \(contactAddress.suffix(10))",
                 maxAttempts: Self.syncPhaseMaxRetryAttempts,
                 operation: { [apiClient] in
-                    try await apiClient.getContextualMessagesBySender(
+                    try await apiClient.getContextualMessagesBySenderReportingEnd(
                         address: myAddress,
                         alias: ourAlias,
                         limit: 50,
@@ -2291,7 +2295,8 @@ extension ChatService {
                 fetchFailed = true
                 continue  // Skip this alias for this cycle; still try the contact's other aliases.
             }
-            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+            let messages = read.items
+            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.newestBlockTime())
             noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
 
             if !messages.isEmpty {
@@ -2372,7 +2377,10 @@ extension ChatService {
                     updateLastPollTime(blockTime)
                 }
             }
-            if quantumSafeFloor != nil { quantumSafeReadAgain.insert("\(myAddress)|\(syncObjectKey)") }
+            if quantumSafeFloor != nil,
+               !noteQuantumSafeRead("\(myAddress)|\(syncObjectKey)", reachedEnd: read.reachedEnd, upTo: messages.compactMap { $0.blockTime }.newestBlockTime()) {
+                contactSuccess = false
+            }
         }
         return contactSuccess
     }
@@ -2439,7 +2447,7 @@ extension ChatService {
                 continue  // Skip this alias for this cycle; still try the remaining aliases.
                 }
                 if !forceExactBlockTime {
-                    advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.newestBlockTime())
                     noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
                 }
 
@@ -2536,7 +2544,7 @@ extension ChatService {
                 continue  // Skip this alias for this cycle; still try the remaining aliases.
                 }
                 if !forceExactBlockTime {
-                    advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max())
+            advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.newestBlockTime())
                     noteAliasPolled(syncObjectKey: syncObjectKey, nowMs: nowMs)
                 }
 
@@ -2710,7 +2718,7 @@ extension ChatService {
                 }
                 // past them only once they're filed (audit 2026-12-31)
                 guard isActiveWallet(myAddress) else { return .success(added: false) }
-                advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.max()
+                advanceSyncCursor(for: syncObjectKey, from: startBlockTime, maxBlockTime: messages.compactMap { $0.blockTime }.newestBlockTime()
                     .map { min($0, rewindsDuringRead[syncObjectKey] ?? .max) })
             }
 
@@ -2859,6 +2867,9 @@ extension ChatService {
                 continue
             }
 
+            // everything below files it: reading the sender and the store can outlast the account (audit 2027-01-01)
+            guard isActiveWallet(myAddress) else { return }
+
             // Skip if this transaction already exists as a handshake message
             if let existingMsg = await findLocalMessage(txId: payment.txId), existingMsg.messageType == .handshake {
                 AppLog.log("[ChatService] Skipping payment %@ - already exists as handshake", String(payment.txId.prefix(16)))
@@ -2914,6 +2925,7 @@ extension ChatService {
                     if let privateKey,
                        shouldAttemptSelfStashDecryption(payloadHex: payload, contactAddress: contactAddress),
                        let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey, counterpart: contactAddress, txId: payment.txId) {
+                        guard isActiveWallet(myAddress) else { return }
                         let message = ChatMessage(
                             txId: payment.txId,
                             senderAddress: isOutgoing ? payment.sender : contactAddress,
@@ -2966,6 +2978,8 @@ extension ChatService {
                     isOutgoing: true
                 )
             }
+
+            guard isActiveWallet(myAddress) else { return }
 
             // Moving your own money between your own addresses is not a conversation, in
             // either direction. Sending from the chatting address to one of your own spending
@@ -4582,7 +4596,7 @@ extension ChatService {
             advanceSyncCursor(
                 for: handshakeSyncObjectKey(direction: "in", address: myAddress),
                 from: 0,
-                maxBlockTime: fetched.compactMap { $0.blockTime }.max()
+                maxBlockTime: fetched.compactMap { $0.blockTime }.newestBlockTime()
             )
         } else {
             throw IncomingResyncError.handshakeFetchFailed

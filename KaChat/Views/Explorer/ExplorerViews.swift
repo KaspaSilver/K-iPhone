@@ -2625,7 +2625,7 @@ enum ExplorerFormat {
 
     /// "6 days", "1 day" or "hours" until `date`.
     static func daysUntil(_ date: Date, now: Date) -> String {
-        let days = Int(max(0, date.timeIntervalSince(now)) / 86_400)
+        let days = Int(min(max(0, date.timeIntervalSince(now)) / 86_400, 36_500))
         switch days {
         case 0: return String(localized: "hours")
         case 1: return String(localized: "1 day")

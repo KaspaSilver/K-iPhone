@@ -844,7 +844,25 @@ final class GiftRequestManager: ObservableObject {
         /// Answered requests trimmed past `mostKept`: id -> sompi gifted, 0 for ignored. Their chat rows still say how
         /// they were answered, never come back as waiting (audit 2026-12-08-6 L27).
         var droppedAnswers: [String: UInt64]? = nil
+        /// The sealed notes read so far (`sealEnd`) and the request each came in, "end txid", oldest first. Nil until the pot's
+        /// history was read for the ones from before this was kept.
+        var seals: [String]? = nil
     }
+
+    /// The sealed notes read so far. Anyone can copy a request off the chain and send it again: each asker seals theirs afresh, so
+    /// the same one a second time isn't them asking (audit 2027-01-01).
+    private var seals: [String] = []
+    private var sealsOwed = true
+    /// For the push extension: a copy of one it finds here rings nothing (NotificationService.swift).
+    private static let sharedSealsKey = "shared_gift_request_seals_v1"
+    private func shareSeals() {
+        guard let shared = UserDefaults(suiteName: "group.com.kachat.app") else { return }
+        let held = shared.stringArray(forKey: Self.sharedSealsKey) ?? []
+        let heldSet = Set(held)
+        let new = seals.suffix(1_000).filter { !heldSet.contains($0) }
+        if !new.isEmpty { shared.set(Array((held + new).suffix(2_000)), forKey: Self.sharedSealsKey) }
+    }
+    private static func sealEnd(_ payloadHex: String) -> String { String(payloadHex.lowercased().suffix(64)) }
 
     @Published private(set) var requests: [Request] = []
     private var droppedAnswers: [String: UInt64] = [:]
@@ -939,6 +957,8 @@ final class GiftRequestManager: ObservableObject {
         requests = []
         deleted = []
         deletedSet = []
+        seals = []
+        sealsOwed = true
         droppedAnswers = [:]
         potSompi = nil
         isTaking = false
@@ -948,6 +968,8 @@ final class GiftRequestManager: ObservableObject {
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         requests = saved.requests
         droppedAnswers = saved.droppedAnswers ?? [:]
+        seals = saved.seals ?? []
+        sealsOwed = saved.seals == nil
         deleted = saved.deleted
         deletedSet = Set(saved.deleted)
         readThrough = saved.readThrough
@@ -982,6 +1004,8 @@ final class GiftRequestManager: ObservableObject {
         requests = []
         deleted = []
         deletedSet = []
+        seals = []
+        sealsOwed = true
         droppedAnswers = [:]
         potSompi = nil
         isTaking = false
@@ -1019,8 +1043,10 @@ final class GiftRequestManager: ObservableObject {
             requests = kept.sorted { $0.at > $1.at }
         }
         let saved = Saved(requests: requests, deleted: Array(deleted.suffix(2_000)), readThrough: readThrough,
-                          droppedAnswers: droppedAnswers.isEmpty ? nil : droppedAnswers)
+                          droppedAnswers: droppedAnswers.isEmpty ? nil : droppedAnswers,
+                          seals: sealsOwed ? nil : Array(seals.suffix(5_000)))
         if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.key(account)) }
+        if !sealsOwed { shareSeals() }
         GiftRequestCards.shared.note(requests)
     }
 
@@ -1217,8 +1243,10 @@ final class GiftRequestManager: ObservableObject {
         // up to 5,000 back: a spammed pot takes about 720 asks a day, so a week away reads in full (audit 2026-12-08-3 M10:
         // 1,000 lost every request older than the newest thousand); a read that stops there still says so in the log
         // both pots' histories: a request to either is one (version 1's from K before 5.6, K Android and K Desktop)
-        let current = await ChatService.shared.fetchFullTransactionsResult(for: address, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 5_000)
-        let older = await ChatService.shared.fetchFullTransactionsResult(for: otherAddress, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 5_000)
+        // the first time, all of it: the notes of requests from before copies were told apart are only noted (audit 2027-01-01)
+        let readFrom = sealsOwed ? 0 : stop
+        let current = await ChatService.shared.fetchFullTransactionsResult(for: address, stopAtBlockTime: readFrom, pageSize: 50, maxTransactions: 5_000)
+        let older = await ChatService.shared.fetchFullTransactionsResult(for: otherAddress, stopAtBlockTime: readFrom, pageSize: 50, maxTransactions: 5_000)
         let history = (transactions: current.transactions + older.transactions, complete: current.complete && older.complete,
                        hitCap: current.hitCap || older.hitCap)
         if history.hitCap { AppLog.log("[GiftRequests] pot history read stopped at 5,000 transactions; older requests unread") }
@@ -1244,13 +1272,25 @@ final class GiftRequestManager: ObservableObject {
             unopenable = []
             unopenableOrder = []
         }
+        var read = Set(seals.map { String($0.prefix(64)) })
+        if history.complete, sealsOwed {
+            for tx in history.transactions.reversed() where tx.isAccepted != false
+                && (known.contains(tx.transactionId) || deletedSet.contains(tx.transactionId) || (tx.blockTime.map { $0 < stop } ?? false)) {
+                let seal = Self.sealEnd(tx.payload ?? "")
+                if seal.count == 64, read.insert(seal).inserted { seals.append("\(seal) \(tx.transactionId)") }
+            }
+            sealsOwed = false
+        }
         var asks: [KaspaFullTransactionResponse] = []
         for tx in history.transactions where history.complete && tx.isAccepted != false && !known.contains(tx.transactionId)
-            && !deletedSet.contains(tx.transactionId) && !unopenable.contains(tx.transactionId) {
+            && !deletedSet.contains(tx.transactionId) && !unopenable.contains(tx.transactionId)
+            && (readFrom == stop || (tx.blockTime ?? .max) >= stop) {
             guard let input = (tx.inputs ?? []).first(where: { potAddresses.contains($0.previousOutpointAddress?.lowercased() ?? "") }),
                   GiftRequestPot.entry(signatureScriptHex: input.signatureScript ?? "") == .ask else { continue }
             asks.append(tx)
         }
+        // oldest first: of two with the same note, the first is the one that was asked
+        asks.sort { ($0.blockTime ?? .max) < ($1.blockTime ?? .max) }
         var start = 0
         while start < asks.count {
             let chunk = Array(asks[start..<min(start + 100, asks.count)])
@@ -1271,6 +1311,12 @@ final class GiftRequestManager: ObservableObject {
                     continue
                 }
                 guard note.a != owner, !known.contains(tx.transactionId) else { continue }
+                let seal = Self.sealEnd(tx.payload ?? "")
+                guard read.insert(seal).inserted else {
+                    noteUnopenable(tx.transactionId)
+                    continue
+                }
+                seals.append("\(seal) \(tx.transactionId)")
                 let at = Self.when(tx)
                 found.append(Request(id: tx.transactionId, address: note.a, message: note.m, mark: note.d, at: at))
                 known.insert(tx.transactionId)

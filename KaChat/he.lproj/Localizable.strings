@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "עמיד לקוונטים";
-"Quantum-Safe From Your Next Message" = "עמיד לקוונטים מההודעה הבאה שלך";
+"Quantum-Safe From Your Next Text" = "עמיד לקוונטים מהטקסט הבא שלך";
 "Standard" = "רגיל";
 "Quantum-Safe Chats" = "צ'אטים עמידים לקוונטים";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "צ'אטים פרטיים נחתמים במפתחות שמחשבים של היום לא יכולים לפרוץ. מחשב קוונטי גדול עלול לפרוץ אותם יום אחד, ומישהו יכול לשמור את ההודעות של היום עד אז. צ'אטים עמידים לקוונטים מוסיפים מפתחות פוסט־קוונטיים (ML-KEM ו־ML-DSA), שהוא לא יכול לפרוץ.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "Kaspa זז בכספת המתוזמנת שלכם";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "זה לא נעשה בטלפון הזה. זה לא אתם? השתמשו ב״חילוץ לכתובת הבטוחה״ עם ביטוי השחזור, ב-Wallet > Covenants.";
 "View Post" = "הצגת הפוסט";
+"K is still reading this chat. Try again in a moment." = "K עדיין קורא את הצ'אט הזה. נסו שוב בעוד רגע.";
+"This post isn't available. It may have been deleted." = "הפוסט הזה אינו זמין. ייתכן שנמחק.";
+"Edit Too Long" = "העריכה ארוכה מדי";
+"An edited message can have up to %@ characters. This one has %@." = "הודעה ערוכה יכולה להכיל עד %1$@ תווים. בהודעה הזאת יש %2$@.";
+"Can't Reply Yet" = "עדיין אי אפשר להשיב";
+"Your messages couldn't be opened or saved. Try again in a moment." = "לא ניתן היה לפתוח או לשמור את ההודעות שלך. יש לנסות שוב בעוד רגע.";

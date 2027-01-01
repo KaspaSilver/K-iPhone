@@ -1477,7 +1477,7 @@ private struct ColdSendFlowView: View {
     /// times what the Review showed, and each preview fed on the last (audit 2026-12-07 H1).
     private var chosenFeeRateSompiPerGram: UInt64 {
         if let customFeeRateSompiPerGram { return max(customFeeRateSompiPerGram, baseFeeRateSompiPerGram) }
-        return baseFeeRateSompiPerGram * feeTier.multiplier
+        return baseFeeRateSompiPerGram.saturatingMultiplied(by: feeTier.multiplier)
     }
 
     /// The fee shown on the Review, display only: the preview's (or coin control's) exact fee at
@@ -1493,7 +1493,7 @@ private struct ColdSendFlowView: View {
     /// so the Review shows about what was typed for the coins it spends (audit 2026-12-07 H1).
     private func setCustomFee(totalSompi: UInt64) {
         let mass = max(pricedMass, 1)
-        let rate = (totalSompi + mass - 1) / mass
+        let rate = totalSompi.addingSaturated(mass - 1) / mass
         // never under the network's minimum
         customFeeRateSompiPerGram = max(rate, baseFeeRateSompiPerGram)
     }
@@ -1737,7 +1737,7 @@ private struct ColdSendFlowView: View {
                         Divider()
                         reviewRow("Total") {
                             if let amountSompi {
-                                Text(verbatim: "~\(KaspaUnit.plain(amountSompi + effectiveFeeSompi)) \(KaspaUnit.symbol)")
+                                Text(verbatim: "~\(KaspaUnit.plain(amountSompi.addingSaturated(effectiveFeeSompi))) \(KaspaUnit.symbol)")
                                     .fontWeight(.semibold)
                                     .monospacedDigit()
                             } else {

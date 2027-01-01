@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "An toàn lượng tử";
-"Quantum-Safe From Your Next Message" = "An toàn lượng tử từ tin nhắn tiếp theo của bạn";
+"Quantum-Safe From Your Next Text" = "An toàn lượng tử từ văn bản tiếp theo của bạn";
 "Standard" = "Tiêu chuẩn";
 "Quantum-Safe Chats" = "Trò chuyện an toàn lượng tử";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "Các cuộc trò chuyện riêng được niêm phong bằng khóa mà máy tính ngày nay không phá được. Một máy tính lượng tử lớn có thể phá chúng vào một ngày nào đó, và ai đó có thể giữ tin nhắn hôm nay đến lúc đó. Trò chuyện an toàn lượng tử thêm khóa hậu lượng tử (ML-KEM và ML-DSA) mà nó không phá được.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "Kaspa đang di chuyển trong két sắt hẹn giờ của bạn";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Việc này không được thực hiện trên điện thoại này. Không phải bạn? Dùng “Cứu về địa chỉ an toàn” với cụm từ khôi phục, trong Wallet > Covenants.";
 "View Post" = "Xem bài đăng";
+"K is still reading this chat. Try again in a moment." = "K vẫn đang đọc cuộc trò chuyện này. Hãy thử lại sau giây lát.";
+"This post isn't available. It may have been deleted." = "Bài viết này không có sẵn. Có thể nó đã bị xóa.";
+"Edit Too Long" = "Nội dung sửa quá dài";
+"An edited message can have up to %@ characters. This one has %@." = "Tin nhắn đã sửa có thể có tối đa %1$@ ký tự. Tin này có %2$@.";
+"Can't Reply Yet" = "Chưa thể trả lời";
+"Your messages couldn't be opened or saved. Try again in a moment." = "Không thể mở hoặc lưu tin nhắn của bạn. Hãy thử lại sau giây lát.";

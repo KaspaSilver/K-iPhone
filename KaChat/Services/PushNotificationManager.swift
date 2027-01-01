@@ -1054,6 +1054,9 @@ final class PushNotificationManager: ObservableObject {
             let nextSignature = buildWatchedSignature()
             if nextSignature != lastWatchedSignature,
                nextSignature != inFlightWatchedSignature {
+                // the one that asks is over: still marked as on its way, this only put itself off again, and the change was never
+                // sent (audit 2027-01-01)
+                updateWatchedInFlight = false
                 await runWatchedUpdate()
             }
         }

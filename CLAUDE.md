@@ -92,7 +92,23 @@ of Nextcloud below describe what was, except received links.
 - Inheritance Vaults: a setup's backup isn't taken back while another phone's vault uses it (`hasAnotherVault`).
 - Timed Vaults made on testnet before the 2026-12-31 contracts aren't shown any more (`retiredKey`; sends to their addresses stay refused).
 
-**Rules from the second whole-app audit of 2026-12-31 (fixed the same day, AUDIT_2026-12-31-2.md, which says what was tried):**
+**Rules from the whole-app audit of 2027-01-01 (fixed the same day, AUDIT_2027-01-01.md; built and self-tested, not tried by hand):**
+- **Something to one person is sealed only for the account signed in**: `refuseIfCannotSeal` right before every build (after any wait), and `QuantumSafeSealing.seal(sender:)` throws for another account. Never nil, which is today's way.
+- **Until a restored phone has read a chat, nothing there goes today's way to someone with a published key** (`waitForQuantumSafeHistory`): a text carries a new setup, anything else (a payment's memo too) waits for the chat's key, then is refused, as is all of it when their key couldn't be looked up. A new kind of 1:1 send calls it.
+- A chat counts as read for the catch-up only once read to its end (`noteQuantumSafeRead`). Types 3 and 4 are never a message from somebody else (`QuantumSafeReader`).
+- **What the Keychain keeps of a group says nothing until the group is on the phone** (`completeJoin`): it outlives a reinstall. An epoch can have two roots: the replaced one is kept and tried (`GroupBag.replacedRoots`, `openMessage`).
+- A group's epoch is marked quantum-safe from a box only when the admin sent it.
+- **A post is looked up by `lookUpPost`** (`KaPostChainReader.fetchUnlessDeleted` outside the view), never the indexer then the chain: the chain keeps what its author deleted.
+- The newest of block times from a server is `newestBlockTime()`, never `.max()`.
+- An edit too long for everyone else is refused before the composer is emptied (`MessageEditCodec.fits`).
+- **A chat archive restores everything or says it didn't** (`buildChatHistoryArchiveData`, `importChatHistoryArchive`; the owner, 2027-01-01): a store that can't be read or saved is an error, never an empty file or a Done. A group this phone
+  is further along with keeps its own keys, name and members and still gets the archive's messages and older keys. Edits, reactions and accepted chats travel too (optional keys). A readable copy always wins over an unreadable one, and what never
+  went out (`pending_`) isn't in it.
+- **An exported chat archive is quantum-safe** (owner, 2027-01-01): `BackupEnvelope` version 2, its key from the words (`QuantumSafeKeys.archiveKey`; MESSAGING.md, "Encrypted Backup Envelope"). Version 1 is only read, never written again.
+  K Android and K Desktop can't open version 2 until they learn it.
+- A gift request's sealed note counts once (`seals`): anyone can send a copy of it again.
+
+**Rules from the second whole-app audit of 2026-12-31 (fixed the same day):**
 - **A received sound is read in small pieces** (`extractWaveformSamples`, 8,192 frames), and a bubble's own reads go one at a time through `VoiceNoteReading`.
 - **A payment REST serves with `is_accepted` false is never filed**: held (`heldWaitingKey`, this account's own under `heldSentKey`), read again while it's fresh, given up after a day. No row turns Failed while one sent is held (`hasSentPaymentWaiting`).
 - Rewinding a cursor changes only its saved copy (`changeSavedCursors`); the inbox's is saved with its messages too (`inboxCursorOwed`).

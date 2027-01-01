@@ -38,6 +38,9 @@ enum QuantumSafeSelfTest {
             vectors["seedA"] = hex(seedA); vectors["chattingPrivateKeyA"] = hex(privA); vectors["addressA"] = addrA
             vectors["seedB"] = hex(seedB); vectors["chattingPrivateKeyB"] = hex(privB); vectors["addressB"] = addrB
             vectors["rootA"] = hex(keysA.root); vectors["selfKeyA"] = hex(keysA.selfKey)
+            vectors["archiveKeyA"] = hex(keysA.archiveKey)
+            // worked out on its own, with Node's HKDF
+            check("a chat archive's key", hex(keysA.archiveKey) == "c0d9ad5ccdf778846051adfbb1505a554e21d862ad188f935baccfa7789acc85")
             vectors["kemSeedA0"] = hex(keysA.kemSeed(kid: 0)); vectors["sigSeedA0"] = hex(keysA.sigSeed(kid: 0))
             vectors["kemSeedB0"] = hex(keysB.kemSeed(kid: 0)); vectors["sigSeedB0"] = hex(keysB.sigSeed(kid: 0))
             check("accounts differ", keysA.root != keysB.root)

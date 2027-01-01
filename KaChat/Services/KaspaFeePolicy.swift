@@ -11,7 +11,7 @@ enum KaspaFeePolicy {
     }
 }
 
-private extension UInt64 {
+extension UInt64 {
     func saturatingMultiplied(by value: UInt64) -> UInt64 {
         let result = multipliedReportingOverflow(by: value)
         return result.overflow ? UInt64.max : result.partialValue

@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "مقاوم للكم";
-"Quantum-Safe From Your Next Message" = "مقاوم للكم من رسالتك الجاية";
+"Quantum-Safe From Your Next Text" = "مقاوم للكم من رسالتك النصية الجاية";
 "Standard" = "قياسي";
 "Quantum-Safe Chats" = "محادثات مقاومة للكم";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "المحادثات الخاصة بتتقفل بمفاتيح كمبيوترات النهارده متقدرش تكسرها. ممكن كمبيوتر كمّي كبير يكسرها في يوم من الأيام، وممكن حد يحتفظ برسايل النهارده لحد الوقت ده. المحادثات المقاومة للكم بتضيف مفاتيح ما بعد الكم (ML-KEM وML-DSA) هو مايقدرش يكسرها.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "الـ Kaspa بيتحرك في خزنتك الزمنية";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "ده ماتعملش من الموبايل ده. مش إنت؟ استخدم «أنقذ للعنوان الآمن» بعبارة الاسترجاع، في Wallet > Covenants.";
 "View Post" = "شوف البوست";
+"K is still reading this chat. Try again in a moment." = "K لسه بيقرا المحادثة دي. جرّب تاني بعد شوية.";
+"This post isn't available. It may have been deleted." = "البوست ده مش متاح. ممكن يكون اتمسح.";
+"Edit Too Long" = "التعديل طويل أوي";
+"An edited message can have up to %@ characters. This one has %@." = "الرسالة المعدّلة ممكن يكون فيها لحد %1$@ حرف. دي فيها %2$@.";
+"Can't Reply Yet" = "لسه مينفعش ترد";
+"Your messages couldn't be opened or saved. Try again in a moment." = "تعذر فتح رسائلك أو حفظها. حاول مرة أخرى بعد قليل.";

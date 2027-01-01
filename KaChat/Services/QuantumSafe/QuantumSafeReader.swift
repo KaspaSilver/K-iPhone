@@ -30,6 +30,10 @@ enum QuantumSafeReader {
             // a plain message that happens to start with the magic still gets its try
             return .notQuantumSafe
         }
+        // Notes to yourself and boxes are never a message from somebody else: one copied off the chain and sent back opened as
+        // theirs (audit 2027-01-01).
+        if let counterpart = context.counterpart, !counterpart.isEmpty, counterpart.lowercased() != context.account.lowercased(),
+           kind == QuantumSafeCipher.Kind.selfSealed.rawValue || kind == QuantumSafeCipher.Kind.box.rawValue { return .notQuantumSafe }
         switch kind {
         case QuantumSafeCipher.Kind.message.rawValue:
             return openMessage(sealed, context: context)

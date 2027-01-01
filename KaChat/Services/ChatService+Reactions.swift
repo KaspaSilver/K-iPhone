@@ -387,7 +387,10 @@ extension ChatService {
         if !rpcManager.isConnected {
             try await rpcManager.connect(network: currentSettings.networkType)
         }
+        let wasWalletOnly = WalletOnly.isOn
+        try await waitForQuantumSafeHistory(with: contact.address, carriesSetup: false)
         let utxos = await ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
+        try refuseIfCannotSeal(as: wallet.publicAddress, wasWalletOnly: wasWalletOnly)
         let candidateUtxos = prepareMessageUtxos(confirmed: utxos)
         guard !candidateUtxos.isEmpty else { throw noSpendableError(utxos) }
 
@@ -547,7 +550,10 @@ extension ChatService {
             try await rpcManager.connect(network: currentSettings.networkType)
         }
 
+        let wasWalletOnly = WalletOnly.isOn
+        try await waitForQuantumSafeHistory(with: contact.address, carriesSetup: false)
         let utxos = await ripened(try await rpcManager.getUtxosByAddresses([wallet.publicAddress]))
+        try refuseIfCannotSeal(as: wallet.publicAddress, wasWalletOnly: wasWalletOnly)
         let candidateUtxos = prepareMessageUtxos(confirmed: utxos)
         guard !candidateUtxos.isEmpty else {
             throw noSpendableError(utxos)

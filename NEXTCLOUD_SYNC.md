@@ -49,7 +49,7 @@ and write **the same file**, so a client that drifts from this document breaks t
 behaviour changes, change this document first.
 
 iOS no longer runs any of this (it moved to contacts only, above); Android is now the reference for
-the chat backup. The encryption format is specified in `MESSAGING.md` § "Encrypted Backup Envelope (v1)".
+the chat backup. The encryption format is specified in `MESSAGING.md` § "Encrypted Backup Envelope", version 1.
 
 ---
 

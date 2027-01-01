@@ -174,7 +174,7 @@ private struct ChessBotMatchView: View {
                     self.share = .unconfirmed
                     showNotice(SendOutcomeUnknownError.message, style: .error)
                 case .failure(let error):
-                    let message = PublicChatService.friendlySendErrorMessage(for: error)
+                    let message = PublicChatService.friendlySendErrorMessage(for: error) + " " + AppLocalization.string("Your text is in Drafts.")
                     self.share = .failed(message)
                     showNotice(message, style: .error)
                 }

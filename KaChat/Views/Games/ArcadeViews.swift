@@ -293,7 +293,7 @@ struct ArcadePlayView: View {
                 case .failure(let error) where error is SendOutcomeUnknownError:
                     job.share = .unconfirmed
                 case .failure(let error):
-                    let message = PublicChatService.friendlySendErrorMessage(for: error)
+                    let message = PublicChatService.friendlySendErrorMessage(for: error) + " " + AppLocalization.string("Your text is in Drafts.")
                     job.share = .failed(message)
                     if finished == nil { showNotice(message, style: .error) }
                 }

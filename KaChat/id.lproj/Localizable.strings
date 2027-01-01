@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "Aman Kuantum";
-"Quantum-Safe From Your Next Message" = "Aman Kuantum Mulai Pesan Berikutnya";
+"Quantum-Safe From Your Next Text" = "Aman Kuantum Mulai Teks Berikutnya";
 "Standard" = "Standar";
 "Quantum-Safe Chats" = "Obrolan Aman Kuantum";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "Obrolan pribadi disegel dengan kunci yang tidak bisa dipecahkan komputer saat ini. Komputer kuantum besar mungkin bisa memecahkannya suatu hari, dan seseorang bisa menyimpan pesan hari ini sampai saat itu. Obrolan aman kuantum menambahkan kunci pascakuantum (ML-KEM dan ML-DSA), yang tidak bisa dipecahkannya.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "Kaspa Bergerak di Brankas Berwaktumu";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Ini tidak dilakukan di ponsel ini. Bukan kamu? Gunakan “Selamatkan ke Alamat Aman” dengan frasa pemulihanmu, di Wallet > Covenants.";
 "View Post" = "Lihat Postingan";
+"K is still reading this chat. Try again in a moment." = "K masih membaca obrolan ini. Coba lagi sebentar lagi.";
+"This post isn't available. It may have been deleted." = "Postingan ini tidak tersedia. Mungkin sudah dihapus.";
+"Edit Too Long" = "Editan Terlalu Panjang";
+"An edited message can have up to %@ characters. This one has %@." = "Pesan yang diedit bisa berisi hingga %1$@ karakter. Yang ini berisi %2$@.";
+"Can't Reply Yet" = "Belum Bisa Membalas";
+"Your messages couldn't be opened or saved. Try again in a moment." = "Pesan Anda tidak dapat dibuka atau disimpan. Coba lagi sebentar lagi.";

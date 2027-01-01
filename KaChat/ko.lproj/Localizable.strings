@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "양자 내성";
-"Quantum-Safe From Your Next Message" = "다음 메시지부터 양자 내성";
+"Quantum-Safe From Your Next Text" = "다음 텍스트부터 양자 내성";
 "Standard" = "표준";
 "Quantum-Safe Chats" = "양자 내성 채팅";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "개인 채팅은 오늘날의 컴퓨터로는 깰 수 없는 키로 봉인됩니다. 언젠가 대형 양자 컴퓨터가 이를 깰 수 있고, 누군가 그때까지 오늘의 메시지를 보관할 수도 있습니다. 양자 내성 채팅은 양자 컴퓨터도 깰 수 없는 양자 내성 키(ML-KEM 및 ML-DSA)를 더합니다.";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "시간 잠금 금고의 Kaspa가 이동하고 있어요";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "이 휴대폰에서 한 일이 아니에요. 본인이 아니라면 Wallet > Covenants에서 복구 문구로 '안전 주소로 대피'를 사용하세요.";
 "View Post" = "게시물 보기";
+"K is still reading this chat. Try again in a moment." = "K가 아직 이 채팅을 읽고 있습니다. 잠시 후 다시 시도하세요.";
+"This post isn't available. It may have been deleted." = "이 게시물을 볼 수 없습니다. 삭제되었을 수 있습니다.";
+"Edit Too Long" = "수정 내용이 너무 깁니다";
+"An edited message can have up to %@ characters. This one has %@." = "수정한 메시지는 최대 %1$@자까지 가능합니다. 이 메시지는 %2$@자입니다.";
+"Can't Reply Yet" = "아직 답글을 달 수 없습니다";
+"Your messages couldn't be opened or saved. Try again in a moment." = "메시지를 열거나 저장할 수 없습니다. 잠시 후 다시 시도하세요.";

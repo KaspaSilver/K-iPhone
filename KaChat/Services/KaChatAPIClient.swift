@@ -361,18 +361,27 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
     // MARK: - Contextual Messages
 
     func getContextualMessagesBySender(address: String, alias: String, limit: Int = 50, blockTime: UInt64 = 0) async throws -> [ContextualMessageResponse] {
+        try await getContextualMessagesBySenderReportingEnd(address: address, alias: alias, limit: limit, blockTime: blockTime).items
+    }
+
+    /// `reachedEnd` false: the read stopped at its page cap, with more after its last message.
+    func getContextualMessagesBySenderReportingEnd(address: String, alias: String, limit: Int = 50, blockTime: UInt64 = 0) async throws -> (items: [ContextualMessageResponse], reachedEnd: Bool) {
         let aliasHex = alias.data(using: .utf8)?.map { String(format: "%02x", $0) }.joined() ?? ""
-        return try await fromIndexerOrChain {
+        var reachedEnd = true
+        let items: [ContextualMessageResponse] = try await fromIndexerOrChain {
             try await getPaginated(
                 endpoint: "/contextual-messages/by-sender",
                 params: ["address": address, "alias": aliasHex],
                 limit: limit,
                 startBlockTime: blockTime,
-                getBlockTime: { $0.blockTime }
+                getBlockTime: { $0.blockTime },
+                reachedEnd: { reachedEnd = $0 }
             )
         } chain: {
-            try await chainContextualMessages(address: address, alias: alias, since: blockTime)
+            reachedEnd = true
+            return try await chainContextualMessages(address: address, alias: alias, since: blockTime)
         }
+        return (items, reachedEnd)
     }
 
     /// First-contact messages addressed to `tag` - a recipient's inbox tag (`InboxTag`) - newest

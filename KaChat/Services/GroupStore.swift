@@ -13,7 +13,9 @@ final class GroupStore {
 
     private let container: NSPersistentContainer
     private(set) var currentWalletAddress: String?
-    private var isLoaded = false
+    private(set) var isLoaded = false
+    /// Saves that failed since launch: an import says so, never Done.
+    private(set) var failedSaves = 0
     /// See `MessageStore.loadGeneration`.
     private var loadGeneration = 0
 
@@ -644,6 +646,7 @@ final class GroupStore {
         /// Reaction creation time (ms since epoch). Used to drop the green "sent" checkmark after a
         /// short window (the checkmark is a recent-confirmation, not a permanent badge).
         var blockTime: Int64 = 0
+        var reactionTxId: String? = nil
     }
 
     /// Replaces any existing reaction `reactorAddress` left on `targetTxId` with `emoji` - one
@@ -790,7 +793,7 @@ final class GroupStore {
             case "pending": status = .pending
             default: status = .sent
             }
-            let snapshot = ReactionSnapshot(targetTxId: record.targetTxId, reactorAddress: record.reactorAddress, emoji: emoji, deliveryStatus: status, failedAction: record.failedAction, blockTime: record.blockTime)
+            let snapshot = ReactionSnapshot(targetTxId: record.targetTxId, reactorAddress: record.reactorAddress, emoji: emoji, deliveryStatus: status, failedAction: record.failedAction, blockTime: record.blockTime, reactionTxId: record.reactionTxId)
             grouped[record.targetTxId, default: []].append(snapshot)
         }
         return grouped
@@ -842,6 +845,7 @@ final class GroupStore {
             try context.guardedSave()
         } catch {
             AppLog.log("[GroupStore] Save failed: %@", error.localizedDescription)
+            failedSaves += 1
         }
     }
 

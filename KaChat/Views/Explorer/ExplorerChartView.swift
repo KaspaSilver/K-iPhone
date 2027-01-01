@@ -345,7 +345,8 @@ struct ExplorerChartView: View {
             fresh = ExplorerDemo.series(metric, period: wanted, at: Date())
         }
         guard wanted == period else { return }
-        points = fresh
+        // a server's number the chart's scale can't take stops K
+        points = fresh.filter { $0.value.isFinite && $0.value >= 0 && $0.value < 1e30 && abs($0.date.timeIntervalSince1970) < 1e11 }
         loading = false
     }
 

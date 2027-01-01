@@ -303,6 +303,12 @@ final class ChatService: ObservableObject {
     var cursorsOwedAfterWrite = false
     /// "account|cursor key" of the chats read again from `quantumSafeBeganMs` in this run (`quantumSafeCatchUpFloor`).
     var quantumSafeReadAgain: Set<String> = []
+    /// Where that read stopped for a chat with more than one read holds: the next goes on from there (audit 2027-01-01).
+    var quantumSafeReadAgainFrom: [String: UInt64] = [:]
+    /// Whose key couldn't be looked up just now (`waitForQuantumSafeHistory`): not waited for again for half a minute.
+    var quantumSafeLookupFailedAt: [String: Date] = [:]
+    /// Sends turned away because their account was left: marked failed once it's back (`failPendingSendsFromBeforeThisRun`).
+    var sendsRefusedOnSwitch: Set<String> = []
     /// The account whose catch-up is done once its messages are written (`saveOwedCursors`).
     var quantumSafeCaughtUpOwed: String?
     /// The account whose saved `quantumSafeReadAgain` was read in, and how many of its entries are saved (audit 2026-12-21 B5).
@@ -1033,6 +1039,7 @@ final class ChatService: ObservableObject {
         syncMaxBlockTime = nil
         cursorsOwedAfterWrite = false
         quantumSafeReadAgain = []
+        quantumSafeReadAgainFrom = [:]
         quantumSafeCaughtUpOwed = nil
         quantumSafeReadAgainLoadedFor = nil
         quantumSafeReadAgainSavedCount = 0

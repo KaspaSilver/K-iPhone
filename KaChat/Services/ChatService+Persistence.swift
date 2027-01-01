@@ -637,7 +637,8 @@ extension ChatService {
         guard leftoverPendingSendsCheckedWallets.insert(walletAddress).inserted else { return }
         let leftovers = conversations.flatMap { conversation in
             conversation.messages
-                .filter { $0.isOutgoing && $0.deliveryStatus == .pending && $0.txId.hasPrefix("pending_") && $0.timestamp < runStartedAt }
+                .filter { $0.isOutgoing && $0.deliveryStatus == .pending && $0.txId.hasPrefix("pending_")
+                    && ($0.timestamp < runStartedAt || sendsRefusedOnSwitch.contains($0.txId)) }
                 .map { (txId: $0.txId, contactAddress: conversation.contact.address) }
         }
         guard !leftovers.isEmpty else { return }
@@ -1068,6 +1069,8 @@ extension ChatService {
         }
     }
 
+    /// `maxBlockTime`: `newestBlockTime()`, never a time ahead of today: one from a server put the cursor there, and nothing was
+    /// read until that day came.
     /// `start`: where the read began. A rewind while it was on the network put the cursor before that, and moving it on would skip
     /// what lies between for good (2026-12-21): the rows it brought are filed, the cursor stays where the rewind left it.
     func advanceSyncCursor(for objectKey: String, from start: UInt64, maxBlockTime: UInt64?) {
@@ -1366,6 +1369,7 @@ extension ChatService {
     }
 
     func updateLastPollTime(_ blockTime: UInt64) {
+        guard [blockTime].newestBlockTime() != nil else { return }
         if isSyncInProgress {
             if let current = syncMaxBlockTime {
                 syncMaxBlockTime = max(current, blockTime)
@@ -2213,9 +2217,17 @@ extension ChatService {
 }
 
 /// Set from the message store's background queue before its answer comes back.
-private final class SaveFailedFlag: @unchecked Sendable {
+final class SaveFailedFlag: @unchecked Sendable {
     private let lock = NSLock()
     private var value = false
     func set() { lock.lock(); value = true; lock.unlock() }
     var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+}
+
+extension Sequence where Element == UInt64 {
+    /// The newest of these block times, leaving out any more than a day ahead of this phone's clock (audit 2027-01-01).
+    func newestBlockTime() -> UInt64? {
+        let latest = UInt64(Swift.max(0, Date().timeIntervalSince1970) * 1000) + 86_400_000
+        return filter { $0 <= latest }.max()
+    }
 }

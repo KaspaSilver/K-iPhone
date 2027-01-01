@@ -4395,7 +4395,7 @@
 
 /* Quantum-safe chats */
 "Quantum-Safe" = "क्वांटम-सुरक्षित";
-"Quantum-Safe From Your Next Message" = "आपके अगले संदेश से क्वांटम-सुरक्षित";
+"Quantum-Safe From Your Next Text" = "आपके अगले टेक्स्ट से क्वांटम-सुरक्षित";
 "Standard" = "सामान्य";
 "Quantum-Safe Chats" = "क्वांटम-सुरक्षित चैट";
 "Private chats are sealed with keys today's computers can't break. A large quantum computer may break them one day, and someone could keep today's messages until then. Quantum-safe chats add post-quantum keys (ML-KEM and ML-DSA), which it can't break." = "निजी चैट ऐसी कुंजियों से सील होती हैं जिन्हें आज के कंप्यूटर तोड़ नहीं सकते। कोई बड़ा क्वांटम कंप्यूटर एक दिन इन्हें तोड़ सकता है, और कोई तब तक आज के संदेश रख सकता है। क्वांटम-सुरक्षित चैट पोस्ट-क्वांटम कुंजियाँ (ML-KEM और ML-DSA) जोड़ती हैं, जिन्हें वह तोड़ नहीं सकता।";
@@ -4529,3 +4529,9 @@
 "Kaspa Is Moving in Your Timed Vault" = "आपकी समयबद्ध तिजोरी में Kaspa हिल रहा है";
 "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "यह इस फ़ोन से नहीं किया गया। यह आप नहीं? Wallet > Covenants में रिकवरी फ़्रेज़ के साथ “सुरक्षित पते पर बचाएँ” का उपयोग करें।";
 "View Post" = "पोस्ट देखें";
+"K is still reading this chat. Try again in a moment." = "K अभी भी इस चैट को पढ़ रहा है। थोड़ी देर में फिर कोशिश करें।";
+"This post isn't available. It may have been deleted." = "यह पोस्ट उपलब्ध नहीं है। हो सकता है इसे हटा दिया गया हो।";
+"Edit Too Long" = "संपादन बहुत लंबा है";
+"An edited message can have up to %@ characters. This one has %@." = "संपादित संदेश में अधिकतम %1$@ अक्षर हो सकते हैं। इसमें %2$@ हैं।";
+"Can't Reply Yet" = "अभी जवाब नहीं दे सकते";
+"Your messages couldn't be opened or saved. Try again in a moment." = "आपके संदेश खोले या सहेजे नहीं जा सके। थोड़ी देर में फिर से कोशिश करें।";
