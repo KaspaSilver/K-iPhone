@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K menemukan cadangan lebih banyak Brankas Berwaktu daripada yang bisa dikembalikan: sebagian hilang di jaringan. Jika ponsel lain masih memilikinya, gunakan dari sana.";
 "Your text is in Drafts." = "Teksmu ada di Draf.";
 "another language" = "bahasa lain";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa Bergerak di Brankas Berwaktumu";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Ini tidak dilakukan di ponsel ini. Bukan kamu? Gunakan “Selamatkan ke Alamat Aman” dengan frasa pemulihanmu, di Wallet > Covenants.";

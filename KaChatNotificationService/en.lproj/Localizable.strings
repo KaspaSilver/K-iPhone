@@ -67,8 +67,6 @@
 "Received %@ on %@" = "Received %@ on %@";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault Withdrawal Started" = "Vault Withdrawal Started";
-"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants.";
 
 /* Quantum-safe groups */
 "You were invited to a group chat" = "You were invited to a group chat";
@@ -82,3 +80,5 @@
 "Nobody opened your invite" = "Nobody opened your invite";
 "Its Kaspa went back to the shared pot." = "Its Kaspa went back to the shared pot.";
 "Quiet update" = "Quiet update";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa Is Moving in Your Timed Vault";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants.";

@@ -53,6 +53,8 @@ of Nextcloud below describe what was, except received links.
 **5.7 (owner, 2026-12-30), read these over anything older below:**
 - **Arcade is Kaspa Hub's page**: its games are Kaspa Hub's own cards (`HubCard`), two across, each with a short `blurb`; the longer text is on the game's screen.
 - **Trestly opens straight on which address to connect** (`TrestlyConnectSheet(isSection:)`), no page before it. Cancel and the site's Done go back to Kaspa Hub.
+- **Both vaults stay on testnet until Kaspa's quantum hard fork is live on mainnet** (owner, 2026-12-31), and audits leave them out until then. Gifts, invites
+  and gift requests are on mainnet, so they're still audited.
 - **An Inheritance Vault runs 2 years at most** (`InheritanceID.longestNewMonths`).
 - **There is no Welcome Guide** (whatever is said of it below; `WelcomeGuideView` is deleted, its replay in Help & About too): Create New Account
   and Import go straight into K. Language starts as System and currency as USD, both changed in Settings > Appearance. A gift, invite or gift
@@ -2632,8 +2634,10 @@ Change these pieces rather than one screen, so the screens stay matched.
   on it, `markerPayerSompi`), then its Review, whose Change goes back there.
   Coins coming back from a deleted vault are quiet (owner, 2026-12-15): each is marked K's own before it goes
   (`markOwnTransaction`) and noted in `shared_quiet_receives_v1` (`QuietReceives`), which the push extension silences; one
-  notice, Timed Vault Deleted, says the total (`announceReturned`). Push `vault_addresses` / `vault_spent` (kachat-indexer docs/VAULT_SPENT_PUSH.md, open); K's own checks
-  are the fallback. The wait is a days / hours / minutes wheel (owner, 2026-12-14: whole minutes, 10 minutes to 30 days,
+  notice, Timed Vault Deleted, says the total (`announceReturned`). Push `vault_addresses` / `vault_spent` (kachat-indexer docs/VAULT_SPENT_PUSH.md, done); K's own checks
+  are the fallback. **Anything a vault does that this phone didn't rings once**, moves within it too (owner, 2026-12-31, `VaultSpends`, `warnMoving`): every
+  vault transaction goes out through `submit`, which notes it first, so your own never rings. That's the owner's answer to fees being burned with
+  stolen words; the contract stays as it is. The wait is a days / hours / minutes wheel (owner, 2026-12-14: whole minutes, 10 minutes to 30 days,
   `WaitingPeriod.isValid`); a vault's marker coin carries its wait, so keep `VaultMarker`'s amounts and slots.
   While Kaspa is on hold to send (`WaitingPeriodManager.waiting`), the dock's Wallet has a red dot (`AppTabBadge`) and a banner,
   Kaspa Is on Hold to Send, drops in from the top over any tab as iOS's do (`VaultHoldDropBanner` on MainTabView, owner

@@ -61,8 +61,6 @@
 "Received %@ on %@" = "Menerima %@ di %@";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault Withdrawal Started" = "Penarikan Brankas Dimulai";
-"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa sedang keluar dari brankasmu. Bukan kamu? Batalkan dengan frasa pemulihanmu di Wallet > Covenants.";
 
 /* Quantum-safe groups */
 "You were invited to a group chat" = "Anda diundang ke chat grup";
@@ -76,3 +74,5 @@
 "Nobody opened your invite" = "Tidak ada yang membuka undangan Anda";
 "Its Kaspa went back to the shared pot." = "Kaspa-nya kembali ke dana bersama.";
 "Quiet update" = "Pembaruan senyap";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa Bergerak di Brankas Berwaktumu";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Ini tidak dilakukan di ponsel ini. Bukan kamu? Gunakan “Selamatkan ke Alamat Aman” dengan frasa pemulihanmu, di Wallet > Covenants.";

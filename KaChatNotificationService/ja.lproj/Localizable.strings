@@ -67,8 +67,6 @@
 "Received %@ on %@" = "%2$@ で %1$@ を受け取りました";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault Withdrawal Started" = "金庫からの引き出しが始まりました";
-"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspaが金庫から出ようとしています。心当たりがない場合は、Wallet > Covenantsでリカバリーフレーズを使って取り消してください。";
 
 /* Quantum-safe groups */
 "You were invited to a group chat" = "グループチャットに招待されました";
@@ -82,3 +80,5 @@
 "Nobody opened your invite" = "あなたの招待は開けられませんでした";
 "Its Kaspa went back to the shared pot." = "そのKaspaは共有プールに戻りました。";
 "Quiet update" = "サイレント更新";
+"Kaspa Is Moving in Your Timed Vault" = "時限金庫のKaspaが動いています";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "このスマートフォンでの操作ではありません。心当たりがない場合は、Wallet > Covenantsで、リカバリーフレーズを使って「安全なアドレスへ退避」を行ってください。";

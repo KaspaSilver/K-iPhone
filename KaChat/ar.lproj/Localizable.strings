@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "عثر K على نسخة احتياطية لعدد من الخزن الزمنية أكبر مما استطاع استعادته: جزء منها مفقود على الشبكة. إذا كانت لا تزال على هاتف آخر، فاستخدمها من هناك.";
 "Your text is in Drafts." = "نصك محفوظ في المسودات.";
 "another language" = "لغة أخرى";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa يتحرك في خزنتك الزمنية";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "لم يتم ذلك من هذا الهاتف. لست أنت؟ استخدم «إنقاذ إلى العنوان الآمن» بعبارة الاسترداد، في Wallet > Covenants.";

@@ -67,8 +67,6 @@
 "Received %@ on %@" = "استلمت %@ على %@";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault Withdrawal Started" = "بدأ سحب من الخزنة";
-"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "الـ Kaspa خارج من خزنتك. مش إنت؟ الغيه بعبارة الاسترجاع في Wallet > Covenants.";
 
 /* Quantum-safe groups */
 "You were invited to a group chat" = "اتدعيت لشات جروب";
@@ -82,3 +80,5 @@
 "Nobody opened your invite" = "محدش فتح دعوتك";
 "Its Kaspa went back to the shared pot." = "الكاسبا بتاعتها رجعت للصندوق المشترك.";
 "Quiet update" = "تحديث صامت";
+"Kaspa Is Moving in Your Timed Vault" = "الـ Kaspa بيتحرك في خزنتك الزمنية";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "ده ماتعملش من الموبايل ده. مش إنت؟ استخدم «أنقذ للعنوان الآمن» بعبارة الاسترجاع، في Wallet > Covenants.";

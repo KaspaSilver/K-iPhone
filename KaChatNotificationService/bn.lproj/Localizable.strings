@@ -67,8 +67,6 @@
 "Received %@ on %@" = "%2$@-এ %1$@ পাওয়া গেছে";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault Withdrawal Started" = "ভল্ট থেকে উত্তোলন শুরু হয়েছে";
-"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa আপনার ভল্ট থেকে বের হচ্ছে। আপনি নন? Wallet > Covenants-এ রিকভারি ফ্রেজ দিয়ে বাতিল করুন।";
 
 /* Quantum-safe groups */
 "You were invited to a group chat" = "আপনাকে একটি গ্রুপ চ্যাটে আমন্ত্রণ জানানো হয়েছে";
@@ -82,3 +80,5 @@
 "Nobody opened your invite" = "কেউ আপনার আমন্ত্রণ খোলেনি";
 "Its Kaspa went back to the shared pot." = "এর Kaspa যৌথ তহবিলে ফিরে গেছে।";
 "Quiet update" = "নীরব আপডেট";
+"Kaspa Is Moving in Your Timed Vault" = "আপনার সময়বদ্ধ ভল্টে Kaspa সরছে";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "এটি এই ফোন থেকে করা হয়নি। আপনি নন? Wallet > Covenants-এ রিকভারি ফ্রেজ দিয়ে “নিরাপদ ঠিকানায় সরান” ব্যবহার করুন।";

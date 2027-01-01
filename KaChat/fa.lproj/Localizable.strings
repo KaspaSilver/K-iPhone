@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K نسخهٔ پشتیبان تعداد بیشتری از گاوصندوق‌های زمان‌دار را پیدا کرد تا آنچه توانست بازگرداند: بخشی از آن در شبکه نیست. اگر گوشی دیگری هنوز آن‌ها را دارد، از همان گوشی استفاده کنید.";
 "Your text is in Drafts." = "متن شما در پیش‌نویس‌ها است.";
 "another language" = "زبانی دیگر";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa در گاوصندوق زمان‌دار شما جابه‌جا می‌شود";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "این کار با این گوشی انجام نشده است. شما نبودید؟ در Wallet > Covenants از «انتقال امن به آدرس امن» با عبارت بازیابی استفاده کنید.";

@@ -4529,3 +4529,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K hat die Sicherung von mehr Zeittresoren gefunden, als es zurückholen konnte: Ein Teil davon fehlt im Netzwerk. Wenn ein anderes Handy sie noch hat, nutze sie dort.";
 "Your text is in Drafts." = "Dein Text ist in den Entwürfen.";
 "another language" = "einer anderen Sprache";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa bewegt sich in deinem Zeittresor";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Das wurde nicht auf diesem Telefon ausgelöst. Nicht du? Nutze „An sichere Adresse retten“ mit deiner Wiederherstellungsphrase unter Wallet > Covenants.";

@@ -942,8 +942,8 @@ own Trusted Address. Vaults of the contracts before 2026-12-16 (testnet only) ar
    A withdrawal whose start no history can show has no recipient: it can be put back, cancelled or escaped, not sent.
 
 5. **Alerts**: K checks every vault on opening, coming back and on the foreground beat, and warns of a withdrawal this phone didn't
-   start. With K closed, the push service sends `vault_spent` when a registered `vault_addresses` entry is spent
-   (kachat-indexer docs/VAULT_SPENT_PUSH.md, open).
+   start, and of Kaspa moved on or swept by anything but this phone. With K closed, the push service sends `vault_spent` when a registered `vault_addresses` entry is spent
+   (kachat-indexer docs/VAULT_SPENT_PUSH.md, done); one for something done on this phone is quiet (`VaultSpends`).
 
 `scripts/vault_check` runs K's transactions (`WaitingPeriodSelfTest`, `KACHAT_WAITING_OUT`) and 204 attempts of its own through
 Kaspa's own script engine: 228 of 228 as they should be (2026-12-16, after the audit).

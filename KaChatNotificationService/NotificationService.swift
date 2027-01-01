@@ -324,13 +324,20 @@ class NotificationService: UNNotificationServiceExtension {
         }
 
         // Kaspa left one of this account's vaults (owner, 2026-12-14; kachat-indexer docs/VAULT_SPENT_PUSH.md): a withdrawal
-        // was started, here or anywhere. It can still be cancelled with the Recovery Phrase, so it always rings; K opens on
+        // was started, or its Kaspa moved on. Done on this phone, it's quiet (`VaultSpends`; owner, 2026-12-31: an alarm for your
+        // own sends is one nobody listens to); anything else always rings. K opens on
         // Covenants (thread `money-rules`, as its own vault notices).
         if (userInfo["type"] as? String) == "vault_spent" {
             content.threadIdentifier = "money-rules"
+            let known = UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_vault_spends_v1") as? [String: Double]
+            if let txId = (userInfo["tx_id"] as? String)?.lowercased(), known?[txId] != nil {
+                silence(content)
+                contentHandler(content)
+                return
+            }
             content.subtitle = ""
-            content.title = localizedPushString("Vault Withdrawal Started", comment: "")
-            content.body = localizedPushString("Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants.", comment: "")
+            content.title = localizedPushString("Kaspa Is Moving in Your Timed Vault", comment: "")
+            content.body = localizedPushString("It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants.", comment: "")
             contentHandler(content)
             return
         }

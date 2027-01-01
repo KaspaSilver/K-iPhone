@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K 找到的定时保险库备份比能恢复的多：其中一部分在网络上缺失。如果另一部手机上还有它们，请在那里使用。";
 "Your text is in Drafts." = "你的文字已存入草稿。";
 "another language" = "其他语言";
+"Kaspa Is Moving in Your Timed Vault" = "你的定时保险库中的 Kaspa 正在移动";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "这不是在本手机上操作的。不是你？请在 Wallet > Covenants 中用恢复短语选择“转到安全地址”。";

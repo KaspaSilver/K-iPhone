@@ -175,6 +175,8 @@ final class WaitingPeriodManager: ObservableObject {
     /// The last address `discover` read for each vault: it goes on from there.
     private var discovered: [VaultID: Int] = [:]
     private var followedAt: [VaultID: Date] = [:]
+    /// When each vault's Kaspa was last said to be moving from elsewhere (`warnMoving`).
+    private var movingToldAt: [VaultID: Date] = [:]
     /// When the transaction that started a hold was last looked for.
     private var startReadAt: [String: Date] = [:]
     /// When a vault that reads as empty was last looked through, all 1,000 addresses.
@@ -293,6 +295,7 @@ final class WaitingPeriodManager: ObservableObject {
         busy = []
         spentHere = []
         movedAt = [:]
+        movingToldAt = [:]
         followedAt = [:]
         startReadAt = [:]
         reminded = []
@@ -1118,6 +1121,8 @@ final class WaitingPeriodManager: ObservableObject {
     /// remembers its coins. Never into a node's orphan pool (audit 2026-12-10-2 L7).
     func submit(_ transaction: KaspaRpcTransaction, leaves: Bool) async throws -> String {
         let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+        // before it goes: its push can be here first
+        VaultSpends.note([txId] + transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" })
         do {
             _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false,
                                                                   marksUnknownOutcome: leaves)
@@ -1152,7 +1157,9 @@ final class WaitingPeriodManager: ObservableObject {
             $0.spent = nil
         }
         forgetReminder(txId)
-        if end == .sent, Date().timeIntervalSince(date) < 24 * 60 * 60, let hold = holds.first(where: { $0.txId == txId }) {
+        // one this phone didn't start and never told of is said however long ago it left (owner, 2026-12-31)
+        if end == .sent, let hold = holds.first(where: { $0.txId == txId }),
+           Date().timeIntervalSince(date) < 24 * 60 * 60 || (!hold.wasStartedHere && hold.warned != true && VaultSpends.covers(date)) {
             let amount = "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)"
             let title = AppLocalization.string(hold.wasStartedHere ? "Your send left" : "A send left your vault")
             let body = String(format: AppLocalization.string(hold.wasStartedHere ? "%1$@ is on its way to %2$@." : "%1$@ went to %2$@. It wasn't started on this phone."), amount, Self.title(of: hold))
@@ -1515,6 +1522,11 @@ final class WaitingPeriodManager: ObservableObject {
                 if let found, entry.name.isEmpty || found.spent.contains(entry.name) {
                     lookUp[entry.key] = nil
                     isNew = true
+                } else if !entry.name.isEmpty, !VaultSpends.isKnown(entry.name), Date().timeIntervalSince(lookUp[entry.key] ?? Date()) > 180,
+                          !holds.contains(where: { $0.vault == place.vault && !$0.wasStartedHere && Date().timeIntervalSince($0.startedAt) < 3_600 }) {
+                    // three minutes gone from the node, and no history says where to: said all the same
+                    VaultSpends.note([entry.name])
+                    warnMoving(place.vault, id: entry.name, at: Date())
                 } else if Date().timeIntervalSince(lookUp[entry.key] ?? Date()) > 24 * 60 * 60 {
                     // a day, and no spend or no answer: the coin was never really there, or nobody can say
                     lookUp[entry.key] = nil
@@ -1691,7 +1703,15 @@ final class WaitingPeriodManager: ObservableObject {
             let known = holds.first { $0.txId == txId }
             if let known, known.isKnown, known.proof != nil { continue }
             guard let output = tx.outputs.first, let holdAddress = rule.holdAddress?.lowercased(),
-                  output.scriptPublicKeyAddress?.lowercased() == holdAddress else { continue }
+                  output.scriptPublicKeyAddress?.lowercased() == holdAddress else {
+                // moved on, swept or sent to the Trusted Address: no withdrawal to warn about, and nothing done here either
+                // (owner, 2026-12-31)
+                if isNews, !VaultSpends.isKnown(txId) {
+                    VaultSpends.note([txId])
+                    warnMoving(vault, id: txId, at: GiftRequestManager.when(tx))
+                }
+                continue
+            }
             // who it's for, believed only when the transaction told here has that very id: the contract checks the same
             let start = Self.start(tx)
             guard let to = start.flatMap({ WaitingPeriod.recipient(payload: $0.payload) }) else { continue }
@@ -1724,6 +1744,11 @@ final class WaitingPeriodManager: ObservableObject {
             // its wait may be over and the Kaspa still there: there's time to stop it (audit 2026-12-17 V1)
             if !isThere { await settle(hold) } else if isNews { warn(about: hold) }
             guard owner == account else { return nil }
+            // started and taken back again before this phone saw it: only one that left is told by `finish`
+            if !isThere, isNews, !VaultSpends.isKnown(txId), holds.first(where: { $0.txId == txId })?.end != .sent {
+                VaultSpends.note([txId])
+                warnMoving(vault, id: txId, at: at)
+            }
         }
         if !spent.isEmpty { advance(vault, to: index + 1) }
         return (received, spent)
@@ -1784,6 +1809,7 @@ final class WaitingPeriodManager: ObservableObject {
         // one left running for the account before never holds this one up
         guard let owner = account, runningFor != owner, !isActing else { return }
         runningFor = owner
+        VaultSpends.begin()
         lastRunAt = Date()
         defer { if runningFor == owner { runningFor = nil } }
         if !unfinished.isEmpty { await settleUnfinished() }
@@ -1915,7 +1941,26 @@ final class WaitingPeriodManager: ObservableObject {
                           "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold))
         GlobalNotificationCenter.shared.record(id: "waiting-foreign-\(hold.txId)", source: .wallet, title: title, body: body,
                                                timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+        VaultSpends.note([hold.txId])
+        // its push already rang
+        guard !InAppBanner.pushArrived(hold.txId) else { return }
         ring(title, body, id: "waiting-foreign-\(hold.txId)")
+    }
+
+    /// Kaspa left one of a vault's addresses, and not by anything done on this phone: whoever has the account's words can do that
+    /// (owner, 2026-12-31). In the bell, and it rings unless its push did; at most once in ten minutes a vault, however many
+    /// transactions there are.
+    private func warnMoving(_ vault: VaultID, id: String, at date: Date) {
+        let told = movingToldAt[vault] ?? .distantPast
+        // however long ago, K closed and no push having come (owner, 2026-12-31)
+        guard VaultSpends.covers(date), date > told, Date().timeIntervalSince(told) > 600 else { return }
+        movingToldAt[vault] = Date()
+        let title = AppLocalization.string("Kaspa Is Moving in Your Timed Vault")
+        let body = AppLocalization.string("It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants.")
+        GlobalNotificationCenter.shared.record(id: "vault-moving-\(id)", source: .wallet, title: title, body: body,
+                                               timestamp: Int64(date.timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
+        guard !InAppBanner.pushArrived(id) else { return }
+        ring(title, body, id: "vault-moving-\(id)")
     }
 
     private func ring(_ title: String, _ body: String, id: String) {
@@ -4051,5 +4096,53 @@ enum QuietReceives {
             ledger = Dictionary(ledger.sorted { $0.value > $1.value }.prefix(200).map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
         }
         defaults.set(ledger, forKey: key)
+    }
+}
+
+/// What this phone did with a vault, or already told of: a transaction's id, and the coins it spent ("txid:index"). Anything
+/// else that leaves a vault's address rings, and the push extension reads the same list, so what you do yourself never comes
+/// back as an alarm (owner, 2026-12-31). App Group `shared_vault_spends_v1`: id -> when, the newest
+/// 1,000.
+@MainActor
+enum VaultSpends {
+    static let key = "shared_vault_spends_v1"
+
+    private static func ledger() -> [String: Double] {
+        (UserDefaults(suiteName: SharedDataManager.appGroupIdentifier)?.dictionary(forKey: key) as? [String: Double]) ?? [:]
+    }
+
+    /// From when on the list is whole: what's older may be this phone's own, so nothing is said of it.
+    private static let sinceKey = "shared_vault_spends_since_v1"
+
+    /// Whether something at that time, not on the list, wasn't done here.
+    static func covers(_ date: Date) -> Bool {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return false }
+        begin(defaults)
+        return date.timeIntervalSince1970 > defaults.double(forKey: sinceKey)
+    }
+
+    /// The list begins the first time a vault is looked at with it (an update, a new install).
+    static func begin() {
+        if let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) { begin(defaults) }
+    }
+
+    private static func begin(_ defaults: UserDefaults) {
+        if defaults.object(forKey: sinceKey) == nil { defaults.set(Date().timeIntervalSince1970, forKey: sinceKey) }
+    }
+
+    static func isKnown(_ id: String) -> Bool { ledger()[id.lowercased()] != nil }
+
+    static func note(_ ids: [String]) {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let now = Date().timeIntervalSince1970
+        begin(defaults)
+        var kept = ledger()
+        for id in ids { kept[id.lowercased()] = now }
+        if kept.count > 1_000 {
+            let newest = kept.sorted { $0.value > $1.value }.prefix(1_000)
+            kept = Dictionary(newest.map { ($0.key, $0.value) }, uniquingKeysWith: { first, _ in first })
+            if let oldest = newest.last?.value { defaults.set(max(oldest, defaults.double(forKey: sinceKey)), forKey: sinceKey) }
+        }
+        defaults.set(kept, forKey: key)
     }
 }

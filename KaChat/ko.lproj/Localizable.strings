@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K가 복원한 것보다 더 많은 시간 잠금 금고 백업을 찾았습니다. 네트워크에 일부가 없습니다. 다른 휴대전화에 아직 있다면 그곳에서 사용하세요.";
 "Your text is in Drafts." = "텍스트는 임시 저장함에 있습니다.";
 "another language" = "다른 언어";
+"Kaspa Is Moving in Your Timed Vault" = "시간 잠금 금고의 Kaspa가 이동하고 있어요";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "이 휴대폰에서 한 일이 아니에요. 본인이 아니라면 Wallet > Covenants에서 복구 문구로 '안전 주소로 대피'를 사용하세요.";

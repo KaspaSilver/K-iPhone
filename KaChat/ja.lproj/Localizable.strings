@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "Kは、復元できた数より多い時限金庫のバックアップを見つけました。ネットワーク上で一部が見つかりません。別のスマートフォンにまだある場合は、そちらで使ってください。";
 "Your text is in Drafts." = "テキストは下書きにあります。";
 "another language" = "別の言語";
+"Kaspa Is Moving in Your Timed Vault" = "時限金庫のKaspaが動いています";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "このスマートフォンでの操作ではありません。心当たりがない場合は、Wallet > Covenantsで、リカバリーフレーズを使って「安全なアドレスへ退避」を行ってください。";

@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K מצא גיבוי של יותר כספות מתוזמנות ממה שהצליח להחזיר: חלק ממנו חסר ברשת. אם הן עדיין בטלפון אחר, השתמשו בהן משם.";
 "Your text is in Drafts." = "הטקסט שלך בטיוטות.";
 "another language" = "שפה אחרת";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa זז בכספת המתוזמנת שלכם";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "זה לא נעשה בטלפון הזה. זה לא אתם? השתמשו ב״חילוץ לכתובת הבטוחה״ עם ביטוי השחזור, ב-Wallet > Covenants.";

@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there.";
 "Your text is in Drafts." = "Your text is in Drafts.";
 "another language" = "another language";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa Is Moving in Your Timed Vault";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants.";

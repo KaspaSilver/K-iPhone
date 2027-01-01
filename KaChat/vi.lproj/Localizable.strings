@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K tìm thấy bản sao lưu của nhiều Két sắt hẹn giờ hơn số có thể khôi phục: một phần bị thiếu trên mạng. Nếu điện thoại khác vẫn còn chúng, hãy dùng chúng từ đó.";
 "Your text is in Drafts." = "Văn bản của bạn nằm trong Bản nháp.";
 "another language" = "một ngôn ngữ khác";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa đang di chuyển trong két sắt hẹn giờ của bạn";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Việc này không được thực hiện trên điện thoại này. Không phải bạn? Dùng “Cứu về địa chỉ an toàn” với cụm từ khôi phục, trong Wallet > Covenants.";

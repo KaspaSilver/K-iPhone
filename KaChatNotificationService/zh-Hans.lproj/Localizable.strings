@@ -67,8 +67,6 @@
 "Received %@ on %@" = "在 %2$@ 收到 %1$@";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault Withdrawal Started" = "保险库提取已开始";
-"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa 正在离开你的保险库。不是你？在 Wallet > Covenants 用恢复短语取消。";
 
 /* Quantum-safe groups */
 "You were invited to a group chat" = "你被邀请加入一个群聊";
@@ -82,3 +80,5 @@
 "Nobody opened your invite" = "没有人打开你的邀请";
 "Its Kaspa went back to the shared pot." = "其中的 Kaspa 已退回共享池。";
 "Quiet update" = "静默更新";
+"Kaspa Is Moving in Your Timed Vault" = "你的定时保险库中的 Kaspa 正在移动";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "这不是在本手机上操作的。不是你？请在 Wallet > Covenants 中用恢复短语选择“转到安全地址”。";

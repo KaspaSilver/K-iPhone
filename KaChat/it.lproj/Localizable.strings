@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K ha trovato il backup di più Casseforti a tempo di quante sia riuscito a ripristinare: una parte manca sulla rete. Se un altro telefono le ha ancora, usale da lì.";
 "Your text is in Drafts." = "Il tuo testo è nelle bozze.";
 "another language" = "un’altra lingua";
+"Kaspa Is Moving in Your Timed Vault" = "Dei Kaspa si muovono nella tua cassaforte a tempo";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Non è stato fatto su questo telefono. Non sei tu? Usa “Metti al sicuro sull’indirizzo sicuro” con la frase di recupero, in Wallet > Covenants.";

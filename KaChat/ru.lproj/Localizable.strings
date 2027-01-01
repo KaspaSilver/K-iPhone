@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K нашёл резервную копию большего числа хранилищ с задержкой, чем смог восстановить: части нет в сети. Если они ещё есть на другом телефоне, пользуйтесь ими там.";
 "Your text is in Drafts." = "Ваш текст в черновиках.";
 "another language" = "другого языка";
+"Kaspa Is Moving in Your Timed Vault" = "Kaspa движется в вашем хранилище с задержкой";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Это сделано не на этом телефоне. Это не вы? Используйте «Спасти на безопасный адрес» с фразой восстановления в Wallet > Covenants.";

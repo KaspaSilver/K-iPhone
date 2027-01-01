@@ -1628,6 +1628,11 @@ final class PushNotificationManager: ObservableObject {
             Task { @MainActor in GiftLinkWatch.followOpened() }
             return true
         }
+        // Kaspa left a vault's address: read now, for the bell and its card
+        if (userInfo["type"] as? String) == "vault_spent" {
+            await WaitingPeriodManager.shared.run()
+            return true
+        }
         // someone asked this account for a gift: the list reads it now
         if (userInfo["type"] as? String) == "gift_request" {
             // the pot now, and again until the REST API lists it (`follow`); people's histories keep their 10-minute

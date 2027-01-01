@@ -4526,3 +4526,5 @@
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "O K encontrou o backup de mais Cofres temporizados do que conseguiu recuperar: falta uma parte na rede. Se outro celular ainda os tiver, use-os por lá.";
 "Your text is in Drafts." = "Seu texto está em Rascunhos.";
 "another language" = "outro idioma";
+"Kaspa Is Moving in Your Timed Vault" = "Há Kaspa se movendo no seu cofre temporizado";
+"It wasn't done on this phone. Not you? Use Sweep to Safe Address with your Recovery Phrase, in Wallet > Covenants." = "Isso não foi feito neste telefone. Não foi você? Use “Resgatar para o endereço seguro” com a sua frase de recuperação, em Wallet > Covenants.";
