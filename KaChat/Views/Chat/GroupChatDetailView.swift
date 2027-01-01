@@ -1074,11 +1074,15 @@ struct GroupChatDetailView: View {
     // MARK: - Compose bar
 
     /// Long-press > Edit on one of the user's own text bubbles: the composer takes the message's
-    /// current text (mentions shown as names, as when typing) under an "Editing message" banner.
+    /// current text under an "Editing message" banner. A mention shows as the member's username, as when typing, never your
+    /// own name for them: only usernames turn back into mentions, so that name went out to the whole group. With no
+    /// username it stays "@address".
     private func beginEdit(_ message: GroupMessage) {
         if groupChatService.editing(in: group.id) == nil { TextBeforeEdit.keep(draft, in: "group:\(group.id)") }
         groupChatService.startEditing(message)
-        draft = GroupMentionCodec.decodeForDisplay(MessageReplyCodec.unwrappedText(message.content), members: group.members, resolveDisplayName: displayName(for:))
+        draft = GroupMentionCodec.decodeForDisplay(MessageReplyCodec.unwrappedText(message.content), members: group.members) { address in
+            UsernameMention.handle(for: address).map { KachatNames.Codec.normalize($0) } ?? ""
+        }
         scheduleTextFeeEstimate(for: draft, force: true)
     }
 

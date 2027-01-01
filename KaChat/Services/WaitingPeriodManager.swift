@@ -1031,6 +1031,8 @@ final class WaitingPeriodManager: ObservableObject {
         if Self.isFake { return hold }
         // its key is about to be seen: nothing goes there any more, whatever becomes of this
         advance(vault, to: rule.index + 1)
+        // before it goes, as in `submit`: its push can be here first, and it's this phone's own
+        VaultSpends.note([txId] + spent)
         do {
             // never into a node's orphan pool, and an unknown outcome remembers its coins: Kaspa leaves here
             // (audit 2026-12-10-2 L7)

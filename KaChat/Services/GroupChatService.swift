@@ -3204,6 +3204,10 @@ final class GroupChatService: ObservableObject {
         } catch let error as GroupSendAccountChangedError {
             // Signed in as someone else now: nothing of this reaction belongs in their store.
             throw error
+        } catch let unknown as SendOutcomeUnknownError {
+            // It may have gone out: left as it is, as in public chats, with no Retry that could pay twice. Its copy from
+            // the chain settles it.
+            throw unknown
         } catch {
             // The reaction tx failed to send. Flag it failed so the pill shows the red error icon and
             // a "Retry" appears under the message. A failed "remove" restores the optimistically-

@@ -67,6 +67,10 @@ of Nextcloud below describe what was, except received links.
   once, off the push extension's own list (`chat_request_notified_v2`), so the two never both ring. Nothing about a banner depends on the screen that's up.
 - **A profile opened from a post is presented by the post's screen** (`profileOver(post:)`), never the feed's: iOS put the post away for it, and closing it
   flashed the feed and slid the post up again. A post opened from there closes alone (`closeThread`), so Back goes one step at a time.
+- **A group edit shows mentions as usernames** in the composer, never your own name for a member (only usernames turn back into mentions).
+- **A reaction or poll vote that may have gone out gets no Retry** and stays as it is, in every kind of chat. A poll vote is marked on every copy of the poll (`mutatePosts(remoteId:)`) and held while it's sent.
+- **A reply composer opens only on a post that's on chain** (`canReply(to:)`), and the reply bar empties only once its reply was taken.
+- A translation that comes back with the same words says Translation unavailable, never "Translated from".
 - **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
 **Rules from the whole-app audit of 2026-12-31 (fixed the same day, AUDIT_2026-12-31.md; built, partly tried in the simulator, not on a phone):**

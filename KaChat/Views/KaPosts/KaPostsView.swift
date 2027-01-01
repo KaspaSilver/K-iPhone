@@ -1719,7 +1719,7 @@ struct KaPostsView: View {
                             },
                             quotedDisplayName: post.quoted.map { posterDisplayName($0.posterAddress) },
                             quotedAvatarURLString: quotedAvatarURL(post),
-                            onComment: { replyComposerTarget = post },
+                            onComment: { if canReply(to: post) { replyComposerTarget = post } },
                             onOpenThread: { openDetail(post) },
                             onMute: { moderationStore.mute(post.posterAddress) },
                             onBlock: { moderationStore.block(post.posterAddress) },
@@ -4114,6 +4114,14 @@ struct KaPostsView: View {
         }
     }
 
+    /// A post still sending, failed or not confirmed has nothing on chain to reply to: a comment kept on this phone only,
+    /// shown as sent, would never reach anyone. Says so, before the composer opens: asked only at Post, the words were lost.
+    private func canReply(to post: DraftPost) -> Bool {
+        if post.remoteId != nil { return true }
+        actionError = AppLocalization.string("This post isn't on the network yet, so it can't be replied to. Try again once it has posted.")
+        return false
+    }
+
     /// Same 5s undo window for quotes: the optimistic quote card is in the feed but the quote
     /// tx (and the target's repost bump) wait for the countdown.
     /// Posts a reply to `post`, behind the same 5s undo window as every other action.
@@ -4121,19 +4129,19 @@ struct KaPostsView: View {
     /// ONE implementation for both entry points - the thread's Reply button and the reply
     /// composer - because this owns the optimistic comment, the undo toast and the on-chain
     /// send, and two copies of that would drift apart the first time one of them changed.
-    private func scheduleReply(to post: DraftPost, text: String, fromComposer: Bool = false) {
+    ///
+    /// False when it wasn't taken, so the reply bar keeps the words.
+    @discardableResult
+    private func scheduleReply(to post: DraftPost, text: String, fromComposer: Bool = false) -> Bool {
         // the reply bar picks no speed: an earlier pick for the same words isn't this reply's (audit 2026-12-08-2 L5); the
         // full reply composer noted its own, kept (audit 2026-12-08-3 L4)
         if !fromComposer { KaPostFeeChoice.clear(for: text) }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { KaPostFeeChoice.undone(for: text); return }
-        // A post still sending, failed or not confirmed has nothing on chain to reply to: a
-        // comment kept on this phone only, shown as sent, would never reach anyone.
-        guard let parentRemoteId = post.remoteId else {
+        guard !trimmed.isEmpty else { KaPostFeeChoice.undone(for: text); return false }
+        guard canReply(to: post), let parentRemoteId = post.remoteId else {
             // nothing goes: its speed isn't the next post's of these words (audit 2026-12-08-4 L17)
             KaPostFeeChoice.undone(for: text)
-            actionError = AppLocalization.string("This post isn't on the network yet, so it can't be replied to. Try again once it has posted.")
-            return
+            return false
         }
         let myAddress = WalletManager.shared.currentWallet?.publicAddress ?? ""
         var reply = DraftPost(text: trimmed, timestamp: Date(), posterAddress: myAddress)
@@ -4182,6 +4190,7 @@ struct KaPostsView: View {
                 }
             }
         }
+        return true
     }
 
     /// Your reply to your own post, once sent, joins the post's thread as an indexed self-reply
@@ -5533,7 +5542,7 @@ struct KaPostsView: View {
             quotedAvatarURLString: quotedAvatarURL(item),
             // Reply opens the composer from the THREAD's own hierarchy. The focused post has no
             // reply button of its own - its Reply sits below the thread (see postDetailSheet).
-            onComment: isRoot ? nil : { threadReplyComposerTarget = item },
+            onComment: isRoot ? nil : { if canReply(to: item) { threadReplyComposerTarget = item } },
             onOpenThread: onOpen ?? { openDetail(item) },
             onMute: { moderationStore.mute(item.posterAddress) },
             onBlock: { moderationStore.block(item.posterAddress) },
@@ -7040,7 +7049,7 @@ struct KaPostsView: View {
             // Was nil, which made every post and reply on your OWN profile the one place you
             // could not open its thread - tapping did nothing while the same card is fully
             // interactive on the feed and on other people's profiles.
-            onComment: { profileReplyComposerTarget = post },
+            onComment: { if canReply(to: post) { profileReplyComposerTarget = post } },
             onOpenThread: { openProfileDetail(post) },
             onMute: { moderationStore.mute(post.posterAddress) },
             onBlock: { moderationStore.block(post.posterAddress) },
@@ -7090,7 +7099,7 @@ struct KaPostsView: View {
             repostLine: repostLine(for: post),
             quotedDisplayName: post.quoted.map { posterDisplayName($0.posterAddress) },
             quotedAvatarURLString: quotedAvatarURL(post),
-            onComment: { profileReplyComposerTarget = post },
+            onComment: { if canReply(to: post) { profileReplyComposerTarget = post } },
             onOpenThread: { openProfileDetail(post) },
             onMute: { moderationStore.mute(post.posterAddress) },
             onBlock: { moderationStore.block(post.posterAddress) },
@@ -7132,31 +7141,44 @@ struct KaPostsView: View {
     private func votePoll(_ post: DraftPost, option: Int) {
         guard let poll = post.poll, !poll.isClosed, let remoteId = post.remoteId,
               option < poll.options.count else { return }
+        let holds = KaPostsActionHolds.shared
+        guard !holds.isPollVoting(remoteId) else { return }
         let key = "pollvote:\(post.id)"
         let owner = WalletManager.shared.currentWallet?.publicAddress ?? ""
         showUndoToast(key: key, postId: post.id, label: "Voting")
+        // Every copy of the poll, by its id on chain: one you posted this session shows the feed copy's numbers
+        // (`computePosts`), so a vote marked on its own card alone didn't show.
+        let showVote = {
+            mutatePosts(remoteId: remoteId) { target in
+                // one the feed brought with this vote already in it isn't counted twice
+                guard var current = target.poll, current.myVote != option else { return }
+                // Counts come from the indexer: never trust them to be in range.
+                if let previous = current.myVote, previous >= 0, previous < current.counts.count {
+                    current.counts[previous] = max(0, current.counts[previous] - 1)
+                }
+                if option >= 0, option < current.counts.count {
+                    current.counts[option] = KaPostPoll.clampedCount(current.counts[option] + 1)
+                }
+                current.myVote = option
+                target.poll = current
+            }
+        }
         scheduler.schedule(key: key) {
             clearUndoToast(key: key)
+            // another copy of this poll was voted on during the countdown, and that vote is going out
+            guard !holds.isPollVoting(remoteId) else { return }
+            holds.beginPollVote(remoteId)
             Task {
+                defer { holds.endPollVote(remoteId) }
                 do {
                     let txId = try await KaPostsAPIClient.shared.submitPollVote(pollId: remoteId, optionIndex: option, expectedOwner: owner)
-                    mutatePost(id: post.id) { target in
-                        guard var current = target.poll else { return }
-                        // Counts come from the indexer: never trust them to be in range.
-                        if let previous = current.myVote, previous >= 0, previous < current.counts.count {
-                            current.counts[previous] = max(0, current.counts[previous] - 1)
-                        }
-                        if option >= 0, option < current.counts.count {
-                            current.counts[option] = KaPostPoll.clampedCount(current.counts[option] + 1)
-                        }
-                        current.myVote = option
-                        target.poll = current
-                    }
+                    showVote()
                     showActionToast(AppLocalization.string("Vote posted to the network"), txId: txId)
                 } catch {
                     // The card only moves once the vote has gone out, so there's nothing to undo.
                     AppLog.log("[KaPosts] Poll vote failed: %@", error.localizedDescription)
-                    guard !(error is SendOutcomeUnknownError) else { return }
+                    // it may have gone out: shown, as a like is, or the live buttons ask for a second one
+                    guard !(error is SendOutcomeUnknownError) else { return showVote() }
                     showActionToast(Self.failureText(AppLocalization.string("Couldn't post your vote"), error), txId: "", isFailure: true)
                 }
             }
@@ -7597,7 +7619,7 @@ struct KaPostsView: View {
                                     quotedAvatarURLString: quotedAvatarURL(post),
                                     // Bookmarks can reply; it has no thread surface of its own in
                                     // the side-menu sheet, so the card tap stays inert as before.
-                                    onComment: { menuReplyComposerTarget = post },
+                                    onComment: { if canReply(to: post) { menuReplyComposerTarget = post } },
                                     onMute: { moderationStore.mute(post.posterAddress) },
                                     onBlock: { moderationStore.block(post.posterAddress) },
                                     onBookmark: { toggleBookmark(post) },
@@ -9885,6 +9907,12 @@ final class KaPostsActionHolds {
     }
     func beginRepost(_ remoteId: String) { reposting.insert(remoteId) }
     func endRepost(_ remoteId: String) { reposting.remove(remoteId) }
+
+    /// A poll vote going out, by the poll's id: same rule, or a second tap paid for another vote.
+    private var pollVoting: Set<String> = []
+    func isPollVoting(_ remoteId: String) -> Bool { pollVoting.contains(remoteId) }
+    func beginPollVote(_ remoteId: String) { pollVoting.insert(remoteId) }
+    func endPollVote(_ remoteId: String) { pollVoting.remove(remoteId) }
 }
 
 /// Tip, by Tip In (KaPost > Settings): Kaspa opens `KaPostTipSheet`; kUSDT opens the kUSDT send
@@ -10804,7 +10832,8 @@ private final class KaPostUnsentReplies {
 private struct KaPostThreadReplyBar: View {
     let postId: UUID
     let unsent: KaPostUnsentReplies
-    let onSend: (String) -> Void
+    /// False when the reply wasn't taken: the words stay.
+    let onSend: (String) -> Bool
     /// The zero-balance gate: a reply costs KAS, so with a confirmed 0 balance a tap presents
     /// the funding card instead of the keyboard.
     let onNeedsFunding: () -> Void
@@ -10862,10 +10891,10 @@ private struct KaPostThreadReplyBar: View {
                 Button {
                     guard !trimmed.isEmpty else { return }
                     Haptics.impact(.light)
+                    guard onSend(trimmed) else { return }
                     text = ""
                     selection = 0...0
                     isFocused = false
-                    onSend(trimmed)
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.scaled(size: 28))

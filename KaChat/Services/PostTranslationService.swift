@@ -480,6 +480,12 @@ final class PostTranslationService: ObservableObject {
                 states[key] = .unavailable("Already in your language")
                 return
             }
+            // A language the server doesn't know (Latin) comes back as it was, under a guessed
+            // source: "Translated from Romanian" over the same words looked broken (2027-01-01).
+            guard Self.wordsOnly(result.text) != Self.wordsOnly(text) else {
+                states[key] = .unavailable("Translation unavailable")
+                return
+            }
             let sourceName = result.source.map { Self.displayName(of: Locale.Language(identifier: $0)) }
             states[key] = .translated(
                 text: result.text,
@@ -492,6 +498,11 @@ final class PostTranslationService: ObservableObject {
             AppLog.log("%@", "[Translate] Failed: \(error.localizedDescription)")
             states[key] = .failed
         }
+    }
+
+    /// Letters and digits alone: the server can drop an emoji or a space from text it didn't translate.
+    private static func wordsOnly(_ text: String) -> String {
+        text.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
     // MARK: - Supported languages

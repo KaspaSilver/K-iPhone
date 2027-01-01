@@ -483,6 +483,10 @@ extension ChatService {
                     reactorAddress: myAddress, emoji: emoji, action: action, encryptionKey: key
                 )
             }
+        } catch let unknown as SendOutcomeUnknownError {
+            // It may have gone out: left as it is, as in public chats, with no Retry that could pay twice. Its copy from
+            // the chain settles it.
+            throw unknown
         } catch {
             // The reaction tx failed to send. Flag it failed so the pill shows the red error icon
             // and a "Retry" appears under the message. For a failed "remove" this restores the
