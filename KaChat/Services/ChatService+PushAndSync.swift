@@ -920,6 +920,23 @@ extension ChatService {
         }
     }
 
+    /// A payment is waiting for the network to accept it: looked at again in 20 seconds, then less and less
+    /// often (5 minutes at most), one look at a time.
+    func lookAgainForHeldPayments() {
+        guard heldPaymentLook == nil else { return }
+        let seconds = min(300, UInt64(20) << min(heldPaymentLooks, 4))
+        heldPaymentLooks += 1
+        heldPaymentLook = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            await AppActiveGate.untilActive()
+            guard !Task.isCancelled, let self else { return }
+            self.heldPaymentLook = nil
+            await self.fetchMissedPaymentsIfNeeded()
+            // nothing waits any more: the next one is looked at soon again
+            if !Task.isCancelled, self.heldPaymentLook == nil { self.heldPaymentLooks = 0 }
+        }
+    }
+
     /// Payments may have been missed: the next full sync fetches them from `lookBackMs` ago (the
     /// earliest such moment wins), even with the UTXO subscription up.
     func requestPaymentCatchUp(lookBackMs: UInt64) {
@@ -1213,6 +1230,8 @@ extension ChatService {
                 details = nil
             }
         }
+        // the API has it but the network hasn't accepted it (yet): watched as one from the mempool is (audit 2026-12-31-2 M1)
+        if fullTx?.isAccepted == false { filedFromMempool = true }
         // the push carries only the sealed part of a tip: the transaction's own payload says it's one (audit 2026-12-16 T2)
         if let chainPayload = fullTx?.payload ?? details?.payload { noteTipReceived(txId: txId, payload: chainPayload) }
         if let details {
@@ -1272,8 +1291,8 @@ extension ChatService {
     }
 
     /// Incoming payments filed from the node's mempool copy and still being followed (audit
-    /// 2026-12-01-3 C4). In memory: a relaunch's sync reads payments from the indexer, which
-    /// only has accepted ones.
+    /// 2026-12-01-3 C4). In memory: after a relaunch, the sync that reads one not accepted follows it again
+    /// (`fetchPayments`).
     private static var followedMempoolPayments: Set<String> = []
 
     /// A payment filed from the mempool may never be accepted (a double spend, or dropped), and
@@ -1283,7 +1302,7 @@ extension ChatService {
     /// that it wasn't accepted), the node no longer holds it, and 20 minutes have passed (an
     /// accepted transaction is on the API within seconds). Not added to `DeletedMessageLog`, so if it was real after all, the next fetch
     /// that serves it files it again.
-    private func followMempoolFiledPayment(txId: String, walletAddress: String) {
+    func followMempoolFiledPayment(txId: String, walletAddress: String) {
         guard Self.followedMempoolPayments.insert(txId).inserted else { return }
         Task { @MainActor [weak self] in
             defer { Self.followedMempoolPayments.remove(txId) }

@@ -7825,6 +7825,12 @@ enum TextBeforeEdit {
         if saved.isEmpty { UserDefaults.standard.removeObject(forKey: storage) } else { UserDefaults.standard.set(saved, forKey: storage) }
     }
 
+    /// Edits under way in `account` end with its sign-out, as with K closing: `takeLeftOver` brings their words back.
+    static func letGo(account: String) {
+        let prefix = "\(account)|".lowercased()
+        kept = kept.filter { !$0.key.lowercased().hasPrefix(prefix) }
+    }
+
     /// The chats whose edit ended with K closing, and what was typed there before it (empty: nothing). Asked once, as the
     /// account's drafts load.
     static func takeLeftOver(account: String) -> [String: String] {

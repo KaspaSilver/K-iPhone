@@ -1330,7 +1330,7 @@ extension KachatNames {
             /// a v3 offer can't be accepted or declined without it.
             func info(name fallback: String?, keyOf: (String) -> Data?) -> OfferInfo? {
                 guard let op = outpoint.outpoint, let buyerKey = keyOf(buyer), let sellerKey = seller.flatMap(keyOf),
-                      let amount = UInt64(amount) else { return nil }
+                      let amount = UInt64(amount), refundAfter >= 0 else { return nil }
                 guard let n = (name ?? fallback).map(Codec.normalize), Codec.isValid(n) else { return nil }
                 return OfferInfo(outpoint: op, key: Codec.key(n), name: n, buyer: buyerKey, seller: sellerKey, amount: amount,
                                  refundAfter: refundAfter, createdAt: createdAt)

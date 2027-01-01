@@ -249,12 +249,18 @@ final class AddressBookManager: ObservableObject {
         return saved
     }
 
-    func remove(address: String) {
-        let address = Self.normalize(address)
-        guard let i = byAddress[address] else { return }
-        entries.remove(at: i)
-        deleted[address] = Date()
-        deletePhoto(for: address)
+    func remove(address: String) { remove(addresses: [address]) }
+
+    /// Several at once, saved once.
+    func remove(addresses: [String]) {
+        let gone = Set(addresses.map { Self.normalize($0) }).filter { byAddress[$0] != nil }
+        guard !gone.isEmpty else { return }
+        entries.removeAll { gone.contains(Self.normalize($0.address)) }
+        let now = Date()
+        for address in gone {
+            deleted[address] = now
+            deletePhoto(for: address)
+        }
         rebuildIndex()
         persist()
         didChange()

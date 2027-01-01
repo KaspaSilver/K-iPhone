@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "チャットを1件削除しますか？";
 "Delete %lld Chats?" = "チャットを%lld件削除しますか？";
 "Delete 1 Message?" = "メッセージを1件削除しますか？";
+"Delete %lld Contacts?" = "連絡先を%lld件削除しますか？";
 "Delete %lld Messages?" = "メッセージを%lld件削除しますか？";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "推定ネットワーク手数料 ≈ %@ %@（1件の取引）。";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "推定ネットワーク手数料 ≈ %@ %@（%lld件の取引）。";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "#%@ に最初に投稿しましょう。";
 "Message #%@" = "#%@ にメッセージ";
 "Room info for #%@" = "#%@ のルーム情報";
-"No hidden users in #%@. Long-press a message to hide its sender." = "#%@ に非表示のユーザーはいません。メッセージを長押しすると送信者を非表示にできます。";
+"No hidden users in #%@. Tap someone's picture to hide them." = "#%@ に非表示のユーザーはいません。写真をタップすると、その人を非表示にできます。";
 "Hidden Users - #%@" = "非表示のユーザー - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "公開チャットは Kaspa の blockDAG 上にあるため、同じネットワークを監視するインデクサーならどれでも同じルームを提供します。ほかのルームのインデクサーを変えずに、このルームだけ好きなインデクサー（自分のものでも他人のものでも）に向けられます。空欄にすると %@ に従います。";
 "Indexer updated for #%@." = "#%@ のインデクサーを更新しました。";
@@ -4271,7 +4272,13 @@
 "All Features" = "すべての機能";
 "Chat Only" = "チャット専用";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "個人、グループ、公開のチャット。チャット相手の誰にでもKaspaやギフトを送れます。";
-"You can change it later by importing your words again." = "あとで単語をもう一度インポートすれば変更できます。";
+"Account Type" = "アカウントの種類";
+"Switch" = "切り替える";
+"Switch to %@?" = "「%@」に切り替えますか？";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "このアカウントでKの一部だけを使います。何も削除されません。オフにすると、すべての機能が戻ります。";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "投稿、Arcade、ウェブサイト、ウォレット、ほかのアドレスが非表示になります。そこにあるKaspaはそのまま残ります。";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "チャット、投稿、パブリックチャットが非表示になり、通知も届かなくなります。Kaspaはそのまま残ります。";
+"You can change it later in Settings > Appearance." = "あとで「設定」>「外観」で変更できます。";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "どれも自分で決めるパスフレーズ付きで作成されます。単語に加えるもう一つの秘密です。これがないと、あなたの単語では別のアカウントが開きます。";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "「チャット専用」ではチャットアドレスだけが表示されます。この単語が他のアドレスに持っているもの（kUSDTも）は安全なままです。見るには「すべての機能」でもう一度インポートしてください。";
 "This account is chat only, so it can't open that." = "このアカウントはチャット専用なので開けません。";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "投稿を編集できるのは2時間以内で、この投稿はもう過ぎています。入力した文章は下書きにあります。";
 "Some Timed Vaults Couldn't Be Read" = "一部の時限金庫を読み取れませんでした";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "Kは、復元できた数より多い時限金庫のバックアップを見つけました。ネットワーク上で一部が見つかりません。別のスマートフォンにまだある場合は、そちらで使ってください。";
+"Your text is in Drafts." = "テキストは下書きにあります。";
+"another language" = "別の言語";

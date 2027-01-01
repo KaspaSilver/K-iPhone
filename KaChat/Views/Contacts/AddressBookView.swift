@@ -18,8 +18,16 @@ struct AddressBookView: View {
     @State private var toastMessage: String?
     @State private var toastStyle: ToastStyle = .success
     @State private var toastToken = UUID()
+    /// Select, to delete several at once (owner, 2026-12-31), by entry id. What's picked stays picked while the search changes.
+    @State private var editMode: EditMode = .inactive
+    @State private var selected: Set<UUID> = []
+    @State private var asksDelete = false
 
     private var shown: [AddressBookEntry] { book.search(search) }
+    private var isSelecting: Bool { editMode == .active }
+    /// The picked ones still saved.
+    private var picked: [AddressBookEntry] { book.entries.filter { selected.contains($0.id) } }
+    private var allShownPicked: Bool { !shown.isEmpty && shown.allSatisfy { selected.contains($0.id) } }
 
     /// A written export waiting for the share sheet.
     private struct ExportedFile: Identifiable {
@@ -46,22 +54,38 @@ struct AddressBookView: View {
                 if book.entries.isEmpty {
                     emptyState
                 } else {
-                    List {
+                    List(selection: $selected) {
                         ForEach(shown) { entry in
-                            NavigationLink {
-                                AddressBookEntryDetail(address: entry.address)
-                            } label: {
-                                AddressBookRow(entry: entry)
+                            Group {
+                                // a link is dimmed while selecting, as if it couldn't be picked
+                                if isSelecting {
+                                    AddressBookRow(entry: entry)
+                                } else {
+                                    NavigationLink {
+                                        AddressBookEntryDetail(address: entry.address)
+                                    } label: {
+                                        AddressBookRow(entry: entry)
+                                    }
+                                }
+                            }
+                            .tag(entry.id)
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    book.remove(address: entry.address)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                .tint(.red)
                             }
                         }
-                        .onDelete { offsets in
-                            for i in offsets { book.remove(address: shown[i].address) }
-                        }
                     }
+                    .environment(\.editMode, $editMode)
                     .listStyle(.insetGrouped)
                     .scrollDismissesKeyboard(.immediately)
                     // room to scroll the last row out from under Contact Actions
-                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 80) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if isSelecting { deleteBar } else { Color.clear.frame(height: 80) }
+                    }
                 }
             }
             // the list's own background, behind the header and the bar too
@@ -70,13 +94,42 @@ struct AddressBookView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    BalanceToolbarLabel()
+                    // no room beside Deselect All for the fund button; clear, or the bar shows its own title
+                    if isSelecting {
+                        Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                    } else {
+                        BalanceToolbarLabel()
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if isSelecting {
+                        Button(allShownPicked ? "Deselect All" : "Select All") {
+                            let ids = Set(shown.map(\.id))
+                            if allShownPicked { selected.subtract(ids) } else { selected.formUnion(ids) }
+                        }
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if isSelecting || !book.entries.isEmpty {
+                        Button(isSelecting ? "Cancel" : "Select") {
+                            withAnimation { isSelecting ? endSelecting() : (editMode = .active) }
+                        }
+                    }
                 }
             }
+            // room for Select All, as Chats drops its Contacts button
+            .navigationBarBackButtonHidden(isSelecting)
             // Add and Import / Export live behind one pill, Contact Actions (like Chats'), not in the bar.
-            .overlay { actionsButton }
+            .overlay { if !isSelecting { actionsButton } }
+            .panelQuestion(deleteQuestion, note: "", isPresented: $asksDelete, choices: [
+                .init(title: "Delete", icon: "trash", isDestructive: true) {
+                    book.remove(addresses: picked.map(\.address))
+                    withAnimation { endSelecting() }
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
             // a route elsewhere closes these (audit 2026-12-08-5 L13)
-            .closesOnRoute { showAdd = false; exportFile = nil }
+            .closesOnRoute { showAdd = false; exportFile = nil; asksDelete = false; endSelecting() }
             .sheet(isPresented: $showAdd) {
                 AddressBookEntryEditor(address: nil) { _ in }
             }
@@ -94,6 +147,44 @@ struct AddressBookView: View {
                 runImport(data)
             }
             .toast(message: toastMessage, style: toastStyle)
+    }
+
+    // MARK: Select
+
+    private func endSelecting() {
+        editMode = .inactive
+        selected = []
+    }
+
+    /// Names the one picked, or counts them.
+    private var deleteQuestion: String {
+        let picked = picked
+        if picked.count == 1, let entry = picked.first {
+            return String(format: AppLocalization.string("Delete %@ from your contacts?"),
+                          entry.customName ?? ContactsManager.shared.displayName(for: entry.address))
+        }
+        return String(format: AppLocalization.string("Delete %lld Contacts?"), picked.count)
+    }
+
+    /// Chats' Select bar, with Delete alone.
+    private var deleteBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            Button(role: .destructive) {
+                asksDelete = true
+            } label: {
+                Image(systemName: "trash")
+                    .foregroundColor(.red)
+                    .frame(maxWidth: .infinity)
+            }
+            .accessibilityLabel(Text("Delete"))
+            .disabled(picked.isEmpty)
+            .font(.scaled(size: 18))
+            .buttonStyle(.bordered)
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+        }
+        .background(.bar)
     }
 
     // MARK: Add / import / export

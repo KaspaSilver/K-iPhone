@@ -81,6 +81,17 @@ of Nextcloud below describe what was, except received links.
 - Inheritance Vaults: a setup's backup isn't taken back while another phone's vault uses it (`hasAnotherVault`).
 - Timed Vaults made on testnet before the 2026-12-31 contracts aren't shown any more (`retiredKey`; sends to their addresses stay refused).
 
+**Rules from the second whole-app audit of 2026-12-31 (fixed the same day, AUDIT_2026-12-31-2.md, which says what was tried):**
+- **A received sound is read in small pieces** (`extractWaveformSamples`, 8,192 frames), and a bubble's own reads go one at a time through `VoiceNoteReading`.
+- **A payment REST serves with `is_accepted` false is never filed**: held (`heldWaitingKey`, this account's own under `heldSentKey`), read again while it's fresh, given up after a day. No row turns Failed while one sent is held (`hasSentPaymentWaiting`).
+- Rewinding a cursor changes only its saved copy (`changeSavedCursors`); the inbox's is saved with its messages too (`inboxCursorOwed`).
+- What the share sheet hands over is added to what's typed in that chat (`addToDraft`), sent by the account it was shared to, and never staged once its row was shown.
+- A link's card belongs to one link (`loadedURL`): an edited link starts a new card.
+- Words that couldn't be scheduled, or an edit that couldn't be sent, go to Drafts. A failed read is a dash and Try Again, never 0.
+- **A profile is written only over one that could be read** (`syncOwnProfile` says whether the indexer answered).
+- Chat Only opens what it has no tab for in a sheet (`ChatOnlySheet`: gifts, both vaults). A notification tapped with K closed comes before the account is loaded: wait for `currentWallet` before asking its kind.
+- A game board and its arrows are left to right in every language.
+
 **5.6.1 (owner, 2026-12-25), read these over anything older below:**
 - **No KaPost wording anywhere people see**: the section is Posts, the button Share as a Post, the search field Search Posts, push and
   banner titles "Posts", errors just "the indexer". Code names stay.
@@ -161,6 +172,8 @@ of Nextcloud below describe what was, except received links.
   a wallet-only account.
 - **Chats' search bar always shows** (owner, 2026-12-25): no search icon, no Cancel (`PinnedListHeader.showsCancel`; Contacts keeps its own); Chat
   Actions goes while there's text in it.
+- **Contacts has Select** (owner, 2026-12-31), on every kind of account: Select All and Delete for several at once (`AddressBookManager.remove(addresses:)`);
+  what's picked stays picked while the search changes.
 - **Slide a bubble right to reply, as iMessage** (owner, 2026-12-25, `ReplySlide.swift`), in private chats, groups and public chats; the held menu's
   Reply is the same mode. The chat blurs and dims, the message waits sharp over the composer ("Reply"), and the X (in the bell's place), a tap on the
   blur or sending ends it. A row has `.replySlide` last (after `.equatable()`), a list `.replyMode`; something in a bubble with a sideways drag of its own
@@ -211,6 +224,9 @@ of Nextcloud below describe what was, except received links.
 (`.walletOnly`), in Services/AccountKind.swift (`AccountKind.current`, `isWhole`, `of(_:)`; saved per account in UserDefaults and the Keychain, on this
 phone only). Create New Account asks which in a pop-up, All Features always first; Create with a Passphrase (Advanced before) asks the same and
 says each is made with a passphrase. Import asks with the same pop-up (no page of its own), so the same words can be any of them, and importing them again changes it.
+**So do Settings > Appearance > Account Type's two switches** (owner, 2026-12-31), Chat Only and Wallet Only, on any account, both off being All
+Features: a question first, then `WalletManager.changeKind(to:)` signs out and straight back in (drafts kept), so everything starts as the new
+kind. Nothing is deleted.
 Saved accounts show a tag for the other two (`AccountKindTag`). Something a kind doesn't have: `AppTab.onThisAccount` is nil and
 `AccountKind.sayNotHere()` says so. "Posts off" checks ask `AccountKind.isWhole`.
 

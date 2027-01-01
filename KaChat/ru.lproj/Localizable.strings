@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "Удалить 1 чат?";
 "Delete %lld Chats?" = "Удалить чаты (%lld)?";
 "Delete 1 Message?" = "Удалить 1 сообщение?";
+"Delete %lld Contacts?" = "Удалить контакты (%lld)?";
 "Delete %lld Messages?" = "Удалить сообщения (%lld)?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "Примерная комиссия сети ≈ %@ %@ за 1 транзакцию.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "Примерная комиссия сети ≈ %@ %@ за транзакции (%lld).";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "Напишите в #%@ первым.";
 "Message #%@" = "Сообщение в #%@";
 "Room info for #%@" = "Сведения о комнате #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "В #%@ нет скрытых пользователей. Нажмите и удерживайте сообщение, чтобы скрыть отправителя.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "В #%@ нет скрытых пользователей. Нажмите на фото человека, чтобы скрыть его.";
 "Hidden Users - #%@" = "Скрытые пользователи — #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "Публичный чат хранится в блок-DAG Kaspa, поэтому любой индексатор той же сети отдаёт ту же комнату. Укажите для этой комнаты любой индексатор — свой или чужой, — не меняя индексатор остальных комнат. Оставьте поле пустым, чтобы использовать %@.";
 "Indexer updated for #%@." = "Индексатор для #%@ обновлён.";
@@ -4271,7 +4272,13 @@
 "All Features" = "Все функции";
 "Chat Only" = "Только чаты";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "Личные, групповые и публичные чаты. Отправляйте Kaspa и подарки всем, с кем общаетесь.";
-"You can change it later by importing your words again." = "Это можно изменить позже, импортировав свои слова ещё раз.";
+"Account Type" = "Тип аккаунта";
+"Switch" = "Переключить";
+"Switch to %@?" = "Переключить на «%@»?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "Оставьте в этом аккаунте только часть K. Ничего не удаляется: выключите, и все функции вернутся.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "Посты, Arcade, сайты, ваш кошелёк и другие адреса будут скрыты. Kaspa на них останется на месте.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "Чаты, посты и публичные чаты будут скрыты и перестанут присылать уведомления. Ваши Kaspa останутся на месте.";
+"You can change it later in Settings > Appearance." = "Это можно изменить позже в разделе Настройки > Оформление.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "Каждый из них создаётся с парольной фразой, которую вы выбираете: ещё один секрет поверх ваших слов. Без неё ваши слова открывают другой аккаунт.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "«Только чаты» показывает лишь ваш адрес для чатов. Всё, что у этих слов есть на других адресах, включая kUSDT, остаётся в безопасности: импортируйте их снова с вариантом «Все функции», чтобы это увидеть.";
 "This account is chat only, so it can't open that." = "Этот аккаунт — только для чатов, он не может это открыть.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Пост можно изменить в течение двух часов, и для этого они прошли. Ваш текст в черновиках.";
 "Some Timed Vaults Couldn't Be Read" = "Некоторые Хранилища с задержкой не удалось прочитать";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K нашёл резервную копию большего числа хранилищ с задержкой, чем смог восстановить: части нет в сети. Если они ещё есть на другом телефоне, пользуйтесь ими там.";
+"Your text is in Drafts." = "Ваш текст в черновиках.";
+"another language" = "другого языка";

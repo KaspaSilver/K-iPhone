@@ -1394,7 +1394,8 @@ final class PortfolioViewModel: ObservableObject {
         }
         let offsetString = header[utcRange.upperBound..<closeParen]
         let parts = offsetString.split(separator: ":")
-        guard parts.count == 2, let hours = Int(parts[0]), let minutes = Int(parts[1]) else {
+        guard parts.count == 2, let hours = Int(parts[0]), let minutes = Int(parts[1]),
+              (-18...18).contains(hours), (0...59).contains(minutes) else {
             return utcTimeZone
         }
         let sign = offsetString.hasPrefix("-") ? -1 : 1

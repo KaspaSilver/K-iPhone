@@ -2751,6 +2751,13 @@ enum ReceivedAudioCheck {
     }
 }
 
+/// The sounds bubbles read by themselves, for their length and waveform, one at a time: a chat full of them shares one note's memory
+/// (audit 2026-12-31-2 H1). Playing one doesn't wait here.
+actor VoiceNoteReading {
+    static let shared = VoiceNoteReading()
+    func run<T: Sendable>(_ work: @Sendable () throws -> T) rethrows -> T { try work() }
+}
+
 private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlayerDelegate, @unchecked Sendable {
     @Published var isPlaying = false
     @Published var durationText: String = "--:--"
@@ -2806,7 +2813,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
 
         isLoading = true
         Task.detached(priority: .utility) { [weak self] in
-            let info = try? Self.loadAudioInfo(data: data, mimeType: mimeType)
+            let info = try? await VoiceNoteReading.shared.run { try Self.loadAudioInfo(data: data, mimeType: mimeType) }
             if let info { VoiceNoteInfoCache.store(info, forKey: key) }
             await MainActor.run { [weak self] in
                 guard let self, self.loadedKey == key else { return }
@@ -2880,43 +2887,28 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         guard file.length > 0, file.length <= 48_000 * 60 * 60 else {
             return Array(repeating: 0.3, count: sampleCount)
         }
-        let frameCount = AVAudioFrameCount(file.length)
-        guard frameCount > 0,
-              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount) else {
+        // read in small pieces, a peak kept for each bar (audit 2026-12-31-2 H1)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8_192) else {
             return Array(repeating: 0.3, count: sampleCount)
         }
-
-        do {
-            try file.read(into: buffer)
-        } catch {
-            return Array(repeating: 0.3, count: sampleCount)
-        }
-
-        guard let floatData = buffer.floatChannelData?[0] else {
-            return Array(repeating: 0.3, count: sampleCount)
-        }
-
-        let totalFrames = Int(buffer.frameLength)
-        let framesPerSample = max(1, totalFrames / sampleCount)
-        var samples: [Float] = []
-
-        for i in 0..<sampleCount {
-            let start = i * framesPerSample
-            let end = min(start + framesPerSample, totalFrames)
-            // fewer frames than bars: the last ones have none (audit 2026-12-29 H2)
-            guard start < end else {
-                samples.append(0.1)
-                continue
+        let framesPerSample = max(1, Int(file.length) / sampleCount)
+        var peaks = [Float](repeating: 0, count: sampleCount)
+        var at = 0
+        while at < framesPerSample * sampleCount {
+            do { try file.read(into: buffer) } catch { break }
+            let read = Int(buffer.frameLength)
+            guard read > 0, let floatData = buffer.floatChannelData?[0] else { break }
+            for j in 0..<read {
+                let bar = (at + j) / framesPerSample
+                guard bar < sampleCount else { break }
+                // a sample that is no number counts as silence
+                peaks[bar] = max(peaks[bar], abs(floatData[j]))
             }
-            var maxAmp: Float = 0
-            for j in start..<end {
-                maxAmp = max(maxAmp, abs(floatData[j]))
-            }
-            // Normalize and clamp
-            samples.append(min(1.0, max(0.1, maxAmp * 2)))
+            at += read
         }
-
-        return samples
+        guard at > 0 else { return Array(repeating: 0.3, count: sampleCount) }
+        // Normalize and clamp
+        return peaks.map { min(1.0, max(0.1, $0 * 2)) }
     }
 
     /// Play decodes the note off the main thread (the bubble shows its spinner meanwhile), then
@@ -3368,7 +3360,7 @@ private final class MultipartAudioPlaybackHelper: NSObject, ObservableObject, AV
         isLoading = cachedDuration == nil
         let datas = input.parts.map(\.data)
         Task.detached(priority: .utility) { [weak self] in
-            let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: datas)
+            let decoded = try? await VoiceNoteReading.shared.run { try WebMOpusDecoder.decodePartsToPCMFile(parts: datas) }
             if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
             let info = decoded.map { VoiceNoteInfoCache.Info(duration: $0.duration, waveform: $0.waveform) }
             if let info { VoiceNoteInfoCache.store(info, forKey: key) }

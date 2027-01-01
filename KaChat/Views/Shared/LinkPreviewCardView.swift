@@ -49,6 +49,9 @@ struct LinkPreviewCardView: View {
 
     @State private var preview: LinkPreviewData?
     @State private var hasFinishedLoading: Bool
+    /// The link `preview` is of: an edit can change the link of a card already drawn (audit 2026-12-31-2 M2).
+    @State private var loadedURL: URL
+    private var isLoaded: Bool { hasFinishedLoading && loadedURL == url }
     /// Set when the user taps the tap-to-load placeholder of a non-`autoFetch` card - flips the
     /// `.task(id:)` below so the gated fetch runs exactly once, on demand.
     @State private var loadRequested = false
@@ -81,6 +84,7 @@ struct LinkPreviewCardView: View {
         self.autoFetch = autoFetch && !NetworkEpochMonitor.shared.isConstrained
         self.photosBlocked = photosBlocked
         self.blockedSenderName = blockedSenderName
+        _loadedURL = State(initialValue: url)
         // If this exact URL was already resolved earlier (e.g. scrolled past once already, or
         // another row with the same link), seed state with the final result immediately instead
         // of starting in the "loading" state and waiting for `.task` to come back - avoids a
@@ -116,9 +120,9 @@ struct LinkPreviewCardView: View {
                     HeldPhotoReveals.reveal(txId)
                     revealedHeld = true
                 }
-            } else if hasFinishedLoading, let preview {
+            } else if isLoaded, let preview {
                 cardBody(preview)
-            } else if hasFinishedLoading, let fallbackText {
+            } else if isLoaded, let fallbackText {
                 fallbackBubble(fallbackText)
             } else if !autoFetch && !loadRequested {
                 tapToLoadCard
@@ -137,8 +141,18 @@ struct LinkPreviewCardView: View {
             // additionally wait for an explicit tap before fetching anything. Blocked photos
             // fetch nothing until tapped open; that, or the rule lifting, re-runs this (it's in
             // the id).
+            if loadedURL != url {
+                // another link now: the old one's card, and the tap that loaded it, aren't this one's
+                let known = LinkPreviewService.shared.cachedResultIfKnown(for: url)
+                preview = known ?? nil
+                hasFinishedLoading = known != nil
+                loadedURL = url
+                if loadRequested { loadRequested = false }
+            }
             guard !photoHeld, !hasFinishedLoading, autoFetch || loadRequested else { return }
-            preview = await LinkPreviewService.shared.preview(for: url)
+            let found = await LinkPreviewService.shared.preview(for: url)
+            guard loadedURL == url else { return }
+            preview = found
             hasFinishedLoading = true
         }
         .fullScreenCover(item: $nextcloudViewerTarget) { target in

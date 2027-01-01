@@ -407,8 +407,11 @@ final class OtherWalletFinder: ObservableObject {
         Task { await look(asks: true) }
     }
 
+    /// Owed, not looked for now: a chat-only account has nowhere to move it.
+    func owe(_ owner: String) { UserDefaults.standard.set(true, forKey: Self.owedKey(owner)) }
+
     func resumeOwedLook() {
-        guard let account, UserDefaults.standard.bool(forKey: Self.owedKey(account)) else { return }
+        guard !ChatOnly.isOn, let account, UserDefaults.standard.bool(forKey: Self.owedKey(account)) else { return }
         Task { await look(asks: true) }
     }
 

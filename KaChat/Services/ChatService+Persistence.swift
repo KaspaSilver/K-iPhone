@@ -1044,7 +1044,11 @@ extension ChatService {
         }
         guard rewound else { return }
         syncObjectCursorsDirty = true
-        saveSyncObjectCursorsIfNeeded()
+        changeSavedCursors { saved in
+            for (key, cursor) in saved where key.hasPrefix("ctx|") && key.hasSuffix(suffix) && cursor.lastFetchedBlockTime > blockTime {
+                saved[key] = SyncObjectCursor(lastFetchedBlockTime: blockTime)
+            }
+        }
     }
 
     /// Pulls every sync cursor back to `blockTime`: what was read from the chain during an
@@ -1057,7 +1061,11 @@ extension ChatService {
         }
         guard rewound else { return }
         syncObjectCursorsDirty = true
-        saveSyncObjectCursorsIfNeeded()
+        changeSavedCursors { saved in
+            for (key, cursor) in saved where cursor.lastFetchedBlockTime > blockTime {
+                saved[key] = SyncObjectCursor(lastFetchedBlockTime: blockTime)
+            }
+        }
     }
 
     /// `start`: where the read began. A rewind while it was on the network put the cursor before that, and moving it on would skip
@@ -1177,21 +1185,32 @@ extension ChatService {
     func removeIncomingSyncCursors(for contactAddresses: [String], includeIncomingHandshakes: Bool) {
         let lowered = Set(contactAddresses.map { $0.lowercased() })
         var removedAny = false
-        for key in Array(syncObjectCursors.keys) {
+        func goes(_ key: String) -> Bool {
             let parts = key.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count >= 2 else { continue }
+            guard parts.count >= 2 else { return false }
             let isIncomingContextual = parts[0] == "ctx" && parts[1] == "in"
                 && parts.count >= 3 && lowered.contains(parts[2].lowercased())
             let isIncomingHandshake = includeIncomingHandshakes && parts[0] == "hs" && parts[1] == "in"
-            if isIncomingContextual || isIncomingHandshake {
-                syncObjectCursors.removeValue(forKey: key)
-                removedAny = true
-            }
+            return isIncomingContextual || isIncomingHandshake
+        }
+        for key in Array(syncObjectCursors.keys) where goes(key) {
+            syncObjectCursors.removeValue(forKey: key)
+            removedAny = true
         }
         if removedAny {
             syncObjectCursorsDirty = true
-            saveSyncObjectCursorsIfNeeded()
+            changeSavedCursors { saved in saved = saved.filter { !goes($0.key) } }
         }
+    }
+
+    /// A rewind reaches the saved cursors at once, and nothing else does: the ones in memory may be past messages that aren't
+    /// in the store yet, and are saved with them (`saveOwedCursors`; audit 2026-12-31-2 L).
+    private func changeSavedCursors(_ change: (inout [String: SyncObjectCursor]) -> Void) {
+        guard let data = userDefaults.data(forKey: syncCursorsKey),
+              var saved = try? JSONDecoder().decode([String: SyncObjectCursor].self, from: data) else { return }
+        change(&saved)
+        guard let changed = try? JSONEncoder().encode(saved) else { return }
+        userDefaults.set(changed, forKey: syncCursorsKey)
     }
 
     func loadSyncObjectCursors() {
@@ -1431,6 +1450,10 @@ extension ChatService {
         if cursorsOwedAfterWrite {
             cursorsOwedAfterWrite = false
             userDefaults.set(Int(lastPollTime), forKey: lastPollTimeKey)
+        }
+        if let inbox = inboxCursorOwed {
+            inboxCursorOwed = nil
+            updateChatRequests { $0.inboxCursor = max($0.inboxCursor, inbox) }
         }
         saveSyncObjectCursorsIfNeeded()
         saveQuantumSafeCatchUpState()

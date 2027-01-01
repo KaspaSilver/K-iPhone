@@ -367,7 +367,7 @@ final class PostTranslationService: ObservableObject {
 
     /// Localized name of a language, for "Translated from X".
     static func displayName(of language: Locale.Language) -> String {
-        guard let code = language.languageCode?.identifier else { return "another language" }
+        guard let code = language.languageCode?.identifier else { return AppLocalization.string("another language") }
         return readerLocale.localizedString(forLanguageCode: code) ?? code
     }
 
@@ -483,7 +483,7 @@ final class PostTranslationService: ObservableObject {
             let sourceName = result.source.map { Self.displayName(of: Locale.Language(identifier: $0)) }
             states[key] = .translated(
                 text: result.text,
-                sourceName: sourceName ?? "another language"
+                sourceName: sourceName ?? AppLocalization.string("another language")
             )
         } catch let error as TranslationError {
             AppLog.log("%@", "[Translate] Failed: \(error.errorDescription ?? "")")

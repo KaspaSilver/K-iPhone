@@ -3523,6 +3523,7 @@ struct GroupChatInfoView: View {
     @State private var showRename = false
     @State private var renameText = ""
     @State private var renameError: String?
+    @State private var renameDone: String?
     /// The name is a field in the header while renaming: in place, never a pop-up (audit 2026-12-10-6 L). A rename is
     /// paid for, so ending it asks about the fee first (`showRename`).
     @State private var renamingInPlace = false
@@ -3610,7 +3611,13 @@ struct GroupChatInfoView: View {
                 try await groupChatService.removeMember(member, from: group.id)
                 removeMemberDone = String(format: AppLocalization.string("%@ was removed from the group chat"), name)
             } catch {
-                removeMemberError = UserFacingError.message(for: error)
+                // removed all the same, with some members yet to hear of it: not under "Couldn't remove" (audit 2026-12-31-2 L)
+                if let now = groupChatService.groups.first(where: { $0.id == group.id }),
+                   !now.members.contains(where: { $0.address.lowercased() == address.lowercased() }) {
+                    removeMemberDone = UserFacingError.message(for: error)
+                } else {
+                    removeMemberError = UserFacingError.message(for: error)
+                }
             }
         }
     }
@@ -3736,7 +3743,14 @@ struct GroupChatInfoView: View {
         Task {
             do {
                 guard let data = try await newItem.loadTransferable(type: Data.self),
-                      let image = ChatImageAttachmentLoader.downsampledImage(from: data, maxPixel: ImagePrep.chatMaxDimension) else { return }
+                      let image = ChatImageAttachmentLoader.downsampledImage(from: data, maxPixel: ImagePrep.chatMaxDimension) else {
+                    // said, and the picker cleared, so the same photo can be picked again (audit 2026-12-31-2 L)
+                    await MainActor.run {
+                        groupPhotoError = AppLocalization.string("Couldn't load that photo. Please try another.")
+                        groupPhotoPickerItem = nil
+                    }
+                    return
+                }
                 let jpeg = try ImagePrep.prepareJPEGForChatMessage(image, targetBytes: 10_000)
                 // Stash the compressed photo and confirm (with the estimated fee) before sending.
                 await MainActor.run { pendingPhotoHex = jpeg.hexString }
@@ -4063,6 +4077,7 @@ struct GroupChatInfoView: View {
                 .init(title: "Cancel", icon: "xmark", startsGroup: true),
             ])
             .panelNotice("Couldn't Rename Group", $renameError)  // (audit 2026-12-10-6 UI4)
+            .panelNotice("Rename Group", $renameDone)
             .panelQuestion(String(format: AppLocalization.string("Delete \"%@\""), group.name),
                            note: "This removes the group and its messages from this device. This cannot be undone, and other members won't be notified.",
                            isPresented: $showDeleteConfirmation, choices: [
@@ -4144,7 +4159,12 @@ struct GroupChatInfoView: View {
             do {
                 try await groupChatService.renameGroup(group.id, to: trimmed)
             } catch {
-                renameError = UserFacingError.message(for: error)
+                // renamed all the same, as a removal above
+                if groupChatService.groups.first(where: { $0.id == group.id })?.name == trimmed {
+                    renameDone = UserFacingError.message(for: error)
+                } else {
+                    renameError = UserFacingError.message(for: error)
+                }
             }
         }
     }

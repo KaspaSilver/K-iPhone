@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "Excluir 1 chat?";
 "Delete %lld Chats?" = "Excluir %lld chats?";
 "Delete 1 Message?" = "Excluir 1 mensagem?";
+"Delete %lld Contacts?" = "Excluir %lld contatos?";
 "Delete %lld Messages?" = "Excluir %lld mensagens?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "Taxa de rede estimada ≈ %@ %@ em 1 transação.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "Taxa de rede estimada ≈ %@ %@ em %lld transações.";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "Seja o primeiro a postar em #%@.";
 "Message #%@" = "Mensagem em #%@";
 "Room info for #%@" = "Informações da sala #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "Nenhum usuário oculto em #%@. Toque e segure uma mensagem para ocultar o remetente.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "Nenhum usuário oculto em #%@. Toque na foto de alguém para ocultar a pessoa.";
 "Hidden Users - #%@" = "Usuários ocultos - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "Um chat público fica no blockDAG da Kaspa, então qualquer indexador que observe a mesma rede serve a mesma sala. Aponte esta para onde quiser (o seu ou o de outra pessoa) sem mudar o indexador que as outras salas usam. Deixe em branco para seguir %@.";
 "Indexer updated for #%@." = "Indexador atualizado para #%@.";
@@ -4271,7 +4272,13 @@
 "All Features" = "Todos os recursos";
 "Chat Only" = "Só chats";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "Chats privados, em grupo e públicos. Envie Kaspa e presentes para qualquer pessoa com quem você conversa.";
-"You can change it later by importing your words again." = "Você pode mudar depois importando suas palavras de novo.";
+"Account Type" = "Tipo de conta";
+"Switch" = "Mudar";
+"Switch to %@?" = "Mudar para %@?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "Mantenha só uma parte do K nesta conta. Nada é excluído: desative e todos os recursos voltam.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "Publicações, Arcade, sites, sua carteira e seus outros endereços ficam ocultos. O Kaspa neles fica onde está.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "Chats, publicações e chats públicos ficam ocultos e param de notificar você. Seu Kaspa fica onde está.";
+"You can change it later in Settings > Appearance." = "Você pode mudar depois em Configurações > Aparência.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "Cada uma destas é criada com uma frase secreta que você escolhe: um segredo a mais além das suas palavras. Sem ela, suas palavras abrem outra conta.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "Só chats mostra apenas seu endereço de chat. O que estas palavras têm em outros endereços, kUSDT também, continua seguro: importe-as de novo com Todos os recursos para ver.";
 "This account is chat only, so it can't open that." = "Esta conta é só de chats, então não pode abrir isso.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Uma publicação pode ser editada por duas horas, e as desta já acabaram. Seu texto está em Rascunhos.";
 "Some Timed Vaults Couldn't Be Read" = "Não foi possível ler alguns Cofres temporizados";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "O K encontrou o backup de mais Cofres temporizados do que conseguiu recuperar: falta uma parte na rede. Se outro celular ainda os tiver, use-os por lá.";
+"Your text is in Drafts." = "Seu texto está em Rascunhos.";
+"another language" = "outro idioma";

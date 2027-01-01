@@ -2734,7 +2734,7 @@ struct KachatLiveNameDetail: View {
         .sheet(item: $openOffer) { o in KachatOfferDetailSheet(state: offerState(o)) }
         .sheet(isPresented: $confirmPrimary) {
             KachatProfileSaveSheet(title: "Set as Primary", confirmTitle: "Set as Primary", doneTitle: "Primary name set",
-                                   makeProfile: { await primaryProfile() })
+                                   makeProfile: { try await primaryProfile() })
         }
         // a route elsewhere closes them, from Usernames or Wallet > Your Usernames (audit 2026-12-10-2 M6)
         .closesOnRoute { sheet = nil; claimTarget = nil; openOffer = nil; confirmPrimary = false }
@@ -3149,13 +3149,22 @@ struct KachatLiveNameDetail: View {
     }
 
     /// Your current profile with this name as the primary one: setting it rewrites the record.
-    private func primaryProfile() async -> KachatNames.Profile {
+    /// One that can't be read stops here: saved as if there were none, it wiped the picture and bio (audit 2026-12-31-2 L).
+    private func primaryProfile() async throws -> KachatNames.Profile {
         var profile = KachatNames.Profile()
         if let address = actions.myAddress {
+            // the newest, wherever it was saved
+            guard await registry.syncOwnProfile(address: address) else {
+                throw KasiaError.networkError("Couldn't reach the network. Try again in a moment.")
+            }
             if let own = registry.ownProfile(for: address)?.profile {
                 profile = own
-            } else if let p = try? await registry.identity(address: address).profile {
-                profile = p
+            } else {
+                do {
+                    if let p = try await registry.identity(address: address).profile { profile = p }
+                } catch {
+                    throw KasiaError.networkError("Couldn't reach the network. Try again in a moment.")
+                }
             }
         }
         profile.primaryName = info.name
@@ -3816,7 +3825,7 @@ struct KachatProfileSaveSheet: View {
     /// The finished-transaction half sheet's headline (a localization key).
     let doneTitle: String
     /// Builds the record to save when the sheet opens (Set as Primary reads your current profile).
-    let makeProfile: () async -> KachatNames.Profile
+    let makeProfile: () async throws -> KachatNames.Profile
     var onSaved: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
@@ -3948,9 +3957,9 @@ struct KachatProfileSaveSheet: View {
     }
 
     private func quote() async {
-        let p = await makeProfile()
-        profile = p
         do {
+            let p = try await makeProfile()
+            profile = p
             fee = try await KachatNamesActions.shared.profileFee(p)
             shortOfFunds = false
         } catch {

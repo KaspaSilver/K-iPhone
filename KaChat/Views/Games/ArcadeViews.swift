@@ -614,6 +614,8 @@ struct SnakePlayView: View {
             }
             arrow(.down)
         }
+        // left is left in every language (audit 2026-12-31-2 M4)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func arrow(_ direction: ArcadeDirection) -> some View {
@@ -778,6 +780,8 @@ struct Game2048PlayView: View {
             .frame(maxWidth: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
+        // left is left in every language (audit 2026-12-31-2 M4)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func swipe(_ t: CGSize) {

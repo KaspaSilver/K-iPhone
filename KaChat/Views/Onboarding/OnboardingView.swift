@@ -118,9 +118,9 @@ struct OnboardingView: View {
             set: { if $0 == nil { walletManager.clearSignInFailure() } }
         ))
         .panelNotice("Couldn't Create Account", $createAccountError)
-        .panelQuestion("What kind of account?", note: "You can change it later by importing your words again.", isPresented: $asksKind,
+        .panelQuestion("What kind of account?", note: "You can change it later in Settings > Appearance.", isPresented: $asksKind,
                        choices: kindChoices { createAccount(kind: $0) })
-        .panelQuestion("What kind of account?", note: "You can change it later by importing your words again.", isPresented: $asksImportKind,
+        .panelQuestion("What kind of account?", note: "You can change it later in Settings > Appearance.", isPresented: $asksImportKind,
                        choices: kindChoices { kind in
                            importKind = kind
                            showImportWallet = true

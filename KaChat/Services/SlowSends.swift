@@ -247,10 +247,11 @@ final class SlowSends: ObservableObject {
     }
     /// A screen about it is up: no banner over that.
     func hold(_ id: String) { onScreen.insert(id) }
-    /// The screen that showed it is gone: it's watched here again. They know it's waiting, so it's a quiet row in the bell.
+    /// The screen that showed it is gone: it's watched here again. They know it's waiting, so it's a quiet row in the bell; a
+    /// chat-only account has no bell, so it's told (audit 2026-12-31-2 L).
     func leave(_ id: String) {
         guard onScreen.remove(id) != nil, let index = waiting.firstIndex(where: { $0.id == id }), !waiting[index].isTold else { return }
-        tell(index, rings: false)
+        tell(index, rings: ChatOnly.isOn)
     }
     func leaveAll() { Array(onScreen).forEach(leave) }
     private func tell(_ index: Int, rings: Bool) {

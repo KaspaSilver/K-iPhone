@@ -205,16 +205,16 @@ extension ChatService {
         // Every held txid is due, whether it is on this page or read by id - one still on the
         // first page used to be skipped as "older than the cursor" and never checked again
         // (IOS-091).
-        var heldTxIds: Set<String> = []
-        if incoming {
-            let held = Set(heldPaymentTxIds(wallet: address))
-            let present = Set(transactions.map { $0.transactionId.lowercased() })
-            heldTxIds = held.intersection(present)
-            for txId in held where !present.contains(txId) {
-                if let heldTx = await fetchFullTransaction(txId: txId) {
-                    transactions.append(heldTx)
-                    heldTxIds.insert(txId)
-                }
+        // sent ones are held too, while the network hasn't accepted them (audit 2026-12-31-2 M1)
+        // (and received ones apart from those waiting on a signature, which they'd crowd out)
+        let heldKey = incoming ? Self.heldWaitingKey(address) : Self.heldSentKey(address)
+        let held = Set(heldPaymentTxIds(wallet: heldKey) + (incoming ? heldPaymentTxIds(wallet: address) : []))
+        let present = Set(transactions.map { $0.transactionId.lowercased() })
+        var heldTxIds = held.intersection(present)
+        for txId in held where !present.contains(txId) {
+            if let heldTx = await fetchFullTransaction(txId: txId) {
+                transactions.append(heldTx)
+                heldTxIds.insert(txId)
             }
         }
         AppLog.log("[ChatService] Fetched total %d transactions from Kaspa API", transactions.count)
@@ -408,6 +408,32 @@ extension ChatService {
             // that still can't be checked is held and checked again on later syncs, never
             // dropped for good or shown unverified.
             var confirmedByNodeOnly = false
+            // Not accepted by the network, or not yet (audit 2026-12-31-2 M1): never filed as a payment. The server can be a few
+            // seconds behind, so a coin our node already lists settles it for one to us; else a fresh one is held and read again,
+            // and one still not accepted after a day never will be.
+            if tx.isAccepted == false {
+                var landed = false
+                if incoming { landed = await nodeConfirmsIncomingPayment(txId: tx.transactionId, address: address, amount: totalToUs) }
+                if !landed {
+                    let now = currentTimeMs()
+                    if txBlockTime == 0 || now < txBlockTime.addingSaturated(86_400_000) {
+                        holdPayment(tx.transactionId, wallet: heldKey)
+                        // soon again only while it's new: the later ones wait for the syncs
+                        if now < txBlockTime.addingSaturated(3_600_000) {
+                            requestPaymentCatchUp(lookBackMs: 600_000)
+                            lookAgainForHeldPayments()
+                        }
+                    } else {
+                        releaseHeldPayment(tx.transactionId, wallet: heldKey)
+                    }
+                    // one already in a chat (filed as it came in) is watched, and goes if it never lands
+                    if incoming, await findLocalMessage(txId: tx.transactionId) != nil {
+                        followMempoolFiledPayment(txId: tx.transactionId, walletAddress: address)
+                    }
+                    continue
+                }
+            }
+            if heldTxIds.contains(tx.transactionId.lowercased()) { releaseHeldPayment(tx.transactionId, wallet: heldKey) }
             if incoming {
                 let verdict = await verifyIncomingPaymentSignatures(tx, myAddress: address)
                 // valid but no verified input names a sender: the REST label is all there is, so
@@ -744,14 +770,24 @@ extension ChatService {
         (UserDefaults.standard.dictionary(forKey: heldPaymentsKey(wallet: wallet)) as? [String: UInt64]) ?? [:]
     }
 
+    /// Where this account's own sends wait, apart from what it received.
+    private static func heldSentKey(_ wallet: String) -> String { wallet + "|sent" }
+    /// Received ones the network hasn't accepted yet.
+    private static func heldWaitingKey(_ wallet: String) -> String { wallet + "|waiting" }
+
+    /// A payment of this account's own the network hasn't accepted yet: a row still on Sending may be it.
+    func hasSentPaymentWaiting(wallet: String) -> Bool { !heldPaymentTxIds(wallet: Self.heldSentKey(wallet)).isEmpty }
+
     func heldPaymentTxIds(wallet: String) -> [String] {
         let now = UInt64(Date().timeIntervalSince1970 * 1000)
         var held = heldPayments(wallet: wallet)
-        let expired = held.filter { now > $0.value + Self.heldPaymentMaxAgeMs }.map(\.key)
+        // one the network hasn't accepted in a day never will be
+        let maxAge = wallet.contains("|") ? 86_400_000 : Self.heldPaymentMaxAgeMs
+        let expired = held.filter { now > $0.value.addingSaturated(maxAge) }.map(\.key)
         if !expired.isEmpty {
             for txId in expired {
                 held[txId] = nil
-                AppLog.log("[ChatService] Gave up on held payment %@ - signatures still uncheckable after 7 days",
+                AppLog.log("[ChatService] Gave up on held payment %@ - still unsettled",
                            String(txId.prefix(16)))
             }
             UserDefaults.standard.set(held, forKey: heldPaymentsKey(wallet: wallet))
@@ -775,6 +811,8 @@ extension ChatService {
     /// Delete Account: the wallet's held payments and saved-handshake scan marks.
     func removeFetchingData(forWallet wallet: String) {
         UserDefaults.standard.removeObject(forKey: heldPaymentsKey(wallet: wallet))
+        UserDefaults.standard.removeObject(forKey: heldPaymentsKey(wallet: Self.heldSentKey(wallet)))
+        UserDefaults.standard.removeObject(forKey: heldPaymentsKey(wallet: Self.heldWaitingKey(wallet)))
         UserDefaults.standard.removeObject(forKey: Self.selfStashHighWaterKeyPrefix + wallet)
         UserDefaults.standard.removeObject(forKey: Self.selfStashFullScanKeyPrefix + wallet)
     }

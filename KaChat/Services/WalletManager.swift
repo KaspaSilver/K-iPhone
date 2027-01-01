@@ -647,7 +647,11 @@ final class WalletManager: ObservableObject {
         // right without anyone knowing to tap it (owner's call, 2026-10-21). Only this path: a
         // typed-in recovery phrase; creating or switching accounts doesn't scan.
         // A chat-only account has only its Chatting Address: imported again as another kind, they're looked for then.
-        guard !ChatOnly.isOn else { return wallet }
+        guard !ChatOnly.isOn else {
+            // the look for what another wallet left on these words is owed to that day too (audit 2026-12-31-2 L)
+            OtherWalletFinder.shared.owe(wallet.publicAddress)
+            return wallet
+        }
         Task { await self.discoverSpendingAddresses() }
         // and what the wallet the words came from left on addresses K never uses, to offer it (2026-12-28)
         OtherWalletFinder.shared.imported(wallet.publicAddress)
@@ -661,7 +665,8 @@ final class WalletManager: ObservableObject {
     }
 
     /// Logs out the active session while preserving locally stored wallet and message data.
-    func logout() async {
+    /// `keepingDrafts`: the same account signs straight back in (`changeKind`).
+    func logout(keepingDrafts: Bool = false) async {
         guard let wallet = currentWallet, !isLoggingOut else { return }
         isLoggingOut = true
         defer { isLoggingOut = false }
@@ -676,9 +681,11 @@ final class WalletManager: ObservableObject {
         // Posts notifications stop with the account (audit 2026-12-01 M7); the next sign-in
         // starts them again (MainTabView's onAppear, or the service's own account watcher).
         KaPostsNotificationService.shared.stop()
+        // the next sign-in's MainTabView starts it again, where the account has dollars (audit 2026-12-31-2 L)
+        TokenWallet.shared.stopPolling()
         // Its half-typed messages and its banners go with it: the next account to sign in
         // must not find them, and a banner's Reply would send from that account.
-        ChatService.shared.discardDrafts(forWallet: wallet.publicAddress)
+        if !keepingDrafts { ChatService.shared.discardDrafts(forWallet: wallet.publicAddress) }
         Self.clearNotificationsForSignedOutAccount()
         // the share sheet's suggestions name who this account wrote to: they don't stay for the next one, on Log Out
         // and every switch (which logs out first) (audit 2026-12-10-4 L3)
@@ -811,6 +818,30 @@ final class WalletManager: ObservableObject {
         await logout()
         let signedIn = await signInToSavedAccount(account)
         // the push extension's Message Requests lists, stamped for this account at once (audit 2026-12-05 M6)
+        ChatService.shared.shareChatRequestsWithExtension()
+        return signedIn
+    }
+
+    /// Settings > Appearance's Account Type (owner, 2026-12-31): this account becomes another kind, by signing out and straight
+    /// back in, so its tabs, chats, pushes and wallet all start as the new one. Nothing of it is deleted.
+    @discardableResult
+    func changeKind(to kind: AccountKind) async -> Bool {
+        guard let address = currentWallet?.publicAddress, AccountKind.of(address) != kind,
+              !isSwitchingAccount, !isLoggingOut else { return false }
+        // never signed out of an account this phone couldn't sign back in to
+        guard let saved = savedAccounts.first(where: { Self.isSameAccount($0.publicAddress, address) }), hasKeysOnThisPhone(saved) else {
+            AppToast.show(AppLocalization.string("Unable to sign in to this account."), style: .error)
+            return false
+        }
+        isSwitchingAccount = true
+        defer { isSwitchingAccount = false }
+        // an edit under way ends here: what was typed before it is the draft again, never the edit's text
+        TextBeforeEdit.letGo(account: address)
+        await logout(keepingDrafts: true)
+        AccountKind.set(kind, for: address)
+        // looked up again: logging out writes its saved entry anew
+        guard let account = savedAccounts.first(where: { Self.isSameAccount($0.publicAddress, address) }) else { return false }
+        let signedIn = await signInToSavedAccount(account)
         ChatService.shared.shareChatRequestsWithExtension()
         return signedIn
     }

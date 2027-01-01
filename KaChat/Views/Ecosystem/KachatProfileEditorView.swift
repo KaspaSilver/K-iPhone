@@ -427,9 +427,13 @@ struct KachatLiveProfileEditor: View {
         guard let address = KachatNamesActions.shared.myAddress else { loaded = true; return }
         await registry.refreshIfStale()
         // start from the newest profile, wherever it was saved (another device included)
-        await registry.syncOwnProfile(address: address)
+        let isRead = await registry.syncOwnProfile(address: address)
         var p = registry.ownProfile(for: address)?.profile
         if p == nil {
+            guard isRead else {
+                readFailed = true
+                return
+            }
             do {
                 // An answer with no profile is a fresh start; a failed read is not (audit 2026-12-10-3 M5).
                 p = try await registry.identity(address: address).profile

@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "Hapus 1 obrolan?";
 "Delete %lld Chats?" = "Hapus %lld obrolan?";
 "Delete 1 Message?" = "Hapus 1 pesan?";
+"Delete %lld Contacts?" = "Hapus %lld kontak?";
 "Delete %lld Messages?" = "Hapus %lld pesan?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "Perkiraan biaya jaringan ≈ %@ %@ untuk 1 transaksi.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "Perkiraan biaya jaringan ≈ %@ %@ untuk %lld transaksi.";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "Jadilah yang pertama memposting di #%@.";
 "Message #%@" = "Kirim pesan di #%@";
 "Room info for #%@" = "Info ruang #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "Tidak ada pengguna tersembunyi di #%@. Tekan lama pesan untuk menyembunyikan pengirimnya.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "Tidak ada pengguna tersembunyi di #%@. Ketuk foto seseorang untuk menyembunyikannya.";
 "Hidden Users - #%@" = "Pengguna Tersembunyi - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "Obrolan publik ada di blockDAG Kaspa, jadi indexer mana pun yang memantau jaringan yang sama menyajikan ruang yang sama. Arahkan ruang ini ke mana pun Anda mau (milik Anda atau orang lain) tanpa mengubah indexer yang dipakai ruang lain. Biarkan kosong untuk mengikuti %@.";
 "Indexer updated for #%@." = "Indexer diperbarui untuk #%@.";
@@ -4271,7 +4272,13 @@
 "All Features" = "Semua Fitur";
 "Chat Only" = "Khusus Obrolan";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "Obrolan pribadi, grup, dan publik. Kirim Kaspa dan hadiah ke siapa pun yang kamu ajak mengobrol.";
-"You can change it later by importing your words again." = "Kamu bisa mengubahnya nanti dengan mengimpor kata-katamu lagi.";
+"Account Type" = "Jenis Akun";
+"Switch" = "Ganti";
+"Switch to %@?" = "Ganti ke %@?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "Simpan hanya sebagian K di akun ini. Tidak ada yang dihapus: matikan dan Semua Fitur kembali.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "Postingan, Arcade, Situs Web, Dompet, dan alamatmu yang lain disembunyikan. Kaspa di dalamnya tetap di tempatnya.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "Obrolan, postingan, dan obrolan publik disembunyikan dan berhenti memberi notifikasi. Kaspa-mu tetap di tempatnya.";
+"You can change it later in Settings > Appearance." = "Kamu bisa mengubahnya nanti di Pengaturan > Tampilan.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "Masing-masing dibuat dengan frasa sandi pilihanmu: rahasia tambahan di atas kata-katamu. Tanpanya, kata-katamu membuka akun lain.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "Khusus Obrolan hanya menampilkan Alamat Obrolanmu. Apa pun yang dimiliki kata-kata ini di alamat lain, termasuk kUSDT, tetap aman: impor lagi dengan Semua Fitur untuk melihatnya.";
 "This account is chat only, so it can't open that." = "Akun ini khusus obrolan, jadi tidak bisa membukanya.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Postingan bisa diedit selama dua jam, dan waktu untuk postingan ini sudah habis. Teks Anda ada di Draf.";
 "Some Timed Vaults Couldn't Be Read" = "Beberapa Brankas Berwaktu Tidak Bisa Dibaca";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K menemukan cadangan lebih banyak Brankas Berwaktu daripada yang bisa dikembalikan: sebagian hilang di jaringan. Jika ponsel lain masih memilikinya, gunakan dari sana.";
+"Your text is in Drafts." = "Teksmu ada di Draf.";
+"another language" = "bahasa lain";

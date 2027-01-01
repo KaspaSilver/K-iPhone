@@ -2804,6 +2804,8 @@ final class PublicChatService: ObservableObject {
         // Parts already resending (a second tap on a bubble that hasn't redrawn) are left out.
         let parts = failedParts.filter {
             $0.deliveryStatus == .failed && $0.senderAddress == wallet.publicAddress && !pendingSendsThisRun.contains($0.id)
+                // still Failed in the store: one that has gone since was sent, and paid, again (audit 2026-12-31-2 L)
+                && store.deliveryStatus(ofMessage: $0.id) == .failed
         }
         guard let first = parts.first else { return }
         for part in parts {

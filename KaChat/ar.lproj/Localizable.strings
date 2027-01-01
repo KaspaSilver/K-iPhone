@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "حذف دردشة واحدة؟";
 "Delete %lld Chats?" = "حذف %lld من الدردشات؟";
 "Delete 1 Message?" = "حذف رسالة واحدة؟";
+"Delete %lld Contacts?" = "حذف %lld من جهات الاتصال؟";
 "Delete %lld Messages?" = "حذف %lld من الرسائل؟";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "رسوم الشبكة التقديرية ≈ %@ %@ على معاملة واحدة.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "رسوم الشبكة التقديرية ≈ %@ %@ على %lld من المعاملات.";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "كن أول من ينشر في #%@.";
 "Message #%@" = "رسالة في #%@";
 "Room info for #%@" = "معلومات الغرفة #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "لا يوجد مستخدمون مخفيون في #%@. اضغط مطولًا على رسالة لإخفاء مرسلها.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "لا يوجد مستخدمون مخفيون في #%@. اضغط على صورة شخص ما لإخفائه.";
 "Hidden Users - #%@" = "المستخدمون المخفيون - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "تعيش الدردشة العامة على BlockDAG الخاص بـ Kaspa، لذا يقدّم أي مفهرس يراقب الشبكة نفسها الغرفة نفسها. وجّه هذه الغرفة إلى أي مفهرس تريده (مفهرسك أو مفهرس شخص آخر) دون تغيير المفهرس الذي تستخدمه الغرف الأخرى. اتركه فارغًا لاتباع %@.";
 "Indexer updated for #%@." = "تم تحديث المفهرس لـ #%@.";
@@ -4271,7 +4272,13 @@
 "All Features" = "كل الميزات";
 "Chat Only" = "دردشات فقط";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "دردشات خاصة وجماعية وعامة. أرسل Kaspa والهدايا إلى أي شخص تدردش معه.";
-"You can change it later by importing your words again." = "يمكنك تغييره لاحقًا باستيراد كلماتك مرة أخرى.";
+"Account Type" = "نوع الحساب";
+"Switch" = "تبديل";
+"Switch to %@?" = "التبديل إلى %@؟";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "احتفظ بجزء من K فقط في هذا الحساب. لا يُحذف شيء: أوقفه لتعود كل الميزات.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "تُخفى المنشورات وArcade والمواقع ومحفظتك وعناوينك الأخرى. ويبقى Kaspa الموجود فيها في مكانه.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "تُخفى المحادثات والمنشورات والمحادثات العامة وتتوقف إشعاراتها. ويبقى Kaspa الخاص بك في مكانه.";
+"You can change it later in Settings > Appearance." = "يمكنك تغييره لاحقًا من الإعدادات > المظهر.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "يُنشأ كل من هذه بعبارة مرور تختارها: سر إضافي فوق كلماتك. من دونها تفتح كلماتك حسابًا مختلفًا.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "يعرض خيار «دردشات فقط» عنوان الدردشة وحده. وكل ما تملكه هذه الكلمات على عناوين أخرى، وكذلك kUSDT، يبقى آمنًا: استوردها مرة أخرى مع «كل الميزات» لرؤيته.";
 "This account is chat only, so it can't open that." = "هذا الحساب للدردشات فقط، لذا لا يمكنه فتح ذلك.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "يمكن تعديل المنشور لمدة ساعتين، وقد انتهتا لهذا المنشور. نصك في المسودات.";
 "Some Timed Vaults Couldn't Be Read" = "تعذّرت قراءة بعض الخزن الزمنية";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "عثر K على نسخة احتياطية لعدد من الخزن الزمنية أكبر مما استطاع استعادته: جزء منها مفقود على الشبكة. إذا كانت لا تزال على هاتف آخر، فاستخدمها من هناك.";
+"Your text is in Drafts." = "نصك محفوظ في المسودات.";
+"another language" = "لغة أخرى";

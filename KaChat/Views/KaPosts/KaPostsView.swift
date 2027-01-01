@@ -4340,8 +4340,11 @@ struct KaPostsView: View {
                         $0.editedAt = original?.editedAt ?? post.editedAt
                         $0.deliveryStatus = .sent
                     }
+                    // the words typed aren't lost with it (audit 2026-12-31-2 L)
+                    let isKept = KaPostsDraftStore.shared.saveRescued(text: trimmed, forWallet: post.posterAddress)
                     actionError = String(format: AppLocalization.string("Couldn't save the edit: %@"),
                                          locale: AppLocalization.locale, UserFacingError.message(for: error))
+                        + (isKept ? "\n" + AppLocalization.string("Your text is in Drafts.") : "")
                     AppLog.log("[KaPosts] Edit submit failed: %@", error.localizedDescription)
                 }
             }
@@ -7204,6 +7207,13 @@ struct KaPostsView: View {
         // The account it's scheduled as: the mention lookup waits on the network, and an account
         // switched meanwhile must not sign it (audit 2026-11-29).
         let owner = WalletManager.shared.currentWallet?.publicAddress
+        // in Drafts until it's scheduled: a failure, or K closing meanwhile, loses nothing (audit 2026-12-31-2 M3)
+        let kept = draftId ?? draftStore.save(text: text, threadSegments: [], quotedRemoteId: nil)?.id
+        // an opened draft still has its words from before they were changed in the composer
+        let isChanged = draftId.map { id in
+            draftStore.drafts.first { $0.id == id }?.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                != text.trimmingCharacters(in: .whitespacesAndNewlines)
+        } ?? false
         Task {
             do {
                 guard let owner else { throw KaPostsAPIClient.KaPostsAPIError.missingWallet }
@@ -7214,13 +7224,18 @@ struct KaPostsView: View {
                 guard let entry = await scheduledStore.add(built, text: text, notBefore: date) else {
                     throw KaPostsAPIClient.KaPostsAPIError.postsOff
                 }
-                if let draftId { draftStore.delete(draftId) }
+                if let kept { draftStore.delete(kept) }
                 let when = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
                 // No explorer link: the transaction is not on chain until its time comes.
                 showActionToast(String(format: AppLocalization.string(entry.onServer ? "Scheduled for %@" : "Scheduled for %@ - sends from this phone"), when), txId: "")
             } catch {
                 AppLog.log("[KaPosts] Scheduling failed: %@", error.localizedDescription)
-                showActionToast(Self.failureText(AppLocalization.string("Couldn't schedule"), error), txId: "", isFailure: true)
+                var message = Self.failureText(AppLocalization.string("Couldn't schedule"), error)
+                if isChanged, let owner {
+                    _ = draftStore.saveRescued(text: text, forWallet: owner)
+                }
+                if kept != nil { message += "\n" + AppLocalization.string("Your text is in Drafts.") }
+                showActionToast(message, txId: "", isFailure: true)
             }
         }
     }
@@ -10538,6 +10553,8 @@ struct KaPostTipSheet: View {
                 .lineLimit(1...3)
                 .onChange(of: memo) { newValue in
                     if newValue.count > Self.maxMemoLength { memo = String(newValue.prefix(Self.maxMemoLength)) }
+                    // the memo changes the fee, so what's left to send too (audit 2026-12-31-2 L)
+                    if usedMax { setMaxAmount() }
                 }
         }
         .padding(.horizontal, 16)
@@ -12855,6 +12872,7 @@ struct KaPostEngagementView: View {
     @State private var entries: [EngagementTab: [EngagementEntry]] = [:]
     @State private var isLoading = false
     @State private var loadFailed = false
+    @State private var tipsFailed = false
     /// One cursor for the whole actor stream (`type=all`), which the view fans out into the
     /// four tabs - so "load more" from any tab advances the same underlying pagination.
     @State private var page = KaPostsPageState()
@@ -12925,7 +12943,13 @@ struct KaPostEngagementView: View {
                 Spacer()
             } else {
                 let rows = entries[tab] ?? []
-                if rows.isEmpty {
+                if rows.isEmpty, loadFailed {
+                    Spacer()
+                    KaPostsLoadFailedView(message: AppLocalization.string("Couldn't reach the network. Try again in a moment.")) {
+                        Task { await load() }
+                    }
+                    Spacer()
+                } else if rows.isEmpty {
                     emptyState
                 } else {
                     let triggerId = kaPostsPrefetchTriggerId(rows)
@@ -13008,10 +13032,11 @@ struct KaPostEngagementView: View {
     /// list, with a "+" while more pages are still to load.
     private func countText(_ tab: EngagementTab) -> String {
         if tab == .tips {
-            return tipsLoaded || post.tips > 0 ? "\(max(post.tips, tips.count))" : "\u{2013}"
+            return (tipsLoaded && !tipsFailed) || post.tips > 0 ? "\(max(post.tips, tips.count))" : "\u{2013}"
         }
         let loaded = entries[tab]?.count ?? 0
-        let firstPageIn = !entries.isEmpty || loadFailed || post.remoteId == nil
+        // a failed read says nothing about how many (audit 2026-12-31-2 L)
+        let firstPageIn = !entries.isEmpty || post.remoteId == nil
         switch tab {
         case .likes: return firstPageIn || post.likes > 0 ? "\(max(post.likes, loaded))" : "\u{2013}"
         case .dislikes: return firstPageIn || post.dislikes > 0 ? "\(max(post.dislikes, loaded))" : "\u{2013}"
@@ -13027,6 +13052,13 @@ struct KaPostEngagementView: View {
         if !tipsLoaded {
             Spacer()
             ProgressView()
+            Spacer()
+        } else if tips.isEmpty, tipsFailed {
+            Spacer()
+            KaPostsLoadFailedView(message: AppLocalization.string("Couldn't reach the network. Try again in a moment.")) {
+                tipsLoaded = false
+                Task { await loadTips(more: false) }
+            }
             Spacer()
         } else if tips.isEmpty {
             Spacer()
@@ -13082,8 +13114,10 @@ struct KaPostEngagementView: View {
             tips = (more ? tips : []) + page.tips.filter { !more || !known.contains($0.id) }
             tipsCursor = page.pagination?.nextCursor
             tipsHasMore = page.pagination?.hasMore == true && tipsCursor != nil
+            tipsFailed = false
         } catch {
             tipsHasMore = false
+            if !more { tipsFailed = true }
         }
         tipsLoaded = true
     }
@@ -13166,6 +13200,7 @@ struct KaPostEngagementView: View {
         if reset {
             page.reset()
             seenActionIds = []
+            loadFailed = false
         }
         let epoch = page.epoch
         let cursor = reset ? nil : page.cursor

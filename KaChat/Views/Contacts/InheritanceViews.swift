@@ -825,17 +825,12 @@ struct InheritanceReceiveView: View {
         }
         .background(Color(.systemBackground))
         .task {
-            while deposit == nil, !Task.isCancelled {
-                do {
-                    let key = stateKey
-                    deposit = try await manager.depositAddress(id)
-                    shownFor = key
-                } catch {
-                    problem = UserFacingError.message(for: error)
-                    // its backup may take a moment to land
-                    guard case InheritanceManager.Failure.backingUp = error else { return }
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                }
+            // for as long as this is up, whenever there's no address to show: its backup may take a moment to land, the network
+            // may be back in one (audit 2026-12-31-2 L)
+            while !Task.isCancelled {
+                if deposit == nil { await workOut() }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                await AppActiveGate.untilActive()
             }
         }
     }

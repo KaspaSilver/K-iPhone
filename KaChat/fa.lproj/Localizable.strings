@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "۱ گفتگو حذف شود؟";
 "Delete %lld Chats?" = "%lld گفتگو حذف شود؟";
 "Delete 1 Message?" = "۱ پیام حذف شود؟";
+"Delete %lld Contacts?" = "%lld مخاطب حذف شود؟";
 "Delete %lld Messages?" = "%lld پیام حذف شود؟";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "کارمزد تخمینی شبکه ≈ %@ %@ برای ۱ تراکنش.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "کارمزد تخمینی شبکه ≈ %@ %@ برای %lld تراکنش.";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "اولین نفری باشید که در #%@ پست می‌گذارد.";
 "Message #%@" = "پیام در #%@";
 "Room info for #%@" = "اطلاعات اتاق #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "هیچ کاربر پنهانی در #%@ نیست. برای پنهان کردن فرستنده، روی یک پیام نگه دارید.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "هیچ کاربر پنهانی در #%@ نیست. برای پنهان کردن هر فرد، روی تصویرش بزنید.";
 "Hidden Users - #%@" = "کاربران پنهان - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "یک گفتگوی عمومی روی blockDAG کاسپا قرار دارد، پس هر ایندکسری که همان شبکه را دنبال کند همان اتاق را ارائه می‌دهد. این اتاق را به هر جایی که می‌خواهید (مال خودتان یا دیگری) هدایت کنید، بدون تغییر ایندکسری که بقیه اتاق‌ها استفاده می‌کنند. برای دنبال کردن %@ خالی بگذارید.";
 "Indexer updated for #%@." = "ایندکسر برای #%@ به‌روزرسانی شد.";
@@ -4271,7 +4272,13 @@
 "All Features" = "همهٔ امکانات";
 "Chat Only" = "فقط گفتگو";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "گفتگوهای خصوصی، گروهی و عمومی. به هرکس که با او گفتگو می‌کنید Kaspa و هدیه بفرستید.";
-"You can change it later by importing your words again." = "بعداً می‌توانید با وارد کردن دوبارهٔ کلماتتان آن را تغییر دهید.";
+"Account Type" = "نوع حساب";
+"Switch" = "تغییر";
+"Switch to %@?" = "به «%@» تغییر کند؟";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "فقط بخشی از K را در این حساب نگه دارید. چیزی حذف نمی‌شود: خاموشش کنید تا همهٔ امکانات برگردد.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "پست‌ها، Arcade، وب‌سایت‌ها، کیف پول و آدرس‌های دیگرتان پنهان می‌شوند. Kaspa روی آن‌ها سر جایش می‌ماند.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "گفتگوها، پست‌ها و گفتگوهای عمومی پنهان می‌شوند و دیگر اعلان نمی‌دهند. Kaspa شما سر جایش می‌ماند.";
+"You can change it later in Settings > Appearance." = "بعداً می‌توانید آن را در تنظیمات > ظاهر تغییر دهید.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "هرکدام از این‌ها با عبارت عبوری که خودتان انتخاب می‌کنید ساخته می‌شود: رازی افزون بر کلمات شما. بدون آن، کلمات شما حساب دیگری را باز می‌کنند.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "«فقط گفتگو» تنها آدرس گفتگوی شما را نشان می‌دهد. هرچه این کلمات در آدرس‌های دیگر دارند، kUSDT هم، امن می‌ماند: برای دیدنش دوباره با «همهٔ امکانات» وارد کنید.";
 "This account is chat only, so it can't open that." = "این حساب فقط برای گفتگو است و نمی‌تواند آن را باز کند.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "هر پست تا دو ساعت قابل ویرایش است و مهلت این پست تمام شده است. متن شما در پیش‌نویس‌هاست.";
 "Some Timed Vaults Couldn't Be Read" = "برخی از گاوصندوق‌های زمان‌دار خوانده نشدند";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K نسخهٔ پشتیبان تعداد بیشتری از گاوصندوق‌های زمان‌دار را پیدا کرد تا آنچه توانست بازگرداند: بخشی از آن در شبکه نیست. اگر گوشی دیگری هنوز آن‌ها را دارد، از همان گوشی استفاده کنید.";
+"Your text is in Drafts." = "متن شما در پیش‌نویس‌ها است.";
+"another language" = "زبانی دیگر";

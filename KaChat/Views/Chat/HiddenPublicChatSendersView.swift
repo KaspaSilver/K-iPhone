@@ -14,7 +14,7 @@ struct HiddenPublicChatSendersView: View {
     var body: some View {
         List {
             if hiddenAddresses.isEmpty {
-                Text("No hidden users in #\(channel). Long-press a message to hide its sender.")
+                Text("No hidden users in #\(channel). Tap someone's picture to hide them.")
                     .foregroundColor(.secondary)
             } else {
                 ForEach(hiddenAddresses, id: \.self) { address in

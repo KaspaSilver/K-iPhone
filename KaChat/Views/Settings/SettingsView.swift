@@ -58,6 +58,9 @@ struct SettingsView: View {
     @AppStorage(MessageStore.syncTroubleKey) private var syncTroubleActive = false
     /// A wallet-only account has no Profile: its bell and Log Out are here.
     @State private var showLogOutConfirm = false
+    /// Account Type's question, and the kind it's about.
+    @State private var asksKind = false
+    @State private var askedKind = AccountKind.social
 
     var body: some View {
         if embedded {
@@ -278,9 +281,49 @@ struct SettingsView: View {
                 }
                 }
 
+                // All Features with both off (owner, 2026-12-31)
+                Section {
+                    kindToggle(.chatOnly)
+                    kindToggle(.walletOnly)
+                } header: {
+                    Text("Account Type")
+                } footer: {
+                    Text("Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back.")
+                }
+
         }
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
+        .closesOnRoute { asksKind = false }
+        .panelQuestion(String(format: AppLocalization.string("Switch to %@?"), AppLocalization.string(askedKind.title)),
+                       note: kindNote, isPresented: $asksKind, choices: [
+                           .init(title: "Switch", icon: askedKind.icon) {
+                               let kind = askedKind
+                               Task { await WalletManager.shared.changeKind(to: kind) }
+                           },
+                           .init(title: "Cancel", icon: "xmark", startsGroup: true),
+                       ])
+    }
+
+    /// On while the account is that kind; it shows the answer being asked about, and goes back on Cancel.
+    private func kindToggle(_ kind: AccountKind) -> some View {
+        Toggle(isOn: Binding(
+            get: { (asksKind ? askedKind : AccountKind.current) == kind },
+            set: { on in
+                askedKind = on ? kind : .social
+                asksKind = true
+            }
+        )) {
+            Label(LocalizedStringKey(kind.title), systemImage: kind.icon)
+        }
+    }
+
+    private var kindNote: String {
+        switch askedKind {
+        case .social: return AccountKind.social.summary
+        case .chatOnly: return "Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is."
+        case .walletOnly: return "Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is."
+        }
     }
 
     private var chatsPage: some View {

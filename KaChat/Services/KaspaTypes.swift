@@ -58,6 +58,10 @@ extension Sequence where Element == UTXO {
               let total = list.checkedTotalAmount, total <= UTXO.maxSompi else {
             throw KasiaError.networkError("Invalid UTXO data: amount above the Kaspa supply")
         }
+        // nor be from a block millions of years ahead: sums over coins' ages stay in range too (audit 2026-12-31-2 L)
+        guard list.allSatisfy({ $0.blockDaaScore < 1 << 53 }) else {
+            throw KasiaError.networkError("Invalid UTXO data: block score out of range")
+        }
         return list
     }
 }

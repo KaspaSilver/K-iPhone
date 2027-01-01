@@ -472,7 +472,10 @@ struct KaChatApp: App {
             return
         }
 
+        // whoever is signed in now sends them: a switch mid-way leaves the rest (audit 2026-12-31-2 L)
+        guard let owner = walletManager.currentWallet?.publicAddress else { return }
         for share in shares {
+            guard walletManager.currentWallet?.publicAddress == owner else { return }
             let cleanedText = share.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard share.hasSendableContent else {
                 SharedDataManager.removeOutboundShare(id: share.id)
@@ -480,9 +483,7 @@ struct KaChatApp: App {
             }
             // Made while another account was signed in (or signed out): sending it from this one
             // would message that account's contact from this address. It's dropped, not sent.
-            if let owner = share.walletAddress,
-               let current = walletManager.currentWallet?.publicAddress,
-               !WalletManager.isSameAccount(owner, current) {
+            if let madeBy = share.walletAddress, !WalletManager.isSameAccount(madeBy, owner) {
                 AppLog.log("[Share] Dropped a share made under another account")
                 SharedDataManager.removeOutboundShare(id: share.id)
                 continue
@@ -508,29 +509,30 @@ struct KaChatApp: App {
                     .flatMap { SharedDataManager.outboundShareImageFileURL(for: $0) }
                     .flatMap { try? Data(contentsOf: $0) }
                 SharedDataManager.removeOutboundShare(id: share.id)
-                var textSent = false
+                // one in its chat is there to retry, or may have gone: never staged as well, or it could go twice (audit 2026-12-31-2 L)
+                var textShown = false
+                var photoShown = false
                 do {
                     if !cleanedText.isEmpty {
-                        try await chatService.sendMessage(to: contact, content: cleanedText)
-                        textSent = true
+                        try await chatService.sendMessage(to: contact, content: cleanedText, owner: owner, onShown: { textShown = true })
                     }
                     if share.image != nil {
                         guard let sharedImageData else {
                             throw KasiaError.networkError("Could not locate shared image")
                         }
-                        try await sendSharedImage(data: sharedImageData, to: contact)
+                        try await sendSharedImage(data: sharedImageData, to: contact, owner: owner, onShown: { photoShown = true })
                     }
                 } catch {
                     AppLog.log("[Share] Auto-send failed for %@: %@",
                           String(share.contactAddress.suffix(10)),
                           error.localizedDescription)
+                    guard walletManager.currentWallet?.publicAddress == owner else { return }
                     // Don't lose what didn't go: fall back to staging it in the chat's composer
-                    // so the user can retry with one tap. The image is the last send, so it's
-                    // unsent whichever one threw. Text already sent isn't drafted again.
-                    if !cleanedText.isEmpty && !textSent {
-                        chatService.setDraft(cleanedText, for: share.contactAddress)
+                    // so the user can retry with one tap.
+                    if !cleanedText.isEmpty && !textShown {
+                        addToDraft(cleanedText, for: share.contactAddress)
                     }
-                    if let imageData = sharedImageData {
+                    if let imageData = sharedImageData, !photoShown {
                         chatService.stagePendingShareImage(imageData, for: share.contactAddress)
                     }
                     // The chat is already open from the post above, and only reads the composer
@@ -546,7 +548,7 @@ struct KaChatApp: App {
                 // composer. Draft + image must be staged BEFORE posting .openChat - the notification
                 // is delivered synchronously and ChatDetailView reads both while handling it.
                 if !cleanedText.isEmpty {
-                    chatService.setDraft(cleanedText, for: share.contactAddress)
+                    addToDraft(cleanedText, for: share.contactAddress)
                 }
                 if let image = share.image,
                    let fileURL = SharedDataManager.outboundShareImageFileURL(for: image),
@@ -564,7 +566,21 @@ struct KaChatApp: App {
         }
     }
 
-    private func sendSharedImage(data imageData: Data, to contact: Contact) async throws {
+    /// Shared text goes after what's typed in the chat already, never in its place; an edit under way ends, or the shared text
+    /// would go out as part of it (audit 2026-12-31-2 L).
+    @MainActor
+    private func addToDraft(_ text: String, for address: String) {
+        var typed = chatService.draft(for: address)
+        if chatService.editing(in: address) != nil {
+            chatService.cancelEditing()
+            typed = TextBeforeEdit.take(in: address)
+        }
+        typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        chatService.setDraft(typed.isEmpty || typed == text ? text : typed + "\n" + text, for: address)
+    }
+
+    private func sendSharedImage(data imageData: Data, to contact: Contact, owner: String,
+                                 onShown: @escaping @MainActor () -> Void) async throws {
         guard let uiImage = UIImage(data: imageData) else {
             throw KasiaError.networkError("Shared image could not be decoded")
         }
@@ -577,7 +593,9 @@ struct KaChatApp: App {
             to: contact,
             imageData: preparedImage.data,
             fileName: preparedImage.fileName,
-            mimeType: preparedImage.mimeType
+            mimeType: preparedImage.mimeType,
+            owner: owner,
+            onShown: onShown
         )
     }
 
@@ -1222,6 +1240,29 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             let userInfo = response.notification.request.content.userInfo
             let body = response.notification.request.content.body
             let actionId = response.notification.request.identifier
+            // a tip on an account with no Posts: the chat it's filed in, its own (audit 2026-12-31-2 L)
+            if (userInfo["kaposts_kind"] as? String) == "tip", ChatOnly.isOn || WalletManager.shared.currentWallet == nil {
+                let postId = (userInfo["postId"] as? String).flatMap { Self.isTxId($0) ? $0.lowercased() : nil }
+                Task { @MainActor in
+                    // a cold start: the account loads first, as only it says which kind it is
+                    for _ in 0..<240 where WalletManager.shared.currentWallet == nil {
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                    }
+                    guard let own = WalletManager.shared.currentWallet?.publicAddress else { return }
+                    if ChatOnly.isOn {
+                        ChatService.shared.pendingChatNavigation = own
+                        NotificationCenter.default.post(name: .openChat, object: nil, userInfo: ["contactAddress": own])
+                    } else if let postId {
+                        KaPostsDeepLink.pendingPostTxId = postId
+                        NotificationCenter.default.post(name: .openKaPost, object: nil, userInfo: [:])
+                    } else {
+                        NotificationsRoute.pending = true
+                        NotificationCenter.default.post(name: .openAllNotifications, object: nil)
+                    }
+                }
+                completionHandler()
+                return
+            }
             if Self.kaPostsPushOpensAction(userInfo: userInfo, body: body), Self.isTxId(actionId) {
                 // A reply or a quote: open it, not the post it was made on.
                 KaPostsDeepLink.pendingPostTxId = actionId.lowercased()
@@ -1328,7 +1369,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
         if threadIdentifier == WaitingPeriodManager.threadId {
-            Covenants.open()
+            // the vaults themselves: a chat-only account has no Covenants, and on a cold start its kind isn't known yet
+            VaultsRoute.open()
             completionHandler()
             return
         }

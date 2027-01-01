@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "Eliminare 1 chat?";
 "Delete %lld Chats?" = "Eliminare %lld chat?";
 "Delete 1 Message?" = "Eliminare 1 messaggio?";
+"Delete %lld Contacts?" = "Eliminare %lld contatti?";
 "Delete %lld Messages?" = "Eliminare %lld messaggi?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "Commissione di rete stimata ≈ %@ %@ per 1 transazione.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "Commissione di rete stimata ≈ %@ %@ per %lld transazioni.";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "Sii il primo a scrivere in #%@.";
 "Message #%@" = "Messaggio in #%@";
 "Room info for #%@" = "Info stanza #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "Nessun utente nascosto in #%@. Tieni premuto un messaggio per nasconderne il mittente.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "Nessun utente nascosto in #%@. Tocca la foto di una persona per nasconderla.";
 "Hidden Users - #%@" = "Utenti nascosti - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "Una chat pubblica vive sul blockDAG di Kaspa, quindi qualsiasi indicizzatore che osserva la stessa rete serve la stessa stanza. Puntala dove vuoi (il tuo o quello di qualcun altro) senza cambiare l'indicizzatore usato dalle altre stanze. Lascia vuoto per seguire %@.";
 "Indexer updated for #%@." = "Indicizzatore aggiornato per #%@.";
@@ -4271,7 +4272,13 @@
 "All Features" = "Tutte le funzioni";
 "Chat Only" = "Solo chat";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "Chat private, di gruppo e pubbliche. Invia Kaspa e regali a chiunque chatti con te.";
-"You can change it later by importing your words again." = "Puoi cambiarlo più avanti importando di nuovo le tue parole.";
+"Account Type" = "Tipo di account";
+"Switch" = "Cambia";
+"Switch to %@?" = "Passare a %@?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "Tieni solo una parte di K su questo account. Non viene eliminato nulla: disattivalo e tornano tutte le funzioni.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "Post, Arcade, siti web, il tuo wallet e i tuoi altri indirizzi vengono nascosti. Il Kaspa che contengono resta dov'è.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "Chat, post e chat pubbliche vengono nascosti e smettono di inviarti notifiche. Il tuo Kaspa resta dov'è.";
+"You can change it later in Settings > Appearance." = "Puoi cambiarlo più avanti in Impostazioni > Aspetto.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "Ognuno di questi si crea con una passphrase scelta da te: un segreto in più oltre alle tue parole. Senza, le tue parole aprono un account diverso.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "Solo chat mostra soltanto il tuo indirizzo di chat. Quello che queste parole hanno su altri indirizzi, anche kUSDT, resta al sicuro: importale di nuovo con Tutte le funzioni per vederlo.";
 "This account is chat only, so it can't open that." = "Questo account è solo per le chat, quindi non può aprirlo.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Un post si può modificare per due ore, e per questo sono passate. Il tuo testo è nelle bozze.";
 "Some Timed Vaults Couldn't Be Read" = "Alcune Casseforti a tempo non sono state lette";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K ha trovato il backup di più Casseforti a tempo di quante sia riuscito a ripristinare: una parte manca sulla rete. Se un altro telefono le ha ancora, usale da lì.";
+"Your text is in Drafts." = "Il tuo testo è nelle bozze.";
+"another language" = "un’altra lingua";

@@ -27,7 +27,8 @@ struct MainTabView: View {
     /// The address a tapped "Received" notification opened (its history, in a sheet).
     @State private var ownAddressSheet: OwnAddressSheetTarget?
     /// Kaspa Gifts from a notification, on a chat-only account: it has no Wallet to open them in.
-    @State private var showGifts = false
+    /// What a chat-only account has no tab for, in a sheet (`openInSheet`).
+    @State private var chatOnlySheet: ChatOnlySheet?
     // Not observed here: nothing in this view read it, so every bell entry redrew the root.
     // The dock's badges follow it through `DockBadgeSync` (audit 2026-11-24 #29).
     /// The dock's tabs: fixed (`AppTab.defaultDock`), Kaspa Hub leaving it only with every section off.
@@ -174,7 +175,7 @@ struct MainTabView: View {
         }
         // Its own modifier: added to this chain inline, it pushed the body past what the type
         // checker can solve in reasonable time.
-        .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, showGifts: $showGifts, onRequest: takeOwnAddressRoute))
+        .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, chatOnlySheet: $chatOnlySheet, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
         .modifier(PaymentRequestSheetPresenter())
         // A gift link, from anywhere: a new account's comes up as soon as it's in (owner, 2026-12-30).
@@ -337,7 +338,18 @@ struct MainTabView: View {
         if !AccountKind.isWhole {
             guard let there = asked.onThisAccount else {
                 // gifts have no Wallet to be in on a chat-only account: over whatever's up
-                if asked == .covenants, ChatOnly.isOn, GiftsRoute.pending { return openGifts() }
+                if asked == .covenants, ChatOnly.isOn, GiftsRoute.pending {
+                    GiftsRoute.pending = false
+                    return openInSheet(.gifts)
+                }
+                // so have vaults its words made on another kind of account: the on-hold banner, their notifications (audit
+                // 2026-12-31-2 L)
+                if asked == .wallet, ChatOnly.isOn, VaultsRoute.pending || InheritanceRoute.pending {
+                    let sheet: ChatOnlySheet = VaultsRoute.pending ? .vaults : .inheritance
+                    VaultsRoute.pending = false
+                    InheritanceRoute.pending = false
+                    return openInSheet(sheet)
+                }
                 // a link or a notification to something this account doesn't have: said, and whatever waited for it is dropped.
                 // Only that: `PendingRoutes.clearForSignOut` also stopped the opened-gift follow and dropped payment requests,
                 // the Explorer, vaults and Manage Addresses (audit 2026-12-17-2).
@@ -532,16 +544,15 @@ struct MainTabView: View {
         }
     }
 
-    /// `GiftsRoute` on a chat-only account: Kaspa Gifts in a sheet, over what's up (Settings has them too).
-    private func openGifts() {
-        GiftsRoute.pending = false
+    /// Kaspa Gifts or vaults on a chat-only account: in a sheet, over what's up (Profile has the gifts too).
+    private func openInSheet(_ sheet: ChatOnlySheet) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             if let top = TopSheet.current() {
-                TopSheet.present(KaspaGiftsSheet()
+                TopSheet.present(ChatOnlySheetView(sheet: sheet)
                     .environmentObject(settingsViewModel)
                     .environmentObject(WalletManager.shared), over: top)
             } else {
-                showGifts = true
+                chatOnlySheet = sheet
             }
         }
     }
@@ -698,14 +709,30 @@ struct OwnAddressHistorySheet: View {
 
 /// Kaspa Gifts by itself, for an account with no Wallet tab.
 struct KaspaGiftsSheet: View {
+    var body: some View { ChatOnlySheetView(sheet: .gifts) }
+}
+
+enum ChatOnlySheet: String, Identifiable {
+    case gifts, vaults, inheritance
+    var id: String { rawValue }
+}
+
+struct ChatOnlySheetView: View {
+    let sheet: ChatOnlySheet
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            KaspaGiftsView()
-                .toolbar {
-                    ToolbarItem(placement: .navigationBarLeading) { Button("Done") { dismiss() } }
+            Group {
+                switch sheet {
+                case .gifts: KaspaGiftsView()
+                case .vaults: WaitingPeriodsView()
+                case .inheritance: InheritanceView()
                 }
+            }
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { Button("Done") { dismiss() } }
+            }
         }
     }
 }
@@ -713,7 +740,7 @@ struct KaspaGiftsSheet: View {
 /// Presents a tapped "Received" notification's address (`OwnAddressHistorySheet`) over the tabs.
 private struct OwnAddressSheetPresenter: ViewModifier {
     @Binding var target: OwnAddressSheetTarget?
-    @Binding var showGifts: Bool
+    @Binding var chatOnlySheet: ChatOnlySheet?
     let onRequest: () -> Void
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
@@ -724,10 +751,10 @@ private struct OwnAddressSheetPresenter: ViewModifier {
             }
             // another route: this sheet doesn't stay over what it opens (audit 2026-12-08-4 M7)
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
-                if TabSheets.canClose { target = nil; showGifts = false }
+                if TabSheets.canClose { target = nil; chatOnlySheet = nil }
             }
-            .sheet(isPresented: $showGifts) {
-                KaspaGiftsSheet()
+            .sheet(item: $chatOnlySheet) { sheet in
+                ChatOnlySheetView(sheet: sheet)
                     .environmentObject(settingsViewModel)
                     .environmentObject(WalletManager.shared)
             }

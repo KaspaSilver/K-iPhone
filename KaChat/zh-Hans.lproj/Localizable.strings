@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "删除 1 个聊天？";
 "Delete %lld Chats?" = "删除 %lld 个聊天？";
 "Delete 1 Message?" = "删除 1 条消息？";
+"Delete %lld Contacts?" = "删除 %lld 个联系人？";
 "Delete %lld Messages?" = "删除 %lld 条消息？";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "预计网络手续费 ≈ %@ %@，共 1 笔交易。";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "预计网络手续费 ≈ %@ %@，共 %lld 笔交易。";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "成为第一个在 #%@ 发帖的人。";
 "Message #%@" = "在 #%@ 发消息";
 "Room info for #%@" = "#%@ 房间信息";
-"No hidden users in #%@. Long-press a message to hide its sender." = "#%@ 中没有隐藏的用户。长按一条消息即可隐藏其发送者。";
+"No hidden users in #%@. Tap someone's picture to hide them." = "#%@ 中没有隐藏的用户。点按某人的头像即可隐藏此人。";
 "Hidden Users - #%@" = "隐藏的用户 - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "公开聊天存在于 Kaspa blockDAG 上，因此任何关注同一网络的索引器都提供同一个房间。你可以把这个房间指向任意索引器（你自己的或他人的），而不改变其他房间使用的索引器。留空则跟随 %@。";
 "Indexer updated for #%@." = "已更新 #%@ 的索引器。";
@@ -4271,7 +4272,13 @@
 "All Features" = "全部功能";
 "Chat Only" = "仅聊天";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "私聊、群聊和公共聊天。可向任何聊天对象发送 Kaspa 和礼物。";
-"You can change it later by importing your words again." = "以后重新导入助记词即可更改。";
+"Account Type" = "账户类型";
+"Switch" = "切换";
+"Switch to %@?" = "切换到“%@”？";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "在此账户上只保留 K 的一部分。不会删除任何内容：关闭后即可恢复全部功能。";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "帖子、Arcade、网站、钱包和你的其他地址会被隐藏。其中的 Kaspa 仍留在原处。";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "聊天、帖子和公共聊天会被隐藏，也不再发送通知。你的 Kaspa 仍留在原处。";
+"You can change it later in Settings > Appearance." = "以后可以在“设置”>“外观”中更改。";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "以下每一种都会使用你自己设定的密码短语创建：在助记词之外再加一个秘密。没有它，你的助记词会打开另一个账户。";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "“仅聊天”只显示你的聊天地址。这些助记词在其他地址上的资产（包括 kUSDT）仍然安全：用“全部功能”重新导入即可看到。";
 "This account is chat only, so it can't open that." = "此账户仅用于聊天，无法打开该内容。";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "帖子可在两小时内编辑，这条已超过时间。你的文字保存在草稿中。";
 "Some Timed Vaults Couldn't Be Read" = "部分定时保险库无法读取";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K 找到的定时保险库备份比能恢复的多：其中一部分在网络上缺失。如果另一部手机上还有它们，请在那里使用。";
+"Your text is in Drafts." = "你的文字已存入草稿。";
+"another language" = "其他语言";

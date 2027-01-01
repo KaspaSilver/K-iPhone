@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "Xóa 1 cuộc trò chuyện?";
 "Delete %lld Chats?" = "Xóa %lld cuộc trò chuyện?";
 "Delete 1 Message?" = "Xóa 1 tin nhắn?";
+"Delete %lld Contacts?" = "Xóa %lld liên hệ?";
 "Delete %lld Messages?" = "Xóa %lld tin nhắn?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "Phí mạng ước tính ≈ %@ %@ cho 1 giao dịch.";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "Phí mạng ước tính ≈ %@ %@ cho %lld giao dịch.";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "Hãy là người đầu tiên đăng trong #%@.";
 "Message #%@" = "Nhắn tin trong #%@";
 "Room info for #%@" = "Thông tin phòng #%@";
-"No hidden users in #%@. Long-press a message to hide its sender." = "Không có người dùng bị ẩn trong #%@. Nhấn giữ một tin nhắn để ẩn người gửi.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "Không có người dùng bị ẩn trong #%@. Nhấn vào ảnh của ai đó để ẩn họ.";
 "Hidden Users - #%@" = "Người dùng bị ẩn - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "Một cuộc trò chuyện công khai nằm trên blockDAG của Kaspa, nên bất kỳ indexer nào theo dõi cùng mạng đều phục vụ cùng một phòng. Trỏ phòng này đến bất cứ đâu bạn muốn (của bạn hoặc của người khác) mà không đổi indexer các phòng khác dùng. Để trống để theo %@.";
 "Indexer updated for #%@." = "Đã cập nhật indexer cho #%@.";
@@ -4271,7 +4272,13 @@
 "All Features" = "Tất cả tính năng";
 "Chat Only" = "Chỉ trò chuyện";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "Trò chuyện riêng, nhóm và công khai. Gửi Kaspa và quà cho bất kỳ ai bạn trò chuyện cùng.";
-"You can change it later by importing your words again." = "Bạn có thể đổi sau bằng cách nhập lại các từ của mình.";
+"Account Type" = "Loại tài khoản";
+"Switch" = "Chuyển";
+"Switch to %@?" = "Chuyển sang %@?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "Chỉ giữ một phần của K trên tài khoản này. Không có gì bị xóa: tắt đi là có lại tất cả tính năng.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "Bài đăng, Arcade, trang web, ví và các địa chỉ khác của bạn sẽ bị ẩn. Kaspa trên đó vẫn ở nguyên chỗ.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "Trò chuyện, bài đăng và trò chuyện công khai sẽ bị ẩn và ngừng thông báo. Kaspa của bạn vẫn ở nguyên chỗ.";
+"You can change it later in Settings > Appearance." = "Bạn có thể đổi sau trong Cài đặt > Giao diện.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "Mỗi loại này được tạo với một cụm mật khẩu do bạn chọn: một bí mật thêm ngoài các từ của bạn. Không có nó, các từ của bạn mở một tài khoản khác.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "Chỉ trò chuyện chỉ hiển thị địa chỉ trò chuyện của bạn. Những gì các từ này giữ ở địa chỉ khác, kể cả kUSDT, vẫn an toàn: nhập lại với Tất cả tính năng để xem.";
 "This account is chat only, so it can't open that." = "Tài khoản này chỉ để trò chuyện nên không thể mở mục đó.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Bài đăng có thể sửa trong hai giờ, và bài này đã hết giờ. Nội dung của bạn nằm trong Bản nháp.";
 "Some Timed Vaults Couldn't Be Read" = "Không đọc được một số Két sắt hẹn giờ";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K tìm thấy bản sao lưu của nhiều Két sắt hẹn giờ hơn số có thể khôi phục: một phần bị thiếu trên mạng. Nếu điện thoại khác vẫn còn chúng, hãy dùng chúng từ đó.";
+"Your text is in Drafts." = "Văn bản của bạn nằm trong Bản nháp.";
+"another language" = "một ngôn ngữ khác";

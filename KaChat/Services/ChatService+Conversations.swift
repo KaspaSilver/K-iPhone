@@ -736,7 +736,8 @@ extension ChatService {
             if isLoading { isLoading = false }
             // Check if resubscription was deferred during sync
             executeResubscriptionIfNeeded()
-            if syncSucceeded && isFullFetch && !paymentsCutShort { failPendingSendsFromBeforeThisRun(walletAddress: wallet.publicAddress) }
+            // nor while one sent waits for the network: its row would say Failed, and be paid again by hand
+            if syncSucceeded && isFullFetch && !paymentsCutShort && !hasSentPaymentWaiting(wallet: wallet.publicAddress) { failPendingSendsFromBeforeThisRun(walletAddress: wallet.publicAddress) }
             // Only a full fetch has read every chat, so only it moves the global fallback.
             endSyncBlockTime(success: syncSucceeded && isFullFetch)  // This handles batched save
         }
@@ -5749,7 +5750,7 @@ extension ChatService {
               await inboxSupported() else { return }
         inboxSyncInFlight = true
         defer { inboxSyncInFlight = false }
-        let since = chatRequestState().inboxCursor
+        let since = max(chatRequestState().inboxCursor, inboxCursorOwed ?? 0)
         guard let found = try? await apiClient.getContextualMessagesByInbox(
             tag: InboxTag.compute(for: wallet),
             blockTime: since
@@ -5771,7 +5772,9 @@ extension ChatService {
         // Someone already known is fetched by the ordinary sweep (it has their aliases); only a
         // new sender needs their whole history pulled once.
         var unfetchedTimes: [UInt64] = []
-        for sender in senders where routingStates[sender] == nil {
+        // (known with nothing held too: K was closed before their first messages were saved)
+        for sender in senders where routingStates[sender] == nil
+            || !conversations.contains(where: { $0.contact.address.lowercased() == sender.lowercased() && !$0.messages.isEmpty }) {
             guard isActiveWallet(wallet) else { return }
             _ = contactsManager.getOrCreateContact(address: sender)
             if await !pullNewSenderHistory(sender, wallet: wallet) {
@@ -5787,7 +5790,9 @@ extension ChatService {
         let resolvedNewest = found.filter { !$0.sender.isEmpty }.compactMap(\.blockTime).max()
         let nextCursor = heldBackTimes.min().map { min($0 > 0 ? $0 - 1 : 0, resolvedNewest ?? 0) } ?? resolvedNewest
         if let nextCursor, nextCursor > since {
-            updateChatRequests { $0.inboxCursor = nextCursor }
+            // saved with the messages it brought, as every read's place is (audit 2026-12-31-2 L)
+            inboxCursorOwed = nextCursor
+            if nothingOnlyInMemory { saveOwedCursors() }
         }
     }
 
@@ -5798,6 +5803,7 @@ extension ChatService {
         await configureAPIIfNeeded()
         guard isConfigured, apiClient.hasIndexer else { return false }
         let privateKey = WalletManager.shared.getPrivateKey()
+        let wasKnown = routingStates[sender] != nil
         ensureRoutingState(for: sender, privateKey: privateKey)
         await addContactToUtxoSubscription(sender)
         let completed = await fetchContextualMessagesForActive(
@@ -5809,7 +5815,7 @@ extension ChatService {
             forceExactBlockTime: true
         )
         guard completed else {
-            if isActiveWallet(wallet) {
+            if isActiveWallet(wallet), !wasKnown {
                 routingStates.removeValue(forKey: sender)
                 saveRoutingStates()
             }

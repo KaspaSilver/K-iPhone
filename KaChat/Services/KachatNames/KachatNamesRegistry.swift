@@ -1755,17 +1755,21 @@ final class KachatNamesRegistry: ObservableObject {
     /// (`GET /profiles/{address}`, every network) is adopted when this device has none (a fresh
     /// import) or when it is a different, newer record. The local copy stays when it is the same
     /// record or newer (the indexer hasn't seen this device's latest save yet).
-    func syncOwnProfile(address: String) async {
-        guard KachatNamesService.profilesEnabled, let base = Self.indexerBase() else { return }
+    /// False when the indexer didn't answer, so what this phone holds may be old or nothing.
+    @discardableResult
+    func syncOwnProfile(address: String) async -> Bool {
+        guard KachatNamesService.profilesEnabled, let base = Self.indexerBase() else { return true }
         let key = address.lowercased()
-        guard NetworkType.isOnActiveNetwork(key),
-              let j: KachatNames.IndexerAPI.ProfileJSON = try? await Self.get(base, "/profiles/\(key)"),
-              j.address.lowercased() == key, let remote = j.profile?.sanitized(), let txId = j.txId else { return }
+        guard NetworkType.isOnActiveNetwork(key) else { return true }
+        guard let j: KachatNames.IndexerAPI.ProfileJSON = try? await Self.get(base, "/profiles/\(key)"),
+              j.address.lowercased() == key else { return false }
+        guard let remote = j.profile?.sanitized(), let txId = j.txId else { return true }
         if let local = ownProfile(for: key) {
-            guard local.txId != txId, let at = j.updatedAt, at > local.at else { return }
+            guard local.txId != txId, let at = j.updatedAt, at > local.at else { return true }
         }
         AppLog.log("[KachatNames] own profile updated from the chain (saved on another device): %@", String(txId.prefix(12)))
         storeOwnProfile(OwnProfile(address: key, profile: remote, txId: txId, at: j.updatedAt ?? KachatNames.nowMs()))
+        return true
     }
 
     /// An offer this wallet just created: tracked by the walker from now on.
@@ -2280,7 +2284,7 @@ final class KachatSocialImageResolver: ObservableObject {
                    let p = S.fxTwitterProfile(fromJSON: data), p != KachatNames.SocialProfile() {
                     return p
                 }
-                AppLog.log("[KachatSocial] x %@: FxTwitter %@", source.handle,
+                AppLog.log("[KachatSocial] x %@: FxTwitter %@", KachatNamesActions.logTag(source.handle),
                            answer.map { "HTTP \($0.1)" } ?? "no answer")
             }
         case .github:
@@ -2294,12 +2298,12 @@ final class KachatSocialImageResolver: ObservableObject {
             break
         }
         guard let url = URL(string: source.link), let (data, status) = await fetch(url, agent: crawlerAgent) else {
-            AppLog.log("[KachatSocial] %@ %@: page no answer", source.platform.rawValue, source.handle)
+            AppLog.log("[KachatSocial] %@ %@: page no answer", source.platform.rawValue, KachatNamesActions.logTag(source.handle))
             return await xAvatarOnly(source)
         }
         if status == 404 || status == 410 { return KachatNames.SocialProfile() }
         guard status == 200 else {
-            AppLog.log("[KachatSocial] %@ %@: page HTTP %d", source.platform.rawValue, source.handle, status)
+            AppLog.log("[KachatSocial] %@ %@: page HTTP %d", source.platform.rawValue, KachatNamesActions.logTag(source.handle), status)
             return await xAvatarOnly(source)
         }
         let html = String(decoding: data, as: UTF8.self)
@@ -2307,7 +2311,7 @@ final class KachatSocialImageResolver: ObservableObject {
         // wall, a challenge or a script shell. That is "couldn't look it up", never cached as
         // an empty answer that would read as "this account has no avatar".
         guard S.openGraphImage(in: html) != nil || S.openGraphDescription(in: html) != nil else {
-            AppLog.log("[KachatSocial] %@ %@: page has no profile tags (%d bytes)", source.platform.rawValue, source.handle, data.count)
+            AppLog.log("[KachatSocial] %@ %@: page has no profile tags (%d bytes)", source.platform.rawValue, KachatNamesActions.logTag(source.handle), data.count)
             return await xAvatarOnly(source)
         }
         var result = KachatNames.SocialProfile()
@@ -2337,7 +2341,7 @@ final class KachatSocialImageResolver: ObservableObject {
               let url = URL(string: "https://unavatar.io/x/\(source.handle)?fallback=false"),
               let (data, status) = await fetch(url, agent: browserAgent, timeout: 5) else { return nil }
         guard status == 200, data.count > 0 else {
-            AppLog.log("[KachatSocial] x %@: unavatar HTTP %d", source.handle, status)
+            AppLog.log("[KachatSocial] x %@: unavatar HTTP %d", KachatNamesActions.logTag(source.handle), status)
             return nil
         }
         var p = KachatNames.SocialProfile()

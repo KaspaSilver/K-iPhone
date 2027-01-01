@@ -544,6 +544,11 @@ final class ChatService: ObservableObject {
     /// The last history the payments were read from, for the other direction, or to go on from where the server cut it short.
     var paymentHistoryRead: PaymentHistoryRead?
     var paymentCatchUpRetry: Task<Void, Never>?
+    /// The next look at payments the network hasn't accepted yet, and how many there were in a row (`lookAgainForHeldPayments`).
+    var heldPaymentLook: Task<Void, Never>?
+    var heldPaymentLooks = 0
+    /// How far the inbox was read, saved once what it brought is in the store (`saveOwedCursors`).
+    var inboxCursorOwed: UInt64?
     /// Read whole, up to being written: the window goes once those payments are in the store (`saveOwedCursors`).
     var paymentsCaughtUpOwed: (account: String, since: UInt64)?
     /// The earliest catch-up asked for since the last payment read began: it outlives that read.
@@ -977,6 +982,10 @@ final class ChatService: ObservableObject {
         paymentCatchUpAsked = nil
         paymentCatchUpRetry?.cancel()
         paymentCatchUpRetry = nil
+        heldPaymentLook?.cancel()
+        heldPaymentLook = nil
+        heldPaymentLooks = 0
+        inboxCursorOwed = nil
         // Cancel any sync work belonging to the previous wallet before we wipe in-memory state.
         // The initial 4-phase sync task and the debounced message-store writer are otherwise
         // untracked by stopPolling and would keep writing the old wallet's data after the switch.

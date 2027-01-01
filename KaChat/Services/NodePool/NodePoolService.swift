@@ -1461,7 +1461,7 @@ final class NodePoolService: ObservableObject {
             throw KasiaError.networkError("UTXO response for addresses not requested")
         }
 
-        return try utxoResponse.entries.compactMap { entry -> UTXO? in
+        let coins = try utxoResponse.entries.compactMap { entry -> UTXO? in
             guard entry.hasUtxoEntry, entry.hasOutpoint else { return nil }
 
             let utxoEntry = entry.utxoEntry
@@ -1482,6 +1482,8 @@ final class NodePoolService: ObservableObject {
                 covenantId: utxoEntry.covenantID.isEmpty ? nil : utxoEntry.covenantID
             )
         }.checkedFromNetwork()
+        // a node can leave a coin's address off: filled in from its script, for every reader (audit 2026-12-31-2 L)
+        return UTXOsByAddress.filled(coins, asked: addresses)
     }
 
     // MARK: - Subscriptions

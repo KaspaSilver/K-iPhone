@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "채팅 1개를 삭제할까요?";
 "Delete %lld Chats?" = "채팅 %lld개를 삭제할까요?";
 "Delete 1 Message?" = "메시지 1개를 삭제할까요?";
+"Delete %lld Contacts?" = "연락처 %lld개를 삭제할까요?";
 "Delete %lld Messages?" = "메시지 %lld개를 삭제할까요?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "예상 네트워크 수수료 ≈ %@ %@ (거래 1건).";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "예상 네트워크 수수료 ≈ %@ %@ (거래 %lld건).";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "#%@에 처음으로 글을 올려 보세요.";
 "Message #%@" = "#%@에 메시지";
 "Room info for #%@" = "#%@ 방 정보";
-"No hidden users in #%@. Long-press a message to hide its sender." = "#%@에 숨긴 사용자가 없습니다. 메시지를 길게 눌러 보낸 사람을 숨길 수 있습니다.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "#%@에 숨긴 사용자가 없습니다. 사람의 사진을 탭하면 숨길 수 있습니다.";
 "Hidden Users - #%@" = "숨긴 사용자 - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "공개 채팅은 Kaspa blockDAG에 있으므로 같은 네트워크를 보는 인덱서라면 어디서든 같은 방을 제공합니다. 다른 방이 쓰는 인덱서를 바꾸지 않고 이 방만 원하는 곳(내 인덱서나 다른 사람의 인덱서)으로 지정하세요. 비워 두면 %@을(를) 따릅니다.";
 "Indexer updated for #%@." = "#%@의 인덱서를 업데이트했습니다.";
@@ -4271,7 +4272,13 @@
 "All Features" = "모든 기능";
 "Chat Only" = "채팅 전용";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "개인, 그룹, 공개 채팅. 채팅하는 누구에게나 Kaspa와 선물을 보낼 수 있습니다.";
-"You can change it later by importing your words again." = "나중에 단어를 다시 가져와 바꿀 수 있습니다.";
+"Account Type" = "계정 유형";
+"Switch" = "전환";
+"Switch to %@?" = "%@(으)로 전환할까요?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "이 계정에서 K의 일부만 사용합니다. 삭제되는 것은 없으며, 끄면 모든 기능이 돌아옵니다.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "게시물, Arcade, 웹사이트, 지갑, 다른 주소가 숨겨집니다. 거기에 있는 Kaspa는 그대로 남습니다.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "채팅, 게시물, 공개 채팅이 숨겨지고 알림도 오지 않습니다. Kaspa는 그대로 남습니다.";
+"You can change it later in Settings > Appearance." = "나중에 설정 > 화면 스타일에서 바꿀 수 있습니다.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "각 계정은 직접 정한 패스프레이즈로 만들어집니다. 단어에 더하는 추가 비밀입니다. 없으면 내 단어로 다른 계정이 열립니다.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "채팅 전용은 채팅 주소만 보여줍니다. 이 단어가 다른 주소에 가진 것은 kUSDT까지 모두 안전하게 남아 있습니다. 보려면 모든 기능으로 다시 가져오세요.";
 "This account is chat only, so it can't open that." = "이 계정은 채팅 전용이라 열 수 없습니다.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "게시물은 두 시간 동안 수정할 수 있으며, 이 게시물은 시간이 지났습니다. 작성한 내용은 임시 저장에 있습니다.";
 "Some Timed Vaults Couldn't Be Read" = "일부 시간 잠금 금고: 읽을 수 없음";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K가 복원한 것보다 더 많은 시간 잠금 금고 백업을 찾았습니다. 네트워크에 일부가 없습니다. 다른 휴대전화에 아직 있다면 그곳에서 사용하세요.";
+"Your text is in Drafts." = "텍스트는 임시 저장함에 있습니다.";
+"another language" = "다른 언어";

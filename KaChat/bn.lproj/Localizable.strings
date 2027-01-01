@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "১টি চ্যাট মুছবেন?";
 "Delete %lld Chats?" = "%lldটি চ্যাট মুছবেন?";
 "Delete 1 Message?" = "১টি বার্তা মুছবেন?";
+"Delete %lld Contacts?" = "%lldটি পরিচিতি মুছবেন?";
 "Delete %lld Messages?" = "%lldটি বার্তা মুছবেন?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "আনুমানিক নেটওয়ার্ক ফি ≈ %@ %@, ১টি লেনদেনে।";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "আনুমানিক নেটওয়ার্ক ফি ≈ %@ %@, %lldটি লেনদেনে।";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "#%@-এ প্রথম পোস্ট করুন।";
 "Message #%@" = "#%@-এ বার্তা";
 "Room info for #%@" = "#%@ রুমের তথ্য";
-"No hidden users in #%@. Long-press a message to hide its sender." = "#%@-এ কোনো লুকানো ব্যবহারকারী নেই। প্রেরককে লুকাতে কোনো বার্তায় দীর্ঘ চাপ দিন।";
+"No hidden users in #%@. Tap someone's picture to hide them." = "#%@-এ কোনো লুকানো ব্যবহারকারী নেই। কাউকে লুকাতে তার ছবিতে ট্যাপ করুন।";
 "Hidden Users - #%@" = "লুকানো ব্যবহারকারী - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "একটি পাবলিক চ্যাট Kaspa blockDAG-এ থাকে, তাই একই নেটওয়ার্ক দেখা যেকোনো ইনডেক্সার একই রুম দেখায়। অন্য রুমগুলোর ইনডেক্সার না বদলে এটিকে আপনার ইচ্ছামতো যেকোনো জায়গায় (আপনার নিজের বা অন্য কারও) নির্দেশ করুন। %@ অনুসরণ করতে ফাঁকা রাখুন।";
 "Indexer updated for #%@." = "#%@-এর ইনডেক্সার আপডেট হয়েছে।";
@@ -4271,7 +4272,13 @@
 "All Features" = "সব ফিচার";
 "Chat Only" = "শুধু চ্যাট";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "প্রাইভেট, গ্রুপ ও পাবলিক চ্যাট। যার সঙ্গে চ্যাট করেন তাকে Kaspa ও উপহার পাঠান।";
-"You can change it later by importing your words again." = "পরে আপনার শব্দগুলো আবার ইমপোর্ট করে এটি বদলাতে পারবেন।";
+"Account Type" = "অ্যাকাউন্টের ধরন";
+"Switch" = "বদলান";
+"Switch to %@?" = "%@-এ বদলাবেন?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "এই অ্যাকাউন্টে K-এর শুধু একটি অংশ রাখুন। কিছুই মোছা হয় না: এটি বন্ধ করলে সব ফিচার ফিরে আসে।";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "পোস্ট, Arcade, ওয়েবসাইট, আপনার ওয়ালেট ও অন্য ঠিকানাগুলো লুকানো থাকবে। সেগুলোর Kaspa যেখানে আছে সেখানেই থাকবে।";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "চ্যাট, পোস্ট ও পাবলিক চ্যাট লুকানো থাকবে এবং আর নোটিফিকেশন দেবে না। আপনার Kaspa যেখানে আছে সেখানেই থাকবে।";
+"You can change it later in Settings > Appearance." = "পরে সেটিংস > চেহারা থেকে এটি বদলাতে পারবেন।";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "এগুলোর প্রতিটি আপনার বেছে নেওয়া একটি পাসফ্রেজ দিয়ে তৈরি হয়: আপনার শব্দের ওপর একটি বাড়তি গোপন কথা। এটি ছাড়া আপনার শব্দগুলো অন্য একটি অ্যাকাউন্ট খোলে।";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "শুধু চ্যাট কেবল আপনার চ্যাট ঠিকানা দেখায়। এই শব্দগুলোর অন্য ঠিকানায় যা আছে, kUSDT সহ, তা নিরাপদ থাকে: দেখতে সব ফিচার দিয়ে আবার ইমপোর্ট করুন।";
 "This account is chat only, so it can't open that." = "এই অ্যাকাউন্টটি শুধু চ্যাটের জন্য, তাই এটি খুলতে পারে না।";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "একটি পোস্ট দুই ঘণ্টা পর্যন্ত সম্পাদনা করা যায়, আর এটির সময় শেষ। আপনার লেখা ড্রাফটে আছে।";
 "Some Timed Vaults Couldn't Be Read" = "কিছু সময়বদ্ধ ভল্টসমূহ পড়া যায়নি";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K যতগুলো সময়বদ্ধ ভল্টসমূহ ফিরিয়ে আনতে পেরেছে তার চেয়ে বেশির ব্যাকআপ পেয়েছে: একটির অংশ নেটওয়ার্কে নেই। অন্য কোনো ফোনে সেগুলো থাকলে সেখান থেকেই ব্যবহার করুন।";
+"Your text is in Drafts." = "আপনার লেখা খসড়ায় আছে।";
+"another language" = "অন্য একটি ভাষা";

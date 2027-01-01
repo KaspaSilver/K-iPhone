@@ -2742,6 +2742,7 @@
 "Delete 1 Chat?" = "1 sohbet silinsin mi?";
 "Delete %lld Chats?" = "%lld sohbet silinsin mi?";
 "Delete 1 Message?" = "1 mesaj silinsin mi?";
+"Delete %lld Contacts?" = "%lld kişi silinsin mi?";
 "Delete %lld Messages?" = "%lld mesaj silinsin mi?";
 "Estimated network fee ≈ %@ %@ across 1 transaction." = "Tahmini ağ ücreti ≈ %@ %@ (1 işlem).";
 "Estimated network fee ≈ %@ %@ across %lld transactions." = "Tahmini ağ ücreti ≈ %@ %@ (%lld işlem).";
@@ -2768,7 +2769,7 @@
 "Be the first to post in #%@." = "#%@ kanalında ilk paylaşan sen ol.";
 "Message #%@" = "#%@ kanalına mesaj";
 "Room info for #%@" = "#%@ oda bilgisi";
-"No hidden users in #%@. Long-press a message to hide its sender." = "#%@ kanalında gizlenmiş kullanıcı yok. Göndereni gizlemek için bir mesaja uzun bas.";
+"No hidden users in #%@. Tap someone's picture to hide them." = "#%@ kanalında gizlenmiş kullanıcı yok. Birini gizlemek için resmine dokun.";
 "Hidden Users - #%@" = "Gizlenen Kullanıcılar - #%@";
 "A public chat lives on the Kaspa blockDAG, so any indexer watching the same network serves the same room. Point this one wherever you like - your own, or someone else's - without changing the indexer every other room uses. Leave it blank to follow %@." = "Herkese açık bir sohbet Kaspa blockDAG'inde yaşar; aynı ağı izleyen her dizinleyici aynı odayı sunar. Bunu istediğin yere yönlendir (kendininkine ya da başkasınınkine), diğer odaların dizinleyicisini değiştirmeden. %@ izlemek için boş bırak.";
 "Indexer updated for #%@." = "#%@ için dizinleyici güncellendi.";
@@ -4271,7 +4272,13 @@
 "All Features" = "Tüm Özellikler";
 "Chat Only" = "Yalnızca Sohbet";
 "Private, group and public chats. Send Kaspa and gifts to anyone you chat with." = "Özel, grup ve herkese açık sohbetler. Sohbet ettiğin herkese Kaspa ve hediye gönder.";
-"You can change it later by importing your words again." = "Kelimelerini yeniden içe aktararak bunu sonra değiştirebilirsin.";
+"Account Type" = "Hesap Türü";
+"Switch" = "Geç";
+"Switch to %@?" = "%@ türüne geçilsin mi?";
+"Keep only part of K on this account. Nothing is deleted: turn it off and All Features is back." = "Bu hesapta K'nin yalnızca bir kısmını tut. Hiçbir şey silinmez: kapat, tüm özellikler geri gelsin.";
+"Posts, Arcade, Websites, your Wallet and your other addresses are hidden. Kaspa on them stays where it is." = "Gönderiler, Arcade, web siteleri, cüzdanın ve diğer adreslerin gizlenir. Üzerlerindeki Kaspa olduğu yerde kalır.";
+"Chats, posts and public chats are hidden and stop notifying you. Your Kaspa stays where it is." = "Sohbetler, gönderiler ve herkese açık sohbetler gizlenir ve bildirim göndermeyi bırakır. Kaspa'n olduğu yerde kalır.";
+"You can change it later in Settings > Appearance." = "Bunu sonra Ayarlar > Görünüm bölümünden değiştirebilirsin.";
 "Each of these is made with a passphrase you choose: an extra secret on top of your words. Without it, your words open a different account." = "Bunların her biri senin seçtiğin bir parola cümlesiyle oluşturulur: kelimelerinin üstüne ek bir sır. O olmadan kelimelerin başka bir hesap açar.";
 "Chat Only shows your Chatting Address alone. Anything these words hold on other addresses, kUSDT too, stays safe: import them again with All Features to see it." = "Yalnızca Sohbet, sadece Sohbet Adresini gösterir. Bu kelimelerin başka adreslerde tuttuğu her şey, kUSDT dahil, güvende kalır: görmek için Tüm Özellikler ile yeniden içe aktar.";
 "This account is chat only, so it can't open that." = "Bu hesap yalnızca sohbet için olduğundan bunu açamaz.";
@@ -4517,3 +4524,5 @@
 "A post can be edited for two hours, and they're over for this one. Your text is in Drafts." = "Bir gönderi iki saat boyunca düzenlenebilir ve bunun süresi doldu. Metniniz Taslaklar'da.";
 "Some Timed Vaults Couldn't Be Read" = "Bazı Zamanlı Kasalar Okunamadı";
 "K found the backup of more Timed Vaults than it could bring back: part of it is missing on the network. If another phone still has them, use them from there." = "K, geri getirebildiğinden daha fazla Zamanlı Kasalar yedeği buldu: bir kısmı ağda eksik. Başka bir telefonda hâlâ varsa oradan kullanın.";
+"Your text is in Drafts." = "Metnin Taslaklar'da.";
+"another language" = "başka bir dil";

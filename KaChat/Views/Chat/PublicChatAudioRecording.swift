@@ -73,7 +73,9 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
         isLoading = duration == nil
         let contents = input.partContents
         Task.detached(priority: .utility) { [weak self] in
-            let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: PublicChatVoiceNoteInput.decodedParts(contents))
+            let decoded = try? await VoiceNoteReading.shared.run {
+                try WebMOpusDecoder.decodePartsToPCMFile(parts: PublicChatVoiceNoteInput.decodedParts(contents))
+            }
             if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
             let info = decoded.map { VoiceNoteInfoCache.Info(duration: $0.duration, waveform: $0.waveform) }
             if let info { VoiceNoteInfoCache.store(info, forKey: key) }

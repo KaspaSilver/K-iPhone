@@ -1383,19 +1383,22 @@ struct VaultPayerList: View {
                     .font(.body.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button {
-                Haptics.impact(.light)
-                dismiss()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ManageAddressesRoute.open() }
-            } label: {
-                Text("Go to Manage Addresses")
-                    .font(.headline)
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(Capsule().fill(Color.accentColor))
+            // a chat-only account has no Manage Addresses to go to
+            if !ChatOnly.isOn {
+                Button {
+                    Haptics.impact(.light)
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ManageAddressesRoute.open() }
+                } label: {
+                    Text("Go to Manage Addresses")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         ForEach(payers) { payer in
             let isPicked = payerIndex == payer.index
@@ -1528,10 +1531,11 @@ struct WaitingPeriodReceiveView: View {
         }
         .background(Color(.systemBackground))
         .task {
-            // its backup may take a moment to land
-            while deposit == nil || deposit == .backingUp, !Task.isCancelled {
-                await workOut()
-                if deposit == .backingUp { try? await Task.sleep(nanoseconds: 3_000_000_000) }
+            // for as long as this is up: its backup may take a moment to land, the network may be back in one (audit 2026-12-31-2 L)
+            while !Task.isCancelled {
+                if deposit == nil || deposit == .backingUp || deposit == .unreachable || deposit == .notBackedUp { await workOut() }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                await AppActiveGate.untilActive()
             }
         }
     }
