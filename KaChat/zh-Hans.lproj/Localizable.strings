@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "交易：%lld 笔，按当日价格计算。";
 "Value at the Time" = "当时价值";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "在你自己的地址之间转移的 KAS——转出后再转回，或在钱包之间转移。不会改变你的持仓、成本或收益。";
+"Transfer In" = "转入";
+"Transfer Out" = "转出";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "转到你自己另一个不在此投资组合中的地址的 KAS。它连同成本一起离开你的持仓，不算作卖出。";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "从你自己另一个不在此投资组合中的地址转来的 KAS。之前转出的部分按原成本转回，其余按当天价格计算。";
 "Transferred" = "已转让";
 "Delisted" = "已下架";
 "Sold" = "已售出";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "输入 Kaspa 地址（kaspa:...）或用户名（例如 @alice）。";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "从联系人中选择，或通过 Kaspa 地址或用户名添加任何人。";
 "Use Their Username" = "使用对方的用户名";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "输入 Kaspa 地址或用户名，例如 @name。该地址上每笔收到的交易都记为买入，每笔发出的交易都记为卖出，按当天的历史 KAS 价格计价。之后再次添加同一地址，只会导入自上次导入以来的交易。";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "输入 Kaspa 地址或用户名，例如 @name。该地址上每笔收到的交易都记为买入，每笔发出的交易都记为卖出，按当天的历史 KAS 价格计价。与你账户下其他地址之间转移的 KAS 记为转移。之后再次添加同一地址，只会导入自上次导入以来的交易。";
 "No addresses with a balance or username yet" = "尚无有余额或用户名的地址";
 "No addresses with a balance or username found." = "未找到有余额或用户名的地址。";
 "Found 1 address with a balance or username." = "找到 1 个有余额或用户名的地址。";

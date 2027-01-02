@@ -7,6 +7,17 @@ enum PortfolioTransactionType: String, Codable, CaseIterable {
     /// wallets. A record only: it changes neither holdings nor cost basis nor profit, so marking
     /// both ends of a move as transfers keeps the portfolio right.
     case transfer
+    /// Kaspa that came from, or went to, another address of the same seed phrase that the portfolio
+    /// doesn't follow (owner, 2027-01-01: a move isn't a sale). It changes the holdings, and its cost
+    /// goes with it: no proceeds, no profit. Written by an address import.
+    case transferIn
+    case transferOut
+
+    /// Moved between your own addresses, whichever way.
+    var isTransfer: Bool { self != .buy && self != .sell }
+
+    /// Its money is part of what was paid or taken out. What moved out takes its cost along instead.
+    var countsFiat: Bool { self == .buy || self == .sell || self == .transferIn }
 }
 
 /// A manually-entered investment ledger row. Deliberately not derived from on-chain address
@@ -174,14 +185,14 @@ struct PortfolioFeeRecord: Codable, Identifiable, Equatable {
     let txId: String
     let portfolioId: UUID
     let sourceAddress: String
-    let amountSompi: Int64
+    var amountSompi: Int64
     let timestamp: Date
     var fiatValue: Double?
     /// The currency `fiatValue` is in (`AppCurrency.rawValue`); nil on records saved before it
     /// existed, stamped on load like a row's (audit 2026-11-29).
     var fiatCurrency: String? = nil
 
-    var id: String { "\(portfolioId.uuidString):\(txId)" }
+    var id: String { "\(portfolioId.uuidString):\(txId):\(sourceAddress.lowercased())" }
     var amountKas: Double { Double(amountSompi) / 100_000_000.0 }
 }
 

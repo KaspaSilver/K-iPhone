@@ -1,9 +1,8 @@
 import Foundation
 
 /// Fetches a Kaspa address's on-chain transaction history and converts it into Portfolio ledger
-/// rows — every received transaction becomes a buy, every sent transaction becomes a sell (change
-/// to the account's own addresses left out, and Kaspa moved in from an address the portfolio
-/// already follows a transfer: see `direction(of:for:ownAddresses:)`), priced
+/// rows — every received transaction becomes a buy, every sent transaction becomes a sell, and Kaspa
+/// moved between addresses of one seed phrase a transfer (see `parts(of:for:followed:own:)`), priced
 /// at that day's historical KAS price. Deliberately no filtering of "real trades" vs ordinary
 /// KaChat payments/protocol overhead (see `PortfolioTransaction`'s doc comment on why manual entry
 /// was originally chosen) — this is an explicit, simpler alternative the user opted into. Every
@@ -45,14 +44,11 @@ enum PortfolioAddressImporter {
         /// `fiatValue: 0` rather than dropped, and picked up by the background price backfill
         /// (the user can also fill any price in manually via the normal edit sheet).
         let missingPriceCount: Int
-        /// Transactions this address sent whose every input is one of the account's own
-        /// addresses: what reached another of them is a move, not new money. A row a portfolio
-        /// already has for one of these, from another of the account's addresses, is that move
-        /// arriving (`PortfolioViewModel.importAddress` makes it a transfer).
-        var ownMoveTxIds: Set<String> = []
-        /// Rows already in the portfolio that say the wrong amount (`wrongSales`): a swap pool's
-        /// Kaspa as the sale, or the whole of a send several of the account's addresses paid.
+        /// Rows already in the portfolio that say something else now: recorded wrong by an older
+        /// build, or the other end of a move between this address and one imported before it.
         var corrections: [Correction] = []
+        /// Fees an older build gave whole to one of several addresses that paid: its own part.
+        var feeCorrections: [FeeCorrection] = []
         /// False when the REST history pagination gave up partway (a page kept failing after
         /// retries) — everything fetched up to that point is still imported, and re-adding the
         /// same address later resumes via the existing txId dedupe.
@@ -63,9 +59,53 @@ enum PortfolioAddressImporter {
         let txId: String
         /// The address the row was imported from, lowercased.
         let address: String
-        let wrongSompi: Int64
+        /// What the row says, and what it should.
+        let held: HeldRow
+        let right: HeldRow
+        /// An older build's mistake. False for a move whose other end was just imported.
+        let isMistake: Bool
+    }
+
+    struct FeeCorrection {
+        let txId: String
+        let address: String
+        let held: Int64
+        let right: Int64
+    }
+
+    /// A row the portfolio has of one address in one transaction.
+    struct HeldRow: Equatable {
         let type: PortfolioTransactionType
-        let amountSompi: Int64
+        let sompi: Int64
+
+        init(type: PortfolioTransactionType, sompi: Int64) {
+            self.type = type
+            self.sompi = sompi
+        }
+
+        fileprivate init(traded: Int64) { self.init(type: traded < 0 ? .sell : .buy, sompi: abs(traded)) }
+        fileprivate init(moved: Int64) { self.init(type: moved < 0 ? .transferOut : .transferIn, sompi: abs(moved)) }
+
+        /// As it counts in the holdings: what left is negative, a plain transfer nothing.
+        fileprivate var signed: Int64 {
+            switch type {
+            case .buy, .transferIn: return sompi
+            case .sell, .transferOut: return -sompi
+            case .transfer: return 0
+            }
+        }
+    }
+
+    /// What the portfolio already has of one address in one transaction: its rows, none of them with
+    /// only its fee recorded.
+    typealias FollowedRows = [String: [String: [HeldRow]]]
+
+    /// What one transaction did to one address, what left it negative.
+    struct Parts: Equatable {
+        /// Bought or sold: to or from somebody else.
+        var traded: Int64 = 0
+        /// To or from another address of its own seed phrase that the portfolio doesn't follow.
+        var moved: Int64 = 0
     }
 
     enum ImportError: LocalizedError {
@@ -336,24 +376,20 @@ enum PortfolioAddressImporter {
     // MARK: - Import
 
     /// - Parameters:
-    ///   - existingTxIds: on-chain tx ids already present (for this address) in the active
-    ///     portfolio's ledger — re-importing the same address only adds transactions not in here.
-    ///   - existingSales: the sales the portfolio already has from this address and the account's
-    ///     others, by tx id, then address (lowercased), checked for wrong amounts
-    ///     (`ImportResult.corrections`).
-    ///   - ownAddresses: every address of the account (lowercased): spending ones, hidden and
-    ///     quantum too, the chatting address, the Cold Storage account's. Change sent to one of
-    ///     them isn't a sale.
-    ///   - trackedOwnSources: those of `ownAddresses` this portfolio already follows. Kaspa
-    ///     arriving only from them was counted when it first came in, so it's a transfer here.
+    ///   - swapTxIds: on-chain tx ids the portfolio already has as a swap, which aren't bought or
+    ///     sold a second time.
+    ///   - existingFees: the fees the portfolio already has, by tx id, then address (lowercased).
+    ///   - followedRows: what the portfolio already has, by tx id, then address (lowercased).
+    ///     An address is followed in a transaction when it's in there.
+    ///   - seeds: the addresses (lowercased) of each seed phrase this account knows: Kaspa moved
+    ///     between two of one seed phrase is a transfer.
     static func importAddress(
         _ address: String,
         portfolioId: UUID,
-        existingTxIds: Set<String>,
-        existingFeeTxIds: Set<String> = [],
-        existingSales: [String: [String: Int64]] = [:],
-        ownAddresses: Set<String> = [],
-        trackedOwnSources: Set<String> = [],
+        swapTxIds: Set<String>,
+        existingFees: [String: [String: Int64]] = [:],
+        followedRows: FollowedRows = [:],
+        seeds: [Set<String>] = [],
         currency: AppCurrency,
         onProgress: @escaping (String) -> Void
     ) async -> Result<ImportResult, ImportError> {
@@ -372,8 +408,8 @@ enum PortfolioAddressImporter {
 
         struct Candidate {
             let txId: String
-            let type: PortfolioTransactionType
-            let amountSompi: UInt64
+            let address: String
+            let row: HeldRow
             let timestamp: Date
             let day: Date
         }
@@ -387,60 +423,107 @@ enum PortfolioAddressImporter {
 
         var candidates: [Candidate] = []
         var feeCandidates: [FeeCandidate] = []
-        var ownMoveTxIds: Set<String> = []
         var corrections: [Correction] = []
+        var feeCorrections: [FeeCorrection] = []
         let this = trimmed.lowercased()
         for tx in history.transactions {
-            let inputAddresses = (tx.inputs ?? []).map { $0.previousOutpointAddress?.lowercased() ?? "" }
-            let allInputsOwn = !inputAddresses.isEmpty
-                && inputAddresses.allSatisfy { $0 == this || ownAddresses.contains($0) }
-            if allInputsOwn, inputAddresses.contains(this) {
-                ownMoveTxIds.insert(tx.transactionId)
-            }
+            let held = followedRows[tx.transactionId] ?? [:]
+            let followed = Set(held.keys).union([this])
             // Fees first and on their own terms: a message to yourself has no buy or sell in it
-            // (`direction` is nil) but it still paid a fee.
-            if !existingFeeTxIds.contains(tx.transactionId),
+            // but it still paid a fee.
+            let heldFees = existingFees[tx.transactionId] ?? [:]
+            if heldFees[this] == nil,
                let blockTime = tx.blockTime,
-               let fee = feeSompi(of: tx, paidBy: trimmed) {
+               let fee = feeSompi(of: tx, paidBy: this) {
                 let timestamp = Date(timeIntervalSince1970: Double(blockTime) / 1000)
                 feeCandidates.append(FeeCandidate(txId: tx.transactionId, sompi: fee, timestamp: timestamp, day: utcDay(for: timestamp)))
             }
-            for (source, held) in existingSales[tx.transactionId] ?? [:] {
-                // seen from the address that row came from
-                let others = ownAddresses.union([this]).subtracting([source])
-                guard wrongSales(in: tx, by: source, ownAddresses: others).contains(held) else { continue }
-                let right = Self.direction(of: tx, for: source, ownAddresses: others)
-                // nothing of it is this address's: a record that counts for nothing
-                let type: PortfolioTransactionType = right.map { $0.isOutgoing ? .sell : .buy } ?? .transfer
-                guard let amount = right.map({ Int64(exactly: $0.amountSompi) }) ?? held,
-                      type != .sell || amount != held else { continue }
-                corrections.append(Correction(txId: tx.transactionId, address: source, wrongSompi: held, type: type, amountSompi: amount))
+            // an older build gave the whole fee to one of several who paid it
+            for (source, held) in heldFees {
+                guard let share = feeSompi(of: tx, paidBy: source), Int64(share) != held,
+                      held == Int64(feeShares(of: tx).values.reduce(0, +)) else { continue }
+                feeCorrections.append(FeeCorrection(txId: tx.transactionId, address: source, held: held, right: Int64(share)))
             }
-            // No usable block time means we can't date (and therefore can't price) the row —
-            // and it's already excluded from re-import if its txId is in existingTxIds.
-            guard !existingTxIds.contains(tx.transactionId),
-                  let blockTime = tx.blockTime,
-                  let direction = Self.direction(of: tx, for: trimmed, ownAddresses: ownAddresses),
-                  // more Kaspa than there is: a server's nonsense, not a ledger row
-                  direction.amountSompi <= 3_000_000_000_000_000_000 else { continue }
-            let timestamp = Date(timeIntervalSince1970: Double(blockTime) / 1000)
-            // Arriving only from the account's own addresses, one of which this portfolio
-            // already follows: that address's row left it out as change, and its cost is
-            // already in here. Recorded, but as a transfer, so it isn't counted twice.
-            let type: PortfolioTransactionType
-            if direction.isOutgoing {
-                type = .sell
-            } else if allInputsOwn, inputAddresses.contains(where: { trackedOwnSources.contains($0) }) {
-                type = .transfer
-            } else {
-                type = .buy
+            for source in followed.sorted() {
+                let rows = held[source] ?? []
+                let own = seeds.first { $0.contains(source) } ?? []
+                let right = parts(of: tx, for: source, followed: followed, own: own)
+                // what of it has no row yet
+                var missing = right
+                var plainTransfer: UInt64?
+                if rows.isEmpty {
+                    if source == this {
+                        // From an address this portfolio follows too: its cost is already in here.
+                        // Recorded, but as a transfer that changes nothing, so it isn't counted twice.
+                        if right == Parts(), !swapTxIds.contains(tx.transactionId) { plainTransfer = received(by: this, in: tx) }
+                    } else if held[this] != nil || parts(of: tx, for: source, followed: Set(held.keys), own: own) != Parts() {
+                        // its row was deleted by hand; else it had nothing of this until this address came in
+                        missing = Parts()
+                    }
+                } else if rows.count == 1, rows[0].type == .transfer, right.traded == 0, right.moved != 0, abs(right.moved) == rows[0].sompi {
+                    // Marked a transfer by hand, when that was the only kind there was: it says which way now.
+                    corrections.append(Correction(txId: tx.transactionId, address: source, held: rows[0], right: HeldRow(moved: right.moved), isMistake: false))
+                    missing = Parts()
+                } else {
+                    let trade = rows.first { !$0.type.isTransfer }
+                    let move = rows.first { $0.type == .transferIn || $0.type == .transferOut }
+                    let before = [parts(of: tx, for: source, followed: followed.subtracting([this]), own: own),
+                                  parts(of: tx, for: source, followed: [], own: own)]
+                    if trade != nil { missing.traded = 0 }
+                    if move != nil { missing.moved = 0 }
+                    var changedByHand = false
+                    // older builds split a sale between its payers before the fee, and rounded
+                    let slack = 1_000 + Int64(min(feeShares(of: tx).values.reduce(0, +), 1_000_000))
+                    for row in [trade, move].compactMap({ $0 }) {
+                        let isMove = row.type.isTransfer
+                        let now = isMove ? right.moved : right.traded
+                        guard row.signed != now else { continue }
+                        // the same but for how an older build rounded it
+                        let isRounding = now != 0 && abs(row.signed - now) <= slack
+                        // as it was before this address came in, or with the address on its own
+                        let wasRight = before.contains { row.signed == (isMove ? $0.moved : $0.traded) }
+                        // everything that left it or came in, a move or not
+                        let isWhole = ([right] + before).contains { row.signed == $0.traded + $0.moved }
+                        guard wasRight || isWhole || isRounding
+                                || olderEntries(of: tx, for: source, seeds: seeds).contains(where: { abs(row.signed - $0) <= slack }) else {
+                            changedByHand = true
+                            continue
+                        }
+                        var fixed = HeldRow(type: .transfer, sompi: row.sompi)
+                        if isMove ? right.moved != 0 : right.traded != 0 {
+                            fixed = isMove ? HeldRow(moved: right.moved) : HeldRow(traded: right.traded)
+                        } else if isMove, missing.traded != 0 {
+                            fixed = HeldRow(traded: missing.traded)
+                            missing.traded = 0
+                        } else if !isMove, missing.moved != 0 {
+                            fixed = HeldRow(moved: missing.moved)
+                            missing.moved = 0
+                        }
+                        corrections.append(Correction(txId: tx.transactionId, address: source, held: row, right: fixed, isMistake: !wasRight && !isRounding))
+                    }
+                    if changedByHand { missing = Parts() }
+                    // with a transfer that counts for nothing there, only what this address coming in made of it
+                    if rows.contains(where: { $0.type == .transfer }) {
+                        if held[this] != nil || before[0].traded != 0 { missing.traded = 0 }
+                        if held[this] != nil || before[0].moved != 0 { missing.moved = 0 }
+                    }
+                }
+                if swapTxIds.contains(tx.transactionId) { missing.traded = 0 }
+                // No usable block time means we can't date (and therefore can't price) the row.
+                guard let blockTime = tx.blockTime else { continue }
+                var new: [HeldRow] = []
+                if missing.traded != 0 { new.append(HeldRow(traded: missing.traded)) }
+                if missing.moved != 0 { new.append(HeldRow(moved: missing.moved)) }
+                if let plainTransfer { new.append(HeldRow(type: .transfer, sompi: Int64(plainTransfer))) }
+                let timestamp = Date(timeIntervalSince1970: Double(blockTime) / 1000)
+                for row in new {
+                    candidates.append(Candidate(txId: tx.transactionId, address: source == this ? trimmed : source,
+                                                row: row, timestamp: timestamp, day: utcDay(for: timestamp)))
+                }
             }
-            candidates.append(
-                Candidate(txId: tx.transactionId, type: type, amountSompi: direction.amountSompi, timestamp: timestamp, day: utcDay(for: timestamp))
-            )
         }
 
-        guard !candidates.isEmpty || !feeCandidates.isEmpty || !corrections.isEmpty else {
+        guard !candidates.isEmpty || !feeCandidates.isEmpty || !corrections.isEmpty || !feeCorrections.isEmpty else {
             return .failure(history.complete ? .noTransactions : .historyFetchFailed)
         }
 
@@ -459,17 +542,17 @@ enum PortfolioAddressImporter {
         for candidate in candidates {
             let price = priceByDay[candidate.day]
             if price == nil { missingPriceCount += 1 }
-            let amountKas = Double(candidate.amountSompi) / 100_000_000.0
+            let amountKas = Double(candidate.row.sompi) / 100_000_000.0
             imported.append(
                 PortfolioTransaction(
                     id: UUID().uuidString,
-                    type: candidate.type,
-                    amountSompi: Int64(candidate.amountSompi),
+                    type: candidate.row.type,
+                    amountSompi: candidate.row.sompi,
                     fiatValue: amountKas * (price ?? 0),
                     timestamp: candidate.timestamp,
                     notes: price == nil ? priceUnavailableNote : nil,
                     portfolioId: portfolioId,
-                    sourceAddress: trimmed,
+                    sourceAddress: candidate.address,
                     sourceTxId: candidate.txId,
                     // The day prices above are in it (audit 2026-11-29).
                     fiatCurrency: currency
@@ -491,145 +574,148 @@ enum PortfolioAddressImporter {
 
         var result = ImportResult(imported: imported, missingPriceCount: missingPriceCount, historyComplete: history.complete)
         result.fees = fees
-        result.ownMoveTxIds = ownMoveTxIds
         result.corrections = corrections
+        result.feeCorrections = feeCorrections
         return .success(result)
     }
 
-    /// `tx.direction(for:)` for a ledger row, with the account's own addresses counted as
-    /// change: an output to one of `ownAddresses` (lowercased) is neither the payment nor a sale.
-    /// A send whose only other outputs went to them is a move, and nil. Without this, a send that
-    /// paid its change to a fresh address (a quantum source, or one it emptied) recorded that
-    /// change, usually the smallest output, as the sale: 990 KAS sent, a sell of 9.99. Of the rest, the first output is
-    /// the payment.
+    /// More Kaspa than there is: a server's nonsense, not a ledger row.
+    private static let mostSompi: UInt64 = 3_000_000_000_000_000_000
+
+    /// What `tx` did to `address`: what left it (negative, the network fee not in it) or what it
+    /// gained, by whether the other side is an address of its own seed phrase (`own`, lowercased:
+    /// a transfer, not a sale; owner, 2027-01-01) or somebody else. `followed` are the addresses the portfolio has in
+    /// this transaction (lowercased): Kaspa moved between them never left the portfolio. Kaspa sent
+    /// anywhere else did, one of the account's own addresses too, and comes back in when that address
+    /// is imported. So what a portfolio holds is always what its addresses hold, and their fees
+    /// (owner, 2027-01-01: 4,506 KAS moved to quantum-protected addresses nobody imported stayed in).
     ///
-    /// Not so when somebody else's coins are spent in it too (`isSharedSpend`): a kUSDT swap spends
-    /// Trestly's pool, whose first output is the whole pool going back to itself, so a swap of 4 KAS
-    /// went in as a sale of 379,513 (owner, 2027-01-01). There it's what left the account, or what it
-    /// gained, as the history rows say (`ownHistoryAmount`).
+    /// It's what left, never an output's amount: a kUSDT swap spends Trestly's pool, whose first output
+    /// is the whole pool going back to itself, and change can go to another address.
     ///
-    /// When several of the account's addresses paid for it (Multi Send), each counts only its own
-    /// part (`part(of:)`): the whole send used to be a sale once for every one imported.
-    static func direction(
-        of tx: KaspaFullTransactionResponse,
-        for address: String,
-        ownAddresses: Set<String>
-    ) -> (isOutgoing: Bool, amountSompi: UInt64)? {
+    /// When several of the followed addresses paid for it (Multi Send), each has its own part: by what
+    /// it put in less what came back to it, so the parts always add up to the whole.
+    static func parts(of tx: KaspaFullTransactionResponse, for address: String, followed: Set<String>, own: Set<String>) -> Parts {
         let this = address.lowercased()
-        let weAreSender = (tx.inputs ?? []).contains { $0.previousOutpointAddress?.lowercased() == this }
-        var totalToUs: UInt64 = 0
-        var totalToOthers: UInt64 = 0
-        var ownChange: UInt64 = 0
-        var recipientAmount: UInt64?
-        for output in tx.outputs.enumerated().sorted(by: { ($0.element.index ?? $0.offset) < ($1.element.index ?? $1.offset) }).map(\.element) {
-            guard let to = output.scriptPublicKeyAddress?.lowercased(), !to.isEmpty else { continue }
-            if to == this {
-                let (sum, overflow) = totalToUs.addingReportingOverflow(output.amount)
-                if overflow { return nil }
-                totalToUs = sum
-            } else if ownAddresses.contains(to) {
-                ownChange = ownChange.addingSaturated(output.amount)
-            } else {
-                let (sum, overflow) = totalToOthers.addingReportingOverflow(output.amount)
-                if overflow { return nil }
-                totalToOthers = sum
-                // the first one: wallets put the payment first and change last, so with change going to an address
-                // this account doesn't know, the smaller output was often the change, taken for the sale (audit 2026-12-20)
-                if recipientAmount == nil { recipientAmount = output.amount }
-            }
-        }
-        if weAreSender, isSharedSpend(tx, by: this, ownAddresses: ownAddresses) {
-            let own = tx.ownHistoryAmount(for: this, toOthers: totalToOthers, ownChange: ownChange,
-                                          isOwnAddress: { ownAddresses.contains($0) })
-            guard let own, let amount = part(of: own.amountSompi, isOutgoing: own.isOutgoing, for: this, in: tx, ownAddresses: ownAddresses),
-                  amount > 0 else { return nil }
-            return (own.isOutgoing, amount)
-        }
-        if weAreSender {
-            guard totalToOthers > 0, let amount = part(of: recipientAmount ?? totalToOthers, isOutgoing: true, for: this, in: tx, ownAddresses: ownAddresses),
-                  amount > 0 else { return nil }
-            return (isOutgoing: true, amountSompi: amount)
-        }
-        return totalToUs > 0 ? (isOutgoing: false, amountSompi: totalToUs) : nil
-    }
-
-    /// True when `tx` spends coins of an address that isn't this one or another of the account's.
-    /// An input whose address the API didn't resolve doesn't say so.
-    private static func isSharedSpend(_ tx: KaspaFullTransactionResponse, by this: String, ownAddresses: Set<String>) -> Bool {
-        (tx.inputs ?? []).contains {
-            guard let from = $0.previousOutpointAddress?.lowercased(), !from.isEmpty else { return false }
-            return from != this && !ownAddresses.contains(from)
-        }
-    }
-
-    /// This address's part of `amount`, which the whole account paid (or gained) in `tx`: by what
-    /// each of its addresses put in less what came back to it, so the parts always add up to
-    /// `amount`, whichever are imported and in whatever order. All of it when it's the only one;
-    /// nil when none of it is this address's. An input with no known amount leaves it whole.
-    private static func part(
-        of amount: UInt64, isOutgoing: Bool, for this: String, in tx: KaspaFullTransactionResponse, ownAddresses: Set<String>
-    ) -> UInt64? {
-        var spent: [String: UInt64] = [:]
-        var returned: [String: UInt64] = [:]
+        let ours = followed.union([this])
+        var net: [String: Int64] = [:]
+        var inputTotal: UInt64 = 0, outputTotal: UInt64 = 0, toOthers: UInt64 = 0, toOwn: UInt64 = 0
+        // what the seed phrase's other addresses, not followed here, gained of it
+        var ownNet: Int64 = 0
+        var amountsKnown = true, othersPaidToo = false, isPayer = false, wePaid = false
         for input in tx.inputs ?? [] {
-            guard let from = input.previousOutpointAddress?.lowercased(), from == this || ownAddresses.contains(from) else { continue }
-            guard let sompi = input.previousOutpointAmount else { return amount }
-            spent[from, default: 0] = (spent[from] ?? 0).addingSaturated(sompi)
+            let from = input.previousOutpointAddress?.lowercased() ?? ""
+            if !from.isEmpty, !ours.contains(from) { othersPaidToo = true }
+            if from.isEmpty || input.previousOutpointAmount == nil { amountsKnown = false }
+            if from == this { isPayer = true }
+            inputTotal = inputTotal.addingSaturated(input.previousOutpointAmount ?? 0)
+            guard inputTotal <= mostSompi else { return Parts() }
+            if ours.contains(from) {
+                wePaid = true
+                net[from, default: 0] -= Int64(input.previousOutpointAmount ?? 0)
+            } else if own.contains(from) {
+                ownNet -= Int64(input.previousOutpointAmount ?? 0)
+            }
         }
         for output in tx.outputs {
-            guard let to = output.scriptPublicKeyAddress?.lowercased(), to == this || ownAddresses.contains(to) else { continue }
-            returned[to, default: 0] = (returned[to] ?? 0).addingSaturated(output.amount)
+            outputTotal = outputTotal.addingSaturated(output.amount)
+            guard outputTotal <= mostSompi else { return Parts() }
+            let to = output.scriptPublicKeyAddress?.lowercased() ?? ""
+            if ours.contains(to) {
+                net[to, default: 0] += Int64(output.amount)
+            } else {
+                toOthers += output.amount
+                if own.contains(to) {
+                    toOwn += output.amount
+                    ownNet += Int64(output.amount)
+                }
+            }
         }
-        let (gave, got) = isOutgoing ? (spent, returned) : (returned, spent)
-        var weights: [String: UInt64] = [:]
-        for (address, sompi) in gave where sompi > got[address] ?? 0 {
-            weights[address] = sompi - (got[address] ?? 0)
+        if wePaid, !othersPaidToo, !amountsKnown {
+            // What was put in isn't all known, but everyone who paid is ours as far as it says: what
+            // was paid out, all of it for whoever paid.
+            return isPayer ? Parts(traded: -Int64(toOthers - toOwn), moved: -Int64(toOwn)) : Parts()
         }
-        guard let mine = weights[this] else { return nil }
-        guard weights.count > 1 else { return amount }
-        let total = weights.values.reduce(UInt64(0)) { $0.addingSaturated($1) }
-        func share(_ weight: UInt64) -> UInt64 { total.dividingFullWidth(amount.multipliedFullWidth(by: weight)).quotient }
+        // each payer's part of the fee is kept apart (`PortfolioFeeRecord`), not in the sale
+        for (payer, fee) in feeShares(of: tx) {
+            if ours.contains(payer) { net[payer, default: 0] += Int64(fee) } else if own.contains(payer) { ownNet += Int64(fee) }
+        }
+
+        let whole = net.values.reduce(0, +)
+        guard whole != 0 else { return Parts() }
+        let weights = net.filter { whole < 0 ? $0.value < 0 : $0.value > 0 }.mapValues(\.magnitude)
+        // none of it is this address's
+        guard let mine = weights[this] else { return Parts() }
+        let total = weights.values.reduce(0, +)
+        func share(_ weight: UInt64) -> UInt64 { total.dividingFullWidth(whole.magnitude.multipliedFullWidth(by: weight)).quotient }
         // what rounding down leaves over goes to one of them, the same one each time
-        guard weights.keys.min() == this else { return share(mine) }
-        let others = weights.filter { $0.key != this }.values.reduce(UInt64(0)) { $0.addingSaturated(share($1)) }
-        return amount > others ? amount - others : 0
+        let part = weights.keys.min() == this
+            ? whole.magnitude - weights.filter { $0.key != this }.values.reduce(0) { $0 + share($1) }
+            : share(mine)
+        // of the whole, what the seed phrase's other addresses took (or gave): theirs first, the rest is a trade
+        let movedWhole = min(UInt64(max(whole < 0 ? ownNet : -ownNet, 0)), whole.magnitude)
+        let moved = whole.magnitude.dividingFullWidth(part.multipliedFullWidth(by: movedWhole)).quotient
+        let sign: Int64 = whole < 0 ? -1 : 1
+        return Parts(traded: sign * Int64(part - moved), moved: sign * Int64(moved))
     }
 
-    /// The amounts older builds may have recorded as the sale for a spend shared with somebody else,
-    /// or paid by several of the account's addresses: the first output to somebody else, or the
-    /// smallest. Empty for any other transaction.
-    private static func wrongSales(in tx: KaspaFullTransactionResponse, by address: String, ownAddresses: Set<String>) -> Set<Int64> {
+    /// Everything `address` (lowercased) was paid in a transaction it paid nothing into.
+    private static func received(by address: String, in tx: KaspaFullTransactionResponse) -> UInt64? {
+        guard !(tx.inputs ?? []).contains(where: { $0.previousOutpointAddress?.lowercased() == address }) else { return nil }
+        let sum = tx.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() == address }
+            .reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        return sum > 0 && sum <= mostSompi ? sum : nil
+    }
+
+    /// What older builds may have recorded for `address`: everything that left it or came in, a move
+    /// or not; the same with all of the account's addresses taken for followed; or the first output to
+    /// somebody else or the smallest, the account's own addresses left out or not.
+    private static func olderEntries(of tx: KaspaFullTransactionResponse, for address: String, seeds: [Set<String>]) -> Set<Int64> {
         let this = address.lowercased()
-        let from = Set((tx.inputs ?? []).compactMap { $0.previousOutpointAddress?.lowercased() })
-        guard from.contains(this),
-              !from.isDisjoint(with: ownAddresses) || isSharedSpend(tx, by: this, ownAddresses: ownAddresses) else { return [] }
-        let toOthers = tx.outputs.enumerated()
+        let ownAddresses = seeds.reduce(into: Set<String>()) { $0.formUnion($1) }
+        var entries = Set([ownAddresses, []].map { parts(of: tx, for: this, followed: $0, own: []).traded })
+        if let received = received(by: this, in: tx) {
+            entries.insert(Int64(received))
+            return entries
+        }
+        let outputs = tx.outputs.enumerated()
             .sorted { ($0.element.index ?? $0.offset) < ($1.element.index ?? $1.offset) }
             .map(\.element)
-            .filter { output in
-                guard let to = output.scriptPublicKeyAddress?.lowercased(), !to.isEmpty else { return false }
-                return to != this && !ownAddresses.contains(to)
-            }
-            .map(\.amount)
-        return Set([toOthers.first, toOthers.min()].compactMap { $0.flatMap { Int64(exactly: $0) } })
+        for leftOut in [ownAddresses.union([this]), [this]] {
+            let amounts = outputs.filter { !leftOut.contains($0.scriptPublicKeyAddress?.lowercased() ?? this) }.map(\.amount)
+            entries.formUnion([amounts.first, amounts.min()].compactMap { $0.flatMap { Int64(exactly: $0) }.map { -$0 } })
+        }
+        return entries
     }
 
-    /// The network fee `address` paid on `tx`: everything its inputs spent minus everything its
-    /// outputs paid out. Only for a transaction `address` sent - one of its coins is an input -
-    /// and only when every input's amount is known (the REST API resolves them), since a
-    /// missing amount would make any difference a guess. Nil otherwise, or when nothing was
-    /// paid. The whole fee goes to `address`: KaChat's sends spend one address's coins.
-    static func feeSompi(of tx: KaspaFullTransactionResponse, paidBy address: String) -> UInt64? {
-        let inputs = tx.inputs ?? []
-        guard inputs.contains(where: { $0.previousOutpointAddress == address }) else { return nil }
-        var spent: UInt64 = 0
-        for input in inputs {
-            guard let amount = input.previousOutpointAmount else { return nil }
-            spent = spent.addingSaturated(amount)
+    /// The network fee of `tx`, everything put in less everything paid out, by who paid for it
+    /// (lowercased): each its part by what it put in, adding up to all of it. Empty unless every
+    /// input's amount is known (the REST API resolves them): a missing one would make it a guess.
+    private static func feeShares(of tx: KaspaFullTransactionResponse) -> [String: UInt64] {
+        var spent: [String: UInt64] = [:]
+        var total: UInt64 = 0
+        for input in tx.inputs ?? [] {
+            guard let amount = input.previousOutpointAmount else { return [:] }
+            total = total.addingSaturated(amount)
+            // no fee is anywhere near this: a sum that ran over, or nonsense
+            guard total <= mostSompi else { return [:] }
+            spent[input.previousOutpointAddress?.lowercased() ?? "", default: 0] += amount
         }
         let paidOut = tx.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        // no fee is anywhere near this: a sum that ran over, or nonsense
-        guard spent > paidOut, spent - paidOut <= 3_000_000_000_000_000_000 else { return nil }
-        return spent - paidOut
+        guard total > paidOut else { return [:] }
+        let fee = total - paidOut
+        // At least 1 sompi each: its fee is how K knows an address paid for it when it has no row there.
+        // The one that put in the most has the rest.
+        guard let most = spent.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key, fee >= UInt64(spent.count) else { return [:] }
+        var shares = spent.mapValues { max(1, total.dividingFullWidth(fee.multipliedFullWidth(by: $0)).quotient) }
+        shares[most] = nil
+        shares[most] = fee - shares.values.reduce(0, +)
+        return shares
+    }
+
+    /// The network fee `address` (lowercased) paid on `tx`: its own part when others paid for it too, so a
+    /// swap isn't charged for the pool's. Nil when it paid none.
+    static func feeSompi(of tx: KaspaFullTransactionResponse, paidBy address: String) -> UInt64? {
+        feeShares(of: tx)[address].flatMap { $0 > 0 ? $0 : nil }
     }
 }

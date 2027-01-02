@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "거래: %lld건, 각 날짜의 가격 기준.";
 "Value at the Time" = "당시 가치";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "내 주소 사이에서 옮긴 KAS(보냈다가 다시 가져오거나 지갑 간 이동). 보유량, 원가, 수익은 바뀌지 않습니다.";
+"Transfer In" = "이동 입금";
+"Transfer Out" = "이동 출금";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "이 포트폴리오에 없는 내 다른 주소로 옮긴 KAS입니다. 원가와 함께 보유량에서 빠지며 매도로 계산하지 않습니다.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "이 포트폴리오에 없는 내 다른 주소에서 온 KAS입니다. 전에 옮겨 나간 만큼은 원래 원가로 돌아오고, 나머지는 그날 가격으로 계산합니다.";
 "Transferred" = "이전됨";
 "Delisted" = "판매 취소됨";
 "Sold" = "판매됨";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Kaspa 주소(kaspa:...) 또는 사용자 이름(예: @alice)을 입력하세요.";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "연락처에서 사람을 고르거나 Kaspa 주소 또는 사용자 이름으로 누구든 추가하세요.";
 "Use Their Username" = "상대의 사용자 이름 사용";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Kaspa 주소 또는 @name 같은 사용자 이름을 입력하세요. 이 주소로 받은 거래는 모두 매수, 보낸 거래는 모두 매도가 되며 그날의 과거 KAS 가격으로 계산됩니다. 나중에 같은 주소를 다시 추가하면 마지막 가져오기 이후의 거래만 가져옵니다.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Kaspa 주소 또는 @name 같은 사용자 이름을 입력하세요. 이 주소로 받은 거래는 모두 매수, 보낸 거래는 모두 매도가 되며 그날의 과거 KAS 가격으로 계산됩니다. 내 계정의 다른 주소로 옮기거나 거기서 온 KAS는 이동으로 기록됩니다. 나중에 같은 주소를 다시 추가하면 마지막 가져오기 이후의 거래만 가져옵니다.";
 "No addresses with a balance or username yet" = "아직 잔액이나 사용자 이름이 있는 주소가 없습니다";
 "No addresses with a balance or username found." = "잔액이나 사용자 이름이 있는 주소를 찾지 못했습니다.";
 "Found 1 address with a balance or username." = "잔액이나 사용자 이름이 있는 주소 1개를 찾았습니다.";

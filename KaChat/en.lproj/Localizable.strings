@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "Transactions: %lld, at each day's price.";
 "Value at the Time" = "Value at the Time";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit.";
+"Transfer In" = "Transfer In";
+"Transfer Out" = "Transfer Out";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price.";
 "Transferred" = "Transferred";
 "Delisted" = "Delisted";
 "Sold" = "Sold";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "Pick people from your contacts, or add anyone by Kaspa address or username.";
 "Use Their Username" = "Use Their Username";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import.";
 "No addresses with a balance or username yet" = "No addresses with a balance or username yet";
 "No addresses with a balance or username found." = "No addresses with a balance or username found.";
 "Found 1 address with a balance or username." = "Found 1 address with a balance or username.";

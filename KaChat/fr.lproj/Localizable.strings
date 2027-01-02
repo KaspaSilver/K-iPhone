@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "Transactions : %lld, au prix de chaque jour.";
 "Value at the Time" = "Valeur à ce moment";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "Des KAS déplacés entre vos propres adresses - envoyés puis récupérés, ou d'un portefeuille à l'autre. Cela ne change ni vos avoirs, ni votre coût, ni votre profit.";
+"Transfer In" = "Transfert entrant";
+"Transfer Out" = "Transfert sortant";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "KAS déplacés vers une autre de vos adresses qui n'est pas dans ce portefeuille. Ils quittent vos avoirs avec leur coût et ne comptent pas comme une vente.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "KAS venus d'une autre de vos adresses qui n'est pas dans ce portefeuille. Ce qui était sorti avant revient à son coût. Le reste compte au prix de ce jour-là.";
 "Transferred" = "Transféré";
 "Delisted" = "Retiré de la vente";
 "Sold" = "Vendu";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Saisissez une adresse Kaspa (kaspa:...) ou un nom d'utilisateur (par ex. @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "Choisissez des personnes dans vos contacts, ou ajoutez n'importe qui par adresse Kaspa ou nom d'utilisateur.";
 "Use Their Username" = "Utiliser son nom d'utilisateur";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Saisissez une adresse Kaspa ou un nom d'utilisateur comme @name. Chaque transaction reçue sur cette adresse devient un achat, chaque transaction envoyée une vente, au prix historique du KAS ce jour-là. Ajouter à nouveau la même adresse plus tard n'importe que les transactions trouvées depuis la dernière importation.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Saisissez une adresse Kaspa ou un nom d'utilisateur comme @name. Chaque transaction reçue sur cette adresse devient un achat, chaque transaction envoyée une vente, au prix historique du KAS ce jour-là. Les KAS déplacés vers ou depuis une autre adresse de votre compte sont un transfert. Ajouter à nouveau la même adresse plus tard n'importe que les transactions trouvées depuis la dernière importation.";
 "No addresses with a balance or username yet" = "Aucune adresse avec un solde ou un nom d'utilisateur pour l'instant";
 "No addresses with a balance or username found." = "Aucune adresse avec un solde ou un nom d'utilisateur trouvée.";
 "Found 1 address with a balance or username." = "1 adresse avec un solde ou un nom d'utilisateur trouvée.";

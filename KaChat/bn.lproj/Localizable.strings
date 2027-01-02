@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "লেনদেন: %lld, প্রতিদিনের দামে।";
 "Value at the Time" = "তখনকার মূল্য";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "আপনার নিজের ঠিকানাগুলোর মধ্যে সরানো KAS - পাঠিয়ে আবার ফিরিয়ে আনা, বা এক ওয়ালেট থেকে আরেকটিতে। এতে আপনার হোল্ডিং, খরচ বা লাভ বদলায় না।";
+"Transfer In" = "আগত স্থানান্তর";
+"Transfer Out" = "বহির্গামী স্থানান্তর";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "আপনার অন্য একটি ঠিকানায় সরানো KAS, যা এই পোর্টফোলিওতে নেই। এটি খরচসহ আপনার হোল্ডিং থেকে বেরিয়ে যায় এবং বিক্রি হিসেবে গণনা হয় না।";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "আপনার অন্য একটি ঠিকানা থেকে আসা KAS, যা এই পোর্টফোলিওতে নেই। আগে যা বেরিয়েছিল তা নিজের খরচে ফিরে আসে। বাকিটা সেদিনের দামে গণনা হয়।";
 "Transferred" = "হস্তান্তরিত";
 "Delisted" = "তালিকা থেকে সরানো";
 "Sold" = "বিক্রি হয়েছে";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "একটি Kaspa ঠিকানা (kaspa:...) বা ব্যবহারকারীর নাম লিখুন (যেমন @alice)।";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "আপনার পরিচিতি থেকে লোক বাছুন, বা Kaspa ঠিকানা বা ব্যবহারকারীর নাম দিয়ে যে কাউকে যোগ করুন।";
 "Use Their Username" = "তাদের ব্যবহারকারীর নাম ব্যবহার করুন";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "একটি Kaspa ঠিকানা বা @name-এর মতো একটি ব্যবহারকারীর নাম লিখুন। এই ঠিকানায় প্রতিটি প্রাপ্ত লেনদেন একটি ক্রয় এবং প্রতিটি পাঠানো লেনদেন একটি বিক্রয় হবে, সেই দিনের ঐতিহাসিক KAS দামে। পরে একই ঠিকানা আবার যোগ করলে শুধু শেষ ইমপোর্টের পর পাওয়া লেনদেনগুলো ইমপোর্ট হয়।";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "একটি Kaspa ঠিকানা বা @name-এর মতো একটি ব্যবহারকারীর নাম লিখুন। এই ঠিকানায় প্রতিটি প্রাপ্ত লেনদেন একটি ক্রয় এবং প্রতিটি পাঠানো লেনদেন একটি বিক্রয় হবে, সেই দিনের ঐতিহাসিক KAS দামে। আপনার অ্যাকাউন্টের অন্য ঠিকানায় সরানো বা সেখান থেকে আসা KAS একটি স্থানান্তর। পরে একই ঠিকানা আবার যোগ করলে শুধু শেষ ইমপোর্টের পর পাওয়া লেনদেনগুলো ইমপোর্ট হয়।";
 "No addresses with a balance or username yet" = "এখনো ব্যালেন্স বা ব্যবহারকারীর নামসহ কোনো ঠিকানা নেই";
 "No addresses with a balance or username found." = "ব্যালেন্স বা ব্যবহারকারীর নামসহ কোনো ঠিকানা পাওয়া যায়নি।";
 "Found 1 address with a balance or username." = "ব্যালেন্স বা ব্যবহারকারীর নামসহ ১টি ঠিকানা পাওয়া গেছে।";

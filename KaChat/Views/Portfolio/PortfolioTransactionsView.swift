@@ -146,8 +146,9 @@ struct PortfolioTransactionsView<Header: View>: View {
                     if !importResult.fees.isEmpty {
                         message += localizedFormat(". Network fees counted: %lld", importResult.fees.count)
                     }
-                    if !importResult.corrections.isEmpty {
-                        message += localizedFormat(". Amounts corrected: %lld", importResult.corrections.count)
+                    let mistakes = importResult.corrections.filter(\.isMistake).count
+                    if mistakes > 0 {
+                        message += localizedFormat(". Amounts corrected: %lld", mistakes)
                     }
                     if importResult.missingPriceCount > 0 {
                         message += localizedFormat(". Prices for %lld are still loading and will fill in automatically", importResult.missingPriceCount)
@@ -272,7 +273,7 @@ struct PortfolioTransactionsView<Header: View>: View {
         switch type {
         case .buy: return "arrow.down.circle.fill"
         case .sell: return "arrow.up.circle.fill"
-        case .transfer: return "arrow.left.arrow.right.circle.fill"
+        case .transfer, .transferIn, .transferOut: return "arrow.left.arrow.right.circle.fill"
         }
     }
 
@@ -280,7 +281,7 @@ struct PortfolioTransactionsView<Header: View>: View {
         switch type {
         case .buy: return .green
         case .sell: return .red
-        case .transfer: return .accentColor
+        case .transfer, .transferIn, .transferOut: return .accentColor
         }
     }
 
@@ -289,6 +290,8 @@ struct PortfolioTransactionsView<Header: View>: View {
         case .buy: return "Buy"
         case .sell: return "Sell"
         case .transfer: return "Transfer"
+        case .transferIn: return "Transfer In"
+        case .transferOut: return "Transfer Out"
         }
     }
 
@@ -474,6 +477,8 @@ struct PortfolioTransactionsView<Header: View>: View {
         case .buy: typeName = AppLocalization.string("Buy")
         case .sell: typeName = AppLocalization.string("Sell")
         case .transfer: typeName = AppLocalization.string("Transfer")
+        case .transferIn: typeName = AppLocalization.string("Transfer In")
+        case .transferOut: typeName = AppLocalization.string("Transfer Out")
         }
         let amount = viewModel.valuesHidden ? PortfolioFormat.masked : Self.formatKasAmount(tx.amountKas)
         let date = tx.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale))
@@ -622,7 +627,7 @@ private struct AddPortfolioAddressSheet: View {
                             }
                         }
                     } footer: {
-                        Text("Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import.")
+                        Text("Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import.")
                     }
                 }
             }
@@ -828,7 +833,7 @@ private struct PortfolioTransactionEditor: View {
         case .buy: return base + fee
         case .sell: return base - fee
         // What the KAS was worth when it moved - a note on the row, counted nowhere.
-        case .transfer: return base
+        case .transfer, .transferIn, .transferOut: return base
         }
     }
 
@@ -851,7 +856,7 @@ private struct PortfolioTransactionEditor: View {
     /// must also be one the portfolio can store (at most the supply cap).
     private var isValid: Bool {
         guard let quantity, quantity > 0, PortfolioViewModel.sompi(fromKas: quantity) != nil else { return false }
-        return type == .transfer || (pricePerCoin ?? 0) > 0
+        return type.isTransfer || (pricePerCoin ?? 0) > 0
     }
 
     var body: some View {
@@ -861,12 +866,20 @@ private struct PortfolioTransactionEditor: View {
                     Picker("Type", selection: $type) {
                         Text("Buy").tag(PortfolioTransactionType.buy)
                         Text("Sell").tag(PortfolioTransactionType.sell)
-                        Text("Transfer").tag(PortfolioTransactionType.transfer)
+                        // an imported move keeps which way it went
+                        Text("Transfer").tag(existing.flatMap { $0.type.isTransfer ? $0.type : nil } ?? .transfer)
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    if type == .transfer {
+                    switch type {
+                    case .transfer:
                         Text("KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit.")
+                    case .transferOut:
+                        Text("KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale.")
+                    case .transferIn:
+                        Text("KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price.")
+                    case .buy, .sell:
+                        EmptyView()
                     }
                 }
 
@@ -891,7 +904,7 @@ private struct PortfolioTransactionEditor: View {
                             .numericKeyboardDoneButton()
                             .multilineTextAlignment(.trailing)
                     }
-                    if type != .transfer {
+                    if !type.isTransfer {
                         HStack {
                             Text("Fee (optional)")
                             Spacer()

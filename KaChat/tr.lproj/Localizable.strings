@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "İşlemler: %lld, her günün fiyatıyla.";
 "Value at the Time" = "O Andaki Değeri";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "Kendi adreslerin arasında taşınan KAS - gönderilip geri alınan ya da cüzdandan cüzdana. Varlıklarını, maliyetini veya kârını değiştirmez.";
+"Transfer In" = "Gelen Aktarım";
+"Transfer Out" = "Giden Aktarım";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "Bu portföyde olmayan başka bir adresine taşınan KAS. Maliyetiyle birlikte varlıklarından çıkar ve satış sayılmaz.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "Bu portföyde olmayan başka bir adresinden gelen KAS. Daha önce çıkanlar kendi maliyetiyle geri döner. Kalanı o günün fiyatıyla sayılır.";
 "Transferred" = "Devredildi";
 "Delisted" = "Satıştan kaldırıldı";
 "Sold" = "Satıldı";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Bir Kaspa adresi (kaspa:...) veya kullanıcı adı gir (ör. @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "Kişilerinden birilerini seç ya da herkesi Kaspa adresi veya kullanıcı adıyla ekle.";
 "Use Their Username" = "Kullanıcı adını kullan";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Bir Kaspa adresi veya @name gibi bir kullanıcı adı gir. Bu adrese gelen her işlem alım, gönderilen her işlem satım olur ve o günün geçmiş KAS fiyatıyla fiyatlanır. Aynı adresi daha sonra tekrar eklemek yalnızca son içe aktarmadan bu yana bulunan işlemleri içe aktarır.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Bir Kaspa adresi veya @name gibi bir kullanıcı adı gir. Bu adrese gelen her işlem alım, gönderilen her işlem satım olur ve o günün geçmiş KAS fiyatıyla fiyatlanır. Hesabındaki başka bir adrese giden ya da oradan gelen KAS bir aktarımdır. Aynı adresi daha sonra tekrar eklemek yalnızca son içe aktarmadan bu yana bulunan işlemleri içe aktarır.";
 "No addresses with a balance or username yet" = "Henüz bakiyesi veya kullanıcı adı olan adres yok";
 "No addresses with a balance or username found." = "Bakiyesi veya kullanıcı adı olan adres bulunamadı.";
 "Found 1 address with a balance or username." = "Bakiyesi veya kullanıcı adı olan 1 adres bulundu.";

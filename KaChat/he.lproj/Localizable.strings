@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "עסקאות: %lld, לפי מחיר כל יום.";
 "Value at the Time" = "השווי באותו זמן";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "‏KAS שהועברו בין הכתובות שלכם - נשלחו והוחזרו, או מארנק לארנק. זה לא משנה את האחזקות, העלות או הרווח.";
+"Transfer In" = "העברה נכנסת";
+"Transfer Out" = "העברה יוצאת";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "‏KAS שהועברו לכתובת אחרת שלכם שאינה בתיק הזה. הם יוצאים מהאחזקות יחד עם העלות שלהם ואינם נחשבים למכירה.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "‏KAS שהגיעו מכתובת אחרת שלכם שאינה בתיק הזה. מה שיצא קודם חוזר לפי עלותו, והשאר נחשב לפי המחיר של אותו יום.";
 "Transferred" = "הועבר";
 "Delisted" = "הוסר מהמכירה";
 "Sold" = "נמכר";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "הזינו כתובת Kaspa ‏(kaspa:...) או שם משתמש (למשל @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "בחרו אנשים מאנשי הקשר, או הוסיפו כל אחד לפי כתובת Kaspa או שם משתמש.";
 "Use Their Username" = "השתמשו בשם המשתמש שלו";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "הזינו כתובת Kaspa או שם משתמש כמו @name. כל עסקה שהתקבלה בכתובת הזו הופכת לקנייה, וכל עסקה שנשלחה למכירה, לפי מחיר ה-KAS ההיסטורי באותו יום. הוספה חוזרת של אותה כתובת בהמשך מייבאת רק עסקאות שנמצאו מאז הייבוא האחרון.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "הזינו כתובת Kaspa או שם משתמש כמו @name. כל עסקה שהתקבלה בכתובת הזו הופכת לקנייה, וכל עסקה שנשלחה למכירה, לפי מחיר ה-KAS ההיסטורי באותו יום. KAS שעברו אל כתובת אחרת בחשבון שלכם או ממנה הם העברה. הוספה חוזרת של אותה כתובת בהמשך מייבאת רק עסקאות שנמצאו מאז הייבוא האחרון.";
 "No addresses with a balance or username yet" = "עדיין אין כתובות עם יתרה או שם משתמש";
 "No addresses with a balance or username found." = "לא נמצאו כתובות עם יתרה או שם משתמש.";
 "Found 1 address with a balance or username." = "נמצאה כתובת אחת עם יתרה או שם משתמש.";

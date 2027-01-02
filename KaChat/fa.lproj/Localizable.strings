@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "تراکنش‌ها: %lld، با قیمت هر روز.";
 "Value at the Time" = "ارزش در آن زمان";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "KAS جابه‌جاشده بین نشانی‌های خودتان - فرستاده و بعد برگردانده‌شده، یا از کیف پولی به کیف پول دیگر. دارایی، هزینه یا سود شما را تغییر نمی‌دهد.";
+"Transfer In" = "انتقال ورودی";
+"Transfer Out" = "انتقال خروجی";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "KAS منتقل‌شده به نشانی دیگری از خودتان که در این سبد نیست. همراه با هزینه‌اش از دارایی شما خارج می‌شود و فروش به حساب نمی‌آید.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "KAS رسیده از نشانی دیگری از خودتان که در این سبد نیست. آنچه پیش‌تر خارج شده با همان هزینه برمی‌گردد و بقیه با قیمت همان روز حساب می‌شود.";
 "Transferred" = "منتقل شد";
 "Delisted" = "از فروش برداشته شد";
 "Sold" = "فروخته شد";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "یک آدرس Kaspa (kaspa:...) یا نام کاربری وارد کنید (مثلاً @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "افرادی را از مخاطبانتان انتخاب کنید، یا هر کسی را با آدرس Kaspa یا نام کاربری اضافه کنید.";
 "Use Their Username" = "استفاده از نام کاربری او";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "یک آدرس Kaspa یا نام کاربری مثل @name وارد کنید. هر تراکنش دریافتی در این آدرس خرید و هر تراکنش ارسالی فروش حساب می‌شود، با قیمت تاریخی KAS در همان روز. افزودن دوباره‌ی همین آدرس در آینده فقط تراکنش‌های پیدا‌شده از آخرین ورود را وارد می‌کند.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "یک آدرس Kaspa یا نام کاربری مثل @name وارد کنید. هر تراکنش دریافتی در این آدرس خرید و هر تراکنش ارسالی فروش حساب می‌شود، با قیمت تاریخی KAS در همان روز. KAS جابه‌جاشده به نشانی دیگری از حساب شما یا از آن، انتقال است. افزودن دوباره‌ی همین آدرس در آینده فقط تراکنش‌های پیدا‌شده از آخرین ورود را وارد می‌کند.";
 "No addresses with a balance or username yet" = "هنوز آدرسی با موجودی یا نام کاربری نیست";
 "No addresses with a balance or username found." = "آدرسی با موجودی یا نام کاربری پیدا نشد.";
 "Found 1 address with a balance or username." = "۱ آدرس با موجودی یا نام کاربری پیدا شد.";

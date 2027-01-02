@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "Transaksi: %lld, dengan harga tiap hari.";
 "Value at the Time" = "Nilai Saat Itu";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "KAS yang dipindahkan antar-alamatmu sendiri - dikirim lalu dikembalikan, atau dari dompet ke dompet. Tidak mengubah kepemilikan, biaya, atau keuntunganmu.";
+"Transfer In" = "Transfer Masuk";
+"Transfer Out" = "Transfer Keluar";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "KAS yang dipindahkan ke alamatmu yang lain yang tidak ada di portofolio ini. KAS itu keluar dari kepemilikanmu beserta biayanya, dan tidak dihitung sebagai penjualan.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "KAS yang datang dari alamatmu yang lain yang tidak ada di portofolio ini. Yang pernah keluar kembali dengan biayanya semula. Sisanya dihitung dengan harga hari itu.";
 "Transferred" = "Dipindahkan";
 "Delisted" = "Ditarik dari penjualan";
 "Sold" = "Terjual";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Masukkan alamat Kaspa (kaspa:...) atau nama pengguna (mis. @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "Pilih orang dari kontak Anda, atau tambahkan siapa saja dengan alamat Kaspa atau nama pengguna.";
 "Use Their Username" = "Gunakan nama penggunanya";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Masukkan alamat Kaspa atau nama pengguna seperti @name. Setiap transaksi yang diterima di alamat ini menjadi pembelian, setiap transaksi yang dikirim menjadi penjualan, dihargai dengan harga KAS historis hari itu. Menambahkan alamat yang sama lagi nanti hanya mengimpor transaksi yang ditemukan sejak impor terakhir.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Masukkan alamat Kaspa atau nama pengguna seperti @name. Setiap transaksi yang diterima di alamat ini menjadi pembelian, setiap transaksi yang dikirim menjadi penjualan, dihargai dengan harga KAS historis hari itu. KAS yang dipindahkan ke atau dari alamat lain di akunmu adalah transfer. Menambahkan alamat yang sama lagi nanti hanya mengimpor transaksi yang ditemukan sejak impor terakhir.";
 "No addresses with a balance or username yet" = "Belum ada alamat dengan saldo atau nama pengguna";
 "No addresses with a balance or username found." = "Tidak ditemukan alamat dengan saldo atau nama pengguna.";
 "Found 1 address with a balance or username." = "Ditemukan 1 alamat dengan saldo atau nama pengguna.";

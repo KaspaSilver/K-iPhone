@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "取引：%lld 件、各日の価格で計算。";
 "Value at the Time" = "当時の価値";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "自分のアドレス間で移動した KAS（送ってから戻した、またはウォレット間の移動）。保有量・取得原価・損益は変わりません。";
+"Transfer In" = "移動（入）";
+"Transfer Out" = "移動（出）";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "このポートフォリオにない自分の別のアドレスへ移動した KAS です。取得原価とともに保有量から外れ、売却としては数えません。";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "このポートフォリオにない自分の別のアドレスから届いた KAS です。以前に移動した分は元の取得原価で戻り、残りはその日の価格で計算します。";
 "Transferred" = "譲渡";
 "Delisted" = "出品取り下げ";
 "Sold" = "売却";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Kaspaアドレス（kaspa:...）またはユーザー名（例: @alice）を入力してください。";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "連絡先から選ぶか、Kaspaアドレスまたはユーザー名で誰でも追加できます。";
 "Use Their Username" = "相手のユーザー名を使う";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Kaspaアドレス、または@nameのようなユーザー名を入力してください。このアドレスで受け取った取引はすべて購入、送った取引はすべて売却として、その日の過去のKAS価格で記録されます。後で同じアドレスを再度追加すると、前回のインポート以降の取引だけが取り込まれます。";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Kaspaアドレス、または@nameのようなユーザー名を入力してください。このアドレスで受け取った取引はすべて購入、送った取引はすべて売却として、その日の過去のKAS価格で記録されます。自分のアカウントの別のアドレスとの間で移動した KAS は移動として記録されます。後で同じアドレスを再度追加すると、前回のインポート以降の取引だけが取り込まれます。";
 "No addresses with a balance or username yet" = "残高またはユーザー名のあるアドレスはまだありません";
 "No addresses with a balance or username found." = "残高またはユーザー名のあるアドレスは見つかりませんでした。";
 "Found 1 address with a balance or username." = "残高またはユーザー名のあるアドレスが1件見つかりました。";

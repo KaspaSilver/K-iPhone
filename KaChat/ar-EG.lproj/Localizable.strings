@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "المعاملات: %lld، بسعر كل يوم.";
 "Value at the Time" = "القيمة في ذلك الوقت";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "‏KAS نُقلت بين عناوينك الخاصة - أُرسلت ثم أُعيدت، أو من محفظة إلى أخرى. لا يغيّر ذلك رصيدك أو التكلفة أو الربح.";
+"Transfer In" = "تحويل وارد";
+"Transfer Out" = "تحويل صادر";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "‏KAS نُقلت إلى عنوان آخر لك ليس في هذه المحفظة. تخرج من رصيدك مع تكلفتها ولا تُحسب عملية بيع.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "‏KAS جاءت من عنوان آخر لك ليس في هذه المحفظة. ما خرج من قبل يعود بتكلفته، والباقي يُحسب بسعر ذلك اليوم.";
 "Transferred" = "تم النقل";
 "Delisted" = "أُزيل من البيع";
 "Sold" = "تم البيع";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "اكتب عنوان Kaspa (kaspa:...) أو اسم مستخدم (زي @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "اختار ناس من جهات اتصالك، أو ضيف أي حد بعنوان Kaspa أو اسم مستخدم.";
 "Use Their Username" = "استخدم اسم المستخدم بتاعه";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "اكتب عنوان Kaspa أو اسم مستخدم زي @name. كل معاملة مستلمة على العنوان ده بتبقى شراء، وكل معاملة مبعوتة بتبقى بيع، بسعر KAS التاريخي في اليوم ده. لو ضفت نفس العنوان تاني بعدين، هيتم استيراد المعاملات اللي ظهرت من آخر استيراد بس.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "اكتب عنوان Kaspa أو اسم مستخدم زي @name. كل معاملة مستلمة على العنوان ده بتبقى شراء، وكل معاملة مبعوتة بتبقى بيع، بسعر KAS التاريخي في اليوم ده. أما KAS المنقولة لعنوان تاني في حسابك أو منه فهي تحويل. لو ضفت نفس العنوان تاني بعدين، هيتم استيراد المعاملات اللي ظهرت من آخر استيراد بس.";
 "No addresses with a balance or username yet" = "لسه مفيش عناوين فيها رصيد أو اسم مستخدم";
 "No addresses with a balance or username found." = "مالقيناش عناوين فيها رصيد أو اسم مستخدم.";
 "Found 1 address with a balance or username." = "لقينا عنوان واحد فيه رصيد أو اسم مستخدم.";

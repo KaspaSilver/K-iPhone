@@ -128,8 +128,9 @@ final class PortfolioViewModel: ObservableObject {
     /// and the transactions list sorted the ledger up to five times (audit 2026-11-21 #33).
     /// Inputs are compared rather than versioned by hand: an unchanged array shares its storage,
     /// so the compare is one pointer check, and no write site can forget to invalidate.
-    private var scopedKey: (transactions: [PortfolioTransaction], activeId: UUID?)?
+    private var scopedKey: (transactions: [PortfolioTransaction], fees: [PortfolioFeeRecord], activeId: UUID?)?
     private var scopedValue: [PortfolioTransaction] = []
+    private var scopedFees: [PortfolioFeeRecord] = []
     /// Bumped whenever `scopedValue` is worked out again; everything cached below keys on it.
     private var scopedVersion = 0
     private var descendingCache: (version: Int, value: [PortfolioTransaction])?
@@ -140,7 +141,7 @@ final class PortfolioViewModel: ObservableObject {
     private var valueHistoryCache: [(version: Int, rangeDays: Int, prices: [PricePoint], value: [PricePoint])] = []
     /// Each portfolio card's value and today's change, for the ledger, price and 7-day series
     /// they were worked out from.
-    private var cardCacheKey: (transactions: [PortfolioTransaction], price: Double, sevenDay: [PricePoint])?
+    private var cardCacheKey: (transactions: [PortfolioTransaction], fees: [PortfolioFeeRecord], price: Double, sevenDay: [PricePoint])?
     private var cardValueCache: [UUID: Double] = [:]
     private var cardChangeCache: [UUID: (amount: Double, percent: Double)?] = [:]
     private var combinedValueCache: (ids: [UUID], value: Double)?
@@ -150,7 +151,7 @@ final class PortfolioViewModel: ObservableObject {
     /// disk round-trip on every portfolio switch — see `PortfolioManager`).
     var scopedTransactions: [PortfolioTransaction] {
         let activeId = PortfolioManager.shared.activePortfolioId
-        if let key = scopedKey, key.activeId == activeId, key.transactions == transactions {
+        if let key = scopedKey, key.activeId == activeId, key.transactions == transactions, key.fees == fees {
             return scopedValue
         }
         if let activeId {
@@ -158,9 +159,22 @@ final class PortfolioViewModel: ObservableObject {
         } else {
             scopedValue = []
         }
-        scopedKey = (transactions, activeId)
+        scopedFees = Self.countedFees(fees, with: scopedValue)
+        scopedKey = (transactions, fees, activeId)
         scopedVersion &+= 1
         return scopedValue
+    }
+
+    /// The fees that come out of what `rows` hold: those their addresses paid, each once. An
+    /// address with no row left in the portfolio has none.
+    private static func countedFees(_ fees: [PortfolioFeeRecord], with rows: [PortfolioTransaction]) -> [PortfolioFeeRecord] {
+        guard !fees.isEmpty else { return [] }
+        let followed = Set(rows.compactMap { row in row.sourceAddress.map { "\(row.portfolioId)|\($0.lowercased())" } })
+        var seen = Set<String>()
+        return fees.filter {
+            let address = $0.sourceAddress.lowercased()
+            return followed.contains("\($0.portfolioId)|\(address)") && seen.insert("\(address)|\($0.txId)").inserted
+        }
     }
 
     /// The active portfolio's fees, for the Fees Spent card.
@@ -168,9 +182,10 @@ final class PortfolioViewModel: ObservableObject {
         guard let activeId = PortfolioManager.shared.activePortfolioId else { return PortfolioFeeSummary() }
         var summary = PortfolioFeeSummary()
         let currency = currentCurrency
+        // several addresses can have paid for one transaction
+        summary.count = Set(fees.filter { $0.portfolioId == activeId }.map(\.txId)).count
         for fee in fees where fee.portfolioId == activeId {
             summary.totalKas += fee.amountKas
-            summary.count += 1
             if let fiat = fee.fiatValue {
                 summary.totalFiat += fiat
                 if let feeCurrency = fee.fiatCurrency, feeCurrency != currency.rawValue {
@@ -210,7 +225,7 @@ final class PortfolioViewModel: ObservableObject {
         let currency = currentCurrency
         if let cached = summaryCache, cached.version == scopedVersion, cached.price == price,
            cached.currency == currency { return cached.value }
-        let value = Self.computeSummary(transactions: scoped, currentPriceUsd: price, currency: currency)
+        let value = Self.computeSummary(transactions: scoped, fees: scopedFees, currentPriceUsd: price, currency: currency)
         summaryCache = (scopedVersion, price, currency, value)
         return value
     }
@@ -229,7 +244,7 @@ final class PortfolioViewModel: ObservableObject {
         }) {
             return cached.value
         }
-        let value = Self.trimmedValueHistory(transactions: scoped, priceSeries: priceSeries, rangeDays: rangeDays)
+        let value = Self.trimmedValueHistory(transactions: scoped, fees: scopedFees, priceSeries: priceSeries, rangeDays: rangeDays)
         // The app currency's series and a flipped pair's, with room for one more in passing.
         valueHistoryCache.removeAll { $0.version != version || $0.rangeDays != rangeDays }
         if valueHistoryCache.count >= 3 { valueHistoryCache.removeFirst() }
@@ -237,8 +252,8 @@ final class PortfolioViewModel: ObservableObject {
         return value
     }
 
-    private static func trimmedValueHistory(transactions: [PortfolioTransaction], priceSeries: [PricePoint], rangeDays: Int) -> [PricePoint] {
-        let series = computeValueHistory(transactions: transactions, priceHistory: priceSeries)
+    private static func trimmedValueHistory(transactions: [PortfolioTransaction], fees: [PortfolioFeeRecord], priceSeries: [PricePoint], rangeDays: Int) -> [PricePoint] {
+        let series = computeValueHistory(transactions: transactions, fees: fees, priceHistory: priceSeries)
         // All: from the first transaction to today. The price history reaches back to 2023,
         // and before anything was bought the value is a flat zero - not the portfolio's story.
         guard rangeDays == 0, let firstTransaction = transactions.map(\.timestamp).min() else { return series }
@@ -253,7 +268,7 @@ final class PortfolioViewModel: ObservableObject {
         refreshCardCacheKey()
         if let cached = cardValueCache[portfolioId] { return cached }
         let scoped = transactions.filter { $0.portfolioId == portfolioId }
-        let value = Self.computeSummary(transactions: scoped, currentPriceUsd: currentPriceUsd ?? 0).currentValue
+        let value = Self.computeSummary(transactions: scoped, fees: Self.countedFees(fees, with: scoped), currentPriceUsd: currentPriceUsd ?? 0).currentValue
         cardValueCache[portfolioId] = value
         return value
     }
@@ -261,11 +276,11 @@ final class PortfolioViewModel: ObservableObject {
     /// Empties the cards' cache when the ledger, the price or the 7-day series moved.
     private func refreshCardCacheKey() {
         let price = currentPriceUsd ?? 0
-        if let key = cardCacheKey, key.price == price, key.transactions == transactions,
+        if let key = cardCacheKey, key.price == price, key.transactions == transactions, key.fees == fees,
            key.sevenDay == sevenDayPriceHistory {
             return
         }
-        cardCacheKey = (transactions, price, sevenDayPriceHistory)
+        cardCacheKey = (transactions, fees, price, sevenDayPriceHistory)
         cardValueCache = [:]
         cardChangeCache = [:]
         combinedValueCache = nil
@@ -285,7 +300,7 @@ final class PortfolioViewModel: ObservableObject {
             guard let txId = tx.sourceTxId else { return true }
             return seen.insert("\(tx.type.rawValue)|\((tx.sourceAddress ?? "").lowercased())|\(txId)").inserted
         }
-        let value = Self.computeSummary(transactions: rows, currentPriceUsd: currentPriceUsd ?? 0).currentValue
+        let value = Self.computeSummary(transactions: rows, fees: Self.countedFees(fees, with: rows), currentPriceUsd: currentPriceUsd ?? 0).currentValue
         combinedValueCache = (portfolioIds, value)
         return value
     }
@@ -300,7 +315,7 @@ final class PortfolioViewModel: ObservableObject {
         refreshCardCacheKey()
         if let cached = cardChangeCache[portfolioId] { return cached }
         let scoped = transactions.filter { $0.portfolioId == portfolioId }
-        let history = Self.computeValueHistory(transactions: scoped, priceHistory: sevenDayPriceHistory)
+        let history = Self.computeValueHistory(transactions: scoped, fees: Self.countedFees(fees, with: scoped), priceHistory: sevenDayPriceHistory)
         // against the value shown now, at the live price (owner, 2026-12-05: the card and the Value chart disagreed)
         let change = Self.computeTodayChange(valueHistory: history, currentValue: currentPriceUsd == nil ? nil : currentValue(for: portfolioId))
         cardChangeCache[portfolioId] = .some(change)
@@ -747,7 +762,7 @@ final class PortfolioViewModel: ObservableObject {
     /// 0 and the backfill prices them in the app currency (audit 2026-11-29).
     static func hasFiatCurrencyMismatch(_ transactions: [PortfolioTransaction], currency: AppCurrency) -> Bool {
         transactions.contains { tx in
-            tx.type != .transfer && !PortfolioAddressImporter.isPricePending(tx.notes) && !tx.fiatIsIn(currency)
+            tx.type.countsFiat && !PortfolioAddressImporter.isPricePending(tx.notes) && !tx.fiatIsIn(currency)
         }
     }
 
@@ -1532,11 +1547,12 @@ final class PortfolioViewModel: ObservableObject {
         // file are two transactions.
         var indexesBySecond: [UUID: [Int64: [Int]]] = [:]
         var indexBySource: [UUID: [String: Int]] = [:]
-        func sourceKey(_ address: String?, _ txId: String) -> String { "\((address ?? "").lowercased())|\(txId)" }
+        // one transaction can be part sale, part transfer: a row of each
+        func sourceKey(_ address: String?, _ txId: String, _ isTransfer: Bool) -> String { "\((address ?? "").lowercased())|\(txId)|\(isTransfer)" }
         for (index, tx) in transactions.enumerated() {
             indexesBySecond[tx.portfolioId, default: [:]][Self.wholeSecond(tx.timestamp), default: []].append(index)
             if let txId = tx.sourceTxId {
-                indexBySource[tx.portfolioId, default: [:]][sourceKey(tx.sourceAddress, txId)] = index
+                indexBySource[tx.portfolioId, default: [:]][sourceKey(tx.sourceAddress, txId, tx.type.isTransfer)] = index
             }
         }
         var replaced = Set<Int>()
@@ -1551,7 +1567,7 @@ final class PortfolioViewModel: ObservableObject {
 
             let typeRaw = fields[2].trimmingCharacters(in: .whitespaces).lowercased()
             // CoinMarketCap writes "Transfer In" / "Transfer Out"; both are a transfer here.
-            guard let type = PortfolioTransactionType(rawValue: typeRaw)
+            guard let type = PortfolioTransactionType.allCases.first(where: { $0.rawValue.lowercased() == typeRaw })
                 ?? (typeRaw.hasPrefix("transfer") ? .transfer : nil) else { continue }
             guard let timestamp = dateFormatter.date(from: fields[0].trimmingCharacters(in: .whitespaces)) else { continue }
             guard let kas = Self.parseLenientDouble(fields[4]),
@@ -1568,7 +1584,7 @@ final class PortfolioViewModel: ObservableObject {
                     switch type {
                     case .buy: fiatValue += fee
                     case .sell: fiatValue = max(fiatValue - fee, 0)
-                    case .transfer: break
+                    case .transfer, .transferIn, .transferOut: break
                     }
                 }
             }
@@ -1585,8 +1601,9 @@ final class PortfolioViewModel: ObservableObject {
             // an export from before the transaction ID left the note (owner, 2027-01-01)
             let notes = PortfolioTransaction.noteWithoutTransactionId(fileNotes, sourceTxId: fileSourceTxId)
             var match: Int?
-            if let fileSourceTxId, let index = indexBySource[portfolioId]?[sourceKey(fileSourceAddress, fileSourceTxId)],
-               !replaced.contains(index) {
+            if let fileSourceTxId, let index = [type.isTransfer, !type.isTransfer].lazy
+                .compactMap({ indexBySource[portfolioId]?[sourceKey(fileSourceAddress, fileSourceTxId, $0)] })
+                .first(where: { !replaced.contains($0) }) {
                 match = index
             } else if let position = indexesBySecond[portfolioId]?[second]?.firstIndex(where: { index in
                 !replaced.contains(index)
@@ -1680,54 +1697,46 @@ final class PortfolioViewModel: ObservableObject {
             return .failure(.noActivePortfolio)
         }
         let normalizedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        var existingTxIds = Set(
-            transactions
-                // this portfolio's: another one holding it already doesn't keep it out of here (audit 2026-12-04 M20)
-                .filter { $0.portfolioId == activePortfolioId && $0.sourceAddress == normalizedAddress }
-                .compactMap { $0.sourceTxId }
-        )
         // A swap added from Buy/Sell History is in the portfolio under its swap key, not its
         // Kaspa txid: its Kaspa transaction (a Trestly trade, a ChangeNOW sale K paid) isn't
         // imported again as a plain buy or sell (audit 2026-12-01-3 W2), as Add to Portfolio
         // already checks (`SwapService.portfolioKeys(forKaspaTxId:)`).
         let activeKeys = Set(transactions.filter { $0.portfolioId == activePortfolioId }.compactMap(\.sourceTxId))
-        existingTxIds.formUnion(SwapService.kaspaTxIdsHeldAsSwaps(keys: activeKeys))
-        let existingFeeTxIds = Set(fees.filter { $0.portfolioId == activePortfolioId }.map(\.txId))
+        let swapTxIds = Set(SwapService.kaspaTxIdsHeldAsSwaps(keys: activeKeys))
         // The import reads the address's whole history and prices it, which can outlast a
         // sign-out or account switch: its rows are the account that started it, so they never
         // land in the next one's ledger.
         let wallet = activeWalletAddress
-        // Every address of the account, so change to one of them isn't recorded as a sale: the
-        // spending addresses (hidden and quantum too), the chatting address and, for a Cold
-        // Storage address, its account's.
-        let lowered = normalizedAddress.lowercased()
-        var ownAddresses = WalletManager.shared.ownAddressSetLowercased()
-        ownAddresses.formUnion(await ColdStorageManager.shared.accountAddresses(containing: normalizedAddress))
-        // The sales already here from this address, and from the account's others when it's one of
-        // them: a send several of them paid is split between them.
-        let sources = ownAddresses.contains(lowered) ? ownAddresses : [lowered]
-        var existingSales: [String: [String: Int64]] = [:]
-        for row in transactions where row.portfolioId == activePortfolioId && row.type == .sell {
-            guard let txId = row.sourceTxId, let source = row.sourceAddress?.lowercased(), sources.contains(source) else { continue }
-            existingSales[txId, default: [:]][source] = row.amountSompi
+        // What the portfolio has of each transaction, by address: Kaspa moved between two addresses it
+        // follows never left it. By transaction, so a payment to an address imported before that
+        // payment counts as gone until that address is imported again.
+        var followedRows: PortfolioAddressImporter.FollowedRows = [:]
+        var existingFees: [String: [String: Int64]] = [:]
+        for fee in fees where fee.portfolioId == activePortfolioId {
+            existingFees[fee.txId, default: [:]][fee.sourceAddress.lowercased()] = fee.amountSompi
+            followedRows[fee.txId, default: [:]][fee.sourceAddress.lowercased()] = []
         }
-        ownAddresses.remove(lowered)
-        // Those this portfolio already follows: Kaspa moved in from them is a transfer here.
-        let trackedOwnSources = Set(
-            transactions.filter { $0.portfolioId == activePortfolioId }.compactMap { $0.sourceAddress?.lowercased() }
-                + fees.filter { $0.portfolioId == activePortfolioId }.map { $0.sourceAddress.lowercased() }
-        ).intersection(ownAddresses)
+        for row in transactions where row.portfolioId == activePortfolioId {
+            guard let txId = row.sourceTxId, let source = row.sourceAddress?.lowercased() else { continue }
+            followedRows[txId, default: [:]][source, default: []].append(.init(type: row.type, sompi: row.amountSompi))
+        }
+        // The addresses of this account's seed phrase (spending, hidden, quantum, chatting), and of each
+        // Cold Storage account the portfolio follows: Kaspa moved within one is a transfer.
+        var seeds = [WalletManager.shared.ownAddressSetLowercased()]
+        let sources = Set(transactions.filter { $0.portfolioId == activePortfolioId }.compactMap { $0.sourceAddress?.lowercased() })
+        for source in sources.union([normalizedAddress.lowercased()]) where !seeds.contains(where: { $0.contains(source) }) {
+            seeds.append(await ColdStorageManager.shared.accountAddresses(containing: source))
+        }
         guard wallet != nil, activeWalletAddress == wallet else {
             return .failure(.noActivePortfolio)
         }
         let result = await PortfolioAddressImporter.importAddress(
             address,
             portfolioId: activePortfolioId,
-            existingTxIds: existingTxIds,
-            existingFeeTxIds: existingFeeTxIds,
-            existingSales: existingSales,
-            ownAddresses: ownAddresses,
-            trackedOwnSources: trackedOwnSources,
+            swapTxIds: swapTxIds,
+            existingFees: existingFees,
+            followedRows: followedRows,
+            seeds: seeds,
             currency: currentCurrency,
             onProgress: onProgress
         )
@@ -1735,41 +1744,35 @@ final class PortfolioViewModel: ObservableObject {
             return .failure(.noActivePortfolio)
         }
         if case .success(let importResult) = result {
-            // This address moved Kaspa to another of the account's addresses this portfolio
-            // already follows, imported first as a buy: that buy is a transfer now, since this
-            // address's own buys already count that Kaspa and its row leaves the move out.
-            // Not for a transaction this address already had a row for: an older import recorded
-            // its change as a sale, which that buy still balances.
-            let ownMoves = importResult.ownMoveTxIds.subtracting(existingTxIds)
-            // one assignment for the moves and the new rows (audit 2026-12-10-2 M5)
+            // one assignment for the corrections and the new rows (audit 2026-12-10-2 M5)
             var rows = transactions
-            if !ownMoves.isEmpty {
-                for index in rows.indices {
-                    let row = rows[index]
-                    guard row.portfolioId == activePortfolioId, row.type == .buy,
-                          let txId = row.sourceTxId, ownMoves.contains(txId),
-                          let source = row.sourceAddress?.lowercased(), source != lowered,
-                          ownAddresses.contains(source) else { continue }
-                    rows[index].type = .transfer
-                }
+            // The other ends of moves this address was part of, and what an older build got wrong: at
+            // the price the row already had. One somebody changed since is left as it is.
+            func key(_ txId: String, _ address: String, _ row: PortfolioAddressImporter.HeldRow) -> String {
+                "\(txId)|\(address)|\(row.type.rawValue)|\(row.sompi)"
             }
-            // Sales an older build got wrong: the right amount, at the price the row already had.
-            // One somebody changed since is left as it is.
-            for fix in importResult.corrections {
-                for index in rows.indices {
-                    let row = rows[index]
-                    guard row.sourceTxId == fix.txId, row.portfolioId == activePortfolioId, row.sourceAddress?.lowercased() == fix.address,
-                          row.type == .sell, row.amountSompi == fix.wrongSompi, row.amountSompi > 0 else { continue }
-                    rows[index].type = fix.type
-                    rows[index].amountSompi = fix.amountSompi
-                    rows[index].fiatValue = row.fiatValue * (Double(fix.amountSompi) / Double(row.amountSompi))
-                }
+            let fixes = Dictionary(importResult.corrections.map { (key($0.txId, $0.address, $0.held), $0.right) }, uniquingKeysWith: { first, _ in first })
+            for index in rows.indices where !fixes.isEmpty {
+                let row = rows[index]
+                guard row.portfolioId == activePortfolioId, let txId = row.sourceTxId, let source = row.sourceAddress?.lowercased(),
+                      let right = fixes[key(txId, source, .init(type: row.type, sompi: row.amountSompi))], row.amountSompi > 0 else { continue }
+                rows[index].type = right.type
+                rows[index].amountSompi = right.sompi
+                rows[index].fiatValue = row.fiatValue * (Double(right.sompi) / Double(row.amountSompi))
             }
             rows.append(contentsOf: importResult.imported)
             transactions = rows
             persist()
-            if !importResult.fees.isEmpty {
-                fees.append(contentsOf: importResult.fees)
+            if !importResult.fees.isEmpty || !importResult.feeCorrections.isEmpty {
+                var records = fees
+                for fix in importResult.feeCorrections {
+                    guard fix.held > 0, let index = records.firstIndex(where: {
+                        $0.portfolioId == activePortfolioId && $0.txId == fix.txId && $0.sourceAddress.lowercased() == fix.address && $0.amountSompi == fix.held
+                    }) else { continue }
+                    records[index].fiatValue = records[index].fiatValue.map { $0 * Double(fix.right) / Double(fix.held) }
+                    records[index].amountSompi = fix.right
+                }
+                fees = records + importResult.fees
                 persistFees()
             }
             // Rows the synchronous batched pricing couldn't cover land immediately with the
@@ -1778,6 +1781,15 @@ final class PortfolioViewModel: ObservableObject {
             startPriceBackfillIfNeeded()
         }
         return result
+    }
+
+    /// A row's Kaspa as it counts: what left is negative, a transfer within the portfolio 0.
+    private static func signedSompi(_ row: PortfolioTransaction) -> Int64 {
+        switch row.type {
+        case .buy, .transferIn: return row.amountSompi
+        case .sell, .transferOut: return -row.amountSompi
+        case .transfer: return 0
+        }
     }
 
     // MARK: - Background price backfill
@@ -1922,6 +1934,71 @@ final class PortfolioViewModel: ObservableObject {
 
     // MARK: - Pure functions
 
+    /// Time order; at the same moment what came in goes before what went out.
+    private static func countsBefore(_ a: PortfolioTransaction, _ b: PortfolioTransaction) -> Bool {
+        a.timestamp == b.timestamp ? signedSompi(a) > 0 && signedSompi(b) < 0 : a.timestamp < b.timestamp
+    }
+
+    /// What the Kaspa a portfolio holds cost, oldest first. Kaspa moved to another address of the same
+    /// seed phrase takes its cost along, and brings it back if it returns.
+    private struct CostLots {
+        private typealias Lot = (sompi: Int64, costPerSompi: Double)
+        private var held: [Lot] = []
+        private var away: [Lot] = []
+        private var heldStart = 0
+        private var awayStart = 0
+
+        private static func take(_ sompi: Int64, from lots: inout [Lot], start: inout Int) -> (taken: [Lot], uncovered: Int64) {
+            var remaining = max(sompi, 0)
+            var taken: [Lot] = []
+            while remaining > 0, start < lots.count {
+                let part = min(remaining, lots[start].sompi)
+                taken.append((part, lots[start].costPerSompi))
+                lots[start].sompi -= part
+                remaining -= part
+                if lots[start].sompi == 0 { start += 1 }
+            }
+            return (taken, remaining)
+        }
+
+        private static func cost(of lots: [Lot]) -> Double { lots.reduce(0) { $0 + Double($1.sompi) * $1.costPerSompi } }
+
+        /// Returns what was added.
+        mutating func add(_ sompi: Int64, costing cost: Double) -> Int64 {
+            guard sompi > 0 else { return 0 }
+            held.append((sompi, cost / Double(sompi)))
+            return sompi
+        }
+
+        /// Sold: what it had cost, and how much of it no buy on record covers.
+        mutating func take(_ sompi: Int64) -> (cost: Double, uncovered: Int64) {
+            let (taken, uncovered) = Self.take(sompi, from: &held, start: &heldStart)
+            return (Self.cost(of: taken), uncovered)
+        }
+
+        /// Moved to another address of the seed phrase: the cost that goes with it. What no buy covers goes at none.
+        mutating func moveOut(_ sompi: Int64) -> Double {
+            let (taken, uncovered) = Self.take(sompi, from: &held, start: &heldStart)
+            away.append(contentsOf: taken)
+            if uncovered > 0 { away.append((uncovered, 0)) }
+            return Self.cost(of: taken)
+        }
+
+        private(set) var returnedCost = 0.0
+
+        /// Came from one: first what had moved out, at what it cost (`returnedCost`, all of it so far), then
+        /// the rest at what it was worth that day, as nobody here knows what was paid. Returns how much that was.
+        mutating func moveIn(_ sompi: Int64, worth value: Double) -> Int64 {
+            guard sompi > 0 else { return 0 }
+            let (back, new) = Self.take(sompi, from: &away, start: &awayStart)
+            returnedCost += Self.cost(of: back)
+            // the oldest again, as if it had never left
+            held.insert(contentsOf: back, at: heldStart)
+            if new > 0 { held.append((new, value / Double(sompi))) }
+            return new
+        }
+    }
+
     /// FIFO realized profit and loss for the sells dated in `year`. Every buy, from any year,
     /// is a lot; each sell, from any year, takes from the oldest lots first - so a sale this year
     /// is matched against whatever was still held - but only this year's sells add to the
@@ -1933,34 +2010,26 @@ final class PortfolioViewModel: ObservableObject {
         calendar: Calendar = .current
     ) -> RealizedPL {
         var result = RealizedPL(year: year)
-        var lots: [(sompi: Int64, costPerSompi: Double)] = []
-        var lotStart = 0
+        var lots = CostLots()
         var uncoveredSompi: Int64 = 0
-        let ordered = transactions.sorted {
-            $0.timestamp == $1.timestamp ? ($0.type == .buy && $1.type == .sell) : $0.timestamp < $1.timestamp
-        }
-        for tx in ordered {
+        for tx in transactions.sorted(by: countsBefore) {
             switch tx.type {
-            case .buy:
+            case .buy, .transferIn:
                 guard tx.amountSompi > 0 else { continue }
-                lots.append((tx.amountSompi, tx.fiatValue / Double(tx.amountSompi)))
-                if PortfolioAddressImporter.isPricePending(tx.notes) { result.pendingPriceCount += 1 }
+                let isNew = tx.type == .buy
+                    ? lots.add(tx.amountSompi, costing: tx.fiatValue) > 0
+                    : lots.moveIn(tx.amountSompi, worth: tx.fiatValue) > 0
+                if isNew, PortfolioAddressImporter.isPricePending(tx.notes) { result.pendingPriceCount += 1 }
             case .sell:
-                var remaining = tx.amountSompi
-                var cost = 0.0
-                while remaining > 0, lotStart < lots.count {
-                    let take = min(remaining, lots[lotStart].sompi)
-                    cost += Double(take) * lots[lotStart].costPerSompi
-                    lots[lotStart].sompi -= take
-                    remaining -= take
-                    if lots[lotStart].sompi == 0 { lotStart += 1 }
-                }
+                let (cost, uncovered) = lots.take(tx.amountSompi)
                 guard calendar.component(.year, from: tx.timestamp) == year else { continue }
                 result.proceeds += tx.fiatValue
                 result.costBasis += cost
                 result.sellCount += 1
-                uncoveredSompi = saturatingAdd(uncoveredSompi, max(remaining, 0))
+                uncoveredSompi = saturatingAdd(uncoveredSompi, uncovered)
                 if PortfolioAddressImporter.isPricePending(tx.notes) { result.pendingPriceCount += 1 }
+            case .transferOut:
+                _ = lots.moveOut(tx.amountSompi)
             case .transfer:
                 // Your own KAS changing address: not a sale, and its cost stays with it.
                 continue
@@ -1972,39 +2041,54 @@ final class PortfolioViewModel: ObservableObject {
 
     /// `currency` is what `currentPriceUsd` is in; given, the summary says when a buy or sell is
     /// recorded in another (`fiatCurrencyMismatch`), whose sums then mean nothing.
-    static func computeSummary(transactions: [PortfolioTransaction], currentPriceUsd: Double, currency: AppCurrency? = nil) -> PortfolioSummary {
+    static func computeSummary(transactions: [PortfolioTransaction], fees: [PortfolioFeeRecord] = [], currentPriceUsd: Double, currency: AppCurrency? = nil) -> PortfolioSummary {
         var holdingsSompi: Int64 = 0
-        var totalInvested: Double = 0
+        // every buy's cost, and the part of it that moved to other addresses of the seed phrase
+        var totalCost: Double = 0
+        var costAway: Double = 0
+        var lots = CostLots()
         var totalProceeds: Double = 0
         var totalBoughtSompi: Int64 = 0
         var pendingPriceCount = 0
-        for tx in transactions {
+        // only a move needs them in order
+        let ordered = transactions.contains { $0.type == .transferOut || $0.type == .transferIn } ? transactions.sorted(by: countsBefore) : transactions
+        for tx in ordered {
             // A row whose price is still loading holds 0 for its money: it's in the holdings,
             // but not in what was paid or the average, and the figures built on them read "—"
             // until it lands (`pendingPriceCount`). Counted at $0, an import under CoinGecko's
             // rate limit showed its whole value as profit.
-            let pending = tx.type != .transfer && PortfolioAddressImporter.isPricePending(tx.notes)
-            if pending { pendingPriceCount += 1 }
+            let pending = PortfolioAddressImporter.isPricePending(tx.notes)
+            holdingsSompi = saturatingAdd(holdingsSompi, signedSompi(tx))
             switch tx.type {
-            case .buy:
-                holdingsSompi = saturatingAdd(holdingsSompi, tx.amountSompi)
-                guard !pending else { continue }
-                totalInvested += tx.fiatValue
-                totalBoughtSompi = saturatingAdd(totalBoughtSompi, tx.amountSompi)
+            case .buy, .transferIn:
+                // Kaspa coming back from another address of the seed phrase brings its cost back; any
+                // other from one counts at what it was worth that day.
+                let new = tx.type == .buy
+                    ? lots.add(tx.amountSompi, costing: tx.fiatValue)
+                    : lots.moveIn(tx.amountSompi, worth: tx.fiatValue)
+                guard new > 0 else { continue }
+                if pending { pendingPriceCount += 1; continue }
+                totalCost += tx.fiatValue * (Double(new) / Double(tx.amountSompi))
+                totalBoughtSompi = saturatingAdd(totalBoughtSompi, new)
             case .sell:
-                holdingsSompi = saturatingSubtract(holdingsSompi, tx.amountSompi)
-                guard !pending else { continue }
+                _ = lots.take(tx.amountSompi)
+                if pending { pendingPriceCount += 1; continue }
                 totalProceeds += tx.fiatValue
+            case .transferOut:
+                costAway += lots.moveOut(tx.amountSompi)
             case .transfer:
                 break
             }
         }
+        // the network took these: what's held is what the addresses hold (owner, 2027-01-01)
+        for fee in fees { holdingsSompi = saturatingSubtract(holdingsSompi, fee.amountSompi) }
         let holdingsKas = Double(holdingsSompi) / 100_000_000.0
         let currentValue = holdingsKas * currentPriceUsd
+        let totalInvested = totalCost - (costAway - lots.returnedCost)
         let totalPL = (currentValue + totalProceeds) - totalInvested
         let totalPLPercent = totalInvested > 0 ? (totalPL / totalInvested) * 100.0 : 0.0
         let totalBoughtKas = Double(totalBoughtSompi) / 100_000_000.0
-        let averageBuyPriceUsd = totalBoughtKas > 0 ? totalInvested / totalBoughtKas : nil
+        let averageBuyPriceUsd = totalBoughtKas > 0 ? totalCost / totalBoughtKas : nil
         return PortfolioSummary(
             holdingsKas: holdingsKas,
             totalInvested: totalInvested,
@@ -2023,16 +2107,10 @@ final class PortfolioViewModel: ObservableObject {
     /// changes the value curve's shape from that point on, not retroactively. A transaction
     /// exactly at a price point's timestamp counts as included (strictly-greater is the break
     /// condition, matching Android).
-    static func computeValueHistory(transactions: [PortfolioTransaction], priceHistory: [PricePoint]) -> [PricePoint] {
+    static func computeValueHistory(transactions: [PortfolioTransaction], fees: [PortfolioFeeRecord] = [], priceHistory: [PricePoint]) -> [PricePoint] {
         guard !priceHistory.isEmpty else { return [] }
-        let sortedTx = transactions.sorted { $0.timestamp < $1.timestamp }
-        func apply(_ tx: PortfolioTransaction, to holdings: Int64) -> Int64 {
-            switch tx.type {
-            case .buy: return saturatingAdd(holdings, tx.amountSompi)
-            case .sell: return saturatingSubtract(holdings, tx.amountSompi)
-            case .transfer: return holdings
-            }
-        }
+        let sortedTx = (transactions.map { (timestamp: $0.timestamp, sompi: signedSompi($0)) }
+            + fees.map { (timestamp: $0.timestamp, sompi: -$0.amountSompi) }).sorted { $0.timestamp < $1.timestamp }
         // Price points in time order (the usual case): one running pass over the ledger instead
         // of replaying it from the start for every point - points x transactions on every redraw.
         let ascending = zip(priceHistory, priceHistory.dropFirst()).allSatisfy { $0.timestamp <= $1.timestamp }
@@ -2041,7 +2119,7 @@ final class PortfolioViewModel: ObservableObject {
                 var holdingsSompi: Int64 = 0
                 for tx in sortedTx {
                     if tx.timestamp > point.timestamp { break }
-                    holdingsSompi = apply(tx, to: holdingsSompi)
+                    holdingsSompi = saturatingAdd(holdingsSompi, tx.sompi)
                 }
                 return PricePoint(timestamp: point.timestamp, value: Double(holdingsSompi) / 100_000_000.0 * point.value)
             }
@@ -2050,7 +2128,7 @@ final class PortfolioViewModel: ObservableObject {
         var next = 0
         return priceHistory.map { point in
             while next < sortedTx.count, sortedTx[next].timestamp <= point.timestamp {
-                holdingsSompi = apply(sortedTx[next], to: holdingsSompi)
+                holdingsSompi = saturatingAdd(holdingsSompi, sortedTx[next].sompi)
                 next += 1
             }
             let holdingsKas = Double(holdingsSompi) / 100_000_000.0

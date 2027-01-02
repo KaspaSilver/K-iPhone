@@ -1458,6 +1458,10 @@
 "Transactions: %lld, at each day's price." = "Giao dịch: %lld, theo giá từng ngày.";
 "Value at the Time" = "Giá trị tại thời điểm đó";
 "KAS moved between your own addresses - sent away and brought back, or wallet to wallet. It doesn't change your holdings, cost or profit." = "KAS được chuyển giữa các địa chỉ của chính bạn - gửi đi rồi lấy lại, hoặc từ ví này sang ví khác. Không thay đổi số lượng nắm giữ, giá vốn hay lợi nhuận.";
+"Transfer In" = "Chuyển vào";
+"Transfer Out" = "Chuyển ra";
+"KAS moved to another address of yours that isn't in this portfolio. It leaves your holdings along with what it cost, and isn't counted as a sale." = "KAS được chuyển đến một địa chỉ khác của bạn không có trong danh mục này. Số KAS đó rời khỏi phần nắm giữ cùng với giá vốn và không tính là bán.";
+"KAS that came from another address of yours that isn't in this portfolio. What moved out before comes back at what it cost. The rest counts at that day's price." = "KAS đến từ một địa chỉ khác của bạn không có trong danh mục này. Phần đã chuyển ra trước đó trở về với giá vốn cũ. Phần còn lại tính theo giá ngày hôm đó.";
 "Transferred" = "Đã chuyển";
 "Delisted" = "Đã gỡ bán";
 "Sold" = "Đã bán";
@@ -2825,7 +2829,7 @@
 "Enter a Kaspa address (kaspa:...) or a username (e.g. @alice)." = "Nhập địa chỉ Kaspa (kaspa:...) hoặc tên người dùng (ví dụ @alice).";
 "Pick people from your contacts, or add anyone by Kaspa address or username." = "Chọn người từ danh bạ, hoặc thêm bất kỳ ai bằng địa chỉ Kaspa hoặc tên người dùng.";
 "Use Their Username" = "Dùng tên người dùng của họ";
-"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import." = "Nhập địa chỉ Kaspa hoặc tên người dùng như @name. Mỗi giao dịch nhận vào địa chỉ này thành một lần mua, mỗi giao dịch gửi đi thành một lần bán, theo giá KAS lịch sử của ngày đó. Thêm lại cùng địa chỉ sau này chỉ nhập các giao dịch tìm thấy kể từ lần nhập trước.";
+"Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. KAS moved to or from another address of your account is a transfer. Re-adding the same address later only imports transactions found since the last import." = "Nhập địa chỉ Kaspa hoặc tên người dùng như @name. Mỗi giao dịch nhận vào địa chỉ này thành một lần mua, mỗi giao dịch gửi đi thành một lần bán, theo giá KAS lịch sử của ngày đó. KAS chuyển đến hoặc từ một địa chỉ khác trong tài khoản của bạn là chuyển khoản. Thêm lại cùng địa chỉ sau này chỉ nhập các giao dịch tìm thấy kể từ lần nhập trước.";
 "No addresses with a balance or username yet" = "Chưa có địa chỉ nào có số dư hoặc tên người dùng";
 "No addresses with a balance or username found." = "Không tìm thấy địa chỉ nào có số dư hoặc tên người dùng.";
 "Found 1 address with a balance or username." = "Đã tìm thấy 1 địa chỉ có số dư hoặc tên người dùng.";

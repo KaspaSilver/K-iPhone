@@ -75,9 +75,12 @@ of Nextcloud below describe what was, except received links.
   any of the tipper's addresses.
 - **The REST API lists a payment some seconds late**, so a read made as K opens can miss one and count as done: K looks once more 20 s on (`readPaymentsOnceMoreSoon`), a tip K was
   told of is read until it's in Your Address (`followReceivedTip`), and a queued payment push that couldn't be read is tried again at once.
-- **A transaction that spends somebody else's coins too** (a kUSDT swap spends Trestly's whole pool) counts for what left or reached the account (`ownHistoryAmount`), never an
-  output's amount: Portfolio's Import Address took the pool for the sale (`PortfolioAddressImporter.isSharedSpend`, 2027-01-01). A send several of the account's addresses paid is split between
-  them (`part(of:)`), so importing each never counts it twice. Importing an address again corrects old rows (`corrections`).
+- **A portfolio holds what its addresses hold, to the sompi** (owner, 2027-01-01: 4,506 KAS sent to quantum-protected addresses nobody imported stayed in): `PortfolioAddressImporter.parts(of:for:followed:own:)`. Kaspa sent
+  anywhere the portfolio doesn't follow has left it; between two it follows it's a plain transfer that counts for nothing, whichever was imported first (`corrections`). Followed means it has that address in that transaction.
+  **To or from another address of the same seed phrase it's a Transfer Out / In, never a sell or a buy** (owner, 2027-01-01; `transferOut`, `transferIn`, `seeds`): it changes what's held, and its cost goes with it and comes back with it
+  (`CostLots`), so a move is no profit or loss. One transaction can be part sale, part transfer: a row of each. Cold Storage is another seed phrase.
+  Never an output's amount (a kUSDT swap spends Trestly's whole pool), and a send several addresses paid is split between them. Each payer has its own fee record, its part of the fee, and fees come out of holdings
+  and the value chart (`countedFees`). Importing an address again repairs what older builds recorded.
 - A translation that comes back with the same words says Translation unavailable, never "Translated from".
 - **A question asked from a bar goes over the window** (`KaPostPanel.shared.ask`): a `.panelQuestion` on Accept / Reject's bar had only the bar's height.
 
